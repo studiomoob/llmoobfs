@@ -866,3 +866,13 @@ runner records a cgroup peak window for each uid/path and its cache policy,
 but that path has not run in a VM. The collector and launcher need VM evidence
 that the watcher, searcher and module index are charged to the intended
 exclusive group before their peak can be used for the G6 bound.
+
+The prepared host/guest entry points are `vm/g6-smoke-host.sh` and
+`vm/g6-smoke-guest.sh`. On the Debian x86-64 laboratory host with the pinned
+G5 assets, copy a fixed source checkout first and invoke the host script as
+`sh vm/g6-smoke-host.sh RUN_ID SOURCE_COMMIT` from that checkout. It refuses
+another active QEMU VM and an existing run directory, builds the module for
+that host's kernel, creates a new disposable ext4 image and retains the image,
+build log, environment record, console log and smoke JSON. This is an
+exploratory run, never one of the three G6 gate repetitions. The launcher
+has not completed a VM run as of 2026-10-31.

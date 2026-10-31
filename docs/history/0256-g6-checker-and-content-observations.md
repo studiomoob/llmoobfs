@@ -142,6 +142,24 @@ The 16 unit tests and syntax check passed. The Linux container printed uid
 the wrapper's Linux credential transition, not a real cgroup join or module
 memory charge. No mounted module was touched.
 
+Fourth local round, 2026-10-31: `vm/g6-smoke-host.sh` and
+`vm/g6-smoke-guest.sh` prepare a virtme-ng guest on the Debian x86-64 host
+that holds the pinned G5 dataset, model and venv. The host launcher refuses
+concurrent QEMU guests and an existing run directory, builds the module for
+the host's exact kernel, creates a new labeled ext4 image and records source
+commit, hashes and logs. The guest checks the disposable disk's label and
+fresh paths before invoking the seven-stage smoke. The source checkout must
+be copied to the host at a fixed commit before use; no copy or VM run was
+started in this round.
+
+`sh -n` passed for both scripts. The first ShellCheck run on the host
+reported SC2015 for three chained Boolean tests; they were rewritten as
+explicit `if` guards, and ShellCheck then passed for both scripts. A read-only
+stdin run of the host launcher while QEMU guests were active returned 1 with
+`another QEMU VM is active; G6 smoke not started`, before creating a run
+directory. Invalid-argument checks returned 64 locally. This is a guard test,
+not evidence that the guest, cgroup or module path works.
+
 ## Limitations and next step
 
 The checker trusts that a mounted runner produced its numeric observations;
@@ -154,7 +172,8 @@ hashes, fresh corpus, cgroup peak and pre-registered cold measurement.
 The current helper checks the absolute MoobFS bounds; a speed-winner claim
 still needs section 15.4's 30 paired episodes and paired analysis.
 
-Exercise the seven-stage runner in smoke mode in a dedicated VM and correct
+After an exclusive window on the asset host, copy the fixed source checkout,
+exercise the seven-stage runner in smoke mode in a dedicated VM and correct
 any observed failure. Then implement the full resource collector and fresh
 three-run gate. The host is shared with
 another session; schedule its window before any load or module operation.

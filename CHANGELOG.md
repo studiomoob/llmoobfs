@@ -70,7 +70,8 @@
   uid. The smoke runner now places watchers and searchers in separate uid/path
   groups and records an index-cold peak window. Synthetic fixtures and a
   Linux container check of the uid drop passed; the mounted smoke, real
-  cgroup calibration and full G6 runs have not run.
+  cgroup calibration and full G6 runs have not run. A guarded virtme-ng host/
+  guest launcher is ready; its no-concurrent-QEMU refusal was observed.
 - G6's integrated reference-client protocol and numerical bounds were accepted on
   2026-10-31 before implementation or measurement (journal 0255, protocol §15).
   It compares the same LangGraph `BaseStore` workflow over MoobFS and plain ext4
