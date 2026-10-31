@@ -1,4 +1,4 @@
-# 0254 — G6 integrated reference-client evaluation: scope and bounds accepted
+# 0255 — G6 integrated reference-client evaluation: scope and bounds accepted
 
 Date: 2026-10-31. Status: protocol accepted by the maintainer before implementation or
 measurement; G6 final evaluation not run. Work started and ended on 2026-10-31 (this

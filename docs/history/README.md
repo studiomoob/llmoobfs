@@ -327,3 +327,5 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0313 — Issue #68: steady-state `QUERY2` 50 to 68 % slower than module 0.3.0; two merges, fixed](0313-query2-slower-since-0-3-0.md)
 - [0254 — G6 integrated reference-client evaluation: scope and bounds accepted](0254-g6-integrated-evaluation-bounds.md)
 - [0255 — G6 checker and verified-content observations (in progress)](0255-g6-checker-and-content-observations.md)
+- [0255 — G6 integrated reference-client evaluation: scope and bounds accepted](0255-g6-integrated-evaluation-bounds.md)
+- [0256 — G6 checker and verified-content observations (in progress)](0256-g6-checker-and-content-observations.md)

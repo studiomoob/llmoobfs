@@ -1122,7 +1122,7 @@ hand and carries the same code paths:
   uses a dedicated cgroup's peak for the **whole** uid/path workload instead of adding
   overlapping RSS and kernel counters. Its page-cache charge depends on first touch,
   so the protocol records cache policy and alternates path order. This is a measurement
-  design accepted before execution (journal 0254), not an executed memory result.
+  design accepted before execution (journal 0255), not an executed memory result.
 - systemd v257 manual pages ([source](https://github.com/systemd/systemd/tree/v257/man)), the
   systemd of Debian 13: `user@.service(5)`, "Controlling resources for logged-in users" (a
   drop-in for the truncated unit name `user-.slice` applies to every `user-UID.slice`; the

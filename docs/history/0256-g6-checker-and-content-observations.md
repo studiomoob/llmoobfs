@@ -1,9 +1,14 @@
-# 0255 — G6 checker and verified-content observations (in progress)
+# 0256 — G6 checker and verified-content observations (in progress)
 
 Date: 2026-10-31. Work started 2026-10-31; investigation and implementation
 are in progress. Estimated effort for the complete G6 implementation and
 dedicated-host campaign: L (a week or more). No actual effort total or end
 date is claimed yet; calendar time is separate from engineering effort.
+
+Numbering note, 2026-10-31: the parallel corporate pilot committed journal
+0254 while this documentation worktree also had a local journal 0254. Before
+integration, the local G6 journals were renumbered from 0254/0255 to
+0255/0256 and their references corrected. No result or protocol bound changed.
 
 ## Goal and decision
 

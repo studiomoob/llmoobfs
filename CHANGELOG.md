@@ -57,14 +57,14 @@
   site builds them again at each deploy. `docs/operations.md` gives the user's steps.
 - `v0.6.2-experimental` is tagged on `9a7384e` (2026-11-17) and its release is published and
   verified (journal 0302).
-- G6 preparation (journal 0255, in progress): the G5 searcher can optionally
+- G6 preparation (journal 0256, in progress): the G5 searcher can optionally
   include hashes of the bytes it re-opened, and its file-reading oracle can
   include the corresponding hashes. An offline G6 checker rejects missing
   episode stages, incomplete LongMemEval samples, differing top-10 keys or
   content hashes, absent resource/freshness observations and breached bounds.
   Its synthetic negative fixtures passed locally; no mounted G6 run yet.
 - G6's integrated reference-client protocol and numerical bounds were accepted on
-  2026-10-31 before implementation or measurement (journal 0254, protocol §15).
+  2026-10-31 before implementation or measurement (journal 0255, protocol §15).
   It compares the same LangGraph `BaseStore` workflow over MoobFS and plain ext4
   with a scalar SQLite replica; both retain FTS5, vectors and the watcher.
   G6 remains unrun. Documentation only.
