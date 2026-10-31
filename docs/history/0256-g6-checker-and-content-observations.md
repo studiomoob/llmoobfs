@@ -160,6 +160,11 @@ stdin run of the host launcher while QEMU guests were active returned 1 with
 directory. Invalid-argument checks returned 64 locally. This is a guard test,
 not evidence that the guest, cgroup or module path works.
 
+A later local review added a refusal for uncommitted tracked changes after
+matching the checkout's HEAD against the requested source commit. This avoids
+labeling a modified local build with an otherwise correct commit ID. Syntax
+and whitespace checks passed; the guarded launcher still has no VM result.
+
 ## Limitations and next step
 
 The checker trusts that a mounted runner produced its numeric observations;

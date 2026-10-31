@@ -24,6 +24,10 @@ case "$actual_commit" in
     "$source_commit"*) ;;
     *) echo 'source checkout does not match SOURCE_COMMIT' >&2; exit 1 ;;
 esac
+if ! git -C "$repo" diff --quiet -- || ! git -C "$repo" diff --cached --quiet --; then
+    echo 'source checkout has uncommitted tracked changes' >&2
+    exit 1
+fi
 kernel=$(uname -r)
 if [ ! -d "/lib/modules/$kernel/build" ] ||
     [ ! -f /opt/g5-0197/data/longmemeval_s_cleaned.json ] ||
