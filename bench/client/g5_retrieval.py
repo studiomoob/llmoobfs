@@ -300,9 +300,10 @@ class Searcher:
                 stats["dropped_stale"] += 1
                 continue
             out.append(key)
+            stats["sha256"][key] = got[0]
         return out
 
-    def search(self, question, domain, flt):
+    def search(self, question, domain, flt, include_hashes=False):
         np = self.enc.np
         t0 = time.perf_counter()
         q = self.enc.encode(question)
@@ -312,10 +313,12 @@ class Searcher:
         vec = vector_rank(np, self.matrix[rows] if len(rows) else self.matrix[:0], keys, q)
         lex = lexical_rank(self.db, question, ids, self.id_key)
         fused = fuse(vec, lex)
-        stats = {"dropped_unreadable": 0, "dropped_stale": 0}
+        stats = {"dropped_unreadable": 0, "dropped_stale": 0, "sha256": {}}
         out = {"vector": self.reread(vec, stats), "lexical": self.reread(lex, stats),
                "fusion": self.reread(fused, stats)}
         out["seconds"] = time.perf_counter() - t0
+        if not include_hashes:
+            stats.pop("sha256")
         out.update(stats, eligible=n_eligible, unindexed=unindexed)
         return out
 
@@ -330,7 +333,7 @@ class Oracle:
         self.root = os.path.abspath(root)
         self.db = sqlite3.connect(":memory:")
         self.db.executescript("CREATE VIRTUAL TABLE fts USING fts5(content);")
-        self.items, self.id_key, vecs, memo = [], {}, [], {}
+        self.items, self.id_key, self.sha, vecs, memo = [], {}, {}, [], {}
         for domain in g4.domains(self.root):
             for name in g4.domain_files(self.root, domain):
                 got = g4.read_memory(os.path.join(self.root, domain, name))
@@ -345,11 +348,12 @@ class Oracle:
                 self.items.append((rid, domain, g4.key_of(name), value.get("question_id"),
                                    value.get("role")))
                 self.id_key[rid] = g4.key_of(name)
+                self.sha[(domain, g4.key_of(name))] = got[0]
                 self.db.execute("INSERT INTO fts(rowid, content) VALUES (?, ?)", (rid, content))
                 vecs.append(np.frombuffer(memo[c], "float32"))
         self.matrix = np.vstack(vecs)
 
-    def search(self, question, domain, flt):
+    def search(self, question, domain, flt, include_hashes=False):
         np = self.enc.np
         q = self.enc.encode(question)
         pick = [n for n, (rid, d, _, qid, role) in enumerate(self.items) if d == domain
@@ -359,8 +363,12 @@ class Oracle:
         vec = vector_rank(np, self.matrix[np.array(pick, dtype="int64")] if pick
                           else self.matrix[:0], keys, q)
         lex = lexical_rank(self.db, question, ids, self.id_key)
-        return {"vector": vec[:TOP], "lexical": lex[:TOP], "fusion": fuse(vec, lex)[:TOP],
-                "eligible": len(pick)}
+        out = {"vector": vec[:TOP], "lexical": lex[:TOP], "fusion": fuse(vec, lex)[:TOP],
+               "eligible": len(pick)}
+        if include_hashes:
+            out["sha256"] = {key: self.sha[(domain, key)] for key in
+                             set(out["vector"] + out["lexical"] + out["fusion"])}
+        return out
 
 
 def usage():
@@ -379,6 +387,8 @@ def main():
     ap.add_argument("--queries")
     ap.add_argument("--out")
     ap.add_argument("--timed", action="store_true", help="a warm pass, then a timed pass")
+    ap.add_argument("--content-hashes", action="store_true",
+                    help="include hashes of opened contents for G6 equality checks")
     args = ap.parse_args()
     os.umask(0o077)
     if args.cmd == "watch":
@@ -389,7 +399,8 @@ def main():
     engine = (Searcher(args.root, args.cache, args.model, args.path) if args.cmd == "search"
               else Oracle(args.root, args.model))
     ready = time.time() - t
-    results = {q["id"]: engine.search(q["question"], q["domain"], q["filter"]) for q in queries}
+    results = {q["id"]: engine.search(q["question"], q["domain"], q["filter"],
+                                      include_hashes=args.content_hashes) for q in queries}
     timed = None
     if args.timed:
         timed = {q["id"]: engine.search(q["question"], q["domain"], q["filter"])["seconds"]

@@ -1,0 +1,75 @@
+# 0255 — G6 checker and verified-content observations (in progress)
+
+Date: 2026-10-31. Work started 2026-10-31; investigation and implementation
+are in progress. Estimated effort for the complete G6 implementation and
+dedicated-host campaign: L (a week or more). No actual effort total or end
+date is claimed yet; calendar time is separate from engineering effort.
+
+## Goal and decision
+
+Begin implementing the accepted G6 protocol (section 15) in an isolated
+worktree. First make the exact-answer and bound checks executable without
+claiming that the mounted episode has run. The G5 searcher already re-opens
+ranked files but previously returned only keys. Equality of keys alone
+could miss stale content under an unchanged key, so G6 needs the SHA-256
+of the bytes actually opened on each path and by the file-reading oracle.
+
+The `--content-hashes` option makes that observation opt-in for the existing
+G5 command. Its default output and the module/UAPI remain unchanged. The
+offline checker requires the hashes, all seven episode stages, the fixed
+110 Q1, 110 Q2 and 100 Q3 queries in the publication snapshot, and at least
+110 Q1 and 100 Q3 warm samples per path. It refuses an omitted observation
+instead of counting it as a pass. The checker is a necessary analysis piece,
+not an executor or a source of measurements.
+
+## Changes and evidence so far
+
+- `bench/client/g5_retrieval.py`: optional verified-content hash in search
+  and file-reading oracle results, taken from the bytes already read; stale
+  and unreadable candidates still do not enter the result list.
+- `bench/client/g6_checks.py`: one-run JSON checker for complete stage order,
+  top-10 keys, content hashes, eligibility, warm Q1/Q3, index-cold query,
+  cgroup peak, freshness, recovery, relevance and access/error counts. It
+  reports readable-but-omitted files separately; that count does not by
+  itself prove a broad corporate-directory use case.
+- `tests/test_g6_checks.py`: passing fixture and negative examples for a
+  same-key stale value, revocation, missing memory observation, breached
+  latency/relevance, incomplete episode and smoke sample. A direct searcher
+  test confirms it records a hash only after the reopened bytes match its
+  index row.
+- `ROADMAP.md`, `CHANGELOG.md`, this journal and its index: preparation in
+  progress; the G6 mounted evaluation is still unrun.
+
+Commands actually run locally on macOS:
+
+```text
+python3 -m unittest tests/test_g6_checks.py
+python3 -m py_compile bench/client/g6_checks.py bench/client/g5_retrieval.py
+git diff --check
+make lint
+sh scripts/check-spdx.sh
+sh scripts/check-retired-claims.sh
+python3 scripts/check-site.py .
+```
+
+The unit tests passed (8 tests). Syntax compilation and the diff check
+passed. `make lint` stopped before checking any source because `shellcheck`
+is not installed on this macOS host. The SPDX, retired-claims and site
+checks passed when run separately. No Linux module, LangGraph model,
+LongMemEval corpus, cgroup or mounted filesystem was exercised by these
+commands.
+
+## Limitations and next step
+
+The checker trusts that a mounted runner produced its numeric observations;
+the runner and fresh file-reading snapshots still need implementation.
+Rechecking an old G5 result is not a G6 run because it lacks the episode,
+hashes, fresh corpus, cgroup peak and pre-registered cold measurement.
+The current helper checks the absolute MoobFS bounds; a speed-winner claim
+still needs section 15.4's 30 paired episodes and paired analysis.
+
+Build the mounted episode with fresh, non-overwriting paths and an explicit
+watcher/searcher restart policy on both sides. Exercise it in smoke mode in
+the dedicated VM before the three full fresh runs. The host is shared with
+another session; schedule its window before any load or module operation.
+No push, PR or public claim is part of this unit.
