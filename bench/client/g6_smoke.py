@@ -19,9 +19,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import g4_derived as g4
 import g6_checks as checks
 import g6_episode as episode
+from g6_memcg import CgroupTree, PeakWindow, memory_stat
 from g6_preflight import safe_paths
 import langgraph_store as mod
-from g1_mounted import ALICE, BOB, as_user, ensure_users, mount_layer, prepare_domains, run, umount
+from g1_mounted import (ALICE, BOB, as_user, ensure_users, get_info, mount_layer,
+                        prepare_domains, run, umount)
 from g4_mounted import load_module
 from g5_mounted import BUILD_WORK, Gate, draw, plant, preflight, queries_for, turns
 
@@ -61,19 +63,31 @@ def snapshot(gate, output, stage, by_uid, after):
     print(f"G6_SMOKE_STAGE {stage} queries={len(got['queries'])}", flush=True)
 
 
+def cached_kb():
+    with open("/proc/meminfo") as source:
+        for line in source:
+            if line.startswith("Cached:"):
+                return int(line.split()[1])
+    raise RuntimeError("/proc/meminfo has no Cached counter")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     for name in ("ko", "data", "model", "python", "lower", "plain", "mnt",
                  "cache_base", "bin", "work", "out_dir", "restore_lower",
-                 "restore_plain", "restore_cache"):
+                 "restore_plain", "restore_cache", "cgroup_mount"):
         ap.add_argument("--" + name.replace("_", "-"), required=True)
     args = ap.parse_args()
     safe_paths(args)
     os.umask(0o077)
     os.mkdir(args.out_dir, 0o700)
     output = {"kind": "G6_SMOKE_ONLY", "snapshots": [], "job_usage": {},
-              "acknowledgments": {}, "index_cold_seconds": {}, "heterogeneous": {}}
-    gate = None
+              "acknowledgments": {}, "index_cold_seconds": {}, "heterogeneous": {},
+              "memory": {}, "cold_cache_policy": "no cache drop; moob then plain",
+              "cold_path_order": ["moob", "plain"], "global_cached_kb_before": {},
+              "module_index_bytes": {}}
+    gate = tree = None
+    episode_completed = False
     try:
         load_module(args.ko)
         team_gid, alice_gid, bob_gid = ensure_users()
@@ -81,8 +95,13 @@ def main():
         for path in (args.cache_base, args.bin, args.work):
             os.mkdir(path, 0o755)
             os.chmod(path, 0o755)
-        for name in ("g4_derived.py", "g5_retrieval.py", "langgraph_store.py"):
+        for name in ("g4_derived.py", "g5_retrieval.py", "langgraph_store.py", "g6_cgexec.py"):
             run(["install", "-m", "0644", os.path.join(HERE, name), args.bin])
+        tree = CgroupTree(args.cgroup_mount)
+        tree.__enter__()
+        for uid in (ALICE, BOB):
+            for kind in ("moob", "plain"):
+                gate.cgroups[(uid, kind)] = tree.leaf(uid, kind)
         instances = json.load(open(args.data))
         picked, counts = draw(instances)
         assign = {x["question_id"]: "alice" if i < 50 else "bob" if i < 100 else "team"
@@ -147,9 +166,19 @@ def main():
         started = start_all(gate, "remount")
         cold_q = next(q for q in qs[ALICE] if q["id"].endswith("|Q1") and q["domain"] == "alice")
         for kind in ("moob", "plain"):
-            job = gate.job(ALICE, kind, "search", [cold_q], f"g6-index-cold-{kind}",
-                           content_hashes=True)
-            output["index_cold_seconds"][kind] = gate.wait(job)["results"][cold_q["id"]]["seconds"]
+            cg = gate.cgroups[(ALICE, kind)]
+            before = memory_stat(cg)
+            output["global_cached_kb_before"][kind] = cached_kb()
+            if kind == "moob":
+                output["module_index_bytes"]["before"] = get_info(args.mnt).index_used
+            with PeakWindow(cg) as window:
+                window.reset()
+                job = gate.job(ALICE, kind, "search", [cold_q], f"g6-index-cold-{kind}",
+                               content_hashes=True)
+                output["index_cold_seconds"][kind] = gate.wait(job)["results"][cold_q["id"]]["seconds"]
+                output["memory"][kind] = {"before_stat_bytes": before, "query_window": window.sample()}
+            if kind == "moob":
+                output["module_index_bytes"]["after"] = get_info(args.mnt).index_used
         snapshot(gate, output, "remount", focus, started)
 
         stop_all(gate)
@@ -169,15 +198,31 @@ def main():
                 os.chown(gate.cache(uid, kind), uid, gate.gids[uid])
         started = start_all(gate, "restore")
         snapshot(gate, output, "restore", focus, started)
-        output["completed"] = True
-        print("G6_SMOKE_EPISODE_COMPLETE (not a G6 gate result)", flush=True)
+        episode_completed = True
     finally:
+        cleanup_errors = []
         if gate is not None:
-            stop_all(gate)
+            try:
+                stop_all(gate)
+            except Exception as err:
+                cleanup_errors.append(f"watchers: {err}")
         if os.path.ismount(args.mnt):
-            umount(args.mnt)
+            try:
+                umount(args.mnt)
+            except Exception as err:
+                cleanup_errors.append(f"mount: {err}")
+        if tree is not None:
+            try:
+                tree.close()
+            except Exception as err:
+                cleanup_errors.append(f"cgroup: {err}")
+        output["completed"] = episode_completed and not cleanup_errors
+        output["cleanup_errors"] = cleanup_errors
         with open(os.path.join(args.out_dir, "smoke.json"), "x") as f:
             json.dump(output, f, indent=2)
+        if cleanup_errors:
+            raise RuntimeError("G6_SMOKE_FAIL cleanup: " + "; ".join(cleanup_errors))
+    print("G6_SMOKE_EPISODE_COMPLETE (not a G6 gate result)", flush=True)
 
 
 if __name__ == "__main__":

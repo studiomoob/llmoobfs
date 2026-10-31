@@ -18,7 +18,7 @@ def safe_paths(args):
     require_vm()
     paths = (args.lower, args.plain, args.mnt, args.cache_base, args.bin,
              args.work, args.out_dir, args.restore_lower, args.restore_plain,
-             args.restore_cache)
+             args.restore_cache) + ((args.cgroup_mount,) if hasattr(args, "cgroup_mount") else ())
     real = [os.path.abspath(p) for p in paths]
     if len(set(real)) != len(real):
         raise SystemExit("G6_SMOKE_REFUSED: output paths must be distinct")

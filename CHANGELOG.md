@@ -67,8 +67,10 @@
   smoke runner now wires the seven episode stages with fresh output paths.
   A cgroup v2 collector keeps one `memory.peak` descriptor across reset and
   read; an opt-in launcher joins the watcher/searcher cgroup before dropping
-  uid. Synthetic negative/identity fixtures and syntax checks passed locally;
-  the mounted smoke, cgroup calibration and full G6 runs have not run.
+  uid. The smoke runner now places watchers and searchers in separate uid/path
+  groups and records an index-cold peak window. Synthetic fixtures and a
+  Linux container check of the uid drop passed; the mounted smoke, real
+  cgroup calibration and full G6 runs have not run.
 - G6's integrated reference-client protocol and numerical bounds were accepted on
   2026-10-31 before implementation or measurement (journal 0255, protocol §15).
   It compares the same LangGraph `BaseStore` workflow over MoobFS and plain ext4

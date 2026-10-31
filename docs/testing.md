@@ -861,7 +861,8 @@ answer or content-hash differences. `bench/client/g6_smoke.py` takes six
 LongMemEval instances only, requires fresh output paths in a dedicated VM
 and retains its raw output. It cannot pass G6. As of 2026-10-31, its Python
 unit fixtures and syntax checks have run locally, but the mounted smoke,
-cgroup calibration and three full fresh gate runs have not run. The cgroup
-collector and launcher have offline unit checks only; they need VM evidence
+cgroup calibration and three full fresh gate runs have not run. The smoke
+runner records a cgroup peak window for each uid/path and its cache policy,
+but that path has not run in a VM. The collector and launcher need VM evidence
 that the watcher, searcher and module index are charged to the intended
 exclusive group before their peak can be used for the G6 bound.

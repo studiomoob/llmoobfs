@@ -117,6 +117,31 @@ inferred from the mocked test. Linux 6.12's cgroup v2 documentation confirms
 that a `memory.peak` reset is scoped to the open descriptor, so the collector
 keeps it open for the subsequent read (references §41).
 
+Third local round, 2026-10-31: `g6_smoke.py` now supplies one exclusive
+cgroup per uid/path before starting the watchers. The searcher joins the
+matching group; the file-reading oracle remains outside. Around the first
+index-cold query it resets and reads the same `memory.peak` descriptor and
+records `memory.stat` before/after, `memory.current`, `GET_INFO.index_used`
+before/after the MoobFS query, the fixed MoobFS-then-plain order and
+`/proc/meminfo`'s global cached value. These are observations,
+not a verified charge or a gate result. It leaves the cgroup tree in place if
+cleanup finds a populated leaf, and writes `smoke.json` even when cleanup
+fails. The mounted path remains unexecuted.
+
+Commands actually run in this round:
+
+```text
+python3 -m unittest tests/test_g6_checks.py tests/test_g6_episode.py tests/test_g6_preflight.py tests/test_g6_memcg.py
+python3 -m py_compile bench/client/g6_smoke.py bench/client/g6_memcg.py bench/client/g6_cgexec.py bench/client/g6_preflight.py bench/client/g5_mounted.py
+docker run --rm --network none -v <worktree>/bench/client:/g6:ro gcc:14 sh -c 'mkdir /tmp/cg && : > /tmp/cg/cgroup.procs && python3 /g6/g6_cgexec.py /tmp/cg 1001 1001 1003 -- /usr/bin/id -u && test -s /tmp/cg/cgroup.procs'
+git diff --check
+```
+
+The 16 unit tests and syntax check passed. The Linux container printed uid
+1001 and left a pid in the **regular test file** `cgroup.procs`; it verified
+the wrapper's Linux credential transition, not a real cgroup join or module
+memory charge. No mounted module was touched.
+
 ## Limitations and next step
 
 The checker trusts that a mounted runner produced its numeric observations;
