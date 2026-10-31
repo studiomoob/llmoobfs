@@ -325,3 +325,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0310 — Finding 1 of issue #195 reproduced and explained: renames spent the build allowance; `EAGAIN`, not `E2BIG` (ADR-0043)](0310-e2big-under-renames.md)
 - [0312 — Stage 3: two AI-assisted reviews of the credential paths and the `QUERY2` authorization](0312-stage3-ai-reviews-credentials-and-query2.md)
 - [0313 — Issue #68: steady-state `QUERY2` 50 to 68 % slower than module 0.3.0; two merges, fixed](0313-query2-slower-since-0-3-0.md)
+- [0254 — G6 integrated reference-client evaluation: scope and bounds accepted](0254-g6-integrated-evaluation-bounds.md)

@@ -569,3 +569,6 @@ viram correções e uma investigação em aberto
 There is no independent reproduction yet (issue #68 asks
 a residual 1 to 3 % in p50
 against module 0102 remains unexplained
+
+# Journal 0254, 2026-10-31: G6 bounds accepted before the run.
+the latency, memory and relevance ceilings it needs stay unbound

@@ -832,3 +832,120 @@ p99 was 33.8, 33.8 and 35.6 ms alone and 36.8, 37.4 and 38.0 ms beside bob (rati
 were refused with `EDQUOT` by ADR-0019's per-uid build admission, so the neighbour measured is
 the one that limit leaves. The bounds of 14.3 are met on this host; G2's other acceptance items
 (user-visible diagnostics, a deployment recipe) are not part of this section.
+
+## 15. G6 integrated evaluation, 2026-10-31 — accepted before implementation
+
+The maintainer accepted this scope and the numerical bounds on 2026-10-31, before a G6
+implementation or run (journal [0254](history/0254-g6-integrated-evaluation-bounds.md)).
+This section adds a final technical gate; it does not relabel G1–G5 measurements as G6
+measurements or change their recorded results. Estimated effort for implementation and the
+dedicated-host campaign: L (a week or more). The G6 run is **not started**.
+
+### 15.1 Client, claim and two paths
+
+The client is the pinned LangGraph `BaseStore` interface of section 3, exercised through
+the MoobFS adapter in a complete publish-to-context workflow. This is a real client
+interface and a **reference integration**, not evidence of use by an external application
+or market demand. An application-specific validation remains separate. The G5
+LongMemEval subset, model, 110 questions, two filesystem identities, private/shared
+domains, and Q1–Q3 filters of section 13 are fixed for G6. G6 repopulates the corpus;
+G5's numbers cannot pass this gate.
+
+The MoobFS path uses `QUERY2` for the eligible scalar set. The plain-ext4 path keeps
+the same ordinary files, typed attributes, ownership, modes, FTS5, vectors, model and
+per-uid watcher, plus the `meta(id, domain, question_id, role)` table in the same
+derived SQLite database (`g5_retrieval.py --meta`). Both paths re-open and validate
+ranked results as the caller. The MoobFS path removes **that scalar table and its
+maintenance rule**; it does not remove the watcher, FTS5, vectors, the item table or
+the result-open check. Count the actual persistent state and synchronization/recovery
+transitions of each path; do not present source-line counts as engineering time saved.
+If the extra scalar table has no measurable operating cost, describe the reduction as
+structural and limited.
+
+The oracle reads the files under the caller's uid without a maintained index. Equality
+is evaluated on the contracted `QUERY2`-eligible set. Report separately files that
+the caller can open but the homogeneity rule omits, including a second-author shared
+case. A comparison over only homogeneous domains cannot support a claim of complete
+search over arbitrary corporate directories.
+
+### 15.2 Episode and acknowledgment
+
+For each path, record the same ordered episode: publish and retrieve usable context;
+update content and scalar fields; retrieve; revoke access in a shared domain; retrieve;
+delete; retrieve; stop and restart the watcher and reconcile; unmount/remount the layer
+or reopen plain ext4; restore into an empty tree with bytes, uid/gid, modes and xattrs;
+rebuild derived state and retrieve again. Use the same policy for error, cancellation,
+page completion and restoration. Keep old complete or new complete publication, never
+a mixed file/attribute pair, under section 6's crash contract. No list assembled
+before a failed call is returned as success.
+
+A completed `put` acknowledges the canonical file, not FTS/vector availability.
+Measure its return separately from the interval until context is usable. Context is
+usable when the derived index has incorporated the change, each returned item still
+opens with current bytes and permission, and top 10 equals the oracle (or all eligible
+items when fewer than ten exist). The current searcher loads its matrix at startup:
+after a mutation either restart it on **both** paths or implement and test an
+equivalent live refresh on both; the choice is fixed before collection. A stale
+searcher process is not counted as a correct fresh answer. The in-flight window
+and watcher reconciliation are reported for both paths. A synchronous plain-files
+metadata writer, if substituted for `--meta`, is a different baseline and requires
+a dated amendment before the run.
+
+### 15.3 Bounds and resource accounting
+
+Every bound below must hold in each of three fresh initial-state runs. Each run records
+the corpus build, path order, errors and raw results. The 110 correlated questions
+inside a run are not 110 independent repetitions.
+
+- **Correctness and access:** zero returned paths outside the contracted eligible
+  set, zero unreadable or revoked contents delivered, zero partial lists after
+  errors, and zero top-10 key/order differences between paths and the exact oracle
+  where section 13 promises equality. Report readable-but-omitted files separately.
+- **Relevance and freshness:** section 13.6's Q1 fusion relevance floor and
+  section 12.6's inventory, revocation, live p99 (at most 1 s), live maximum
+  (at most 5 s) and recovery (at most 60 s) bounds apply to the integrated
+  scenario. If the heavier G5 model misses them, G6 fails this bound; its numbers
+  are not raised after the run.
+- **Warm time to usable context:** from the search call with the watcher,
+  derived indexes and searcher ready through a validated top-10 list, Q1 p95
+  at most 0.5 s and Q3 p95 at most 2.5 s. Query embedding, eligibility,
+  lexical/vector scoring, fusion and opening/validation are inside this interval.
+  Model loading and corpus indexing are recorded separately, not hidden in a
+  query sample. These are host/workload bounds, not general service guarantees.
+- **Cold first query:** after a remount has removed the domain's kernel index,
+  with the derived watcher/searcher ready and lower page-cache state recorded,
+  the first complete domain query takes at most 10 s elapsed and returns no
+  partial answer. This is an index-cold measurement, not a claim of physically
+  cold storage. A build refusal is a failed case, not a fast sample.
+- **Memory:** `memory.peak` of a new, exclusive cgroup v2 holding the watcher,
+  searcher and the query that builds the module's index for one uid/path stays
+  at most 2 GiB during query. The oracle and corpus preparer are outside it.
+  Do not add process RSS or `GET_INFO` index bytes to `memory.peak`; report
+  those and `memory.stat` anon/file/kernel fields separately to explain it.
+  Record page-cache policy and alternate path order because first-touch charging
+  can bias a comparison. Confirm that the guest exposes these counters and
+  that the module's allocations are charged to the intended cgroup before the
+  gate run; inability to obtain the metric blocks G6 until a dated amendment,
+  not an inferred pass.
+
+Report publication-to-usable latency, p50/p95/p99 of each stage, CPU, I/O,
+database/WAL sizes, kernel index bytes, watcher/searcher memory, number of
+scalar rows repaired and rebuild time, even where no separate bound is set.
+Use G2's shared-mount resource policy and record every resource refusal.
+
+### 15.4 Comparison and interpretation
+
+Three gate runs establish the absolute bounds above. They do **not** establish
+that one path is faster. Any comparative performance claim needs at least 30
+paired, reset episodes per scale, balanced path order and a paired 95% bootstrap
+interval with the episode as sampling unit. Section 7's `bench/compare.py`
+uses independent resampling and Mann–Whitney; it cannot be described as the
+paired analysis. If independent episodes are infeasible, publish descriptive
+timings without a speed-winner claim.
+
+The primary integration-burden observation is the scalar replica and its
+reconciliation in the plain-files path versus no scalar replica in the
+MoobFS path, with equal contracted answers and access. A technical G6 result
+does not by itself establish an external application's need, a general
+competitive advantage, production readiness, or lower total cost when both
+paths still require lexical/vector derived indexes. Publish negative results.
