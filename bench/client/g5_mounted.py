@@ -138,7 +138,7 @@ class Gate:
             time.sleep(0.2)
         raise SystemExit(f"G5_MOUNTED_FAIL watcher {uid} {kind} did not settle")
 
-    def job(self, uid, kind, cmd, queries, name, timed=False):
+    def job(self, uid, kind, cmd, queries, name, timed=False, content_hashes=False):
         """Run search or oracle as uid over queries; return its output."""
         qpath = os.path.join(self.a.work, f"{name}-queries.json")
         opath = os.path.join(self.a.work, f"{name}.json")
@@ -151,6 +151,8 @@ class Gate:
             argv += ["--cache", cache, "--path", kind]
         if timed:
             argv.append("--timed")
+        if content_hashes:
+            argv.append("--content-hashes")
         open(opath, "w").close()
         os.chown(opath, uid, self.gids[uid])
         return self.spawn(uid, cache, argv, os.path.join(self.a.work, f"{name}.log")), opath

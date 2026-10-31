@@ -62,7 +62,9 @@
   include the corresponding hashes. An offline G6 checker rejects missing
   episode stages, incomplete LongMemEval samples, differing top-10 keys or
   content hashes, absent resource/freshness observations and breached bounds.
-  Its synthetic negative fixtures passed locally; no mounted G6 run yet.
+  Snapshot helpers collect both uid/path answers with fresh searcher processes
+  and expose adapter update, revocation and deletion steps. Their synthetic
+  negative/identity fixtures passed locally; no mounted G6 run yet.
 - G6's integrated reference-client protocol and numerical bounds were accepted on
   2026-10-31 before implementation or measurement (journal 0255, protocol §15).
   It compares the same LangGraph `BaseStore` workflow over MoobFS and plain ext4

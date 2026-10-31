@@ -42,14 +42,21 @@ not an executor or a source of measurements.
   latency/relevance, incomplete episode and smoke sample. A direct searcher
   test confirms it records a hash only after the reopened bytes match its
   index row.
+- `bench/client/g5_mounted.py` adds a default-off `content_hashes` argument
+  to its job helper. `bench/client/g6_episode.py` reuses that helper to take
+  a fresh file-reading oracle and new searcher process on both paths after
+  the watchers settle, keeps two users' identical team-question IDs distinct,
+  and provides adapter update, chmod revocation and adapter deletion steps.
+  `tests/test_g6_episode.py` exercises the cross-uid identity and missing-query
+  cases without a model or mount.
 - `ROADMAP.md`, `CHANGELOG.md`, this journal and its index: preparation in
   progress; the G6 mounted evaluation is still unrun.
 
 Commands actually run locally on macOS:
 
 ```text
-python3 -m unittest tests/test_g6_checks.py
-python3 -m py_compile bench/client/g6_checks.py bench/client/g5_retrieval.py
+python3 -m unittest tests/test_g6_checks.py tests/test_g6_episode.py
+python3 -m py_compile bench/client/g6_checks.py bench/client/g5_retrieval.py bench/client/g5_mounted.py bench/client/g6_episode.py
 git diff --check
 make lint
 sh scripts/check-spdx.sh
@@ -57,7 +64,7 @@ sh scripts/check-retired-claims.sh
 python3 scripts/check-site.py .
 ```
 
-The unit tests passed (8 tests). Syntax compilation and the diff check
+The unit tests passed (11 tests). Syntax compilation and the diff check
 passed. `make lint` stopped before checking any source because `shellcheck`
 is not installed on this macOS host. The SPDX, retired-claims and site
 checks passed when run separately. No Linux module, LangGraph model,
@@ -67,7 +74,8 @@ commands.
 ## Limitations and next step
 
 The checker trusts that a mounted runner produced its numeric observations;
-the runner and fresh file-reading snapshots still need implementation.
+snapshot collection exists, but the complete runner, fresh corpus creation,
+seven-stage orchestration and resource collector still need implementation.
 Rechecking an old G5 result is not a G6 run because it lacks the episode,
 hashes, fresh corpus, cgroup peak and pre-registered cold measurement.
 The current helper checks the absolute MoobFS bounds; a speed-winner claim

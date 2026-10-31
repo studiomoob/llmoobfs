@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""G6 mounted-run building blocks, called only by a VM runner.
+
+Each snapshot uses a fresh file-reading oracle and a fresh searcher process on
+both paths after the two watchers settle. It records each uid in the query id,
+so the same team question asked by two users cannot overwrite one answer.
+The caller owns corpus creation, mount/remount, watcher lifetime, restore,
+cgroup accounting and fixed order of the seven protocol stages.
+"""
+import copy
+import os
+import time
+
+
+def collect_snapshot(gate, stage, by_uid, after):
+    """Read settled watcher state, then collect both paths and a fresh oracle.
+
+    `by_uid` maps each caller uid to its existing g5_mounted query list. An
+    empty list is omitted, never treated as a successful oracle comparison.
+    Searchers are new processes so their vector matrix sees the mutation.
+    """
+    active = {uid: queries for uid, queries in by_uid.items() if queries}
+    if not active:
+        raise ValueError("snapshot requires at least one query")
+    for uid in active:
+        for kind in ("moob", "plain"):
+            gate.settled(uid, kind, after)
+    jobs = {}
+    for uid, queries in active.items():
+        for kind in ("oracle", "moob", "plain"):
+            cmd = "oracle" if kind == "oracle" else "search"
+            path = "moob" if kind == "oracle" else kind
+            jobs[(uid, kind)] = gate.job(uid, path, cmd, queries,
+                                         f"g6-{stage}-{uid}-{kind}",
+                                         content_hashes=True)
+    outputs = {(uid, kind): gate.wait(job) for (uid, kind), job in jobs.items()}
+    result = {"stage": stage, "queries": [], "oracle": {}, "moob": {}, "plain": {}}
+    for uid, queries in active.items():
+        for q in queries:
+            qid = q["id"]
+            unique = f"{uid}:{qid}"
+            result["queries"].append({"id": unique, "shape": qid.rsplit("|", 1)[-1]})
+            for kind in ("oracle", "moob", "plain"):
+                result[kind][unique] = outputs[(uid, kind)]["results"][qid]
+    return result, outputs
+
+
+def selected_queries(queries, question_id):
+    """The Q1/Q2 queries for one instance, preserving their original order."""
+    return [q for q in queries if q["id"].startswith(question_id + "|")
+            and q["id"].endswith(("|Q1", "|Q2"))]
+
+
+def publish_update(gate, uid, domain, key, old_value):
+    """Update content and a scalar field via the same adapter on both paths.
+
+    Values are copied so the caller can retain its before state for evidence.
+    The change toggles role, which exercises a filtered `QUERY2`/meta answer.
+    Returns the acknowledgment timestamps for the two `put` calls.
+    """
+    import langgraph_store as mod
+    from g1_mounted import as_user
+    value = copy.deepcopy(old_value)
+    value["content"] = str(value.get("content", "")) + "\nG6 integrated update."
+    value["role"] = "assistant" if value.get("role") != "assistant" else "user"
+    times = {}
+    for kind in ("moob", "plain"):
+        root = gate.root(kind)
+
+        def write(root=root):
+            store = mod.MoobStore(root, domain_depth=1)
+            store.put((domain,), key, value)
+
+        as_user(uid, gate.gids[uid], [gate.team_gid], write)
+        times[kind] = time.time()
+    return value, times
+
+
+def revoke(gate, uid, domain, key):
+    """Owner makes the one shared file private, through both mounted paths."""
+    import langgraph_store as mod
+    from g1_mounted import as_user
+    times = {}
+    for kind in ("moob", "plain"):
+        path = os.path.join(gate.root(kind), domain, mod._enc(key) + ".json")
+        as_user(uid, gate.gids[uid], [gate.team_gid], lambda path=path: os.chmod(path, 0o600))
+        times[kind] = time.time()
+    return times
+
+
+def delete(gate, uid, domain, key):
+    """Delete through BaseStore on both paths; a second call is idempotent."""
+    import langgraph_store as mod
+    from g1_mounted import as_user
+    times = {}
+    for kind in ("moob", "plain"):
+        root = gate.root(kind)
+
+        def remove(root=root):
+            mod.MoobStore(root, domain_depth=1).delete((domain,), key)
+
+        as_user(uid, gate.gids[uid], [gate.team_gid], remove)
+        times[kind] = time.time()
+    return times
