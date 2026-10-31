@@ -6,12 +6,16 @@ import subprocess
 import sys
 
 
-def safe_paths(args):
+def require_vm():
     if sys.platform != "linux" or os.geteuid() != 0:
         raise SystemExit("G6_SMOKE_REFUSED: root in a Linux VM is required")
     vm = subprocess.run(["systemd-detect-virt", "--vm", "--quiet"], check=False)
     if vm.returncode:
         raise SystemExit("G6_SMOKE_REFUSED: dedicated VM required")
+
+
+def safe_paths(args):
+    require_vm()
     paths = (args.lower, args.plain, args.mnt, args.cache_base, args.bin,
              args.work, args.out_dir, args.restore_lower, args.restore_plain,
              args.restore_cache)

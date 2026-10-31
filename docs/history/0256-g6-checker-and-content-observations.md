@@ -62,6 +62,14 @@ not an executor or a source of measurements.
   checks that the preflight refuses it unchanged, before looking up the lower
   filesystem. The `systemd-detect-virt --vm --quiet` exit contract was checked
   against the v257 manual (references §41); Context7 did not return that page.
+- `bench/client/g6_memcg.py` and `g6_cgexec.py`: an exclusive, fresh cgroup
+  tree helper, `memory.peak` query window on one open descriptor, keyed
+  `memory.stat` reader, and a launcher that joins the child cgroup before
+  dropping to the caller's uid and executing the watcher/searcher. The G5
+  process helper gained a default-off cgroup mapping; its oracle stays
+  outside that mapping. `tests/test_g6_memcg.py` exercises descriptor reuse,
+  missing fields, refusal to reuse a cgroup and join-before-uid ordering.
+  No cgroup was created or measured in a VM in this round.
 - `ROADMAP.md`, `docs/testing.md`, `CHANGELOG.md`, this journal and its index:
   preparation in progress; the G6 mounted evaluation is still unrun.
 
@@ -84,12 +92,38 @@ checks passed when run separately. No Linux module, LangGraph model,
 LongMemEval corpus, cgroup or mounted filesystem was exercised by these
 commands.
 
+Second local round, 2026-10-31: read-only inventory found the pinned G5
+dataset, model and venv on the earlier Debian benchmark host. Three QEMU
+guests were active there; two were active on the newer Debian laboratory
+host. No guest, module, dataset or measurement tree was changed on either
+host. The local arm64 Docker VM budget is 8 GiB, and the complete G5 model
+is an x86-64 host setup, so a local emulated smoke was not substituted for
+the reserved dedicated-VM run. The active host load and the local rule to
+agree a window prevented starting a new mounted workload.
+
+The second round ran:
+
+```text
+python3 -m unittest tests/test_g6_checks.py tests/test_g6_episode.py tests/test_g6_preflight.py tests/test_g6_memcg.py
+python3 -m py_compile bench/client/g6_memcg.py bench/client/g6_cgexec.py bench/client/g5_mounted.py
+git diff --check
+```
+
+Sixteen tests passed after one test portability fix: the first local test
+attempt errored because macOS Python has no `os.setresgid` attribute. The
+mock now supplies that Linux-only attribute (`create=True`); the production
+launcher still requires Linux and root. No mounted or cgroup result was
+inferred from the mocked test. Linux 6.12's cgroup v2 documentation confirms
+that a `memory.peak` reset is scoped to the open descriptor, so the collector
+keeps it open for the subsequent read (references §41).
+
 ## Limitations and next step
 
 The checker trusts that a mounted runner produced its numeric observations;
 snapshot collection and seven-stage smoke orchestration exist, but neither
-has run in the VM. The full runner, fresh 110-instance corpus repetitions,
-cgroup resource collector and paired comparison still need implementation.
+has run in the VM. The cgroup collector and launcher need a VM calibration
+showing actual module charges, followed by integration with a full runner.
+Fresh 110-instance corpus repetitions and paired comparison remain.
 Rechecking an old G5 result is not a G6 run because it lacks the episode,
 hashes, fresh corpus, cgroup peak and pre-registered cold measurement.
 The current helper checks the absolute MoobFS bounds; a speed-winner claim

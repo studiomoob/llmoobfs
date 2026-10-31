@@ -1121,7 +1121,10 @@ hand and carries the same code paths:
   `memory.peak` and `memory.stat` (`anon`, `file`, `kernel`): section 15 of the G6 protocol
   uses a dedicated cgroup's peak for the **whole** uid/path workload instead of adding
   overlapping RSS and kernel counters. Its page-cache charge depends on first touch,
-  so the protocol records cache policy and alternates path order. This is a measurement
+  so the protocol records cache policy and alternates path order. The documented
+  `memory.peak` reset applies to subsequent reads through **the same open FD**;
+  `bench/client/g6_memcg.py` keeps that descriptor across the query window.
+  This is a measurement
   design accepted before execution (journal 0255), not an executed memory result.
 - systemd v257 manual pages ([source](https://github.com/systemd/systemd/tree/v257/man)), the
   systemd of Debian 13: `user@.service(5)`, "Controlling resources for logged-in users" (a

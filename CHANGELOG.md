@@ -65,8 +65,10 @@
   Snapshot helpers collect both uid/path answers with fresh searcher processes
   and expose adapter update, revocation and deletion steps. A non-gating VM
   smoke runner now wires the seven episode stages with fresh output paths.
-  Its synthetic negative/identity fixtures and syntax checks passed locally;
-  the mounted smoke and full G6 runs have not run.
+  A cgroup v2 collector keeps one `memory.peak` descriptor across reset and
+  read; an opt-in launcher joins the watcher/searcher cgroup before dropping
+  uid. Synthetic negative/identity fixtures and syntax checks passed locally;
+  the mounted smoke, cgroup calibration and full G6 runs have not run.
 - G6's integrated reference-client protocol and numerical bounds were accepted on
   2026-10-31 before implementation or measurement (journal 0255, protocol §15).
   It compares the same LangGraph `BaseStore` workflow over MoobFS and plain ext4

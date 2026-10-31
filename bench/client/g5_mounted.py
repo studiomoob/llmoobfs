@@ -76,6 +76,7 @@ class Gate:
         self.misses = []
         self.rec = {}
         self.procs = {}
+        self.cgroups = {}  # Optional G6 (uid, path) -> exclusive cgroup; G5 leaves this empty.
 
     def miss(self, message):
         print(f"G5_MISS {message}", flush=True)
@@ -96,11 +97,16 @@ class Gate:
                 "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "OMP_NUM_THREADS": "2",
                 "TOKENIZERS_PARALLELISM": "false"}
 
-    def spawn(self, uid, cache, argv, log):
+    def spawn(self, uid, cache, argv, log, cgroup=None):
         cmd = [self.a.python, "-I", os.path.join(self.a.bin, "g5_retrieval.py")] + argv + [
             "--model", self.a.model]
         out = open(log, "w")
         os.chown(log, uid, self.gids[uid])
+        if cgroup is not None:
+            wrapper = [self.a.python, "-I", os.path.join(self.a.bin, "g6_cgexec.py"),
+                       cgroup, str(uid), str(self.gids[uid]), str(self.team_gid), "--"] + cmd
+            return subprocess.Popen(wrapper, cwd="/", env=self.env(cache), stdout=out,
+                                    stderr=subprocess.STDOUT)
         return subprocess.Popen(cmd, user=uid, group=self.gids[uid], extra_groups=[self.team_gid],
                                 cwd="/", env=self.env(cache), stdout=out, stderr=subprocess.STDOUT)
 
@@ -117,7 +123,8 @@ class Gate:
         t = time.time()
         stem = f"watch-{uid}-{kind}" if label is None else f"watch-{label}-{uid}-{kind}"
         self.procs[(uid, kind)] = self.spawn(uid, self.cache(uid, kind), argv,
-                                             os.path.join(self.a.work, stem + ".log"))
+                                             os.path.join(self.a.work, stem + ".log"),
+                                             cgroup=self.cgroups.get((uid, kind)))
         return t
 
     def state(self, uid, kind):
@@ -156,7 +163,9 @@ class Gate:
             argv.append("--content-hashes")
         open(opath, "w").close()
         os.chown(opath, uid, self.gids[uid])
-        return self.spawn(uid, cache, argv, os.path.join(self.a.work, f"{name}.log")), opath
+        cg = self.cgroups.get((uid, kind)) if cmd == "search" else None
+        return self.spawn(uid, cache, argv, os.path.join(self.a.work, f"{name}.log"),
+                          cgroup=cg), opath
 
     @staticmethod
     def wait(job):
