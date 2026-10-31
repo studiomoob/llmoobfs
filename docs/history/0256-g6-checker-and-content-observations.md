@@ -49,14 +49,27 @@ not an executor or a source of measurements.
   and provides adapter update, chmod revocation and adapter deletion steps.
   `tests/test_g6_episode.py` exercises the cross-uid identity and missing-query
   cases without a model or mount.
-- `ROADMAP.md`, `CHANGELOG.md`, this journal and its index: preparation in
-  progress; the G6 mounted evaluation is still unrun.
+- `bench/client/g6_smoke.py`: a non-gating, six-instance VM runner that refuses
+  a physical host and pre-existing output paths, mounts an ext4-backed layer,
+  records all seven episode snapshots, restarts searcher processes on both
+  paths, records an index-cold query and a readable-but-omitted second-author
+  case, then writes raw JSON. It keeps all generated trees and output for
+  inspection; its `G6_SMOKE_EPISODE_COMPLETE` line can never pass the full
+  G6 gate. The runner has **not** been executed in a VM.
+- `bench/client/g6_preflight.py` separates the path/VM guard so its
+  non-overwrite behavior can be tested without LangGraph or a module.
+  `tests/test_g6_preflight.py` puts a marker in an existing output tree and
+  checks that the preflight refuses it unchanged, before looking up the lower
+  filesystem. The `systemd-detect-virt --vm --quiet` exit contract was checked
+  against the v257 manual (references §41); Context7 did not return that page.
+- `ROADMAP.md`, `docs/testing.md`, `CHANGELOG.md`, this journal and its index:
+  preparation in progress; the G6 mounted evaluation is still unrun.
 
 Commands actually run locally on macOS:
 
 ```text
-python3 -m unittest tests/test_g6_checks.py tests/test_g6_episode.py
-python3 -m py_compile bench/client/g6_checks.py bench/client/g5_retrieval.py bench/client/g5_mounted.py bench/client/g6_episode.py
+python3 -m unittest tests/test_g6_checks.py tests/test_g6_episode.py tests/test_g6_preflight.py
+python3 -m py_compile bench/client/g6_checks.py bench/client/g5_retrieval.py bench/client/g5_mounted.py bench/client/g6_episode.py bench/client/g6_smoke.py bench/client/g6_preflight.py
 git diff --check
 make lint
 sh scripts/check-spdx.sh
@@ -64,7 +77,7 @@ sh scripts/check-retired-claims.sh
 python3 scripts/check-site.py .
 ```
 
-The unit tests passed (11 tests). Syntax compilation and the diff check
+The unit tests passed (12 tests). Syntax compilation and the diff check
 passed. `make lint` stopped before checking any source because `shellcheck`
 is not installed on this macOS host. The SPDX, retired-claims and site
 checks passed when run separately. No Linux module, LangGraph model,
@@ -74,15 +87,16 @@ commands.
 ## Limitations and next step
 
 The checker trusts that a mounted runner produced its numeric observations;
-snapshot collection exists, but the complete runner, fresh corpus creation,
-seven-stage orchestration and resource collector still need implementation.
+snapshot collection and seven-stage smoke orchestration exist, but neither
+has run in the VM. The full runner, fresh 110-instance corpus repetitions,
+cgroup resource collector and paired comparison still need implementation.
 Rechecking an old G5 result is not a G6 run because it lacks the episode,
 hashes, fresh corpus, cgroup peak and pre-registered cold measurement.
 The current helper checks the absolute MoobFS bounds; a speed-winner claim
 still needs section 15.4's 30 paired episodes and paired analysis.
 
-Build the mounted episode with fresh, non-overwriting paths and an explicit
-watcher/searcher restart policy on both sides. Exercise it in smoke mode in
-the dedicated VM before the three full fresh runs. The host is shared with
+Exercise the seven-stage runner in smoke mode in a dedicated VM and correct
+any observed failure. Then implement the full resource collector and fresh
+three-run gate. The host is shared with
 another session; schedule its window before any load or module operation.
 No push, PR or public claim is part of this unit.

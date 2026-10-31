@@ -95,6 +95,9 @@ class CheckRun(unittest.TestCase):
         problems, _ = g6.check_run(data)
         self.assertTrue(any("publish: Q3" in p for p in problems))
         self.assertTrue(any("warm.moob.Q1: 1 samples" in p for p in problems))
+        smoke_problems = []
+        g6.check_snapshot(data["snapshots"][0], smoke_problems, require_full_sample=False)
+        self.assertEqual(smoke_problems, [])
 
     def test_searcher_records_only_a_verified_file_hash(self):
         with tempfile.TemporaryDirectory() as root:

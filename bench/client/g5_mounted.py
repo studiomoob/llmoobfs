@@ -110,13 +110,14 @@ class Gate:
     def root(self, kind):
         return self.a.mnt if kind == "moob" else self.a.plain
 
-    def start_watcher(self, uid, kind):
+    def start_watcher(self, uid, kind, label=None):
         argv = ["watch", "--root", self.root(kind), "--cache", self.cache(uid, kind)]
         if kind == "plain":
             argv.append("--meta")
         t = time.time()
+        stem = f"watch-{uid}-{kind}" if label is None else f"watch-{label}-{uid}-{kind}"
         self.procs[(uid, kind)] = self.spawn(uid, self.cache(uid, kind), argv,
-                                             os.path.join(self.a.work, f"watch-{uid}-{kind}.log"))
+                                             os.path.join(self.a.work, stem + ".log"))
         return t
 
     def state(self, uid, kind):

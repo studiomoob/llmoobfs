@@ -63,8 +63,10 @@
   episode stages, incomplete LongMemEval samples, differing top-10 keys or
   content hashes, absent resource/freshness observations and breached bounds.
   Snapshot helpers collect both uid/path answers with fresh searcher processes
-  and expose adapter update, revocation and deletion steps. Their synthetic
-  negative/identity fixtures passed locally; no mounted G6 run yet.
+  and expose adapter update, revocation and deletion steps. A non-gating VM
+  smoke runner now wires the seven episode stages with fresh output paths.
+  Its synthetic negative/identity fixtures and syntax checks passed locally;
+  the mounted smoke and full G6 runs have not run.
 - G6's integrated reference-client protocol and numerical bounds were accepted on
   2026-10-31 before implementation or measurement (journal 0255, protocol §15).
   It compares the same LangGraph `BaseStore` workflow over MoobFS and plain ext4

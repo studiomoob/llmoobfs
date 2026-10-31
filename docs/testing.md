@@ -850,3 +850,15 @@ The per-lower cursor fixtures use a private uid1001 directory and retain that ow
 on root-made tampered copies (journal0263); they assert output mode0600 before continuing.
 The ownership controls with an ioctl shim passed, but that later harness change has not yet
 run in a real VM. Do not present it as validated by the earlier full native/KASAN runs.
+
+## 11. G6 preparation (not a gate result)
+
+The offline G6 checker and the seven-stage smoke runner are described in
+[protocol section 15](g6-evaluation-protocol.md#15-g6-integrated-evaluation-2026-10-31--accepted-before-implementation)
+and journal [0256](history/0256-g6-checker-and-content-observations.md).
+The checker rejects an incomplete full sample, missing measurements and
+answer or content-hash differences. `bench/client/g6_smoke.py` takes six
+LongMemEval instances only, requires fresh output paths in a dedicated VM
+and retains its raw output. It cannot pass G6. As of 2026-10-31, its Python
+unit fixtures and syntax checks have run locally, but the mounted smoke,
+cgroup accounting and three full fresh gate runs have not run.

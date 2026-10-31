@@ -1132,6 +1132,11 @@ hand and carries the same code paths:
   `MEMORY_LIMIT` check of `make install-test` (`systemd-run --uid --slice --pipe --wait`).
   Context7 (`/systemd/systemd/v257`) was asked first and returned the user-record and
   delegation documents, not these pages, so they were read from the source tree.
+- [systemd-detect-virt(1), v257](https://www.freedesktop.org/software/systemd/man/257/systemd-detect-virt.html):
+  `--vm` limits detection to hardware virtualization; `--quiet` suppresses the
+  identifier; exit 0 reports a VM. The G6 smoke runner refuses a physical
+  host. Context7 (`/systemd/systemd/v257`, then `/websites/systemd_io`) did
+  not return the command options, so the official manual was checked.
 - Prior art for a per-user report of the limit that refused an operation: `quota(1)` of the
   Linux quota tools ([project](https://sourceforge.net/projects/linuxquota/)), which prints a
   user's usage against each soft and hard limit of each filesystem, the limits behind `EDQUOT`, and

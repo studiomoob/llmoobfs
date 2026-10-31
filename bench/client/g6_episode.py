@@ -26,15 +26,14 @@ def collect_snapshot(gate, stage, by_uid, after):
     for uid in active:
         for kind in ("moob", "plain"):
             gate.settled(uid, kind, after)
-    jobs = {}
+    outputs = {}
     for uid, queries in active.items():
         for kind in ("oracle", "moob", "plain"):
             cmd = "oracle" if kind == "oracle" else "search"
             path = "moob" if kind == "oracle" else kind
-            jobs[(uid, kind)] = gate.job(uid, path, cmd, queries,
-                                         f"g6-{stage}-{uid}-{kind}",
-                                         content_hashes=True)
-    outputs = {(uid, kind): gate.wait(job) for (uid, kind), job in jobs.items()}
+            job = gate.job(uid, path, cmd, queries, f"g6-{stage}-{uid}-{kind}",
+                           content_hashes=True)
+            outputs[(uid, kind)] = gate.wait(job)
     result = {"stage": stage, "queries": [], "oracle": {}, "moob": {}, "plain": {}}
     for uid, queries in active.items():
         for q in queries:

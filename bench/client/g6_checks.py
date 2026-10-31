@@ -90,7 +90,7 @@ def _result(result, label, problems):
     return result
 
 
-def check_snapshot(snapshot, problems):
+def check_snapshot(snapshot, problems, require_full_sample=True):
     if not isinstance(snapshot, dict):
         problems.append("snapshot: invalid object")
         return
@@ -137,7 +137,7 @@ def check_snapshot(snapshot, problems):
                     problems.append(f"{stage}.{qid}.{path}: content hash differs for {key}")
             if len(got["fusion"]) != min(TOP, got["eligible"]):
                 problems.append(f"{stage}.{qid}.{path}: short fusion list")
-    if stage == "publish":
+    if stage == "publish" and require_full_sample:
         for shape, minimum in SAMPLE_MIN.items():
             if shapes[shape] < minimum:
                 problems.append(f"publish: {shape} has {shapes[shape]} queries, needs {minimum}")
