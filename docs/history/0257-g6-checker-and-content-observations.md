@@ -1,4 +1,4 @@
-# 0256 — G6 checker and verified-content observations (in progress)
+# 0257 — G6 checker and verified-content observations (in progress)
 
 Date: 2026-10-31. Work started 2026-10-31; investigation and implementation
 are in progress. Estimated effort for the complete G6 implementation and
@@ -9,6 +9,12 @@ Numbering note, 2026-10-31: the parallel corporate pilot committed journal
 0254 while this documentation worktree also had a local journal 0254. Before
 integration, the local G6 journals were renumbered from 0254/0255 to
 0255/0256 and their references corrected. No result or protocol bound changed.
+
+
+Numbering note, 2026-11-01: the corporate pilot had already committed journal
+0255 in its separate branch. G6 journals were therefore moved from 0255/0256
+to 0256/0257 before integration, preserving their prior contents. The
+earlier numbering note remains as a record of the first local adjustment.
 
 ## Goal and decision
 
@@ -164,6 +170,69 @@ A later local review added a refusal for uncommitted tracked changes after
 matching the checkout's HEAD against the requested source commit. This avoids
 labeling a modified local build with an otherwise correct commit ID. Syntax
 and whitespace checks passed; the guarded launcher still has no VM result.
+
+Fifth local round, 2026-11-01 (started 10h02 Brasília, still in progress):
+after the maintainer authorized preparation on the newer Debian host, a
+separate libvirt guest was created there under a coordinated reservation.
+The guest has its own 16 GiB root and 8 GiB ext4 data images with no backing
+file, network, hostname and matching Debian kernel headers. It rebooted and
+remounted its data disk by UUID. It was shut down afterward, without a MoobFS
+module or mounted smoke. Full host-side setup receipts remain in the local,
+non-repository `MoobFS-local/pesquisa/laboratorio/g6-host-preflight-2026-11-01.md`
+and `g6-vm-2026-11-01/`; no result is claimed in this journal from those
+receipts alone. Subsequent SSH to the former host address `192.168.0.161`
+timed out. A read-only local-subnet TCP/22 check found no alternative Debian
+candidate to validate against the previously trusted SSH fingerprint; the
+Mac mini at `.17` is a different host and remains reserved to batch 11.
+The current Debian host/VM state is therefore unverified until access returns.
+
+The G5 result archive pins the cleaned LongMemEval JSON SHA-256
+`d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442`
+and MiniLM-L6-v2 weight SHA-256
+`53aa51172d142c89d9012cce15ae4d6cc0ca6895895114379cacb4fab128d9db`
+(`bench/results/2026-10-25-g5-hybrid-retrieval/environment.txt`). A bounded
+search of local project trees found no copy of either file. The new Debian
+host's `/opt`, `/srv` and `/home/claudio` had no G5 asset directory when last
+reachable. No model or corpus was downloaded or copied. The two hashes alone
+do not attest all model configuration files or the full G5 venv.
+
+`vm/g6-libvirt-guest.py` prepares a distinct guest-side path for this libvirt
+VM. It defaults to read-only preflight and requires an explicit `--execute`
+to build the module and start the non-gating smoke. It rejects the wrong
+guest/hostname, source commit or modified checkout, absent exact kernel
+headers, wrong or missing dedicated ext4 disk, missing cgroup v2, missing or
+changed G5 data/weights, and reused output/cgroup paths. It records build,
+environment and console files under a new run ID. It does not start a libvirt
+domain or touch the corporate host disks. The prior virtme-ng launcher is
+preserved for its earlier host; no mounted execution is inferred from this
+new script. Further review and VM checks are required before any `--execute`.
+
+The two local G6 journals were renumbered again to 0256–0257 because the
+corporate worktree already owns 0255. Cross-references in the changelog,
+roadmap, testing guide, protocol, references and history index were updated.
+The content and accepted bounds of the protocol were preserved.
+
+Local controls in this round:
+
+```text
+python3 -m unittest tests/test_g6_checks.py tests/test_g6_episode.py tests/test_g6_preflight.py tests/test_g6_memcg.py
+python3 -m py_compile vm/g6-libvirt-guest.py bench/client/g6_smoke.py
+git diff --check
+sh scripts/check-spdx.sh
+sh scripts/check-retired-claims.sh
+python3 scripts/check-site.py .
+python3 vm/g6-libvirt-guest.py invalid/slash <40-hex-commit>
+python3 vm/g6-libvirt-guest.py validrun <40-hex-commit>
+```
+
+The 16 existing G6 unit tests, Python syntax, whitespace, SPDX,
+retired-claim and site-link checks passed. The invalid run ID exited 2 before
+preflight, and the valid ID refused this non-Linux host before any output tree
+was made. These controls do not exercise the new launcher in a VM. `make lint`
+remains unavailable on this macOS
+host because ShellCheck is absent; the new launcher is Python. The read-only
+preflight has not passed in the Debian guest because the G5 assets are absent
+and SSH to the host has not recovered. No benchmark or mounted test ran.
 
 ## Limitations and next step
 

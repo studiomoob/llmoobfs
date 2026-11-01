@@ -855,7 +855,7 @@ run in a real VM. Do not present it as validated by the earlier full native/KASA
 
 The offline G6 checker and the seven-stage smoke runner are described in
 [protocol section 15](g6-evaluation-protocol.md#15-g6-integrated-evaluation-2026-10-31--accepted-before-implementation)
-and journal [0256](history/0256-g6-checker-and-content-observations.md).
+and journal [0257](history/0257-g6-checker-and-content-observations.md).
 The checker rejects an incomplete full sample, missing measurements and
 answer or content-hash differences. `bench/client/g6_smoke.py` takes six
 LongMemEval instances only, requires fresh output paths in a dedicated VM
@@ -876,3 +876,14 @@ that host's kernel, creates a new disposable ext4 image and retains the image,
 build log, environment record, console log and smoke JSON. This is an
 exploratory run, never one of the three G6 gate repetitions. The launcher
 has not completed a VM run as of 2026-10-31.
+
+The separate Debian libvirt guest uses `vm/g6-libvirt-guest.py` instead of
+the `virtme-ng` pair. It defaults to a read-only preflight; an operator must
+explicitly pass `--execute` for the exploratory mounted smoke. The preflight
+checks the full source commit and clean tracked checkout, guest identity,
+ext4 data disk/label, matching kernel headers, fresh output paths and the
+archived G5 dataset/model-weight SHA-256 values. This guest script does not
+start a VM or manage host resources. As of 2026-11-01, only local syntax and
+refusal checks have run; the guest is prepared but G5 assets are not staged,
+and no mounted smoke has run. The two archived hashes do not attest every
+model configuration file or the complete Python environment.

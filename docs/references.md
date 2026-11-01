@@ -1125,7 +1125,7 @@ hand and carries the same code paths:
   `memory.peak` reset applies to subsequent reads through **the same open FD**;
   `bench/client/g6_memcg.py` keeps that descriptor across the query window.
   This is a measurement
-  design accepted before execution (journal 0255), not an executed memory result.
+  design accepted before execution (journal 0256), not an executed memory result.
 - systemd v257 manual pages ([source](https://github.com/systemd/systemd/tree/v257/man)), the
   systemd of Debian 13: `user@.service(5)`, "Controlling resources for logged-in users" (a
   drop-in for the truncated unit name `user-.slice` applies to every `user-UID.slice`; the
