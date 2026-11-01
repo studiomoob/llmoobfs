@@ -881,9 +881,10 @@ The separate Debian libvirt guest uses `vm/g6-libvirt-guest.py` instead of
 the `virtme-ng` pair. It defaults to a read-only preflight; an operator must
 explicitly pass `--execute` for the exploratory mounted smoke. The preflight
 checks the full source commit and clean tracked checkout, guest identity,
-ext4 data disk/label, matching kernel headers, fresh output paths and the
-archived G5 dataset/model-weight SHA-256 values. This guest script does not
+ext4 data disk/label, matching kernel headers, fresh output paths, the
+archived G5 dataset hash, a locally verified 36-file model manifest and a
+71-package version manifest from the G5 source host. This guest script does not
 start a VM or manage host resources. As of 2026-11-01, only local syntax and
 refusal checks have run; the guest is prepared but G5 assets are not staged,
-and no mounted smoke has run. The two archived hashes do not attest every
-model configuration file or the complete Python environment.
+and no mounted smoke has run. Package versions alone do not attest the binary
+contents of the full Python environment.

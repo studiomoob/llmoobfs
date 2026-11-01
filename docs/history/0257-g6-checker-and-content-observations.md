@@ -193,8 +193,22 @@ and MiniLM-L6-v2 weight SHA-256
 (`bench/results/2026-10-25-g5-hybrid-retrieval/environment.txt`). A bounded
 search of local project trees found no copy of either file. The new Debian
 host's `/opt`, `/srv` and `/home/claudio` had no G5 asset directory when last
-reachable. No model or corpus was downloaded or copied. The two hashes alone
-do not attest all model configuration files or the full G5 venv.
+reachable. At that point, no model or corpus had been copied, and the two
+hashes alone did not attest all model configuration files or the G5 venv.
+Later in this round, the existing G5 source was identified on the Mac mini
+at `192.168.0.17` (Debian kernel 6.12.111). Under a coordinated low-priority,
+rate-limited, read-only transfer, the 277,383,467-byte dataset and 36 model
+files (91,614,733 bytes) were copied to a new local directory outside Git.
+The dataset hash and every model file hash matched the source; the two
+archival hashes matched as well. A full 71-package name/version list was
+captured from the source venv without copying the 1.4 GiB environment. Local
+receipts are in `MoobFS-local/pesquisa/laboratorio/g6-assets-2026-11-01/`:
+`manifest.json`, `model-source.sha256` and `venv-packages.json`. The guest
+launcher pins both manifest digests and checks the entire model file set and
+installed package versions. This still does not attest every venv binary;
+that limitation remains before the G6 gate. The Mac mini's existing B11
+QEMU processes remained present in a read-only post-transfer check; no B11
+VM or job was modified.
 
 `vm/g6-libvirt-guest.py` prepares a distinct guest-side path for this libvirt
 VM. It defaults to read-only preflight and requires an explicit `--execute`
@@ -233,6 +247,14 @@ remains unavailable on this macOS
 host because ShellCheck is absent; the new launcher is Python. The read-only
 preflight has not passed in the Debian guest because the G5 assets are absent
 and SSH to the host has not recovered. No benchmark or mounted test ran.
+
+After the asset copy and launcher manifest guards were added, syntax, SPDX,
+retired-claim, site-link and whitespace checks passed again. A local digest
+check matched both manifest constants in the launcher, the archived dataset
+hash and all 36 model-file entries. This is a copy-integrity check, not a
+guest preflight or a G6 result. The source venv's 71 package names/versions
+were captured, but the 1.4 GiB venv was not transferred during the active
+batch-11 jobs.
 
 ## Limitations and next step
 
