@@ -171,7 +171,7 @@ matching the checkout's HEAD against the requested source commit. This avoids
 labeling a modified local build with an otherwise correct commit ID. Syntax
 and whitespace checks passed; the guarded launcher still has no VM result.
 
-Fifth local round, 2026-11-01 (started 10h02 Brasília, still in progress):
+Fifth local round, 2026-11-01 (start clock time not recorded; still in progress):
 after the maintainer authorized preparation on the newer Debian host, a
 separate libvirt guest was created there under a coordinated reservation.
 The guest has its own 16 GiB root and 8 GiB ext4 data images with no backing
@@ -185,6 +185,11 @@ timed out. A read-only local-subnet TCP/22 check found no alternative Debian
 candidate to validate against the previously trusted SSH fingerprint; the
 Mac mini at `.17` is a different host and remains reserved to batch 11.
 The current Debian host/VM state is therefore unverified until access returns.
+
+Correction dated 2026-11-01: this round was first labeled as starting at
+10h02 Brasília. That time belonged to the earlier network investigation,
+not to the start of this local coding round. The exact start clock time was
+not recorded; the date and work evidence above are unchanged.
 
 The G5 result archive pins the cleaned LongMemEval JSON SHA-256
 `d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442`
