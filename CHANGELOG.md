@@ -59,7 +59,9 @@
   verified (journal 0302).
 - G6 preparation (journal 0257, in progress): a guest-side libvirt launcher
   now defaults to read-only preflight and requires `--execute` for the
-  exploratory smoke; it has not run in the VM. The G5 searcher can optionally
+  exploratory smoke. Its read-only preflight passed in the isolated Debian
+  guest on 2026-11-02 with pinned G5 assets; `--execute` was not used. The G5
+  searcher can optionally
   include hashes of the bytes it re-opened, and its file-reading oracle can
   include the corresponding hashes. An offline G6 checker rejects missing
   episode stages, incomplete LongMemEval samples, differing top-10 keys or

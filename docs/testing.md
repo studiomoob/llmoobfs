@@ -884,7 +884,10 @@ checks the full source commit and clean tracked checkout, guest identity,
 ext4 data disk/label, matching kernel headers, fresh output paths, the
 archived G5 dataset hash, a locally verified 36-file model manifest and a
 71-package version manifest from the G5 source host. This guest script does not
-start a VM or manage host resources. As of 2026-11-01, only local syntax and
-refusal checks have run; the guest is prepared but G5 assets are not staged,
-and no mounted smoke has run. Package versions alone do not attest the binary
-contents of the full Python environment.
+start a VM or manage host resources. On 2026-11-02, the pinned dataset, all
+36 model files, the G5 venv and a fixed source checkout were staged in the
+dedicated guest. A checksum dry-run found no venv copy differences, all 71
+package versions matched, and the launcher's default read-only preflight
+passed without creating a run directory. A wrong source commit was refused.
+No module was loaded or mounted smoke run; package versions and transfer
+checksums do not amount to independent binary provenance for the venv.

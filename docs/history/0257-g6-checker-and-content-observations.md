@@ -261,6 +261,67 @@ guest preflight or a G6 result. The source venv's 71 package names/versions
 were captured, but the 1.4 GiB venv was not transferred during the active
 batch-11 jobs.
 
+Sixth preparation round, 2026-11-02 (started and ended on this date; exact
+clock start not recorded): the newer Debian host became reachable again over
+its pinned SSH key. An ARP broadcast delivery problem still made direct SSH
+intermittent; the already validated Mac-mini proxy was used when direct SSH
+failed. No firewall, router, SSH daemon or host CPU settings were changed.
+Before guest work, `virsh domstate/domblklist/dumpxml`, `qemu-img info`,
+`free` and `df` confirmed that the G6 and two corporate domains were off,
+G6's root/data images had no backing file and the host had room for the
+8 GiB guest. Only the G6 libvirt network and guest were started, with
+autostart still disabled. Corporate domains and their evidence disks were
+not opened or modified.
+
+The previously verified dataset, 36 model files and two manifests were
+copied into the guest's new `/opt/g5-0197`; the dataset and every model-file
+digest matched the pinned manifest there. The G5 venv was copied read-only
+from its Mac-mini source to a new local directory. A checksum dry-run from
+source to local reported zero differences. During local-to-guest transfer,
+direct SSH lost its route and `rsync` exited 255; the partial guest copy was
+not called complete. The transfer resumed with the verified SSH proxy,
+copying only absent files. `rsync -aHnc --delete` in dry-run mode then
+reported zero differences or extra files between the local source and guest.
+The guest venv has 37,784 files, Python 3.13.5 and all 71 pinned package
+names/versions. `git` was installed only in the guest for source provenance.
+
+A complete local Git bundle of G6 commit
+`80549bec3280a67a6a3683ae46cd50c8453c44bc` was SHA-256 checked before
+copy and again in the guest. The new guest checkout at `/opt/moobfs-g6/source`
+has that exact HEAD and no changes. The first `git bundle verify` in the
+guest failed because it was run outside a repository; repeating it inside
+the new checkout passed. This corrected the verification command, not the
+bundle or checkout.
+
+The guest command below passed with no `--execute` and left its run path
+absent. A second invocation with an all-zero commit was refused and also
+left no run path:
+
+```text
+sudo python3 /opt/moobfs-g6/source/vm/g6-libvirt-guest.py prep-20261102 80549bec3280a67a6a3683ae46cd50c8453c44bc
+G6_LIBVIRT_PREFLIGHT_OK 6.12.113+deb13-amd64 /srv/moobfs-g6/runs/prep-20261102 (read-only)
+```
+
+An initial no-mount check treated `findmnt -t moobfs_layer`'s zero exit code
+with empty output as a mount. Inspecting the listed filesystem types instead
+showed no MoobFS mount; `lsmod` also showed no MoobFS module. The guest was
+shut down by ACPI. Postcheck showed G6, app and id `shut off`, G6 autostart
+off, and both G6 images still without backing files. The local non-repository
+receipt `MoobFS-local/pesquisa/laboratorio/g6-vm-2026-11-01/`
+`stage2-receipt-2026-11-02.json` records source, copy and host resources.
+This round did not build/load the module, mount MoobFS, run smoke, calibrate
+cgroup accounting, benchmark or start any G6 gate repetition. The G6 guest
+network remains active with autostart disabled; the guest itself is off.
+The guest source is fixed at local branch commit `80549be`; the separately
+advanced `main` was not rebased or merged during VM preparation. Reconcile
+history at a later safe integration point. README/status/site surfaces do
+not state a G6 guest-preflight result and retain their preview status;
+ROADMAP, testing and changelog now state the narrower preparation result.
+After these documentation updates, the same four G6 unit-test files ran
+again (16 passing tests); `git diff --check`, `check-spdx.sh`,
+`check-retired-claims.sh` and `check-site.py` passed. These local checks do
+not change the unrun mounted and cgroup-calibration status.
+
 ## Limitations and next step
 
 The checker trusts that a mounted runner produced its numeric observations;
@@ -273,9 +334,11 @@ hashes, fresh corpus, cgroup peak and pre-registered cold measurement.
 The current helper checks the absolute MoobFS bounds; a speed-winner claim
 still needs section 15.4's 30 paired episodes and paired analysis.
 
-After an exclusive window on the asset host, copy the fixed source checkout,
-exercise the seven-stage runner in smoke mode in a dedicated VM and correct
-any observed failure. Then implement the full resource collector and fresh
-three-run gate. The host is shared with
-another session; schedule its window before any load or module operation.
+After the security batches and an agreed exclusive G6 load window, first
+calibrate module/cgroup charging in the prepared VM, then exercise the
+seven-stage runner in smoke mode and correct any observed failure. The
+complete collector and fresh three-run gate remain future work. Coordinate
+the project's host windows; the direct SSH ARP path is not proven stable,
+although a verified fallback exists. Do not infer a G6 result from the
+preflight or copied G5 assets.
 No push, PR or public claim is part of this unit.
