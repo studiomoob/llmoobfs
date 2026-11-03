@@ -68,7 +68,7 @@ def selected_queries(queries, question_id):
             and q["id"].endswith(("|Q1", "|Q2"))]
 
 
-def publish_update(gate, uid, domain, key, old_value):
+def publish_update(gate, uid, domain, key, old_value, on_ack=None):
     """Update content and a scalar field via the same adapter on both paths.
 
     Values are copied so the caller can retain its before state for evidence.
@@ -90,10 +90,12 @@ def publish_update(gate, uid, domain, key, old_value):
 
         as_user(uid, gate.gids[uid], [gate.team_gid], write)
         times[kind] = time.time()
+        if on_ack is not None:
+            on_ack(kind)
     return value, times
 
 
-def revoke(gate, uid, domain, key):
+def revoke(gate, uid, domain, key, on_ack=None):
     """Owner makes the one shared file private, through both mounted paths."""
     import langgraph_store as mod
     from g1_mounted import as_user
@@ -102,10 +104,12 @@ def revoke(gate, uid, domain, key):
         path = os.path.join(gate.root(kind), domain, mod._enc(key) + ".json")
         as_user(uid, gate.gids[uid], [gate.team_gid], lambda path=path: os.chmod(path, 0o600))
         times[kind] = time.time()
+        if on_ack is not None:
+            on_ack(kind)
     return times
 
 
-def delete(gate, uid, domain, key):
+def delete(gate, uid, domain, key, on_ack=None):
     """Delete through BaseStore on both paths; a second call is idempotent."""
     import langgraph_store as mod
     from g1_mounted import as_user
@@ -118,4 +122,6 @@ def delete(gate, uid, domain, key):
 
         as_user(uid, gate.gids[uid], [gate.team_gid], remove)
         times[kind] = time.time()
+        if on_ack is not None:
+            on_ack(kind)
     return times

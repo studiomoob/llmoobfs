@@ -22,6 +22,7 @@ import g6_checks as checks
 import g6_episode as episode
 from g6_memcg import CgroupTree, PeakWindow, memory_stat
 from g6_preflight import safe_paths
+from g6_timing import TransitionClock
 import langgraph_store as mod
 from g1_mounted import (ALICE, BOB, as_user, ensure_users, get_info, mount_layer,
                         prepare_domains, run, umount)
@@ -50,15 +51,19 @@ def stop_all(gate):
     gate.procs.clear()
 
 
-def snapshot(gate, output, stage, by_uid, after):
+def snapshot(gate, output, clock, stage, by_uid, after):
     got, jobs = episode.collect_snapshot(gate, stage, by_uid, after)
     output["snapshots"].append(got)
+    output["transitions"] = clock.partial()
     problems = []
     checks.check_snapshot(got, problems, require_full_sample=False)
     checks._inventory(got, problems)
     if problems:
         output.setdefault("failures", []).extend(problems)
         raise RuntimeError("G6_SMOKE_FAIL " + "; ".join(problems))
+    for path in ("moob", "plain"):
+        clock.usable(stage, path)
+    output["transitions"] = clock.partial()
     output["job_usage"][stage] = {
         f"{uid}_{kind}": {"ready_s": item["ready_s"], "usage": item["usage"]}
         for (uid, kind), item in jobs.items()}
@@ -88,6 +93,7 @@ def main():
               "memory": {}, "cold_cache_policy": "no cache drop; moob then plain",
               "cold_path_order": ["moob", "plain"], "global_cached_kb_before": {},
               "module_index_bytes": {}}
+    clock = TransitionClock()
     gate = tree = None
     episode_completed = False
     try:
@@ -118,10 +124,12 @@ def main():
         os.chmod(args.mnt, 0o755)
         prepare_domains(args.mnt, team_gid)
         plant(gate, args.mnt, picked, assign)
+        clock.ack("publish", "moob")
         preflight(gate, args.mnt, picked, assign)
         os.mkdir(args.plain, 0o755)
         os.chmod(args.plain, 0o755)
         run(["rsync", "-aHAX", "--numeric-ids", args.lower + "/", args.plain + "/"])
+        clock.ack("publish", "plain")
         os.chmod(args.plain, 0o755)
         for uid in (ALICE, BOB):
             for kind in ("moob", "plain"):
@@ -129,19 +137,21 @@ def main():
                 os.chown(gate.cache(uid, kind), uid, gate.gids[uid])
         qs = {uid: queries_for(picked, assign, uid) for uid in (ALICE, BOB)}
         started = start_all(gate, "publish")
-        snapshot(gate, output, "publish", qs, started)
+        snapshot(gate, output, clock, "publish", qs, started)
 
         target = next(x for x in picked if assign[x["question_id"]] == "team")
         key, _, value, _ = next(turns(target))
         qid = target["question_id"]
         focus = {uid: episode.selected_queries(qs[uid], qid) for uid in (ALICE, BOB)}
-        updated, at = episode.publish_update(gate, BOB, "team", key, value)
+        updated, at = episode.publish_update(
+            gate, BOB, "team", key, value, on_ack=lambda path: clock.ack("update", path))
         output["acknowledgments"]["update"] = at
-        snapshot(gate, output, "update", focus, max(at.values()))
+        snapshot(gate, output, clock, "update", focus, max(at.values()))
 
-        at = episode.revoke(gate, BOB, "team", key)
+        at = episode.revoke(gate, BOB, "team", key,
+                            on_ack=lambda path: clock.ack("revoke", path))
         output["acknowledgments"]["revoke"] = at
-        snapshot(gate, output, "revoke", {ALICE: focus[ALICE]}, max(at.values()))
+        snapshot(gate, output, clock, "revoke", {ALICE: focus[ALICE]}, max(at.values()))
 
         def omitted():
             readable = g4.read_memory(os.path.join(args.mnt, "team", mod._enc(key) + ".json"))
@@ -154,13 +164,14 @@ def main():
         output["heterogeneous"] = as_user(BOB, gate.gids[BOB], [gate.team_gid], omitted)
         if output["heterogeneous"] != {"bob_can_open": True, "query2_includes_key": False}:
             raise RuntimeError("G6_SMOKE_FAIL heterogeneous observation differs from contract")
-        at = episode.delete(gate, BOB, "team", key)
+        at = episode.delete(gate, BOB, "team", key,
+                            on_ack=lambda path: clock.ack("delete", path))
         output["acknowledgments"]["delete"] = at
-        snapshot(gate, output, "delete", focus, max(at.values()))
+        snapshot(gate, output, clock, "delete", focus, max(at.values()))
 
         stop_all(gate)
         started = start_all(gate, "restart")
-        snapshot(gate, output, "watcher_restart", focus, started)
+        snapshot(gate, output, clock, "watcher_restart", focus, started)
 
         stop_all(gate)
         umount(args.mnt)
@@ -182,7 +193,7 @@ def main():
                 output["memory"][kind] = {"before_stat_bytes": before, "query_window": window.sample()}
             if kind == "moob":
                 output["module_index_bytes"]["after"] = get_info(args.mnt).index_used
-        snapshot(gate, output, "remount", focus, started)
+        snapshot(gate, output, clock, "remount", focus, started)
 
         stop_all(gate)
         umount(args.mnt)
@@ -200,7 +211,8 @@ def main():
                 os.mkdir(gate.cache(uid, kind), 0o700)
                 os.chown(gate.cache(uid, kind), uid, gate.gids[uid])
         started = start_all(gate, "restore")
-        snapshot(gate, output, "restore", focus, started)
+        snapshot(gate, output, clock, "restore", focus, started)
+        output["transitions"] = clock.complete()
         episode_completed = True
     finally:
         cleanup_errors = []
@@ -221,6 +233,7 @@ def main():
                 cleanup_errors.append(f"cgroup: {err}")
         output["completed"] = episode_completed and not cleanup_errors
         output["cleanup_errors"] = cleanup_errors
+        output["transitions"] = clock.partial()
         with open(os.path.join(args.out_dir, "smoke.json"), "x") as f:
             json.dump(output, f, indent=2)
         if cleanup_errors:

@@ -410,3 +410,28 @@ checks that the collector catches it. On 2026-11-03, 25 offline G6 unit
 tests, Python compilation of the changed scripts, `git diff --check`,
 SPDX, retired-claims and site checks passed. Integration with the full G6 runner,
 mounted smoke and raw-evidence audit remains pending after the security gate.
+
+## Monotonic episode timing, 2026-11-03 (offline integration)
+
+Started and ended 2026-11-03; engineering time was not metered. The watcher
+settlement path uses wall-clock timestamps, while the checker requires
+elapsed stage times. A separate `TransitionClock` now records elapsed
+monotonic seconds from one run start. The smoke marks each path's publication,
+update, revocation and deletion acknowledgment immediately after that path's
+operation returns. Once both paths' search results and per-uid inventories
+have passed the existing offline comparisons, it records usable context for
+each path and preserves a partial transition receipt even on failure.
+The clock rejects missing acknowledgment, out-of-order stages, duplicates,
+backward time and an incomplete seven-stage episode. Its complete output
+was checked against the existing G6 transition validator using a fake clock.
+An offline mutation fixture confirmed each callback follows its own path's
+operation. The G6 offline discovery passed 29 tests; changed scripts compiled
+and `git diff --check` passed.
+
+The smoke's usable timestamp is a conservative observation after **both**
+paths finish and pass validation, so it includes sequential oracle/search
+and inventory work. It is not yet a clean path-specific publication-to-usable
+latency measurement for the G6 bound. No VM, mount, cgroup calibration or
+full runner was exercised by this change. The future full collector must
+preserve path-specific raw event times and separate its measurement overhead
+before a gate result can be claimed.

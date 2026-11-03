@@ -64,6 +64,9 @@
   An opt-in per-caller inventory command now compares readable files with
   G5 SQLite rows, hashes and vectors and retains discrepancy receipts for
   smoke snapshots; only small offline fixtures have run.
+  The exploratory smoke now records monotonic acknowledgment and validated
+  usable observations for all seven stages; these include sequential
+  validation overhead and are not G6 gate latency measurements.
   A guest-side libvirt launcher
   now defaults to read-only preflight and requires `--execute` for the
   exploratory smoke. Its read-only preflight passed in the isolated Debian

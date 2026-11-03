@@ -3,8 +3,11 @@
 """Offline checks for G6 snapshot collection before a mounted VM smoke run."""
 import importlib.util
 from pathlib import Path
+import sys
 import tempfile
+import types
 import unittest
+from unittest import mock
 
 
 SOURCE = Path(__file__).resolve().parents[1] / "bench/client/g6_episode.py"
@@ -76,6 +79,36 @@ class Episode(unittest.TestCase):
         queries += [{"id": "ab|Q1"}]
         self.assertEqual([q["id"] for q in g6.selected_queries(queries, "a")],
                          ["a|Q1", "a|Q2"])
+
+    def test_mutation_ack_callback_follows_each_path_operation(self):
+        operations = []
+        class Store:
+            def __init__(self, root, domain_depth):
+                self.root = root
+            def put(self, domain, key, value):
+                operations.append(("put", self.root))
+            def delete(self, domain, key):
+                operations.append(("delete", self.root))
+        module = types.ModuleType("langgraph_store")
+        module.MoobStore = Store
+        module._enc = lambda key: key
+        users = types.ModuleType("g1_mounted")
+        users.as_user = lambda uid, gid, groups, action: action()
+        gate = types.SimpleNamespace(root=lambda kind: "/" + kind,
+                                     gids={1002: 1002}, team_gid=3000)
+        acks = []
+        with mock.patch.dict(sys.modules, {"langgraph_store": module, "g1_mounted": users}), \
+                mock.patch.object(g6.os, "chmod", side_effect=lambda path, mode:
+                                  operations.append(("chmod", path))):
+            g6.publish_update(gate, 1002, "team", "k", {"content": "v"},
+                              on_ack=lambda path: acks.append((path, len(operations))))
+            g6.revoke(gate, 1002, "team", "k",
+                      on_ack=lambda path: acks.append((path, len(operations))))
+            g6.delete(gate, 1002, "team", "k",
+                      on_ack=lambda path: acks.append((path, len(operations))))
+        self.assertEqual(acks, [("moob", 1), ("plain", 2),
+                                ("moob", 3), ("plain", 4),
+                                ("moob", 5), ("plain", 6)])
 
 
 if __name__ == "__main__":

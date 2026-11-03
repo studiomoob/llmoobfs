@@ -881,6 +881,11 @@ has not yet been exercised under the two guest uids or against a mounted
 MoobFS run. Its vector comparison recomputes embeddings, so full-run cost
 must be recorded rather than included in query latency.
 
+The exploratory smoke also records monotonic elapsed acknowledgment and
+usable timestamps. Its usable observation is taken after both paths' result
+and inventory comparisons, so sequential validation overhead remains in it.
+It does not establish the path-specific G6 publication-to-usable bound.
+
 The prepared host/guest entry points are `vm/g6-smoke-host.sh` and
 `vm/g6-smoke-guest.sh`. On the Debian x86-64 laboratory host with the pinned
 G5 assets, copy a fixed source checkout first and invoke the host script as
