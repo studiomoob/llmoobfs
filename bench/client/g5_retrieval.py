@@ -25,6 +25,7 @@ in every process (journal 0201).
   g5_retrieval.py watch  --root R --cache C --model M [--meta]
   g5_retrieval.py search --root R --cache C --model M --path moob|plain --queries Q --out O
   g5_retrieval.py oracle --root R --model M --queries Q --out O
+  g5_retrieval.py inventory --root R --cache C --model M --out O
 """
 import argparse
 import hashlib
@@ -378,7 +379,7 @@ def usage():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("watch", "search", "oracle"))
+    ap.add_argument("cmd", choices=("watch", "search", "oracle", "inventory"))
     ap.add_argument("--root", required=True)
     ap.add_argument("--model", required=True)
     ap.add_argument("--cache")
@@ -386,6 +387,8 @@ def main():
     ap.add_argument("--path", choices=("moob", "plain"))
     ap.add_argument("--queries")
     ap.add_argument("--out")
+    ap.add_argument("--precreated-out", action="store_true",
+                    help="inventory only: gate prepared and chowned a fresh output file")
     ap.add_argument("--timed", action="store_true", help="a warm pass, then a timed pass")
     ap.add_argument("--content-hashes", action="store_true",
                     help="include hashes of opened contents for G6 equality checks")
@@ -393,6 +396,15 @@ def main():
     os.umask(0o077)
     if args.cmd == "watch":
         Watcher(args.root, args.cache, args.model, args.meta).run()
+        return
+    if args.cmd == "inventory":
+        import g6_inventory
+        if not args.cache or not args.out:
+            ap.error("inventory requires --cache and --out")
+        model = Model(args.model)
+        result = g6_inventory.collect(args.root, args.cache, model.encode)
+        with open(args.out, "w" if args.precreated_out else "x") as f:
+            json.dump(result, f)
         return
     queries = json.load(open(args.queries))
     t = time.time()

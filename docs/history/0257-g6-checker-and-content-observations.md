@@ -379,3 +379,34 @@ started in this round. The full runner, cgroup calibration and fresh three-run
 gate remain pending after the security batch and host-window gate.
 This offline round ended 2026-11-03; elapsed engineering time was not
 metered, so no actual effort estimate is inferred from the calendar date.
+
+## Per-caller inventory collector, 2026-11-03 (offline integration)
+
+Started and ended 2026-11-03; engineering time was not metered. The G4
+file-versus-cache inventory and G5 SQLite schema were inspected before this
+implementation. G5 has no per-row model column, so the collector compares
+the watcher's recorded model identity and recomputes each readable file's
+content embedding with the pinned model. Under each caller's uid, it opens
+the G5 database in SQLite read-only mode, scans the files that caller can
+open, and compares item presence, file/content hashes and vector bytes.
+It writes sorted oracle/index manifests, their digests and a per-key
+discrepancy list without copying file contents. The stage snapshot records
+the raw inventory filename and its SHA-256. It inventories both callers
+even when the stage asks a focused query through only one caller. The smoke
+runner now rejects nonzero inventory counts and installs the new helper in
+its guest-side tool directory. Its docstring was corrected: the existing
+code samples an uncalibrated cgroup peak, rather than omitting one.
+The standalone inventory command refuses an existing output path; the gate
+precreates and chowns a fresh path for the uid worker and marks that case
+explicitly. A repeated standalone invocation was rejected in the unit test.
+
+This is an internal user-space observation path; the module, UAPI, stored
+file format and existing G5 command defaults did not change. The new
+`inventory` command is opt-in. Offline fixtures use a fixed encoder and
+small SQLite/file trees, so they do not test the pinned model, watcher,
+permissions across real uids, mounted layer or cgroup charging. A permission
+revocation fixture makes an unreadable file leave an extra indexed row and
+checks that the collector catches it. On 2026-11-03, 25 offline G6 unit
+tests, Python compilation of the changed scripts, `git diff --check`,
+SPDX, retired-claims and site checks passed. Integration with the full G6 runner,
+mounted smoke and raw-evidence audit remains pending after the security gate.

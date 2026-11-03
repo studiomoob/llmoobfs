@@ -155,13 +155,15 @@ class Gate:
         os.chmod(qpath, 0o644)
         cache = self.cache(uid, kind)
         argv = [cmd, "--root", self.root(kind), "--queries", qpath, "--out", opath]
-        if cmd == "search":
+        if cmd in ("search", "inventory"):
             argv += ["--cache", cache, "--path", kind]
+        if cmd == "inventory":
+            argv.append("--precreated-out")
         if timed:
             argv.append("--timed")
         if content_hashes:
             argv.append("--content-hashes")
-        open(opath, "w").close()
+        open(opath, "x" if cmd == "inventory" else "w").close()
         os.chown(opath, uid, self.gids[uid])
         cg = self.cgroups.get((uid, kind)) if cmd == "search" else None
         return self.spawn(uid, cache, argv, os.path.join(self.a.work, f"{name}.log"),

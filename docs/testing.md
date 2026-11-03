@@ -872,6 +872,15 @@ but that path has not run in a VM. The collector and launcher need VM evidence
 that the watcher, searcher and module index are charged to the intended
 exclusive group before their peak can be used for the G6 bound.
 
+The offline inventory helper (`bench/client/g6_inventory.py`) compares the
+G5 SQLite rows with files readable under each caller's uid. A snapshot
+retains per-path, per-uid counts and the filenames/hashes of raw manifests.
+The smoke path now checks those counts, including for a caller not queried
+in a focused stage. Small offline fixtures passed on 2026-11-03; the helper
+has not yet been exercised under the two guest uids or against a mounted
+MoobFS run. Its vector comparison recomputes embeddings, so full-run cost
+must be recorded rather than included in query latency.
+
 The prepared host/guest entry points are `vm/g6-smoke-host.sh` and
 `vm/g6-smoke-guest.sh`. On the Debian x86-64 laboratory host with the pinned
 G5 assets, copy a fixed source checkout first and invoke the host script as

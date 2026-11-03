@@ -5,10 +5,13 @@
 Each snapshot uses a fresh file-reading oracle and a fresh searcher process on
 both paths after the two watchers settle. It records each uid in the query id,
 so the same team question asked by two users cannot overwrite one answer.
+It also runs a read-only file-versus-SQLite inventory under each caller's uid,
+including a caller omitted from a focused query snapshot.
 The caller owns corpus creation, mount/remount, watcher lifetime, restore,
 cgroup accounting and fixed order of the seven protocol stages.
 """
 import copy
+import hashlib
 import os
 import time
 
@@ -23,7 +26,7 @@ def collect_snapshot(gate, stage, by_uid, after):
     active = {uid: queries for uid, queries in by_uid.items() if queries}
     if not active:
         raise ValueError("snapshot requires at least one query")
-    for uid in active:
+    for uid in sorted(gate.gids):
         for kind in ("moob", "plain"):
             gate.settled(uid, kind, after)
     outputs = {}
@@ -34,7 +37,8 @@ def collect_snapshot(gate, stage, by_uid, after):
             job = gate.job(uid, path, cmd, queries, f"g6-{stage}-{uid}-{kind}",
                            content_hashes=True)
             outputs[(uid, kind)] = gate.wait(job)
-    result = {"stage": stage, "queries": [], "oracle": {}, "moob": {}, "plain": {}}
+    result = {"stage": stage, "queries": [], "oracle": {}, "moob": {}, "plain": {},
+              "inventory": {"moob": {}, "plain": {}}, "inventory_receipts": {}}
     for uid, queries in active.items():
         for q in queries:
             qid = q["id"]
@@ -42,6 +46,19 @@ def collect_snapshot(gate, stage, by_uid, after):
             result["queries"].append({"id": unique, "shape": qid.rsplit("|", 1)[-1]})
             for kind in ("oracle", "moob", "plain"):
                 result[kind][unique] = outputs[(uid, kind)]["results"][qid]
+    for uid in sorted(gate.gids):
+        for kind in ("moob", "plain"):
+            name = f"g6-{stage}-{uid}-{kind}-inventory"
+            job = gate.job(uid, kind, "inventory", [], name)
+            observation = gate.wait(job)
+            result["inventory"][kind][str(uid)] = observation["counts"]
+            with open(job[1], "rb") as raw:
+                receipt_sha256 = hashlib.file_digest(raw, "sha256").hexdigest()
+            result["inventory_receipts"][f"{uid}_{kind}"] = {
+                "file": os.path.basename(job[1]),
+                "file_sha256": receipt_sha256,
+                "oracle_sha256": observation["oracle_sha256"],
+                "indexed_sha256": observation["indexed_sha256"]}
     return result, outputs
 
 

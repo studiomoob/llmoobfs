@@ -61,6 +61,9 @@
   ordered G5 sample and caller coverage and
   requires per-stage inventory plus acknowledgment-to-usable observations;
   synthetic negative fixtures pass, while no mounted G6 gate has run.
+  An opt-in per-caller inventory command now compares readable files with
+  G5 SQLite rows, hashes and vectors and retains discrepancy receipts for
+  smoke snapshots; only small offline fixtures have run.
   A guest-side libvirt launcher
   now defaults to read-only preflight and requires `--execute` for the
   exploratory smoke. Its read-only preflight passed in the isolated Debian

@@ -4,7 +4,8 @@
 
 All output paths must be absent. This deliberately small run checks the seven
 episode stages and writes snapshots, but cannot pass section 15: it has only
-six LongMemEval instances, no cgroup peak or three fresh full runs. It never
+six LongMemEval instances and no three fresh full runs. It records a cgroup
+peak that has not been calibrated against actual module charges. It never
 deletes an output tree. Supply a pinned dataset, model, venv, module and fresh
 ext4-backed paths explicitly; do not run on the shared physical host.
 """
@@ -54,6 +55,7 @@ def snapshot(gate, output, stage, by_uid, after):
     output["snapshots"].append(got)
     problems = []
     checks.check_snapshot(got, problems, require_full_sample=False)
+    checks._inventory(got, problems)
     if problems:
         output.setdefault("failures", []).extend(problems)
         raise RuntimeError("G6_SMOKE_FAIL " + "; ".join(problems))
@@ -95,7 +97,8 @@ def main():
         for path in (args.cache_base, args.bin, args.work):
             os.mkdir(path, 0o755)
             os.chmod(path, 0o755)
-        for name in ("g4_derived.py", "g5_retrieval.py", "langgraph_store.py", "g6_cgexec.py"):
+        for name in ("g4_derived.py", "g5_retrieval.py", "g6_inventory.py",
+                     "langgraph_store.py", "g6_cgexec.py"):
             run(["install", "-m", "0644", os.path.join(HERE, name), args.bin])
         tree = CgroupTree(args.cgroup_mount)
         tree.__enter__()
