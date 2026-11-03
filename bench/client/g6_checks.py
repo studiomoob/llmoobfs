@@ -7,8 +7,12 @@ accepts only explicit observations; a missing metric fails rather than becoming 
 pass. It never loads a module or treats the old G5 results as a G6 run.
 
 Input shape:
+  manifest: {dataset_sha256, question_ids: [110 ordered G5 sample IDs]}
   snapshots: [{stage, queries: [{id, shape}], oracle: {id: search-result},
-               moob: {id: search-result}, plain: {id: search-result}}]
+               moob: {id: search-result}, plain: {id: search-result},
+               inventory: {moob: {"1001": counts, "1002": counts}, plain: {...}}}]
+  transitions: {moob: {stage: {usable_seconds, ack_seconds for mutations}},
+                plain: {stage: {...}}}; seconds are monotonic elapsed from run start
   warm_seconds: {moob: {Q1: [...], Q3: [...]}, plain: {Q1: [...], Q3: [...]}}
   cold_first_seconds: {moob: number, plain: number}
   memory_peak_bytes: {moob: number, plain: number}
@@ -21,8 +25,11 @@ The oracle result is the exact file-reading answer for the contracted homogeneou
 set. Readable-but-omitted files are reported separately and may not be silently
 included in the equality claim. Every result object has vector, lexical, fusion
 lists and eligible count; path results also have unindexed count.
+The checker validates submitted observations, not their provenance or real-time
+collection. The mounted runner must retain raw inventory and timing evidence.
 """
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -39,6 +46,85 @@ MAX_LIVE = 5.0
 MAX_RECOVERY = 60.0
 RELEVANCE_SLACK = 0.02
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
+DATASET_SHA256 = "d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442"
+SAMPLE_IDS_SHA256 = "35d122410ea845e517e209d8bd912e28f3ecb675cedae7908ed64f2f033fc1cc"
+STAGES = ("publish", "update", "revoke", "delete", "watcher_restart", "remount", "restore")
+INVENTORY_COUNTS = ("missing", "extra", "sha", "model", "vector")
+
+
+def _manifest(data, problems):
+    manifest = data.get("manifest")
+    if not isinstance(manifest, dict) or manifest.get("dataset_sha256") != DATASET_SHA256:
+        problems.append("manifest: pinned dataset hash missing or changed")
+        return None
+    ids = manifest.get("question_ids")
+    if not isinstance(ids, list) or len(ids) != 110 or any(
+            not isinstance(qid, str) or not qid for qid in ids) or len(set(ids)) != 110:
+        problems.append("manifest: 110 distinct ordered question IDs missing")
+        return None
+    digest = hashlib.sha256(json.dumps(ids, ensure_ascii=False,
+                                       separators=(",", ":")).encode("utf-8")).hexdigest()
+    if digest != SAMPLE_IDS_SHA256:
+        problems.append("manifest: fixed G5 question sample or order changed")
+        return None
+    return ids
+
+
+def _expected_queries(ids):
+    expected = set()
+    for i, qid in enumerate(ids):
+        users = (1001, 1002) if i >= 100 else ((1001,) if i < 50 else (1002,))
+        shapes = ("Q1", "Q2") if i >= 100 else ("Q1", "Q2", "Q3")
+        expected.update(f"{uid}:{qid}|{shape}" for uid in users for shape in shapes)
+    return expected
+
+
+def _inventory(snapshot, problems):
+    stage = snapshot.get("stage")
+    inventory = snapshot.get("inventory")
+    for path in ("moob", "plain"):
+        by_uid = inventory.get(path) if isinstance(inventory, dict) else None
+        for uid in ("1001", "1002"):
+            counts = by_uid.get(uid) if isinstance(by_uid, dict) else None
+            if not isinstance(counts, dict):
+                problems.append(f"{stage}.inventory.{path}.{uid}: observation missing")
+                continue
+            for key in INVENTORY_COUNTS:
+                value = counts.get(key)
+                if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                    problems.append(f"{stage}.inventory.{path}.{uid}.{key}: count missing")
+                elif value:
+                    problems.append(f"{stage}.inventory.{path}.{uid}.{key}: {value} observed")
+
+
+def _transitions(data, problems):
+    transitions = data.get("transitions")
+    if not isinstance(transitions, dict):
+        problems.append("transitions: observations missing")
+        return
+    for path in ("moob", "plain"):
+        path_stages = transitions.get(path)
+        if not isinstance(path_stages, dict):
+            problems.append(f"transitions.{path}: observations missing")
+            continue
+        previous = None
+        for stage in STAGES:
+            observation = path_stages.get(stage)
+            if not isinstance(observation, dict):
+                problems.append(f"transitions.{path}.{stage}: observation missing")
+                continue
+            ack = None
+            if stage in ("publish", "update", "revoke", "delete"):
+                ack = number(observation.get("ack_seconds"),
+                             f"transitions.{path}.{stage}.ack_seconds", problems)
+            usable = number(observation.get("usable_seconds"),
+                            f"transitions.{path}.{stage}.usable_seconds", problems)
+            if ack is not None and usable is not None and usable < ack:
+                problems.append(f"transitions.{path}.{stage}: usable precedes acknowledgment")
+            if previous is not None and usable is not None and usable < previous:
+                problems.append(f"transitions.{path}.{stage}: episode time reversed")
+            if usable is not None:
+                previous = usable
 
 
 def number(value, label, problems):
@@ -103,6 +189,11 @@ def check_snapshot(snapshot, problems, require_full_sample=True):
         if not isinstance(snapshot.get(path), dict):
             problems.append(f"{stage}.{path}: result map missing")
             return
+    query_ids = {q.get("id") for q in queries if isinstance(q, dict) and
+                 isinstance(q.get("id"), str)}
+    for path in ("oracle", "moob", "plain"):
+        if set(snapshot[path]) != query_ids:
+            problems.append(f"{stage}.{path}: result map does not match query list")
     seen = set()
     shapes = {name: 0 for name in SAMPLE_MIN}
     for q in queries:
@@ -111,7 +202,7 @@ def check_snapshot(snapshot, problems, require_full_sample=True):
             continue
         qid = q["id"]
         shape = q.get("shape")
-        if shape not in SAMPLE_MIN or not qid.endswith("|" + shape):
+        if not isinstance(shape, str) or shape not in SAMPLE_MIN or not qid.endswith("|" + shape):
             problems.append(f"{stage}.{qid}: invalid query shape")
         else:
             shapes[shape] += 1
@@ -147,20 +238,30 @@ def check_run(data):
     problems, measured = [], {}
     if not isinstance(data, dict):
         return ["run: invalid JSON object"], measured
+    ids = _manifest(data, problems)
+    expected = _expected_queries(ids) if ids is not None else None
     snapshots = data.get("snapshots")
     if not isinstance(snapshots, list) or not snapshots:
         problems.append("snapshots: missing")
     else:
         for snapshot in snapshots:
             check_snapshot(snapshot, problems)
+            if isinstance(snapshot, dict):
+                _inventory(snapshot, problems)
+                if expected is not None and isinstance(snapshot.get("queries"), list):
+                    actual = {q.get("id") for q in snapshot["queries"] if isinstance(q, dict)
+                              and isinstance(q.get("id"), str)}
+                    if snapshot.get("stage") == "publish" and actual != expected:
+                        problems.append("publish: fixed uid/domain/query coverage differs from manifest")
+                    elif actual - expected:
+                        problems.append(f"{snapshot.get('stage')}: query outside fixed sample")
     stages = [x.get("stage") for x in snapshots if isinstance(x, dict)] if isinstance(snapshots, list) else []
-    for required in ("publish", "update", "revoke", "delete", "watcher_restart", "remount", "restore"):
+    for required in STAGES:
         if required not in stages:
             problems.append(f"{required}: snapshot missing")
-    ordered = [s for s in stages if s in ("publish", "update", "revoke", "delete",
-                                          "watcher_restart", "remount", "restore")]
-    if ordered != ["publish", "update", "revoke", "delete", "watcher_restart", "remount", "restore"]:
+    if stages != list(STAGES):
         problems.append("snapshots: episode order or one-per-stage rule violated")
+    _transitions(data, problems)
 
     warm = data.get("warm_seconds") or {}
     if not isinstance(warm, dict):

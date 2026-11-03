@@ -342,3 +342,40 @@ the project's host windows; the direct SSH ARP path is not proven stable,
 although a verified fallback exists. Do not infer a G6 result from the
 preflight or copied G5 assets.
 No push, PR or public claim is part of this unit.
+
+## Offline contract hardening, 2026-11-03 (in progress)
+
+Started 2026-11-03. An offline audit found that the prior checker accepted
+arbitrary question IDs, had no per-uid inventory observations and did not
+require acknowledgment-to-usable timestamps. The first attempt to import the
+G5 sampler directly failed because the local Python lacked LangGraph; the
+sampler function was then executed from its AST with only standard-library
+dependencies. Its pinned dataset produced 110 distinct IDs, with ordered
+sample SHA-256 `35d122410ea845e517e209d8bd912e28f3ecb675cedae7908ed64f2f033fc1cc`.
+
+The checker now requires the pinned dataset digest and ordered sample, exact
+publication coverage for both callers (including the ten shared Q1/Q2
+questions each caller asks), and later queries within that sample. This
+means 120 Q1 and 120 Q2 query executions, and 100 Q3 executions, for 110
+distinct question identities. The older paragraph above describing 110 Q1
+and Q2 queries counted identities rather than caller executions; this dated
+note corrects that count. Every
+settled stage requires zero missing, extra, SHA, model and vector inventory
+differences for both callers and both paths. Mutation stages require separate
+acknowledgment and usable elapsed times; all seven stages require usable time
+in episode order. The input is a stricter **internal run-result JSON** contract:
+old incomplete JSON records fail closed; no filesystem format or UAPI changes.
+The sample ID fixture was generated from the pinned G5 dataset and sampler.
+
+Negative unit fixtures cover changed sample/order, omitted shared-caller
+query, absent and nonzero revocation inventory, and missing or reversed
+transition observations. An initial unit invocation failed because the test
+fixture used the wrong parent directory; the fixture path was corrected, then
+11 checker tests passed; the full offline G6 test discovery then passed 19
+tests. This checker cannot establish that counts or times
+were measured: the full mounted collector must emit and retain auditable raw
+inventory/timing evidence. No VM, module, mount, benchmark or G6 gate run was
+started in this round. The full runner, cgroup calibration and fresh three-run
+gate remain pending after the security batch and host-window gate.
+This offline round ended 2026-11-03; elapsed engineering time was not
+metered, so no actual effort estimate is inferred from the calendar date.

@@ -57,7 +57,11 @@
   site builds them again at each deploy. `docs/operations.md` gives the user's steps.
 - `v0.6.2-experimental` is tagged on `9a7384e` (2026-11-17) and its release is published and
   verified (journal 0302).
-- G6 preparation (journal 0257, in progress): a guest-side libvirt launcher
+- G6 preparation (journal 0257, in progress): the offline checker now pins the
+  ordered G5 sample and caller coverage and
+  requires per-stage inventory plus acknowledgment-to-usable observations;
+  synthetic negative fixtures pass, while no mounted G6 gate has run.
+  A guest-side libvirt launcher
   now defaults to read-only preflight and requires `--execute` for the
   exploratory smoke. Its read-only preflight passed in the isolated Debian
   guest on 2026-11-02 with pinned G5 assets; `--execute` was not used. The G5

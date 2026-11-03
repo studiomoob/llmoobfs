@@ -857,7 +857,12 @@ The offline G6 checker and the seven-stage smoke runner are described in
 [protocol section 15](g6-evaluation-protocol.md#15-g6-integrated-evaluation-2026-10-31--accepted-before-implementation)
 and journal [0257](history/0257-g6-checker-and-content-observations.md).
 The checker rejects an incomplete full sample, missing measurements and
-answer or content-hash differences. `bench/client/g6_smoke.py` takes six
+answer or content-hash differences. Its internal run JSON also requires the
+pinned ordered 110 question IDs, exact caller/query coverage at publication,
+zero per-uid/path inventory differences at each stage, and separate mutation
+acknowledgment and usable timestamps. These are submitted observations; the
+future full runner must retain their raw provenance. The smoke runner does
+not emit a complete gate JSON. `bench/client/g6_smoke.py` takes six
 LongMemEval instances only, requires fresh output paths in a dedicated VM
 and retains its raw output. It cannot pass G6. As of 2026-10-31, its Python
 unit fixtures and syntax checks have run locally, but the mounted smoke,
