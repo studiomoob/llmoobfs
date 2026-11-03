@@ -13,6 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench/client"))
 import g6_inventory as inventory
+import g6_checks as checks
 import g5_retrieval as retrieval
 
 
@@ -51,8 +52,11 @@ class Inventory(unittest.TestCase):
         before = hashlib.sha256(self.dbpath.read_bytes()).hexdigest()
         got = self.collect()
         self.assertEqual(got["counts"], dict.fromkeys(inventory.COUNTS, 0))
-        self.assertEqual(got["oracle"], [{"domain": "team", "key": "k", "sha256": self.sha}])
+        self.assertEqual(got["oracle"], [{"domain": "team", "key": "k", "sha256": self.sha,
+                                          "content_sha256": hashlib.sha256(b"hello").hexdigest(),
+                                          "vector_sha256": hashlib.sha256(b"hello").hexdigest()}])
         self.assertEqual(got["differences"], [])
+        self.assertEqual(checks._recount_inventory(got), got["counts"])
         self.assertEqual(hashlib.sha256(self.dbpath.read_bytes()).hexdigest(), before)
 
     def test_changed_content_finds_stale_sha_and_vector(self):
@@ -60,6 +64,7 @@ class Inventory(unittest.TestCase):
         got = self.collect()
         self.assertEqual(got["counts"]["sha"], 1)
         self.assertEqual(got["counts"]["vector"], 1)
+        self.assertEqual(checks._recount_inventory(got), got["counts"])
 
     def test_revoked_read_permission_leaves_extra_row(self):
         self.path.chmod(0)
@@ -67,6 +72,7 @@ class Inventory(unittest.TestCase):
         got = self.collect()
         self.assertEqual(got["counts"]["extra"], 1)
         self.assertEqual(got["differences"], [{"domain": "team", "key": "k", "kind": "extra"}])
+        self.assertEqual(checks._recount_inventory(got), got["counts"])
 
     def test_wrong_model_state_and_missing_vector_fail(self):
         (self.cache / "moobfs-g5/state.json").write_text(json.dumps({"model": "other"}))
@@ -75,6 +81,7 @@ class Inventory(unittest.TestCase):
         got = self.collect()
         self.assertEqual(got["counts"]["model"], 1)
         self.assertEqual(got["counts"]["vector"], 1)
+        self.assertEqual(checks._recount_inventory(got), got["counts"])
 
     def test_opt_in_command_writes_inventory_receipt(self):
         out = Path(self.tmp.name) / "inventory.json"

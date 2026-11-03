@@ -880,6 +880,11 @@ in a focused stage. Small offline fixtures passed on 2026-11-03; the helper
 has not yet been exercised under the two guest uids or against a mounted
 MoobFS run. Its vector comparison recomputes embeddings, so full-run cost
 must be recorded rather than included in query latency.
+For a full run, `g6_checks.py` now requires `--evidence-dir` pointing at the
+saved raw inventory JSON files. It checks each file's SHA-256, both manifest
+digests and reconstructed difference counts against the snapshot. A missing
+or inconsistent receipt fails closed; the collector's actual uid and model
+execution still require mounted validation.
 
 The exploratory smoke also records monotonic elapsed acknowledgment and
 usable timestamps. Its usable observation is taken after both paths' result

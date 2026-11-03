@@ -67,6 +67,9 @@
   The exploratory smoke now records monotonic acknowledgment and validated
   usable observations for all seven stages; these include sequential
   validation overhead and are not G6 gate latency measurements.
+  The checker now requires raw inventory files and recomputes their five
+  difference counts from hashed manifests; missing or inconsistent evidence
+  fails closed. This path has only offline fixtures, not a mounted gate run.
   A guest-side libvirt launcher
   now defaults to read-only preflight and requires `--execute` for the
   exploratory smoke. Its read-only preflight passed in the isolated Debian

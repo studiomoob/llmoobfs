@@ -87,8 +87,14 @@ def collect(root, cache, encode, model_id=MODEL_ID):
             if vec is None or vec != vectors[content_sha]:
                 counts["vector"] += 1
                 differences.append({"domain": domain, "key": key, "kind": "vector"})
-        expected_manifest = [{"domain": d, "key": k, "sha256": v[0]}
-                             for (d, k), v in sorted(oracle.items())]
+        expected_manifest = []
+        for (domain, key), (sha, content) in sorted(oracle.items()):
+            content_sha = hashlib.sha256(content.encode()).hexdigest()
+            if content_sha not in vectors:
+                vectors[content_sha] = encode(content)
+            expected_manifest.append({"domain": domain, "key": key, "sha256": sha,
+                                      "content_sha256": content_sha,
+                                      "vector_sha256": hashlib.sha256(vectors[content_sha]).hexdigest()})
         indexed_manifest = [{"domain": d, "key": k, "sha256": v[0], "content_sha256": v[1],
                              "vector_sha256": hashlib.sha256(v[2]).hexdigest() if v[2] else None}
                             for (d, k), v in sorted(actual.items())]

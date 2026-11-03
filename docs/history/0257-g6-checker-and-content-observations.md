@@ -435,3 +435,28 @@ latency measurement for the G6 bound. No VM, mount, cgroup calibration or
 full runner was exercised by this change. The future full collector must
 preserve path-specific raw event times and separate its measurement overhead
 before a gate result can be claimed.
+
+## Inventory receipt verification, 2026-11-03 (offline integration)
+
+Started and ended 2026-11-03; engineering time was not metered. The previous
+checker accepted a zero inventory summary without opening the raw file that
+the stage collector named. It now requires an explicit evidence directory,
+an exact per-stage/uid/path inventory filename and a SHA-256 match for each
+raw JSON. It verifies both manifest digests and recomputes missing, extra,
+file/content-hash, model and vector differences from the sorted manifests.
+The oracle manifest now includes content and vector digests, making those
+comparisons independently reproducible from the saved receipt. Summary
+counts and discrepancy lists must equal the reconstructed values. Missing
+files, changed bytes, changed digests, mismatched counts, duplicate rows and
+noncanonical filenames fail the check. The internal result JSON contract is
+stricter; old result files without receipts fail closed. No filesystem format
+or module UAPI changed.
+The G6 offline discovery passed 33 tests, including real small SQLite/file
+manifests and negative receipt fixtures; Python compilation, SPDX,
+retired-claims, site and `git diff --check` passed.
+
+The raw manifests still originate from the collector under each uid; this
+offline consistency check does not independently prove its uid, filesystem
+access or model execution. The complete G6 runner must preserve the raw
+files and bind them to a run. Mounted smoke, cgroup calibration and the
+three fresh gate repetitions remain unrun under the security/order gate.

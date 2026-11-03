@@ -10,7 +10,9 @@ Input shape:
   manifest: {dataset_sha256, question_ids: [110 ordered G5 sample IDs]}
   snapshots: [{stage, queries: [{id, shape}], oracle: {id: search-result},
                moob: {id: search-result}, plain: {id: search-result},
-               inventory: {moob: {"1001": counts, "1002": counts}, plain: {...}}}]
+               inventory: {moob: {"1001": counts, "1002": counts}, plain: {...}},
+               inventory_receipts: {"1001_moob": {file, file_sha256,
+                                    oracle_sha256, indexed_sha256}, ...}}]
   transitions: {moob: {stage: {usable_seconds, ack_seconds for mutations}},
                 plain: {stage: {...}}}; seconds are monotonic elapsed from run start
   warm_seconds: {moob: {Q1: [...], Q3: [...]}, plain: {Q1: [...], Q3: [...]}}
@@ -32,6 +34,7 @@ import argparse
 import hashlib
 import json
 import math
+from pathlib import Path
 import re
 import sys
 
@@ -95,6 +98,101 @@ def _inventory(snapshot, problems):
                     problems.append(f"{stage}.inventory.{path}.{uid}.{key}: count missing")
                 elif value:
                     problems.append(f"{stage}.inventory.{path}.{uid}.{key}: {value} observed")
+
+
+def _inventory_receipts(snapshot, evidence_dir, problems):
+    """Bind each summary to its raw file and rederive its five counts."""
+    stage = snapshot.get("stage")
+    receipts = snapshot.get("inventory_receipts")
+    if not isinstance(receipts, dict) or evidence_dir is None:
+        problems.append(f"{stage}.inventory_receipts: raw evidence missing")
+        return
+    inventory = snapshot.get("inventory")
+    for path in ("moob", "plain"):
+        for uid in ("1001", "1002"):
+            label = f"{stage}.inventory_receipts.{uid}_{path}"
+            receipt = receipts.get(f"{uid}_{path}")
+            name = f"g6-{stage}-{uid}-{path}-inventory.json"
+            if not isinstance(receipt, dict) or receipt.get("file") != name or not isinstance(
+                    receipt.get("file_sha256"), str) or not SHA256.fullmatch(receipt["file_sha256"]):
+                problems.append(f"{label}: file receipt missing or invalid")
+                continue
+            source = Path(evidence_dir) / name
+            try:
+                if source.is_symlink():
+                    raise ValueError("symlink")
+                content = source.read_bytes()
+                if hashlib.sha256(content).hexdigest() != receipt["file_sha256"]:
+                    raise ValueError("file SHA-256 differs")
+                raw = json.loads(content)
+                expected = _recount_inventory(raw)
+                if raw.get("counts") != expected:
+                    raise ValueError("raw counts differ from manifests")
+                if receipt.get("oracle_sha256") != raw.get("oracle_sha256") or \
+                        receipt.get("indexed_sha256") != raw.get("indexed_sha256"):
+                    raise ValueError("manifest digest receipt differs")
+                summary = inventory.get(path, {}).get(uid) if isinstance(inventory, dict) else None
+                if summary != expected:
+                    raise ValueError("snapshot counts differ from raw evidence")
+            except (OSError, ValueError, TypeError, KeyError, AttributeError) as err:
+                problems.append(f"{label}: {err}")
+
+
+def _recount_inventory(raw):
+    if not isinstance(raw, dict):
+        raise ValueError("raw inventory is not an object")
+    maps = []
+    for kind in ("oracle", "indexed"):
+        rows = raw.get(kind)
+        if not isinstance(rows, list):
+            raise ValueError(f"{kind} manifest missing")
+        if hashlib.sha256(json.dumps(rows, ensure_ascii=False, sort_keys=True,
+                                     separators=(",", ":")).encode()).hexdigest() != raw.get(kind + "_sha256"):
+            raise ValueError(f"{kind} manifest digest differs")
+        mapping = {}
+        for row in rows:
+            if not isinstance(row, dict) or any(not isinstance(row.get(field), str)
+                                                for field in ("domain", "key")) or any(
+                    not isinstance(row.get(field), str) or not SHA256.fullmatch(row[field])
+                    for field in ("sha256", "content_sha256")) or (
+                    kind == "oracle" and (not isinstance(row.get("vector_sha256"), str) or
+                                          not SHA256.fullmatch(row["vector_sha256"]))) or (
+                    kind == "indexed" and row.get("vector_sha256") is not None and
+                    (not isinstance(row["vector_sha256"], str) or
+                     not SHA256.fullmatch(row["vector_sha256"]))):
+                raise ValueError(f"{kind} manifest has invalid row")
+            identity = (row["domain"], row["key"])
+            if identity in mapping:
+                raise ValueError(f"{kind} manifest has duplicate item")
+            mapping[identity] = row
+        if list(mapping) != sorted(mapping):
+            raise ValueError(f"{kind} manifest is not sorted")
+        maps.append(mapping)
+    oracle, indexed = maps
+    if raw.get("model_expected") != "all-MiniLM-L6-v2" or not isinstance(
+            raw.get("model_observed"), (str, type(None))):
+        raise ValueError("model identity missing or changed")
+    counts = dict.fromkeys(INVENTORY_COUNTS, 0)
+    differences = []
+    for domain, key in sorted(set(oracle) | set(indexed)):
+        item = (domain, key)
+        if item not in oracle:
+            kinds = ("extra",)
+        elif item not in indexed:
+            kinds = ("missing",)
+        else:
+            e, g = oracle[item], indexed[item]
+            kinds = tuple(name for name, differs in (
+                ("sha", e["sha256"] != g["sha256"] or
+                 e["content_sha256"] != g["content_sha256"]),
+                ("model", raw["model_observed"] != raw["model_expected"]),
+                ("vector", e["vector_sha256"] != g["vector_sha256"])) if differs)
+        for kind in kinds:
+            counts[kind] += 1
+            differences.append({"domain": domain, "key": key, "kind": kind})
+    if raw.get("differences") != differences:
+        raise ValueError("difference list disagrees with manifests")
+    return counts
 
 
 def _transitions(data, problems):
@@ -234,7 +332,7 @@ def check_snapshot(snapshot, problems, require_full_sample=True):
                 problems.append(f"publish: {shape} has {shapes[shape]} queries, needs {minimum}")
 
 
-def check_run(data):
+def check_run(data, evidence_dir=None):
     problems, measured = [], {}
     if not isinstance(data, dict):
         return ["run: invalid JSON object"], measured
@@ -248,6 +346,7 @@ def check_run(data):
             check_snapshot(snapshot, problems)
             if isinstance(snapshot, dict):
                 _inventory(snapshot, problems)
+                _inventory_receipts(snapshot, evidence_dir, problems)
                 if expected is not None and isinstance(snapshot.get("queries"), list):
                     actual = {q.get("id") for q in snapshot["queries"] if isinstance(q, dict)
                               and isinstance(q.get("id"), str)}
@@ -339,11 +438,13 @@ def check_run(data):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("run_json", help="one fresh integrated G6 run")
+    ap.add_argument("--evidence-dir", required=True,
+                    help="directory containing the raw per-stage inventory JSON files")
     ap.add_argument("--out", help="write a machine-readable check result; refuse overwrite")
     args = ap.parse_args()
     with open(args.run_json) as f:
         data = json.load(f)
-    problems, measured = check_run(data)
+    problems, measured = check_run(data, args.evidence_dir)
     out = {"pass": not problems, "problems": problems, "measured": measured}
     if args.out:
         with open(args.out, "x") as f:
