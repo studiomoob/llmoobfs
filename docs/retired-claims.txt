@@ -570,5 +570,10 @@ There is no independent reproduction yet (issue #68 asks
 a residual 1 to 3 % in p50
 against module 0102 remains unexplained
 
-# Journal 0255, 2026-10-31: G6 bounds accepted before the run.
+# Journal 0307, 2026-10-31: G6 bounds accepted before the run.
 the latency, memory and relevance ceilings it needs stay unbound
+
+# Journal 0309, 2026-11-18: the G6 journals 0256/0257 of the branch were renumbered 0307/0308.
+(journals 0188, 0256)
+(journal 0257) / L
+journal [0257](history/0257-g6

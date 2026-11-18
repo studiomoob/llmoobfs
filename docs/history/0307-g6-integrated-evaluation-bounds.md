@@ -1,10 +1,14 @@
-# 0256 — G6 integrated reference-client evaluation: scope and bounds accepted
+# 0307 — G6 integrated reference-client evaluation: scope and bounds accepted
 
 Date: 2026-10-31. Status: protocol accepted by the maintainer before implementation or
 measurement; G6 final evaluation not run. Work started and ended on 2026-10-31 (this
 documentation unit; wall-clock timestamps not used as an effort measure). Estimated
 effort: S (hours) for the amendment; actual: S. Implementation and the dedicated-host
 campaign remain L (a week or more), calendar time including corpus embedding.
+
+*Note, 2026-11-18:* numbered 0256/0257 on the branch where it was written (2026-10-31 to
+2026-11-03); renumbered 0307/0308 when the branch was rebased onto main, since those numbers
+had been taken.
 
 ## Goal
 

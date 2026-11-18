@@ -855,7 +855,7 @@ run in a real VM. Do not present it as validated by the earlier full native/KASA
 
 The offline G6 checker and the seven-stage smoke runner are described in
 [protocol section 15](g6-evaluation-protocol.md#15-g6-integrated-evaluation-2026-10-31--accepted-before-implementation)
-and journal [0257](history/0257-g6-checker-and-content-observations.md).
+and journal [0308](history/0308-g6-checker-and-content-observations.md).
 The checker rejects an incomplete full sample, missing measurements and
 answer or content-hash differences. Its internal run JSON also requires the
 pinned ordered 110 question IDs, exact caller/query coverage at publication,

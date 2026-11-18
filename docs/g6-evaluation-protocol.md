@@ -836,7 +836,7 @@ the one that limit leaves. The bounds of 14.3 are met on this host; G2's other a
 ## 15. G6 integrated evaluation, 2026-10-31 — accepted before implementation
 
 The maintainer accepted this scope and the numerical bounds on 2026-10-31, before a G6
-implementation or run (journal [0256](history/0256-g6-integrated-evaluation-bounds.md)).
+implementation or run (journal [0307](history/0307-g6-integrated-evaluation-bounds.md)).
 This section adds a final technical gate; it does not relabel G1–G5 measurements as G6
 measurements or change their recorded results. Estimated effort for implementation and the
 dedicated-host campaign: L (a week or more). The G6 run is **not started**.

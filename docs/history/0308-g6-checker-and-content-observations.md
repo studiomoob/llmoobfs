@@ -1,4 +1,4 @@
-# 0257 — G6 checker and verified-content observations (in progress)
+# 0308 — G6 checker and verified-content observations (in progress)
 
 Date: 2026-10-31. Work started 2026-10-31; investigation and implementation
 are in progress. Estimated effort for the complete G6 implementation and
@@ -15,6 +15,10 @@ Numbering note, 2026-11-01: the corporate pilot had already committed journal
 0255 in its separate branch. G6 journals were therefore moved from 0255/0256
 to 0256/0257 before integration, preserving their prior contents. The
 earlier numbering note remains as a record of the first local adjustment.
+
+*Note, 2026-11-18:* numbered 0256/0257 on the branch where it was written (2026-10-31 to
+2026-11-03); renumbered 0307/0308 when the branch was rebased onto main, since those numbers
+had been taken.
 
 ## Goal and decision
 

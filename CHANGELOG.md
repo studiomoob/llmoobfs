@@ -57,7 +57,7 @@
   site builds them again at each deploy. `docs/operations.md` gives the user's steps.
 - `v0.6.2-experimental` is tagged on `9a7384e` (2026-11-17) and its release is published and
   verified (journal 0302).
-- G6 preparation (journal 0257, in progress): the offline checker now pins the
+- G6 preparation (journal 0308, in progress): the offline checker now pins the
   ordered G5 sample and caller coverage and
   requires per-stage inventory plus acknowledgment-to-usable observations;
   synthetic negative fixtures pass, while no mounted G6 gate has run.
@@ -90,7 +90,7 @@
   cgroup calibration and full G6 runs have not run. A guarded virtme-ng host/
   guest launcher is ready; its no-concurrent-QEMU refusal was observed.
 - G6's integrated reference-client protocol and numerical bounds were accepted on
-  2026-10-31 before implementation or measurement (journal 0256, protocol §15).
+  2026-10-31 before implementation or measurement (journal 0307, protocol §15).
   It compares the same LangGraph `BaseStore` workflow over MoobFS and plain ext4
   with a scalar SQLite replica; both retain FTS5, vectors and the watcher.
   G6 remains unrun. Documentation only.
