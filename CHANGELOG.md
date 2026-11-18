@@ -57,6 +57,11 @@
   site builds them again at each deploy. `docs/operations.md` gives the user's steps.
 - `v0.6.2-experimental` is tagged on `9a7384e` (2026-11-17) and its release is published and
   verified (journal 0302).
+- G6 decisions of 2026-11-18, protocol section 15.5 (journal 0309): the bounds of 2026-10-31
+  stand; the searcher is restarted on both paths after a mutation; the runs are made in a KVM
+  guest on the test host, after a new guest preflight; no speed-winner claim (the paired
+  comparison is deferred); integration burden is reported without a pass condition. G6 is
+  still not run.
 - G6 preparation (journal 0308, in progress): the offline checker now pins the
   ordered G5 sample and caller coverage and
   requires per-stage inventory plus acknowledgment-to-usable observations;

@@ -949,3 +949,24 @@ MoobFS path, with equal contracted answers and access. A technical G6 result
 does not by itself establish an external application's need, a general
 competitive advantage, production readiness, or lower total cost when both
 paths still require lexical/vector derived indexes. Publish negative results.
+
+### 15.5 Amendment, 2026-11-18 — decisions D1 to D5, accepted by the maintainer
+
+Recorded on 2026-11-18 (about 13:10 Brasília time) when the G6 branch was rebased onto
+`main` (journal [0309](history/0309-g6-rebase-and-decisions.md)), before any G6 collection.
+They settle the choices left open above; no bound changes.
+
+- **D1, bounds:** the bounds of section 15.3, accepted on 2026-10-31, stand unchanged.
+- **D2, searcher after a mutation:** the searcher is restarted on **both** paths after
+  each mutation; no live refresh is implemented. This is the choice section 15.2 requires
+  to be fixed before collection.
+- **D3, where the runs are made:** in a KVM guest on the test host (the Mac mini,
+  Debian 13). That guest needs a new read-only preflight on the current module before
+  the smoke; the read-only preflight of 2026-11-02 was made in a libvirt guest on
+  another Debian host, on a commit before the rebase, and does not carry over.
+- **D4, paired comparison:** the 30-episode paired comparison of section 15.4 is
+  deferred. G6 claims no speed winner; timings of the two paths are published as
+  descriptive results only.
+- **D5, integration burden:** reported as section 15.4 describes (persistent state,
+  synchronization and recovery transitions of each path), with no numeric pass
+  condition.

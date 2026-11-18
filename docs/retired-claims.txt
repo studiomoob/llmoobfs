@@ -577,3 +577,4 @@ the latency, memory and relevance ceilings it needs stay unbound
 (journals 0188, 0256)
 (journal 0257) / L
 journal [0257](history/0257-g6
+guest assets staged and read-only preflight passed 2026-11-02

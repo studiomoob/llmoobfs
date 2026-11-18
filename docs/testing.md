@@ -915,3 +915,5 @@ package versions matched, and the launcher's default read-only preflight
 passed without creating a run directory. A wrong source commit was refused.
 No module was loaded or mounted smoke run; package versions and transfer
 checksums do not amount to independent binary provenance for the venv.
+Decision D3 of protocol section 15.5 (2026-11-18) moves the runs to a KVM guest on the test
+host; that guest needs its own read-only preflight on the current module before the smoke.

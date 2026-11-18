@@ -333,3 +333,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0257 — G6 checker and verified-content observations (in progress)](0257-g6-checker-and-content-observations.md)
 - [0307 — G6 integrated reference-client evaluation: scope and bounds accepted](0307-g6-integrated-evaluation-bounds.md)
 - [0308 — G6 checker and verified-content observations (in progress)](0308-g6-checker-and-content-observations.md)
+- [0309 — G6 branch rebased onto main; decisions D1 to D5 recorded](0309-g6-rebase-and-decisions.md)
