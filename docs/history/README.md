@@ -329,3 +329,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0311 — G6: the exploratory smoke on the test host, on the current module](0311-g6-smoke-on-the-test-host.md)
 - [0312 — Stage 3: two AI-assisted reviews of the credential paths and the `QUERY2` authorization](0312-stage3-ai-reviews-credentials-and-query2.md)
 - [0313 — Issue #68: steady-state `QUERY2` 50 to 68 % slower than module 0.3.0; two merges, fixed](0313-query2-slower-since-0-3-0.md)
+- [0314 — G6: the gate launcher under virtme-ng (ADR-0044) and what the collector still lacks (in progress)](0314-g6-launcher-and-gate-gaps.md)
