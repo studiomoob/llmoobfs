@@ -7,7 +7,6 @@ the named VM separately; this program never manages host domains or networks.
 """
 
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -17,34 +16,11 @@ import stat
 import subprocess
 import sys
 
-
 DATA_MOUNT = Path("/srv/moobfs-g6")
-ASSETS = Path("/opt/g5-0197")
-EXPECTED = {
-    "data/longmemeval_s_cleaned.json":
-        "d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442",
-    "model/model.safetensors":
-        "53aa51172d142c89d9012cce15ae4d6cc0ca6895895114379cacb4fab128d9db",
-}
-MANIFEST_SHA256 = "e97f0d1e87ce9a484fa8259b964e7212e3cafb89a925e30479379cf4fcb497a0"
-VENV_PACKAGES_SHA256 = "74ffa9c22ba445941c9cb07cadbc56351995a1a568ae6d23d78b41615b6e05ab"
-PACKAGES = {
-    "torch": "2.14.1+cpu", "sentence-transformers": "6.2.0",
-    "transformers": "5.20.2", "tokenizers": "0.23.3",
-    "numpy": "2.5.4", "huggingface_hub": "2.3.0",
-}
 
-
-def output(*args):
-    return subprocess.check_output(args, text=True).strip()
-
-
-def digest(path):
-    h = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            h.update(chunk)
-    return h.hexdigest()
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from g6_guest_checks import (ASSETS, check_assets, check_python,  # noqa: E402
+                             check_source, digest, output)
 
 
 def preflight(repo, run_id, commit):
@@ -54,11 +30,7 @@ def preflight(repo, run_id, commit):
         raise RuntimeError("G6_LIBVIRT_REFUSED: dedicated VM required")
     if output("hostname") != "moobfs-g6":
         raise RuntimeError("G6_LIBVIRT_REFUSED: unexpected guest hostname")
-    if output("git", "-C", str(repo), "rev-parse", "HEAD") != commit:
-        raise RuntimeError("G6_LIBVIRT_REFUSED: source commit mismatch")
-    for args in (("diff", "--quiet", "--"), ("diff", "--cached", "--quiet", "--")):
-        if subprocess.run(["git", "-C", str(repo), *args], check=False).returncode:
-            raise RuntimeError("G6_LIBVIRT_REFUSED: tracked source modified")
+    check_source(repo, commit, "G6_LIBVIRT_REFUSED")
 
     kernel = output("uname", "-r")
     if not (Path("/lib/modules") / kernel / "build" / "Makefile").is_file():
@@ -74,53 +46,8 @@ def preflight(repo, run_id, commit):
     if not (Path("/sys/fs/cgroup") / "cgroup.controllers").is_file():
         raise RuntimeError("G6_LIBVIRT_REFUSED: cgroup v2 unavailable")
 
-    python = ASSETS / "venv/bin/python"
-    if not python.is_file() or not os.access(python, os.X_OK):
-        raise RuntimeError("G6_LIBVIRT_REFUSED: pinned G5 Python unavailable")
-    if output(str(python), "--version") != "Python 3.13.5":
-        raise RuntimeError("G6_LIBVIRT_REFUSED: G5 Python version changed")
-    version_code = ("import json, importlib.metadata as m; "
-                    "print(json.dumps({n: m.version(n) for n in "
-                    + repr(list(PACKAGES)) + "}))")
-    versions = json.loads(output(str(python), "-c", version_code))
-    if versions != PACKAGES:
-        raise RuntimeError("G6_LIBVIRT_REFUSED: G5 package versions changed")
-    packages_path = ASSETS / "venv-packages.json"
-    if not packages_path.is_file() or digest(packages_path) != VENV_PACKAGES_SHA256:
-        raise RuntimeError("G6_LIBVIRT_REFUSED: G5 package manifest missing or changed")
-    full_version_code = ("import json, importlib.metadata as m; "
-                         "print(json.dumps(sorted([{'name': d.metadata['Name'], "
-                         "'version': d.version} for d in m.distributions()], "
-                         "key=lambda x: x['name'].lower())))")
-    if json.loads(output(str(python), "-c", full_version_code)) != \
-            json.loads(packages_path.read_text()):
-        raise RuntimeError("G6_LIBVIRT_REFUSED: G5 package environment changed")
-
-    manifest_path = ASSETS / "manifest.json"
-    if not manifest_path.is_file() or digest(manifest_path) != MANIFEST_SHA256:
-        raise RuntimeError("G6_LIBVIRT_REFUSED: G5 asset manifest missing or changed")
-    manifest = json.loads(manifest_path.read_text())
-    if manifest["dataset"]["sha256"] != EXPECTED["data/longmemeval_s_cleaned.json"] or \
-            manifest["model_files"]["model.safetensors"]["sha256"] != EXPECTED["model/model.safetensors"]:
-        raise RuntimeError("G6_LIBVIRT_REFUSED: G5 manifest pins differ")
-    hashes = {}
-    for rel, expected in EXPECTED.items():
-        path = ASSETS / rel
-        if not path.is_file():
-            raise RuntimeError(f"G6_LIBVIRT_REFUSED: pinned G5 asset missing: {rel}")
-        hashes[rel] = digest(path)
-        if hashes[rel] != expected:
-            raise RuntimeError(f"G6_LIBVIRT_REFUSED: pinned G5 asset changed: {rel}")
-    model = ASSETS / "model"
-    model_entries = list(model.rglob("*"))
-    if any(p.is_symlink() for p in model_entries):
-        raise RuntimeError("G6_LIBVIRT_REFUSED: unexpected G5 model symlink")
-    actual_files = {str(p.relative_to(model)) for p in model_entries if p.is_file()}
-    if actual_files != set(manifest["model_files"]):
-        raise RuntimeError("G6_LIBVIRT_REFUSED: G5 model file set changed")
-    for rel, record in manifest["model_files"].items():
-        if digest(model / rel) != record["sha256"]:
-            raise RuntimeError(f"G6_LIBVIRT_REFUSED: G5 model file changed: {rel}")
+    python = check_python("G6_LIBVIRT_REFUSED")
+    hashes = check_assets("G6_LIBVIRT_REFUSED")
 
     run_root = DATA_MOUNT / "runs"
     target = run_root / run_id
