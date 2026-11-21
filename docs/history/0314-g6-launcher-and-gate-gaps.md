@@ -106,6 +106,43 @@ first leaf's charge fell to about 4 KiB after the remount freed its index. The g
 charged nothing, a warm query that built and an index that did not grow. Evidence:
 `bench/results/2026-11-21-g6-calibration/`.
 
+## Duration, and the oracle's vector memo (D6)
+
+Each snapshot runs a fresh oracle per uid and a fresh inventory per uid and path. Each one
+embedded every file again. In the smoke (3 022 files), a stage after the publication took 38 to
+48 minutes. The full sample has about 54 000 files, and one G5 pass took about five hours
+(`G5_BUILD` 17 860 to 18 037 s). One gate run would take about four days, the three runs about
+twelve, all of it on the exclusive test host.
+
+The maintainer chose, on 2026-11-21, a per-run memo of content vectors for the oracle and the
+inventory: protocol section 15.6, D6 (accepted). Alternatives were running the protocol as
+written, or measuring a reduced run first.
+- `g5_retrieval.py --vector-memo` is accepted by the oracle and the inventory only; the search and
+  watch commands refuse it.
+- There is one SQLite file per uid, created by the run, keyed by the SHA-256 of the text and
+  bound to the model path.
+- The first 25 hits of each process, and every hit in one sixty-fourth of the key space, are
+  encoded again and must be byte-identical (`G6_VECTOR_MEMO_MISMATCH` otherwise).
+- `tests/test_g6_vector_memo.py` covers: a stored vector is returned, hits are only partly
+  re-encoded, a forged stored vector stops the process, and another model's memo is refused.
+
+## The collector (D7, proposed)
+
+`bench/client/g6_gate.py` follows the smoke's seven stages with the full sample and emits every
+field `g6_checks.py` reads. Section 15.6 records how each remaining field is measured (D7,
+proposed to the maintainer before any gate run):
+- warm Q1/Q3 from a `--timed` pass per uid and path;
+- live freshness from 100 new `team` memories per path (`question_id` `g6-live`), read in uid
+  1001's watcher log;
+- recovery from the four watchers' restarts in the watcher-restart and remount stages;
+- the cold query and the memory peak as in the smoke;
+- leaks and partial answers counted over every answer the run receives;
+- the raw inventory files copied to `evidence/` with their hashes checked.
+
+While the watchers build, an oracle per uid fills that uid's memo. `--trial` runs the same code
+on the smoke's six instances; the checker then fails on the sample size, as it must. The
+launcher gained the modes `trial` and `gate`.
+
 ## Next step
 
-The collector's missing fields (above), then the three gate runs.
+The collector trial on the test host; then the maintainer's decision on D7; then the three gate runs.
