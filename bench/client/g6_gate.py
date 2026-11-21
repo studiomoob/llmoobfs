@@ -196,6 +196,7 @@ def main():
         gate = Gate(args, team_gid, {ALICE: alice_gid, BOB: bob_gid})
         gate.memo_dir = args.memo_dir
         os.mkdir(args.memo_dir, 0o755)
+        os.chmod(args.memo_dir, 0o755)  # the umask above would leave it closed to the uids
         for uid in (ALICE, BOB):
             path = os.path.join(args.memo_dir, str(uid))
             os.mkdir(path, 0o700)
