@@ -116,13 +116,39 @@ def calibrate(repo, run_id, out):
     return subprocess.run(cmd, env=env, check=False).returncode
 
 
+def gate_run(repo, run_id, out, trial):
+    """One gate run (or a trial of the collector) on the run's own disk; results in OUT/run."""
+    python = "/opt/g5-0197/venv/bin/python"
+    cmd = [python, str(repo / "bench/client/g6_gate.py"),
+           "--ko", str(out / "moobfs_layer.ko"),
+           "--data", "/opt/g5-0197/data/longmemeval_s_cleaned.json",
+           "--model", "/opt/g5-0197/model", "--python", python,
+           "--lower", str(BASE / "lower"), "--plain", str(BASE / "plain"),
+           "--mnt", "/tmp/moobg6-gate-mnt", "--cache-base", str(BASE / "cache"),
+           "--bin", str(BASE / "bin"), "--work", str(BASE / "work"),
+           "--out-dir", str(out / "run"), "--restore-lower", str(BASE / "restore-lower"),
+           "--restore-plain", str(BASE / "restore-plain"),
+           "--restore-cache", str(BASE / "restore-cache"),
+           "--cgroup-mount", f"/tmp/moobg6-cg-{run_id}", "--memo-dir", str(BASE / "memo")]
+    if trial:
+        cmd.append("--trial")
+    env = dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
+               TOKENIZERS_PARALLELISM="false", OMP_NUM_THREADS="2")
+    return subprocess.run(cmd, env=env, check=False).returncode
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("run_id")
     ap.add_argument("source_commit")
     ap.add_argument("out", type=Path, help="the run directory shared with the host")
-    ap.add_argument("--calibrate", action="store_true",
-                    help="after the preflight, run the cgroup calibration on the new disk")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--calibrate", action="store_true",
+                      help="after the preflight, run the cgroup calibration on the new disk")
+    mode.add_argument("--gate", action="store_true",
+                      help="after the preflight, run one G6 gate run (bench/client/g6_gate.py)")
+    mode.add_argument("--trial", action="store_true",
+                      help="after the preflight, run the collector on six instances only")
     args = ap.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9_-]+", args.run_id):
         ap.error("invalid run ID")
@@ -136,6 +162,8 @@ def main():
         rc = 0
         if args.calibrate:
             rc = calibrate(repo, args.run_id, args.out)
+        elif args.gate or args.trial:
+            rc = gate_run(repo, args.run_id, args.out, trial=args.trial)
     except RuntimeError as err:
         print(err, file=sys.stderr)
         return 1

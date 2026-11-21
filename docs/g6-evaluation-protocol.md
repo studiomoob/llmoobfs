@@ -973,3 +973,45 @@ They settle the choices left open above; no bound changes.
 - **D5, integration burden:** reported as section 15.4 describes (persistent state,
   synchronization and recovery transitions of each path), with no numeric pass
   condition.
+
+### 15.6 Amendment, 2026-11-21 — D6 accepted, D7 proposed
+
+Recorded on 2026-11-21 (journal [0314](history/0314-g6-launcher-and-gate-gaps.md)), before any
+G6 gate collection. No bound changes.
+
+- **D6, the oracle's vector memo (accepted by the maintainer on 2026-11-21).** Each snapshot
+  runs a fresh oracle per uid and a fresh inventory per uid and path, and each embedded every
+  file again: with the full sample (about 54 000 files; one G5 pass took about five hours),
+  one run would take about four days and the three runs about twelve. The oracle and the
+  inventory therefore keep, for one run, a memo of content vectors: one SQLite file per uid,
+  created by the run, outside the watchers' caches and never read by a watcher or a searcher,
+  keyed by the SHA-256 of the exact text and bound to the model path
+  (`g5_retrieval.py --vector-memo`). Contents are still read from the files as the caller in
+  every snapshot; only the vector of an identical text is reused. The first 25 hits of each
+  process, and every hit in one sixty-fourth of the key space, are encoded again and must be
+  byte-identical, or the run stops (`G6_VECTOR_MEMO_MISMATCH`). The watchers' own embedding is
+  unchanged. The memo counts (stored, hits, re-encoded) are kept with each run.
+- **D7, how the collector measures the remaining fields (proposed).**
+  - *Warm time:* after the publish snapshot, a fresh searcher per uid and path runs that uid's
+    whole query list twice (`--timed`: one warm pass, then the timed pass); the Q1 and Q3
+    samples of both uids are pooled per path.
+  - *Live freshness:* after the publish snapshot, uid 1002 publishes 100 new memories in
+    `team` (question ID `g6-live`, outside the fixed sample, so no fixed query sees them)
+    through the adapter, first on the MoobFS path, then on the plain path. A sample is the
+    time from the `put`'s return to the first line for that key in uid 1001's watcher
+    `applied.log` for that path. The gate's list is the MoobFS path's; the plain path's is
+    reported beside it. A change never reflected fails.
+  - *Recovery:* in the watcher-restart and remount stages each of the four watchers (two
+    uids, two paths) starts over its existing cache; a sample is the time from its start to
+    its settled state, eight per run. The restore stage starts from empty caches, a full
+    build like the first one: its time is reported, not bounded.
+  - *Cold first query and memory:* as in the smoke, at the remount, uid 1001's first Q1 on its
+    own domain, MoobFS path first, no cache drop, `Cached` recorded; the memory is the peak of
+    that uid and path's leaf (watcher and searcher) during the query. A short list fails.
+  - *Access leaks:* every returned key, in every snapshot, timed pass, live check and the cold
+    query, whose owner's domain the caller cannot read, plus the revoked key in any uid 1001
+    answer from the revoke stage on. *Partial answers:* any answer whose fused list is shorter
+    than min(10, eligible). *Readable but omitted:* the heterogeneous observation of the smoke
+    (uid 1002 can open the file, `QUERY2` leaves it out), listed by key.
+  - *Evidence:* the raw inventory files are copied, with their SHA-256 checked, to the run's
+    `evidence/` directory, which `g6_checks.py --evidence-dir` reads.

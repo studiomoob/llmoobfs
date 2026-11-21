@@ -3,7 +3,8 @@
 # Host half of a G6 gate run under virtme-ng on the test host (ADR-0044).
 # Refuses unless the host is free of other VMs and jobs, builds the module of SOURCE_COMMIT,
 # creates a new disposable disk and runs the guest preflight (vm/g6-gate-guest.py).
-# Usage: sh vm/g6-gate-host.sh RUN_ID SOURCE_COMMIT [calibrate]   (SOURCE_COMMIT: 40 hex digits)
+# Usage: sh vm/g6-gate-host.sh RUN_ID SOURCE_COMMIT [calibrate|trial|gate]
+#        (SOURCE_COMMIT: 40 hex digits; without a mode, the preflight only)
 set -eu
 PATH="$HOME/.venv-vng/bin:/usr/sbin:/sbin:$PATH"
 export PATH
@@ -11,10 +12,10 @@ export PATH
 refuse() { echo "G6_GATE_REFUSED: $*" >&2; exit 1; }
 
 [ "$#" -eq 2 ] || [ "$#" -eq 3 ] ||
-    { echo 'usage: g6-gate-host.sh RUN_ID SOURCE_COMMIT [calibrate]' >&2; exit 64; }
+    { echo 'usage: g6-gate-host.sh RUN_ID SOURCE_COMMIT [calibrate|trial|gate]' >&2; exit 64; }
 run_id=$1 source_commit=$2 mode=${3:-preflight}
-case "$mode" in preflight) guest_flag='' ;; calibrate) guest_flag=' --calibrate' ;;
-    *) echo 'mode must be calibrate' >&2; exit 64 ;; esac
+case "$mode" in preflight) guest_flag='' ;; calibrate|trial|gate) guest_flag=" --$mode" ;;
+    *) echo 'mode must be calibrate, trial or gate' >&2; exit 64 ;; esac
 case "$run_id" in ''|*[!a-zA-Z0-9_-]*) echo 'invalid run id' >&2; exit 64 ;; esac
 case "$source_commit" in *[!0-9a-f]*|'') echo 'invalid source commit' >&2; exit 64 ;; esac
 [ "${#source_commit}" -eq 40 ] || { echo 'source commit must have 40 hex digits' >&2; exit 64; }
@@ -78,5 +79,9 @@ done
 grep -q '^G6_GATE_PREFLIGHT_OK ' "$out/console.log" || refuse 'preflight marker absent; see console.log'
 if [ "$mode" = calibrate ]; then
     grep -q '^G6_CALIBRATION_PASS' "$out/console.log" || refuse 'calibration did not pass; see calibration.json'
+fi
+if [ "$mode" = trial ] || [ "$mode" = gate ]; then
+    grep -q '^G6_GATE_EPISODE_COMPLETE' "$out/console.log" || refuse 'episode incomplete; see console.log'
+    grep -E '^G6_CHECK_(PASS|FAIL)' "$out/console.log" | tail -1
 fi
 printf 'G6_GATE_HOST_PREFLIGHT_DONE: %s\n' "$out"

@@ -80,6 +80,56 @@ class Model:
         return v.astype("float32").tobytes()
 
 
+class VectorMemo:
+    """The oracle's and inventory's per-run memo of content vectors (protocol section 15.6).
+
+    Keyed by the SHA-256 of the exact text and bound to one model path. A hit returns the
+    stored bytes; the first VERIFY_FIRST hits of each process, and every hit whose key falls
+    in one sixty-fourth of the key space, are encoded again and must be byte-identical, or
+    the process stops. The memo belongs to one uid's oracle and inventory runs only; the
+    watchers and searchers never read it.
+    """
+    VERIFY_FIRST = 25
+
+    def __init__(self, enc, path, model_path):
+        self.enc = enc
+        self.db = sqlite3.connect(path)
+        self.db.executescript("CREATE TABLE IF NOT EXISTS memo(csha TEXT PRIMARY KEY, vec BLOB);"
+                              "CREATE TABLE IF NOT EXISTS bound(model TEXT);")
+        model = os.path.realpath(model_path)
+        bound = self.db.execute("SELECT model FROM bound").fetchall()
+        if not bound:
+            self.db.execute("INSERT INTO bound VALUES (?)", (model,))
+        elif bound != [(model,)]:
+            raise SystemExit("G6_VECTOR_MEMO_REFUSED memo bound to another model")
+        self.db.commit()
+        self.hits = self.verified = self.stored = 0
+
+    def encode(self, text):
+        c = csha_of(text)
+        row = self.db.execute("SELECT vec FROM memo WHERE csha = ?", (c,)).fetchone()
+        if row is None:
+            vec = self.enc.encode(text)
+            self.db.execute("INSERT INTO memo VALUES (?, ?)", (c, vec))
+            self.stored += 1
+            if self.stored % 500 == 0:
+                self.db.commit()
+            return vec
+        self.hits += 1
+        if self.verified < self.VERIFY_FIRST or int(c[:4], 16) % 64 == 0:
+            self.verified += 1
+            if self.enc.encode(text) != row[0]:
+                raise SystemExit(f"G6_VECTOR_MEMO_MISMATCH {c}")
+        return row[0]
+
+    def close(self):
+        self.db.commit()
+        self.db.close()
+
+    def stats(self):
+        return {"hits": self.hits, "verified": self.verified, "stored": self.stored}
+
+
 def csha_of(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -328,8 +378,10 @@ class Searcher:
 class Oracle:
     """Every memory this uid can read, from the files, embedded afresh, in memory only."""
 
-    def __init__(self, root, model_path):
+    def __init__(self, root, model_path, memo_path=None):
         self.enc = Model(model_path)
+        self.memo = VectorMemo(self.enc, memo_path, model_path) if memo_path else None
+        vec_of = self.memo.encode if self.memo else self.enc.encode
         np = self.enc.np
         self.root = os.path.abspath(root)
         self.db = sqlite3.connect(":memory:")
@@ -344,7 +396,7 @@ class Oracle:
                 content = str(value.get("content", ""))
                 c = csha_of(content)
                 if c not in memo:
-                    memo[c] = self.enc.encode(content)
+                    memo[c] = vec_of(content)
                 rid = len(self.items) + 1
                 self.items.append((rid, domain, g4.key_of(name), value.get("question_id"),
                                    value.get("role")))
@@ -353,6 +405,8 @@ class Oracle:
                 self.db.execute("INSERT INTO fts(rowid, content) VALUES (?, ?)", (rid, content))
                 vecs.append(np.frombuffer(memo[c], "float32"))
         self.matrix = np.vstack(vecs)
+        if self.memo:
+            self.memo.close()
 
     def search(self, question, domain, flt, include_hashes=False):
         np = self.enc.np
@@ -392,7 +446,11 @@ def main():
     ap.add_argument("--timed", action="store_true", help="a warm pass, then a timed pass")
     ap.add_argument("--content-hashes", action="store_true",
                     help="include hashes of opened contents for G6 equality checks")
+    ap.add_argument("--vector-memo",
+                    help="oracle and inventory only: the per-run vector memo of section 15.6")
     args = ap.parse_args()
+    if args.vector_memo and args.cmd not in ("oracle", "inventory"):
+        ap.error("--vector-memo is for the oracle and the inventory only")
     os.umask(0o077)
     if args.cmd == "watch":
         Watcher(args.root, args.cache, args.model, args.meta).run()
@@ -402,14 +460,18 @@ def main():
         if not args.cache or not args.out:
             ap.error("inventory requires --cache and --out")
         model = Model(args.model)
-        result = g6_inventory.collect(args.root, args.cache, model.encode)
+        memo = VectorMemo(model, args.vector_memo, args.model) if args.vector_memo else None
+        result = g6_inventory.collect(args.root, args.cache, memo.encode if memo else model.encode)
+        if memo:
+            memo.close()
+            result["vector_memo"] = memo.stats()
         with open(args.out, "w" if args.precreated_out else "x") as f:
             json.dump(result, f)
         return
     queries = json.load(open(args.queries))
     t = time.time()
     engine = (Searcher(args.root, args.cache, args.model, args.path) if args.cmd == "search"
-              else Oracle(args.root, args.model))
+              else Oracle(args.root, args.model, args.vector_memo))
     ready = time.time() - t
     results = {q["id"]: engine.search(q["question"], q["domain"], q["filter"],
                                       include_hashes=args.content_hashes) for q in queries}
@@ -419,6 +481,8 @@ def main():
                  for q in queries}
     out = {"results": results, "timed": timed, "ready_s": ready, "usage": usage(),
            "embeds": engine.enc.embeds, "truncated": engine.enc.truncated}
+    if getattr(engine, "memo", None):
+        out["vector_memo"] = engine.memo.stats()
     with open(args.out, "w") as f:
         json.dump(out, f)
 

@@ -159,6 +159,9 @@ class Gate:
             argv += ["--cache", cache, "--path", kind]
         if cmd == "inventory":
             argv.append("--precreated-out")
+        memo_dir = getattr(self, "memo_dir", None)
+        if memo_dir and cmd in ("oracle", "inventory"):
+            argv += ["--vector-memo", os.path.join(memo_dir, str(uid), "memo.db")]
         if timed:
             argv.append("--timed")
         if content_hashes:
