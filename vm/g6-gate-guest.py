@@ -104,11 +104,25 @@ def preflight(repo, run_id, commit, out):
     return evidence
 
 
+def calibrate(repo, run_id, out):
+    """Protocol section 15.3's charge calibration, on the run's own disk."""
+    python = "/opt/g5-0197/venv/bin/python"
+    cmd = [python, str(repo / "bench/client/g6_calibrate.py"),
+           "--ko", str(out / "moobfs_layer.ko"), "--python", python,
+           "--lower", str(BASE / "lower"), "--mnt", "/tmp/moobg6-cal-mnt",
+           "--bin", str(BASE / "bin"), "--cgroup-mount", f"/tmp/moobg6-cg-{run_id}",
+           "--out", str(out / "calibration.json")]
+    env = dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
+    return subprocess.run(cmd, env=env, check=False).returncode
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("run_id")
     ap.add_argument("source_commit")
     ap.add_argument("out", type=Path, help="the run directory shared with the host")
+    ap.add_argument("--calibrate", action="store_true",
+                    help="after the preflight, run the cgroup calibration on the new disk")
     args = ap.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9_-]+", args.run_id):
         ap.error("invalid run ID")
@@ -117,14 +131,18 @@ def main():
     repo = Path(__file__).resolve().parent.parent
     try:
         evidence = preflight(repo, args.run_id, args.source_commit, args.out)
+        print(f"G6_GATE_PREFLIGHT_OK {evidence['kernel']} {evidence['module_sha256']}",
+              flush=True)
+        rc = 0
+        if args.calibrate:
+            rc = calibrate(repo, args.run_id, args.out)
     except RuntimeError as err:
         print(err, file=sys.stderr)
         return 1
     finally:
         if subprocess.run(["mountpoint", "-q", str(BASE)], check=False).returncode == 0:
             subprocess.run(["umount", str(BASE)], check=False)
-    print(f"G6_GATE_PREFLIGHT_OK {evidence['kernel']} {evidence['module_sha256']}")
-    return 0
+    return rc
 
 
 if __name__ == "__main__":

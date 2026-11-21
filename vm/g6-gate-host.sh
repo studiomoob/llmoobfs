@@ -3,15 +3,18 @@
 # Host half of a G6 gate run under virtme-ng on the test host (ADR-0044).
 # Refuses unless the host is free of other VMs and jobs, builds the module of SOURCE_COMMIT,
 # creates a new disposable disk and runs the guest preflight (vm/g6-gate-guest.py).
-# Usage: sh vm/g6-gate-host.sh RUN_ID SOURCE_COMMIT   (SOURCE_COMMIT: 40 hex digits)
+# Usage: sh vm/g6-gate-host.sh RUN_ID SOURCE_COMMIT [calibrate]   (SOURCE_COMMIT: 40 hex digits)
 set -eu
 PATH="$HOME/.venv-vng/bin:/usr/sbin:/sbin:$PATH"
 export PATH
 
 refuse() { echo "G6_GATE_REFUSED: $*" >&2; exit 1; }
 
-[ "$#" -eq 2 ] || { echo 'usage: g6-gate-host.sh RUN_ID SOURCE_COMMIT' >&2; exit 64; }
-run_id=$1 source_commit=$2
+[ "$#" -eq 2 ] || [ "$#" -eq 3 ] ||
+    { echo 'usage: g6-gate-host.sh RUN_ID SOURCE_COMMIT [calibrate]' >&2; exit 64; }
+run_id=$1 source_commit=$2 mode=${3:-preflight}
+case "$mode" in preflight) guest_flag='' ;; calibrate) guest_flag=' --calibrate' ;;
+    *) echo 'mode must be calibrate' >&2; exit 64 ;; esac
 case "$run_id" in ''|*[!a-zA-Z0-9_-]*) echo 'invalid run id' >&2; exit 64 ;; esac
 case "$source_commit" in *[!0-9a-f]*|'') echo 'invalid source commit' >&2; exit 64 ;; esac
 [ "${#source_commit}" -eq 40 ] || { echo 'source commit must have 40 hex digits' >&2; exit 64; }
@@ -52,7 +55,7 @@ mke2fs -q -F -t ext4 -L moobg6gate "$disk"
 started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 rc=0
 vng -r --user root --cpus 4 --memory 8G --disk "$disk" --rwdir "$out" \
-    --exec "python3 $repo/vm/g6-gate-guest.py $run_id $source_commit $out" \
+    --exec "python3 $repo/vm/g6-gate-guest.py $run_id $source_commit $out$guest_flag" \
     > "$out/console.log" 2>&1 || rc=$?
 ended=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 load_after=$(cut -d' ' -f1-3 /proc/loadavg)
@@ -71,6 +74,9 @@ for name in qemu-system-x86 syz-manager fio; do
         refuse "another job started during the run ($name); the run is void"
     fi
 done
-[ "$rc" -eq 0 ] || refuse 'guest preflight failed; see console.log'
+[ "$rc" -eq 0 ] || refuse 'guest failed; see console.log'
 grep -q '^G6_GATE_PREFLIGHT_OK ' "$out/console.log" || refuse 'preflight marker absent; see console.log'
+if [ "$mode" = calibrate ]; then
+    grep -q '^G6_CALIBRATION_PASS' "$out/console.log" || refuse 'calibration did not pass; see calibration.json'
+fi
 printf 'G6_GATE_HOST_PREFLIGHT_DONE: %s\n' "$out"
