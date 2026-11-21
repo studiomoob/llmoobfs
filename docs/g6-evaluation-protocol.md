@@ -964,6 +964,9 @@ They settle the choices left open above; no bound changes.
   Debian 13). That guest needs a new read-only preflight on the current module before
   the smoke; the read-only preflight of 2026-11-02 was made in a libvirt guest on
   another Debian host, on a commit before the rebase, and does not carry over.
+  *Dated note, 2026-11-21:* the guest is launched with virtme-ng on the test host, not as a
+  libvirt guest, and its preflight is adapted accordingly
+  ([ADR-0044](decisions/0044-g6-gate-runs-under-virtme-ng.md), journal 0314).
 - **D4, paired comparison:** the 30-episode paired comparison of section 15.4 is
   deferred. G6 claims no speed winner; timings of the two paths are published as
   descriptive results only.

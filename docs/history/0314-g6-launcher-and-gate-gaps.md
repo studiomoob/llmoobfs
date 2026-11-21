@@ -29,7 +29,7 @@ the venv's full package list equals `venv-packages.json`.
 
 ## Decision
 
-[ADR-0044](../decisions/0044-g6-gate-runs-under-virtme-ng.md) (proposed): the gate runs are
+[ADR-0044](../decisions/0044-g6-gate-runs-under-virtme-ng.md) (accepted by the maintainer on 2026-11-21): the gate runs are
 launched with virtme-ng on the test host, the way every other VM test there runs, instead of in
 a libvirt guest that does not exist there. Checks that depend on libvirt are replaced. The
 hostname check becomes an exclusive-host check, and the dedicated data disk becomes a new
@@ -56,5 +56,5 @@ the full sample will take longer per run, which bounds how many runs fit in a da
 
 ## Next step
 
-With the maintainer: accept or change ADR-0044. Then the launcher pair and its preflight, the
+The launcher pair and its preflight, the
 cgroup calibration, the collector's missing fields, and the three gate runs.

@@ -1,6 +1,6 @@
 # ADR-0044 — G6 gate runs are launched with virtme-ng on the test host, not in a libvirt guest
 
-Date: 2026-11-21. Status: **proposed**. Amends how decision D3 of the G6 protocol (section 15.5
+Date: 2026-11-21. Status: **accepted** by the maintainer on 2026-11-21 (journal 0314). Amends how decision D3 of the G6 protocol (section 15.5
 of [`docs/g6-evaluation-protocol.md`](../g6-evaluation-protocol.md), journal 0309) is carried
 out; D3 itself ("in a KVM guest on the test host") and the bounds of section 15.3 are unchanged.
 Estimated effort: M (one to three days) for the launcher and its preflight. Estimate, not labor
