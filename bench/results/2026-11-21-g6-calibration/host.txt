@@ -1,0 +1,10 @@
+source_commit=3ab951fd4512e37bf197c8e7ed5caebbf584966b
+run_id=cal1
+host_kernel=6.12.111+deb13-amd64
+started_utc=2026-11-21T15:00:15Z
+ended_utc=2026-11-21T15:19:24Z
+load_before=0.18 0.32 0.17
+load_after=1.60 1.56 1.22
+vng=virtme-ng 1.42
+qemu=QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)
+guest_rc=0

@@ -1,0 +1,107 @@
+{
+  "files": 8000,
+  "kind": "G6_CALIBRATION",
+  "phases": [
+    {
+      "charged_growth": {
+        "u1001-moob": 5256336,
+        "u1001-plain": 0
+      },
+      "index_growth": 3429981,
+      "index_used_after": 3429981,
+      "index_used_before": 0,
+      "leaf": "u1001-moob",
+      "phase": "build-a",
+      "results": 10,
+      "stat_after": {
+        "u1001-moob": {
+          "anon": 0,
+          "file": 151552,
+          "kernel": 6111232,
+          "slab": 6108440,
+          "slab_reclaimable": 852104,
+          "slab_unreclaimable": 5256336,
+          "vmalloc": 0
+        },
+        "u1001-plain": {
+          "anon": 0,
+          "file": 0,
+          "kernel": 0,
+          "slab": 0,
+          "slab_reclaimable": 0,
+          "slab_unreclaimable": 0,
+          "vmalloc": 0
+        }
+      },
+      "vmalloc_reported": true
+    },
+    {
+      "charged_growth": {
+        "u1001-moob": -2640,
+        "u1001-plain": 3896
+      },
+      "index_growth": 0,
+      "index_used_after": 3429981,
+      "index_used_before": 3429981,
+      "leaf": "u1001-plain",
+      "phase": "warm-b",
+      "results": 10,
+      "stat_after": {
+        "u1001-moob": {
+          "anon": 0,
+          "file": 151552,
+          "kernel": 6111232,
+          "slab": 6101896,
+          "slab_reclaimable": 848200,
+          "slab_unreclaimable": 5253696,
+          "vmalloc": 0
+        },
+        "u1001-plain": {
+          "anon": 0,
+          "file": 0,
+          "kernel": 180224,
+          "slab": 3896,
+          "slab_reclaimable": 0,
+          "slab_unreclaimable": 3896,
+          "vmalloc": 0
+        }
+      },
+      "vmalloc_reported": true
+    },
+    {
+      "charged_growth": {
+        "u1001-moob": -2848,
+        "u1001-plain": 5252072
+      },
+      "index_growth": 3429981,
+      "index_used_after": 3429981,
+      "index_used_before": 0,
+      "leaf": "u1001-plain",
+      "phase": "build-b",
+      "results": 10,
+      "stat_after": {
+        "u1001-moob": {
+          "anon": 0,
+          "file": 151552,
+          "kernel": 12288,
+          "slab": 4744,
+          "slab_reclaimable": 792,
+          "slab_unreclaimable": 3952,
+          "vmalloc": 0
+        },
+        "u1001-plain": {
+          "anon": 0,
+          "file": 0,
+          "kernel": 6270976,
+          "slab": 6103968,
+          "slab_reclaimable": 848000,
+          "slab_unreclaimable": 5255968,
+          "vmalloc": 0
+        }
+      },
+      "vmalloc_reported": true
+    }
+  ],
+  "problems": [],
+  "verdict": "G6_CALIBRATION_PASS"
+}

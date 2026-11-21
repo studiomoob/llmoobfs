@@ -54,7 +54,58 @@ names what the collector does not emit yet:
 The smoke's publish stage became usable 4 622 s after the start, almost all of it embedding:
 the full sample will take longer per run, which bounds how many runs fit in a day.
 
+## Launcher (ADR-0044)
+
+- `vm/g6_guest_checks.py`: the source, G5 Python and G5 asset checks moved out of
+  `vm/g6-libvirt-guest.py`, which now calls them; its behaviour is unchanged. The source check
+  names the one checkout as `safe.directory`, because the virtme-ng guest runs as root over a tree
+  another user owns.
+- `vm/g6-gate-host.sh RUN_ID COMMIT [calibrate]`: refuses another QEMU, virtme-ng, syzkaller or fio
+  process (exact process names) and a 1-minute load average of 1.0 or more; checks the commit and a
+  clean tree; builds the module; creates a new 16 GiB ext4 image labelled `moobg6gate`; runs the
+  guest; records `host.txt` (times, load before and after, virtme-ng and QEMU versions). A run
+  that finds one of those processes after the guest ends is marked void.
+- `vm/g6-gate-guest.py`: in the guest, refuses a reused output, cgroup or mount path before any
+  other check, then checks root in a VM, kernel headers, cgroup v2, the source, the G5 Python and
+  assets, and the disk (label, not mounted, empty but `lost+found`); writes `preflight.json`.
+
+Runs on the test host (fresh clones of the branch):
+
+- `pf1` at `95bdd8c`, 11:54–11:55: `G6_GATE_PREFLIGHT_OK`, module SHA-256 `b0bea6d8…`.
+- Negative round: a second `pf1` (run directory exists), a wrong commit, a tracked change: each
+  refused with its own reason. The first attempt of the three was refused by the load check
+  instead, 1.11 just after `pf1`'s VM; they were repeated once the load fell below 0.5.
+- Guest-side negative: an image labelled `moobg6gate` holding one file: `G6_GATE_REFUSED:
+  disposable disk is not new`, no `preflight.json`.
+- `tests/test_g6_guest_checks.py`: a changed model file, an extra model file, a changed manifest
+  and a changed dataset are refused; a reused output is refused before the guest or disk checks.
+
+## Cgroup calibration (protocol section 15.3, "Memory")
+
+`bench/client/g6_calibrate.py`, run by the launcher's `calibrate` mode on the run's own disk:
+one domain of 8 000 files, then three phases, one query each by the domain's owner in a leaf of
+a private cgroup v2 tree: `build-a` (after a remount, the query in leaf A builds the index),
+`warm-b` (the same query in leaf B, index built) and `build-b` (after another remount, leaf B
+builds). The module allocates its index with `GFP_KERNEL_ACCOUNT` from kmalloc caches, which
+`memory.stat` reports as `slab_unreclaimable`. The criterion was written before the first run:
+the building leaf's `slab_unreclaimable` + `vmalloc` growth is at least 50 % of the `index_used`
+growth and the other leaf's under 10 %; the warm query builds nothing and charges under 10 %.
+
+Run `cal1` at `3ab951f`, 12:00–12:19: `G6_CALIBRATION_PASS`.
+
+| phase | `index_used` growth | leaf A charged | leaf B charged |
+| --- | --- | --- | --- |
+| build-a (A builds) | 3 429 981 | 5 256 336 | 0 |
+| warm-b (B queries) | 0 | -2 640 | 3 896 |
+| build-b (B builds) | 3 429 981 | -2 848 | 5 252 072 |
+
+The build charges 1.53 times `index_used` to the building cgroup, and nothing to the other; the
+first leaf's charge fell to about 4 KiB after the remount freed its index. The guest exposes
+`memory.peak`, `memory.stat` (with `vmalloc`) and per-leaf accounting. Negative round, offline:
+`tests/test_g6_calibrate.py` makes the criterion fail a charge in the other leaf, a build that
+charged nothing, a warm query that built and an index that did not grow. Evidence:
+`bench/results/2026-11-21-g6-calibration/`.
+
 ## Next step
 
-The launcher pair and its preflight, the
-cgroup calibration, the collector's missing fields, and the three gate runs.
+The collector's missing fields (above), then the three gate runs.
