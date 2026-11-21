@@ -164,6 +164,46 @@ clone.
   negative samples), and reports that count per path as `live_applied_before_ack`;
   section 15.6's D7 text says so.
 
+- **trial3** (commit 2b1216e, 15:06–18:56 BRT, 3 h 50 min): `G6_GATE_EPISODE_COMPLETE`, all
+  seven stages. The checker failed on the sample size, as a six-instance trial must, and on
+  one measurement: `recovery maximum > 60s`. Measured: live freshness on the MoobFS path max
+  0.44 s, 0 never reflected, 11 of 100 applied before the `put` returned (2 on the plain
+  path); warm Q1/Q3 p95 0.046/0.054 s (MoobFS), 0.046/0.051 s (plain); cold first query
+  0.056/0.043 s; memory peak 756/769 MB; 0 access leaks; 0 partial answers; one readable
+  memory omitted in the heterogeneous stage (`team/c960da58-s000-t000`, the protocol's
+  expected case). Build times: plant 428 s; publish watchers 2065–2148 s with the oracle
+  priming beside them (2129–2139 s); restore watchers 1510–1521 s. All eight recovery
+  samples were 101.7–102.4 s, with 0 embeddings in the restarted watchers.
+
+### Where the recovery time went
+
+Two diagnostic guests on copies of trial3's disk (`~/b11night/b42g/diag1`, `diag2` on the
+test host; the same launcher options, not gate runs):
+
+| Step (one process, plain path, existing cache) | Seconds |
+| --- | --- |
+| watcher construction (imports and model load), alone | 104.7 |
+| the same with four watchers at once | 95.7–96.3 |
+| first full pass with nothing to re-embed | 0.5 |
+| `import sentence_transformers` from `/opt/g5-0197` (host root, 9p) | 146.0, then 107.1 |
+| `import torch` from `/opt/g5-0197` | 19.3, then 16.7 |
+| model load from `/opt/g5-0197` | 104.6 |
+| `import sentence_transformers` from a copy on the guest's ext4 disk | 11.4, 11.5 |
+| model load from that copy | 11.5, 11.7 |
+| copying `/opt/g5-0197` (venv, model, data) to that disk | 403.8 |
+
+The guest's root is 9p (`ro,msize=512000,trans=virtio`); `/opt` is an overlay over it. The
+recovery samples therefore measured the 9p transport of the interpreter's packages, not the
+index. Fix: the guest preflight copies the assets onto the run's disk, checks the copy's
+tree against the source and runs the interpreter, package and asset-hash checks on the copy;
+the calibration and the run use only the copy (ADR-0044, amendment of 2026-11-21). The
+other measurements above were taken with processes started the same way and are not
+re-based by this; trial4 measures all of them again.
+
+Duration: with six instances a run took 3 h 50 min. The full sample has 110; the publish
+and restore builds dominate and grow with the number of memories, so a gate run is expected
+to take well over 15 hours; trial4 and the first gate run will measure it.
+
 ## Next step
 
-A third collector trial on the test host; then the maintainer's decision on D7; then the three gate runs.
+A fourth collector trial (assets staged on the run's disk); then the maintainer's decision on D7; then the three gate runs.

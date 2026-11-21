@@ -65,11 +65,25 @@ time.
 - The guest's kernel is the host's Debian 6.12.111, the kernel of the smoke and of the host's
   other runs; the gate result is stated for that kernel only.
 - The host root is shared read-only, so the guest reads the G5 assets in place. Their integrity
-  rests on the pinned hashes, which the guest-side preflight checks in every run, not on a copy.
+  rests on the pinned hashes, which the guest-side preflight checks in every run, not on a copy. (Replaced by the amendment of 2026-11-21 below.)
 - The guest has its own page cache in its own memory, so section 15.3's cold-cache policy is
   applied inside the guest; the host's cache does not enter the guest's measurements.
 - The gate still needs, after this launcher: the cgroup calibration, a collector that emits
   every field `bench/client/g6_checks.py` requires, and the three fresh runs of section 15.4.
+
+## Amendment, 2026-11-21: the assets are staged on the run's disk
+
+The consequence above, that the guest reads the G5 assets in place and not from a copy, is
+replaced. The collector trial of journal 0314 found every watcher start taking about 102 s,
+with nothing to re-embed: the host root reaches the guest over 9p, and importing the venv's
+packages and loading the model from there took 105 to 146 s per process, against 11.5 s from
+the guest's ext4 disk. The recovery bound of 60 s (protocol section 15.4) would have measured
+that transport, not the index. After the host-root checks pass, the guest preflight copies
+`/opt/g5-0197` onto the run's new disk, requires the copy's tree (paths, kinds, sizes, modes,
+link targets) to equal the source's, and runs the same interpreter, package and asset-hash
+checks on the copy; the calibration and the gate run use only the copy. `preflight.json`
+records the copy's path, its duration and its asset hashes. The copy costs about 7 minutes
+per run. Integrity still rests on the pinned hashes, now checked on both trees.
 
 ## References
 

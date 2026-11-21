@@ -16,16 +16,22 @@ import re
 import stat
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from g6_guest_checks import (check_assets, check_python, check_source,  # noqa: E402
-                             digest, output)
+from g6_guest_checks import (ASSETS, check_assets, check_python,  # noqa: E402
+                             check_source, digest, output)
 
 REFUSED = "G6_GATE_REFUSED"
 DISK = Path("/dev/vda")
 LABEL = "moobg6gate"
 BASE = Path("/tmp/moobg6-gate")
 CGROUP_ROOT = Path("/sys/fs/cgroup")
+# The pinned assets, copied onto the run's own disk. virtme-ng shares the host's root over 9p,
+# where importing the venv's packages took 105 to 146 s per process against 11.5 s from the
+# ext4 disk (journal 0314); every watcher start in the recovery stages paid it.
+STAGED = BASE / "assets"
+PYTHON = STAGED / "venv/bin/python"
 
 
 def refuse(reason):
@@ -68,6 +74,30 @@ def check_disk():
     return BASE
 
 
+def tree(root):
+    """Relative path, kind, size and mode of every entry under ROOT."""
+    rows = []
+    for path in sorted(root.rglob("*")):
+        st = path.lstat()
+        kind = "l" if stat.S_ISLNK(st.st_mode) else "d" if stat.S_ISDIR(st.st_mode) else "f"
+        target = os.readlink(path) if kind == "l" else ""
+        rows.append((str(path.relative_to(root)), kind, st.st_size if kind == "f" else 0,
+                     stat.S_IMODE(st.st_mode), target))
+    return rows
+
+
+def stage_assets():
+    """Copy the verified assets onto the run's disk and verify the copy the same way."""
+    started = time.time()
+    subprocess.run(["cp", "-a", str(ASSETS), str(STAGED)], check=True)
+    if tree(STAGED) != tree(ASSETS):
+        refuse("staged G5 assets differ from the source")
+    check_python(REFUSED, assets=STAGED)
+    hashes = check_assets(REFUSED, assets=STAGED)
+    return {"path": str(STAGED), "seconds": round(time.time() - started, 1),
+            "asset_sha256": hashes}
+
+
 def preflight(repo, run_id, commit, out):
     if not out.is_dir() or out.is_symlink():
         refuse("run directory missing")
@@ -84,6 +114,7 @@ def preflight(repo, run_id, commit, out):
     python = check_python(REFUSED)
     hashes = check_assets(REFUSED)
     base = check_disk()
+    staged = stage_assets()
     evidence = {
         "kind": "G6_GATE_PREFLIGHT",
         "run_id": run_id,
@@ -93,6 +124,7 @@ def preflight(repo, run_id, commit, out):
         "asset_sha256": hashes,
         "python_version": output(str(python), "--version"),
         "disk": {"device": str(DISK), "label": LABEL, "mount": str(base)},
+        "staged_assets": staged,
         "cpus": os.cpu_count(),
         "memory_kib": int(next(line.split()[1] for line in
                                Path("/proc/meminfo").read_text().splitlines()
@@ -106,7 +138,7 @@ def preflight(repo, run_id, commit, out):
 
 def calibrate(repo, run_id, out):
     """Protocol section 15.3's charge calibration, on the run's own disk."""
-    python = "/opt/g5-0197/venv/bin/python"
+    python = str(PYTHON)
     cmd = [python, str(repo / "bench/client/g6_calibrate.py"),
            "--ko", str(out / "moobfs_layer.ko"), "--python", python,
            "--lower", str(BASE / "lower"), "--mnt", "/tmp/moobg6-cal-mnt",
@@ -118,11 +150,11 @@ def calibrate(repo, run_id, out):
 
 def gate_run(repo, run_id, out, trial):
     """One gate run (or a trial of the collector) on the run's own disk; results in OUT/run."""
-    python = "/opt/g5-0197/venv/bin/python"
+    python = str(PYTHON)
     cmd = [python, str(repo / "bench/client/g6_gate.py"),
            "--ko", str(out / "moobfs_layer.ko"),
-           "--data", "/opt/g5-0197/data/longmemeval_s_cleaned.json",
-           "--model", "/opt/g5-0197/model", "--python", python,
+           "--data", str(STAGED / "data/longmemeval_s_cleaned.json"),
+           "--model", str(STAGED / "model"), "--python", python,
            "--lower", str(BASE / "lower"), "--plain", str(BASE / "plain"),
            "--mnt", "/tmp/moobg6-gate-mnt", "--cache-base", str(BASE / "cache"),
            "--bin", str(BASE / "bin"), "--work", str(BASE / "work"),
