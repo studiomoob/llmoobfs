@@ -143,6 +143,27 @@ While the watchers build, an oracle per uid fills that uid's memo. `--trial` run
 on the smoke's six instances; the checker then fails on the sample size, as it must. The
 launcher gained the modes `trial` and `gate`.
 
+## Collector trials
+
+Each trial ran with `sh vm/g6-gate-host.sh <run> <commit> trial` on the test host, from a fresh
+clone.
+
+- **trial1** (commit d78d99b, 2026-11-21 ~12:55–13:30 BRT): stopped before the first stage.
+  `g6-prime-1001` raised `sqlite3.OperationalError: unable to open database file`; the log was
+  read from the run's disk image with `debugfs`. The runner's umask (077) had left the memo
+  directory closed to the uids. Fixed in 73fcc31 (explicit `chmod 0755`).
+- **trial2** (commit 73fcc31, 13:49–15:03 BRT): the publish snapshot (watchers, primed oracles,
+  inventories) and the four warm passes completed, then the run stopped with
+  `G6_GATE_FAIL live changes never reflected`. uid 1001's `applied.log` held all 100 probe
+  keys on both paths, with fresh times. The cause was in the collector: it kept only log
+  lines written at or after the `put` returned, and the adapter renames the file before it
+  syncs the directory (`bench/client/langgraph_store.py`), so the watcher can apply a change
+  before `put()` returns. The G4 runner (`bench/client/g4_mounted.py`, `e1_e3`) takes the
+  first applied time without that filter. The fix keeps lines written after the `put`
+  began, counts a change applied before its acknowledgment as 0 s (the checker refuses
+  negative samples), and reports that count per path as `live_applied_before_ack`;
+  section 15.6's D7 text says so.
+
 ## Next step
 
-The collector trial on the test host; then the maintainer's decision on D7; then the three gate runs.
+A third collector trial on the test host; then the maintainer's decision on D7; then the three gate runs.

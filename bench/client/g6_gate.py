@@ -131,29 +131,34 @@ def live_freshness(gate, kind):
         store = mod.MoobStore(root, domain_depth=1)
         done = []
         for i, key in enumerate(keys):
+            began = time.time()
             store.put(("team",), key, {"question_id": "g6-live", "role": "user",
                                        "content": f"G6 live freshness probe {kind} {i}",
                                        "session_id": "g6-live", "date": "2026/11/21 (Sat) 00:00"})
-            done.append(time.time())
+            done.append((began, time.time()))
         return done
 
-    acked = as_user(BOB, gate.gids[BOB], [gate.team_gid], work)
+    puts = as_user(BOB, gate.gids[BOB], [gate.team_gid], work)
     for uid in (ALICE, BOB):
-        gate.settled(uid, kind, acked[-1])
+        gate.settled(uid, kind, puts[-1][1])
     seen = {}
     with open(os.path.join(gate.cache(ALICE, kind), "moobfs-g5", "applied.log")) as log:
         for line in log:
             t, domain, enc, _ = line.split()
             if domain == "team":
                 seen.setdefault(enc, []).append(float(t))
-    samples, never = [], []
-    for key, at in zip(keys, acked):
-        times = [t for t in seen.get(g4._enc(key), []) if t >= at]
+    # The store renames the file before it syncs the directory, so the watcher can apply a
+    # change before put() returns. Such a change was visible by its acknowledgment: 0 s,
+    # counted apart (protocol section 15.6, D7).
+    samples, never, before_ack = [], [], 0
+    for key, (began, at) in zip(keys, puts):
+        times = [t for t in seen.get(g4._enc(key), []) if t >= began]
         if times:
-            samples.append(min(times) - at)
+            before_ack += min(times) < at
+            samples.append(max(0.0, min(times) - at))
         else:
             never.append(key)
-    return samples, never
+    return samples, never, before_ack
 
 
 def copy_evidence(output, work, evidence):
@@ -278,6 +283,7 @@ def main():
         output["live_freshness_seconds"] = live["moob"][0]
         output["live_freshness_plain_seconds"] = live["plain"][0]
         output["live_never"] = {kind: live[kind][1] for kind in live}
+        output["live_applied_before_ack"] = {kind: live[kind][2] for kind in live}
         if any(live[kind][1] for kind in live):
             raise RuntimeError("G6_GATE_FAIL live changes never reflected")
 

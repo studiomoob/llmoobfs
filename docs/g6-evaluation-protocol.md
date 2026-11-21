@@ -999,7 +999,11 @@ G6 gate collection. No bound changes.
     `team` (question ID `g6-live`, outside the fixed sample, so no fixed query sees them)
     through the adapter, first on the MoobFS path, then on the plain path. A sample is the
     time from the `put`'s return to the first line for that key in uid 1001's watcher
-    `applied.log` for that path. The gate's list is the MoobFS path's; the plain path's is
+    `applied.log` for that path, among lines written after the `put` began. The adapter
+    renames the file before it syncs the directory, so the watcher can apply a change
+    before the `put` returns; such a change was visible by its acknowledgment and counts
+    as 0 s, and the count of those samples is reported per path
+    (`live_applied_before_ack`). The gate's list is the MoobFS path's; the plain path's is
     reported beside it. A change never reflected fails.
   - *Recovery:* in the watcher-restart and remount stages each of the four watchers (two
     uids, two paths) starts over its existing cache; a sample is the time from its start to
