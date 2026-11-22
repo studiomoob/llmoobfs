@@ -286,4 +286,13 @@ UAPI change. Gate run 1 stays recorded as failed.
 
 The maintainer accepted D7 on 2026-11-21 after trial4 (section 15.6). Gate run 1 failed on
 live freshness p99; the watcher's checkpoint stall is fixed above and trial5 passed with the
-fix. Next: the maintainer's decision on how the gate proceeds.
+fix.
+
+On 2026-11-22 the maintainer decided that the gate restarts from zero: three new gate runs,
+gate1b, gate2b and gate3b, all on commit 70d5073 (the fixed watcher), one after another,
+each in a fresh clone on the Mac mini. Gate run 1 stays recorded as failed and does not count
+towards the three. Alternative not taken: keep gate1's other results and rerun only live
+freshness; rejected because a gate run is accepted as a whole episode on one commit.
+
+gate1b started on 2026-11-22 at 18:56 UTC (clone `r1`). Next: its result, then gate2b and
+gate3b.
