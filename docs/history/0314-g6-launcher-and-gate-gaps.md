@@ -276,8 +276,14 @@ New test `tests/test_g6_watcher_checkpoint.py`: with the automatic checkpoint of
 pages stay in the log without the loop and reach the database file with it. Not a layer or
 UAPI change. Gate run 1 stays recorded as failed.
 
+- **trial5** (commit b3a0dbe, 2026-11-22 15:12–16:46 BRT, 1 h 34 min): episode complete; the
+  checker failed only on the sample size. Live freshness on the MoobFS path p50 0.026 s,
+  max 0.150 s (trial4: max 0.45 s), plain path max 0.264 s; applied before the `put`
+  returned: 30 of 100 (MoobFS), 29 (plain); recovery 13.9–14.0 s; warm Q1/Q3 p95
+  0.047/0.055 s; cold first query 0.056 s; memory peak 734 MB; 0 leaks, 0 partial answers.
+
 ## Next step
 
 The maintainer accepted D7 on 2026-11-21 after trial4 (section 15.6). Gate run 1 failed on
-live freshness p99; the watcher's checkpoint stall is fixed above. Next: a collector trial
-with the fix, then the maintainer's decision on how the gate proceeds.
+live freshness p99; the watcher's checkpoint stall is fixed above and trial5 passed with the
+fix. Next: the maintainer's decision on how the gate proceeds.
