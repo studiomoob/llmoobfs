@@ -243,9 +243,41 @@ under 0.26 s except three, consecutive in time: 0.85 s and 1.02 s (probes 54 and
 then 0.59 s (probe 68); the plain path had two, 0.67 s and 0.60 s. The bound and the
 convention were fixed before the run and stay as they are; this run counts as failed.
 
+### What stalled the watcher
+
+Diagnostic guests on copies of gate run 1's disk (`~/b11night/b42g/diag3`, `diag4`; plain
+path, both uids' watchers over copies of their caches, uid 1002 writing 1000 new `team`
+memories through the adapter; not gate runs):
+
+- diag3, the watcher as in gate run 1: p50 0.070 s, p99 0.961 s, max 1.119 s; 34 samples
+  over 0.5 s, 5 over 1 s; the slow ones came in pairs about every 65 probes (indices 98/99,
+  163/164, 229/230, 295/296, …), every 7.5 s.
+- The watcher commits once per change in WAL mode with SQLite's defaults: synchronous FULL
+  and an automatic checkpoint once the log passes 1000 pages, run by the committing thread.
+  About 15 pages per change put a checkpoint every ~65 changes. SQLite's documentation
+  describes exactly this ("an occasional COMMIT … to be much slower") and the remedy:
+  disable the automatic checkpoint, checkpoint from a separate thread, and with
+  `synchronous=NORMAL` only the checkpoint syncs.
+- diag4, four variants in one guest, 1000 probes each:
+
+| Variant | p50 | p99 | max | > 0.5 s | > 1 s |
+| --- | --- | --- | --- | --- | --- |
+| defaults (as in gate run 1) | 0.088 | 0.895 | 1.336 | 33 | 7 |
+| `synchronous=NORMAL` | 0.020 | 0.857 | 1.795 | 22 | 2 |
+| automatic checkpoint off, passive checkpoint thread every 1 s | 0.158 | 0.749 | 1.734 | 21 | 2 |
+| both | 0.023 | 0.078 | 0.161 | 0 | 0 |
+
+Change (`bench/client/g5_retrieval.py`, the watcher only; searchers and the oracle are
+unchanged): `PRAGMA synchronous=NORMAL`, `PRAGMA wal_autocheckpoint=0`, and a daemon thread
+with its own connection running `PRAGMA wal_checkpoint(PASSIVE)` every second. WAL stays
+atomic and consistent under NORMAL; a power cut can roll back the last commits, which the
+watcher's start-up full pass redoes, since it compares every file's hash with the index.
+New test `tests/test_g6_watcher_checkpoint.py`: with the automatic checkpoint off, committed
+pages stay in the log without the loop and reach the database file with it. Not a layer or
+UAPI change. Gate run 1 stays recorded as failed.
+
 ## Next step
 
 The maintainer accepted D7 on 2026-11-21 after trial4 (section 15.6). Gate run 1 failed on
-live freshness p99. Next: find what stalls the watcher for up to a second (diagnostic on a
-copy of gate run 1's disk, plain path, 1000 probes), then the maintainer's decision on how the
-gate proceeds.
+live freshness p99; the watcher's checkpoint stall is fixed above. Next: a collector trial
+with the fix, then the maintainer's decision on how the gate proceeds.

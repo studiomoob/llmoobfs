@@ -35,6 +35,7 @@ import re
 import resource
 import sqlite3
 import sys
+import threading
 import time
 from urllib.parse import unquote
 
@@ -183,6 +184,26 @@ def open_db(path):
     return db
 
 
+CHECKPOINT_EVERY = 1.0
+
+
+def checkpoint_loop(path, every=CHECKPOINT_EVERY):
+    """The watcher's WAL checkpoints, on their own connection and thread.
+
+    With the automatic checkpoint, the commit that crossed 1000 WAL pages copied them into
+    the database before the watcher could apply the next change: a stall of up to 1.3 s about
+    every 65 single-change commits on the test host (journal 0314). A passive checkpoint
+    never blocks the writer.
+    """
+    db = sqlite3.connect(path, timeout=60, isolation_level=None)
+    while True:
+        time.sleep(every)
+        try:
+            db.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchall()
+        except sqlite3.Error:
+            pass
+
+
 class Watcher(g4.Watcher):
     """The G4 loop with an SQLite store. A path ends equal to what this uid can read."""
 
@@ -196,7 +217,12 @@ class Watcher(g4.Watcher):
         self.meta = meta
         self.enc = Model(model_path)
         self.db = open_db(db_path(cache))
+        # The index is derived: a commit lost to a power cut is redone by the start-up full
+        # pass, which compares every file's hash. NORMAL syncs at checkpoints, not commits.
+        self.db.execute("PRAGMA synchronous=NORMAL")
+        self.db.execute("PRAGMA wal_autocheckpoint=0")
         self.db.executescript(SCHEMA + (META if meta else ""))
+        threading.Thread(target=checkpoint_loop, args=(db_path(cache),), daemon=True).start()
         self.db.execute("BEGIN")
         self.dirty, self.applied, self.dropped = set(), [], {}
         self.overflows, self.passes, self.embeds = 0, 0, 0
