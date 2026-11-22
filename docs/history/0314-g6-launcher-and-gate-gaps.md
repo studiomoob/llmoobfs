@@ -215,7 +215,37 @@ build make up about 70 of its 93 minutes and grow with the number of memories (1
 instances against 6). Scaling those linearly gives about 18 hours, an estimate only; the
 first gate run measures it.
 
+## Gate run 1
+
+`sh vm/g6-gate-host.sh gate1 392d0b5… gate`, fresh clone, exclusive host (load 0.00 before),
+2026-11-21 22:45 to 2026-11-22 14:43 BRT (15 h 58 min). All seven stages completed
+(`G6_GATE_EPISODE_COMPLETE`, 340 publish queries). **The checker failed it on one bound:
+`live freshness p99 > 1s`.** Every other bound passed.
+
+| Measurement | MoobFS path | Plain path | Bound |
+| --- | --- | --- | --- |
+| live freshness p99 / max | 1.021 / 1.021 s | 0.670 s max (reported) | 1 s / 5 s |
+| live freshness p50 / p90 | 0.094 / 0.157 s | 0.108 / 0.153 s | — |
+| live, applied before the `put` returned | 7 of 100 | 6 of 100 | — |
+| recovery (eight samples) | 19.4–20.0 s | | 60 s |
+| warm Q1 / Q3 p95 | 0.095 / 1.034 s | 0.094 / 0.948 s | |
+| cold first query | 0.445 s | 0.061 s | |
+| memory peak | 999 MB | 950 MB | |
+| relevance all@10, vector / lexical / fusion | 0.791 / 0.809 / 0.845 | | |
+
+0 access leaks, 0 partial answers, one readable memory omitted in the heterogeneous stage.
+Builds: plant 5409 s; publish watchers 26 526–26 848 s with the oracle priming beside them
+(26 850–26 931 s); restore watchers 19 843–19 994 s.
+
+The p99 is computed with the nearest-rank convention used since G4 (`g6_checks.percentile`,
+`g5_mounted.pctl`): with 100 samples it is the largest one. The MoobFS path's samples were
+under 0.26 s except three, consecutive in time: 0.85 s and 1.02 s (probes 54 and 55),
+then 0.59 s (probe 68); the plain path had two, 0.67 s and 0.60 s. The bound and the
+convention were fixed before the run and stay as they are; this run counts as failed.
+
 ## Next step
 
-The maintainer accepted D7 on 2026-11-21 after trial4 (section 15.6). The three gate runs,
-each from a fresh clone on the exclusive test host; the first one starts at once.
+The maintainer accepted D7 on 2026-11-21 after trial4 (section 15.6). Gate run 1 failed on
+live freshness p99. Next: find what stalls the watcher for up to a second (diagnostic on a
+copy of gate run 1's disk, plain path, 1000 probes), then the maintainer's decision on how the
+gate proceeds.
