@@ -212,8 +212,8 @@ re-based by this; trial4 measures all of them again.
 
 Duration of a gate run, estimated from trial4: plant, the publish build and the restore
 build make up about 70 of its 93 minutes and grow with the number of memories (110
-instances against 6). Scaling those linearly gives about 18 hours; the full-sample G5
-build (journal 0310) suggests less. The first gate run measures it.
+instances against 6). Scaling those linearly gives about 18 hours, an estimate only; the
+first gate run measures it.
 
 ## Next step
 
