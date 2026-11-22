@@ -126,7 +126,7 @@ written, or measuring a reduced run first.
 - `tests/test_g6_vector_memo.py` covers: a stored vector is returned, hits are only partly
   re-encoded, a forged stored vector stops the process, and another model's memo is refused.
 
-## The collector (D7, proposed)
+## The collector (D7, accepted)
 
 `bench/client/g6_gate.py` follows the smoke's seven stages with the full sample and emits every
 field `g6_checks.py` reads. Section 15.6 records how each remaining field is measured (D7,
@@ -217,4 +217,5 @@ first gate run measures it.
 
 ## Next step
 
-The maintainer's decision on D7; then the three gate runs.
+The maintainer accepted D7 on 2026-11-21 after trial4 (section 15.6). The three gate runs,
+each from a fresh clone on the exclusive test host; the first one starts at once.

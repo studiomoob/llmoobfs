@@ -974,7 +974,7 @@ They settle the choices left open above; no bound changes.
   synchronization and recovery transitions of each path), with no numeric pass
   condition.
 
-### 15.6 Amendment, 2026-11-21 — D6 accepted, D7 proposed
+### 15.6 Amendment, 2026-11-21 — D6 and D7 accepted
 
 Recorded on 2026-11-21 (journal [0314](history/0314-g6-launcher-and-gate-gaps.md)), before any
 G6 gate collection. No bound changes.
@@ -991,7 +991,9 @@ G6 gate collection. No bound changes.
   process, and every hit in one sixty-fourth of the key space, are encoded again and must be
   byte-identical, or the run stops (`G6_VECTOR_MEMO_MISMATCH`). The watchers' own embedding is
   unchanged. The memo counts (stored, hits, re-encoded) are kept with each run.
-- **D7, how the collector measures the remaining fields (proposed).**
+- **D7, how the collector measures the remaining fields (proposed; accepted by the
+  maintainer on 2026-11-21 after trials 1 to 4 of journal 0314, with the live-freshness
+  rule for changes applied before the `put` returned).**
   - *Warm time:* after the publish snapshot, a fresh searcher per uid and path runs that uid's
     whole query list twice (`--timed`: one warm pass, then the timed pass); the Q1 and Q3
     samples of both uids are pooled per path.
