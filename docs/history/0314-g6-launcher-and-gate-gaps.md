@@ -200,10 +200,21 @@ the calibration and the run use only the copy (ADR-0044, amendment of 2026-11-21
 other measurements above were taken with processes started the same way and are not
 re-based by this; trial4 measures all of them again.
 
-Duration: with six instances a run took 3 h 50 min. The full sample has 110; the publish
-and restore builds dominate and grow with the number of memories, so a gate run is expected
-to take well over 15 hours; trial4 and the first gate run will measure it.
+- **trial4** (commit e19af92, 2026-11-21 19:31–21:04 BRT, 1 h 33 min): assets staged in
+  467.7 s; `G6_GATE_EPISODE_COMPLETE`, all seven stages. The checker failed only on the
+  sample size (Q1/Q2/Q3 counts, manifest coverage, warm sample counts), as a six-instance
+  trial must. Measured: recovery 13.8–14.4 s (eight samples); live freshness max 0.45 s;
+  warm Q1/Q3 p95 0.046/0.053 s (MoobFS), 0.045/0.050 s (plain); cold first query
+  0.065/0.042 s; memory peak 726/722 MB; 0 access leaks; 0 partial answers; one readable
+  omitted. Builds: plant 451 s; publish watchers 1709–1874 s, oracle priming 1867–1874 s;
+  restore watchers 1343–1346 s. trial3 took 2 h 17 min longer, almost all of it in the
+  process starts of every searcher, oracle and inventory job over 9p.
+
+Duration of a gate run, estimated from trial4: plant, the publish build and the restore
+build make up about 70 of its 93 minutes and grow with the number of memories (110
+instances against 6). Scaling those linearly gives about 18 hours; the full-sample G5
+build (journal 0310) suggests less. The first gate run measures it.
 
 ## Next step
 
-A fourth collector trial (assets staged on the run's disk); then the maintainer's decision on D7; then the three gate runs.
+The maintainer's decision on D7; then the three gate runs.
