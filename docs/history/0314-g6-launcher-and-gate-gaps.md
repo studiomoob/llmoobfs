@@ -294,5 +294,24 @@ each in a fresh clone on the Mac mini. Gate run 1 stays recorded as failed and d
 towards the three. Alternative not taken: keep gate1's other results and rerun only live
 freshness; rejected because a gate run is accepted as a whole episode on one commit.
 
-gate1b started on 2026-11-22 at 18:56 UTC (clone `r1`). Next: its result, then gate2b and
-gate3b.
+gate1b started on 2026-11-22 at 21:55:58 UTC (clone `r1`). *Correction, 2026-11-23: an
+earlier version of this line said 18:56 UTC; that was the Mac mini's local time (UTC-3).*
+
+### gate1b: void
+
+gate1b ended on 2026-11-23 at 09:38 UTC, void (`G6_GATE_VOID: another job ran during the run`,
+guest exit 1). The other job was this project's weekly syzkaller round (the batch 11 cron, Sundays
+at 23:00 local time on the Mac mini), which started about four hours into the run and ran two
+2-vCPU guests next to the gate's 4-vCPU guest on the host's four cores. Under that load the
+publish watchers took about 35,400 s (gate run 1: about 26,500 s), and the first publish search
+of uid 1001 on MoobFS got `ETIMEDOUT` from `QUERY2` (the build deadline of ADR-0031), which the
+client raised as a resource refusal with no list. Section 6 of the protocol classes a resource
+error on the main corpus as an invalid environment, not a product result, and the host script
+voided the run as ADR-0044 decision 3 requires. gate1b gives no evidence for or against the gate.
+
+Change in how the runs are launched: the three gate runs, gate1c, gate2c and gate3c, run in one
+chain on commit 70d5073, each in a fresh clone (`r2`, `r3`, `r4`), and each waits until the host
+load is below 0.5, no QEMU guest runs and no syzkaller round runs. At about 16 hours each the
+chain ends before the next weekly round (2026-11-29, 23:00 local). The chain started waiting on
+2026-11-23 at about 09:50 UTC, while that week's syzkaller replay was still running. Next: the
+results of gate1c, gate2c and gate3c.
