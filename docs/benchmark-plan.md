@@ -171,3 +171,7 @@ were recomputed from raw records and each summary regenerated from the exact sou
 There are three repetitions only;4/5 ext4,2/5 btrfs and3/5 XFS rows are flagged inconclusive.
 The hosted jobs use different CPU models and guest-only cold caches. This is a functioning
 trend monitor, not a reference comparison or the physical-hardware reproduction of issue68.
+
+*Note, 2026-11-24 (journal 0315):* [ADR-0045](decisions/0045-m4-final-campaign.md) (proposed)
+sets the scope, the series and the decision rules of the final M4 campaign on the current
+module; the method above stands.
