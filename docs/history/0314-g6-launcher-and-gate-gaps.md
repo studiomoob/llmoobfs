@@ -334,3 +334,22 @@ Relevance (all@10): vector 0.791, lexical 0.809, fusion 0.845, the same as gate 
 same sample. `readable_omitted_count` 1. Build times: plant 5,441 s; publish watchers
 25,813–26,360 s; oracle priming 25,981–26,153 s; restore watchers 20,632–20,749 s.
 gate2c started on 2026-11-24 at 02:04 UTC (clone `r3`).
+
+### Gate run gate2c: passed
+
+Commit 70d5073, clone `r3`, 2026-11-24 02:04:38 UTC to 18:23:36 UTC (16 h 19 min), guest exit 0,
+`G6_CHECK_PASS` with no problems. Only the gate's guest ran on the host.
+
+| Measure | MoobFS | plain |
+|---|---|---|
+| Live freshness p99 = max (100 puts) | 0.232 s | — |
+| Recovery, max of 8 | 20.1 s | — |
+| Warm Q1 p95 | 0.093 s | 0.093 s |
+| Warm Q3 p95 | 1.008 s | 0.931 s |
+| Cold first query | 0.441 s | 0.060 s |
+| Peak memory | 1,209 MB | 1,164 MB |
+
+Relevance (all@10): vector 0.791, lexical 0.809, fusion 0.845, as in gate1c.
+`readable_omitted_count` 1. Build times: plant 5,353 s; publish watchers 26,045–27,003 s;
+oracle priming 26,426–26,998 s; restore watchers 21,023–21,134 s. gate3c started on
+2026-11-24 at about 18:25 UTC (clone `r4`).
