@@ -315,3 +315,22 @@ load is below 0.5, no QEMU guest runs and no syzkaller round runs. At about 16 h
 chain ends before the next weekly round (2026-11-29, 23:00 local). The chain started waiting on
 2026-11-23 at about 09:50 UTC, while that week's syzkaller replay was still running. Next: the
 results of gate1c, gate2c and gate3c.
+
+### Gate run gate1c: passed
+
+Commit 70d5073, clone `r2`, 2026-11-23 10:00:11 UTC to 2026-11-24 02:02:54 UTC (16 h 03 min),
+guest exit 0, `G6_CHECK_PASS` with no problems. Only the gate's guest ran on the host.
+
+| Measure | MoobFS | plain |
+|---|---|---|
+| Live freshness p99 = max (100 puts) | 0.178 s | — |
+| Recovery, max of 8 | 18.6 s | — |
+| Warm Q1 p95 | 0.096 s | 0.094 s |
+| Warm Q3 p95 | 1.049 s | 0.938 s |
+| Cold first query | 0.442 s | 0.061 s |
+| Peak memory | 1,203 MB | 1,160 MB |
+
+Relevance (all@10): vector 0.791, lexical 0.809, fusion 0.845, the same as gate run 1 on the
+same sample. `readable_omitted_count` 1. Build times: plant 5,441 s; publish watchers
+25,813–26,360 s; oracle priming 25,981–26,153 s; restore watchers 20,632–20,749 s.
+gate2c started on 2026-11-24 at 02:04 UTC (clone `r3`).
