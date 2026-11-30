@@ -1,7 +1,9 @@
-# 0315 — The final M4 campaign, proposed (ADR-0045)
+# 0315 — The final M4 campaign (ADR-0045)
 
-Started: 2026-11-24, 17:30 Brasília time. Status: **in progress**: ADR-0045 proposed, waiting
-for the maintainer's decision. Effort recorded at the end, when the work closes.
+Started: 2026-11-24, 17:30 Brasília time. Ended: 2026-11-30. Status: **done**: ADR-0045
+accepted by the maintainer on 2026-11-30, with the three decision rules unchanged. Calendar
+time: drafted on 2026-11-24, decided on 2026-11-30; labor time was not recorded. The campaign
+itself is tracked by its own journals.
 
 ## Goal
 
@@ -35,6 +37,8 @@ journals 0094 (user-space baseline) and 0134 (method review), `bench/load.c`, `b
 - `docs/decisions/0045-m4-final-campaign.md` (new, proposed).
 - `docs/benchmark-plan.md`: dated note pointing to ADR-0045.
 - `ROADMAP.md`: M4 row points to the proposal.
+- 2026-11-30: ADR-0045 status set to accepted; `ROADMAP.md`, the benchmark-plan note and the
+  journal index updated to match.
 
 ## Tests
 
@@ -42,6 +46,5 @@ None; documents only.
 
 ## Next step
 
-The maintainer's decision on ADR-0045, including its three decision rules. If accepted: the
-harness work (saturation driver, heterogeneous domain) and the runs, after the G6 gate frees the
-dedicated host.
+The harness work of ADR-0045 (the M4-S saturation driver and M4-A's heterogeneous domain), then
+the runs, after the G6 gate frees the dedicated host.

@@ -10,6 +10,13 @@
   0.845. The plain-files path's timings are descriptive (it was faster on these runs); no speed
   winner is claimed. Two runs were void and are recorded: one overlapped the weekly syzkaller
   round, one was cut by a host power loss. One host, one kernel, one data sample.
+- ADR-0045 (journal 0315), accepted on 2026-11-30: M4 is completed by a new campaign on the
+  current module (series M4-Q, M4-A, M4-B, M4-S, M4-P, M4-W, M4-C on the reference host, 30
+  repetitions), not by relabelling the pilot report of journal 0088. Decision rules set before any
+  number: `QUERY2_BATCH` is kept if no slower than single requests; projection gets its own ADR if
+  reading attributes takes at least as long as the query; a persistence format ADR is opened if
+  the cold first `QUERY2` at scale S6 has p95 above 10 s or the default budget refuses before S6.
+  Nothing has run yet.
 
 - Issue #68 (journal 0313): Marcelo Jorge Vieira's run on a second machine showed steady-state
   `QUERY2` on `main` 15 to 76 % slower than module 0.3.0. The reference host confirmed it and

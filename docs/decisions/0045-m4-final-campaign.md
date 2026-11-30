@@ -1,6 +1,6 @@
 # ADR-0045 — The final M4 campaign: what is measured, how, and what each result decides
 
-Date: 2026-11-24. Status: **proposed** (journal 0315). Estimated effort: L (a week or more):
+Date: 2026-11-24. Status: **accepted** on 2026-11-30 by the maintainer, decision rules as written (journal 0315). Estimated effort: L (a week or more):
 about two to three days of harness work, three to four days of the dedicated host, and one to two
 days for the report and the surfaces. Estimate, not labor time.
 
