@@ -353,3 +353,16 @@ Relevance (all@10): vector 0.791, lexical 0.809, fusion 0.845, as in gate1c.
 `readable_omitted_count` 1. Build times: plant 5,353 s; publish watchers 26,045–27,003 s;
 oracle priming 26,426–26,998 s; restore watchers 21,023–21,134 s. gate3c started on
 2026-11-24 at about 18:25 UTC (clone `r4`).
+
+### gate3c: void (host down), rerun as gate3d
+
+The dedicated host stopped on 2026-11-24 at 21:50 Brasília time (00:50 UTC on 2026-11-25), about
+6.5 hours into gate3c. Its journal ends without any shutdown message, and the next boot was on
+2026-11-30 at 12:15: a power loss or a host hang, not a guest event. The run's `console.log` ends
+after the plant (54,017 files in 5,054 s) and the three preflight queries; the result directory is
+empty and no `check.json` exists. Under ADR-0044 decision 3 the run is void, not failed: it made
+no measurement. No syzkaller round ran in the meantime (the host was down on 2026-11-29).
+
+The third run was restarted from zero as gate3d on 2026-11-30 at about 15:25 UTC, in a fresh
+clone (`r5`) at the same commit `70d5073`, with the same guards (load below 0.5, no other guest,
+no syzkaller round). It ends before the next weekly round.
