@@ -90,7 +90,47 @@ procedure, with 1 to 3 repetitions and 5 to 20 calls per shape: they are not res
 - `make lint` and strict `gcc`/`clang` compilation of `bench/load.c` (`-Wall -Wextra -Werror
   -Wconversion -Wshadow`) passed on the test host.
 
+## First full series: M4-A, M4-Q batch, M4-S (2026-12-01)
+
+Run at 30 repetitions, 50 calls per shape, on 2026-12-01 between about 15:07 and 15:14 Brasília
+time, alone on the host, module of `main` `6c8f24f` (no change under `layer/` or `include/` in
+this branch), tools of this branch at `43f920a`, uid 1001, domain `ns3`. Evidence on the test
+host under `~/m4/r1` and `~/m4/r1-analysis`; it is copied into `bench/results/` with the report.
+Comparisons by `bench/compare.py` (median of per-repetition values, 95 % bootstrap interval,
+Mann-Whitney U); every comparison below has 30 repetitions per side.
+
+**M4-A, per-candidate authorization.** All 30 repetitions returned the same 253 inodes in both
+modes. Median of per-repetition p50, homogeneous against fallback:
+
+| Shape | Results | Homogeneous | Fallback | Difference |
+|---|---|---|---|---|
+| v2-dom Q1, namespace AND agent | 253 | 154.7 µs | 505.5 µs | +227 % (+225..+228) |
+| v2-dom Q2, agent | 253 | 94.9 µs | 370.7 µs | +291 % (+290..+292) |
+| v2-dom Q3, kind | 3 030 | 1 024.4 µs | 5 184.2 µs | +406 % (+405..+407) |
+| v2-recent Q1, newest 20 notes | 20 | 28.5 µs | 547.4 µs | +1 819 % |
+| v2-recent Q2, newest 20 of an agent | 20 | 137.6 µs | 2 417.8 µs | +1 657 % |
+
+The per-result check costs about 1.3 to 1.4 µs per result returned on the unordered shapes. On
+the ordered top-20 shapes it costs far more than 20 checks would: in fallback the ordered answer
+checks candidates beyond the 20 it returns. That is an observation for the report; its cause is
+not yet read in the code.
+
+**M4-Q, `QUERY2_BATCH`.** The three `v2-dom` requests in one batch against the same requests one
+by one: sum of medians 1 269.0 µs, batch 1 265.2 µs; paired difference -0.4 % (95 % interval
+-0.6 .. -0.0 %). Every batch returned the sum of the single counts. Under ADR-0045's rule the
+batch is kept (no slower). This series covers `ns3` on ext4 at one scale; the report states that.
+
+**M4-S, budget saturation.** Whole index 37 403 423 bytes (eight domains, 437 882 entries, 60 000
+inodes). The last domain's build, median (max) over 30: 131.5 ms at 50 %, 131.7 at 70 and 85 %,
+131.6 at 95 and 100 % (max 133.6 ms), none released or refused; at 110 % every build released
+one other domain and took 188.7 ms (max 190.7). W3 on `v2-dom` at 100 % against 50 %: no
+difference detected on p50 or p99 of the three shapes (intervals within -4.2 .. +4.0 %). At
+110 %: +1.5 % p50 on Q1 and +0.7 % on Q3, detected but small. With this dataset the default
+128 MiB budget is 28 % used, so the steps were reached by lowering the budget, as described above.
+
 ## Next step
 
-The rest of the harness for M4-B (datasets at scales S1 to S6 on the three lowers) and the
-campaign's run plan with its host time, then the runs at 30 repetitions.
+M4-B (`bench/m4-build.sh`, datasets at scales S1 to S6 on ext4, btrfs and XFS), then M4-Q against
+SQLite and the user-space index, M4-P, M4-W and M4-C with the existing `bench/run.sh`, and the
+report. The benchmark plan's smallest profile is "3", which `bench/gen` reads as 6 (its six fixed
+attributes, journal 0025); the campaign uses profiles 6, 8 and 16.
