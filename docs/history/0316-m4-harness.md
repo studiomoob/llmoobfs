@@ -112,8 +112,13 @@ modes. Median of per-repetition p50, homogeneous against fallback:
 
 The per-result check costs about 1.3 to 1.4 µs per result returned on the unordered shapes. On
 the ordered top-20 shapes it costs far more than 20 checks would: in fallback the ordered answer
-checks candidates beyond the 20 it returns. That is an observation for the report; its cause is
-not yet read in the code.
+checks candidates beyond the 20 it returns. The cause, read in `query_run()` (`layer/index.c`):
+without per-result checks a chunk gathers at most the results still missing plus one (journal
+0048); with them, a chunk always gathers `MOOBL_QUERY_CHUNK` (256) candidates and checks every one
+before the limit is applied, so a top-20 answer pays for up to 256 checks (about 2 µs each here).
+A chunk sized to the results still missing, grown when checks reject candidates, would remove
+most of that cost. It is a kernel change: it goes to a correction batch with its own test,
+negative round and KASAN/lockdep run, not into this campaign, which measures the module as it is.
 
 **M4-Q, `QUERY2_BATCH`.** The three `v2-dom` requests in one batch against the same requests one
 by one: sum of medians 1 269.0 µs, batch 1 265.2 µs; paired difference -0.4 % (95 % interval
