@@ -25,6 +25,7 @@ in every process (journal 0201).
   g5_retrieval.py watch  --root R --cache C --model M [--meta]
   g5_retrieval.py search --root R --cache C --model M --path moob|plain --queries Q --out O
   g5_retrieval.py oracle --root R --model M --queries Q --out O
+  g5_retrieval.py inventory --root R --cache C --model M --out O
 """
 import argparse
 import hashlib
@@ -34,6 +35,7 @@ import re
 import resource
 import sqlite3
 import sys
+import threading
 import time
 from urllib.parse import unquote
 
@@ -77,6 +79,56 @@ class Model:
         v = self.m.encode([text], batch_size=1, normalize_embeddings=True,
                           convert_to_numpy=True, show_progress_bar=False)[0]
         return v.astype("float32").tobytes()
+
+
+class VectorMemo:
+    """The oracle's and inventory's per-run memo of content vectors (protocol section 15.6).
+
+    Keyed by the SHA-256 of the exact text and bound to one model path. A hit returns the
+    stored bytes; the first VERIFY_FIRST hits of each process, and every hit whose key falls
+    in one sixty-fourth of the key space, are encoded again and must be byte-identical, or
+    the process stops. The memo belongs to one uid's oracle and inventory runs only; the
+    watchers and searchers never read it.
+    """
+    VERIFY_FIRST = 25
+
+    def __init__(self, enc, path, model_path):
+        self.enc = enc
+        self.db = sqlite3.connect(path)
+        self.db.executescript("CREATE TABLE IF NOT EXISTS memo(csha TEXT PRIMARY KEY, vec BLOB);"
+                              "CREATE TABLE IF NOT EXISTS bound(model TEXT);")
+        model = os.path.realpath(model_path)
+        bound = self.db.execute("SELECT model FROM bound").fetchall()
+        if not bound:
+            self.db.execute("INSERT INTO bound VALUES (?)", (model,))
+        elif bound != [(model,)]:
+            raise SystemExit("G6_VECTOR_MEMO_REFUSED memo bound to another model")
+        self.db.commit()
+        self.hits = self.verified = self.stored = 0
+
+    def encode(self, text):
+        c = csha_of(text)
+        row = self.db.execute("SELECT vec FROM memo WHERE csha = ?", (c,)).fetchone()
+        if row is None:
+            vec = self.enc.encode(text)
+            self.db.execute("INSERT INTO memo VALUES (?, ?)", (c, vec))
+            self.stored += 1
+            if self.stored % 500 == 0:
+                self.db.commit()
+            return vec
+        self.hits += 1
+        if self.verified < self.VERIFY_FIRST or int(c[:4], 16) % 64 == 0:
+            self.verified += 1
+            if self.enc.encode(text) != row[0]:
+                raise SystemExit(f"G6_VECTOR_MEMO_MISMATCH {c}")
+        return row[0]
+
+    def close(self):
+        self.db.commit()
+        self.db.close()
+
+    def stats(self):
+        return {"hits": self.hits, "verified": self.verified, "stored": self.stored}
 
 
 def csha_of(text):
@@ -132,6 +184,26 @@ def open_db(path):
     return db
 
 
+CHECKPOINT_EVERY = 1.0
+
+
+def checkpoint_loop(path, every=CHECKPOINT_EVERY):
+    """The watcher's WAL checkpoints, on their own connection and thread.
+
+    With the automatic checkpoint, the commit that crossed 1000 WAL pages copied them into
+    the database before the watcher could apply the next change: a stall of up to 1.3 s about
+    every 65 single-change commits on the test host (journal 0314). A passive checkpoint
+    never blocks the writer.
+    """
+    db = sqlite3.connect(path, timeout=60, isolation_level=None)
+    while True:
+        time.sleep(every)
+        try:
+            db.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchall()
+        except sqlite3.Error:
+            pass
+
+
 class Watcher(g4.Watcher):
     """The G4 loop with an SQLite store. A path ends equal to what this uid can read."""
 
@@ -145,7 +217,12 @@ class Watcher(g4.Watcher):
         self.meta = meta
         self.enc = Model(model_path)
         self.db = open_db(db_path(cache))
+        # The index is derived: a commit lost to a power cut is redone by the start-up full
+        # pass, which compares every file's hash. NORMAL syncs at checkpoints, not commits.
+        self.db.execute("PRAGMA synchronous=NORMAL")
+        self.db.execute("PRAGMA wal_autocheckpoint=0")
         self.db.executescript(SCHEMA + (META if meta else ""))
+        threading.Thread(target=checkpoint_loop, args=(db_path(cache),), daemon=True).start()
         self.db.execute("BEGIN")
         self.dirty, self.applied, self.dropped = set(), [], {}
         self.overflows, self.passes, self.embeds = 0, 0, 0
@@ -300,9 +377,10 @@ class Searcher:
                 stats["dropped_stale"] += 1
                 continue
             out.append(key)
+            stats["sha256"][key] = got[0]
         return out
 
-    def search(self, question, domain, flt):
+    def search(self, question, domain, flt, include_hashes=False):
         np = self.enc.np
         t0 = time.perf_counter()
         q = self.enc.encode(question)
@@ -312,10 +390,12 @@ class Searcher:
         vec = vector_rank(np, self.matrix[rows] if len(rows) else self.matrix[:0], keys, q)
         lex = lexical_rank(self.db, question, ids, self.id_key)
         fused = fuse(vec, lex)
-        stats = {"dropped_unreadable": 0, "dropped_stale": 0}
+        stats = {"dropped_unreadable": 0, "dropped_stale": 0, "sha256": {}}
         out = {"vector": self.reread(vec, stats), "lexical": self.reread(lex, stats),
                "fusion": self.reread(fused, stats)}
         out["seconds"] = time.perf_counter() - t0
+        if not include_hashes:
+            stats.pop("sha256")
         out.update(stats, eligible=n_eligible, unindexed=unindexed)
         return out
 
@@ -324,13 +404,15 @@ class Searcher:
 class Oracle:
     """Every memory this uid can read, from the files, embedded afresh, in memory only."""
 
-    def __init__(self, root, model_path):
+    def __init__(self, root, model_path, memo_path=None):
         self.enc = Model(model_path)
+        self.memo = VectorMemo(self.enc, memo_path, model_path) if memo_path else None
+        vec_of = self.memo.encode if self.memo else self.enc.encode
         np = self.enc.np
         self.root = os.path.abspath(root)
         self.db = sqlite3.connect(":memory:")
         self.db.executescript("CREATE VIRTUAL TABLE fts USING fts5(content);")
-        self.items, self.id_key, vecs, memo = [], {}, [], {}
+        self.items, self.id_key, self.sha, vecs, memo = [], {}, {}, [], {}
         for domain in g4.domains(self.root):
             for name in g4.domain_files(self.root, domain):
                 got = g4.read_memory(os.path.join(self.root, domain, name))
@@ -340,16 +422,19 @@ class Oracle:
                 content = str(value.get("content", ""))
                 c = csha_of(content)
                 if c not in memo:
-                    memo[c] = self.enc.encode(content)
+                    memo[c] = vec_of(content)
                 rid = len(self.items) + 1
                 self.items.append((rid, domain, g4.key_of(name), value.get("question_id"),
                                    value.get("role")))
                 self.id_key[rid] = g4.key_of(name)
+                self.sha[(domain, g4.key_of(name))] = got[0]
                 self.db.execute("INSERT INTO fts(rowid, content) VALUES (?, ?)", (rid, content))
                 vecs.append(np.frombuffer(memo[c], "float32"))
         self.matrix = np.vstack(vecs)
+        if self.memo:
+            self.memo.close()
 
-    def search(self, question, domain, flt):
+    def search(self, question, domain, flt, include_hashes=False):
         np = self.enc.np
         q = self.enc.encode(question)
         pick = [n for n, (rid, d, _, qid, role) in enumerate(self.items) if d == domain
@@ -359,8 +444,12 @@ class Oracle:
         vec = vector_rank(np, self.matrix[np.array(pick, dtype="int64")] if pick
                           else self.matrix[:0], keys, q)
         lex = lexical_rank(self.db, question, ids, self.id_key)
-        return {"vector": vec[:TOP], "lexical": lex[:TOP], "fusion": fuse(vec, lex)[:TOP],
-                "eligible": len(pick)}
+        out = {"vector": vec[:TOP], "lexical": lex[:TOP], "fusion": fuse(vec, lex)[:TOP],
+               "eligible": len(pick)}
+        if include_hashes:
+            out["sha256"] = {key: self.sha[(domain, key)] for key in
+                             set(out["vector"] + out["lexical"] + out["fusion"])}
+        return out
 
 
 def usage():
@@ -370,7 +459,7 @@ def usage():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("watch", "search", "oracle"))
+    ap.add_argument("cmd", choices=("watch", "search", "oracle", "inventory"))
     ap.add_argument("--root", required=True)
     ap.add_argument("--model", required=True)
     ap.add_argument("--cache")
@@ -378,24 +467,48 @@ def main():
     ap.add_argument("--path", choices=("moob", "plain"))
     ap.add_argument("--queries")
     ap.add_argument("--out")
+    ap.add_argument("--precreated-out", action="store_true",
+                    help="inventory only: gate prepared and chowned a fresh output file")
     ap.add_argument("--timed", action="store_true", help="a warm pass, then a timed pass")
+    ap.add_argument("--content-hashes", action="store_true",
+                    help="include hashes of opened contents for G6 equality checks")
+    ap.add_argument("--vector-memo",
+                    help="oracle and inventory only: the per-run vector memo of section 15.6")
     args = ap.parse_args()
+    if args.vector_memo and args.cmd not in ("oracle", "inventory"):
+        ap.error("--vector-memo is for the oracle and the inventory only")
     os.umask(0o077)
     if args.cmd == "watch":
         Watcher(args.root, args.cache, args.model, args.meta).run()
         return
+    if args.cmd == "inventory":
+        import g6_inventory
+        if not args.cache or not args.out:
+            ap.error("inventory requires --cache and --out")
+        model = Model(args.model)
+        memo = VectorMemo(model, args.vector_memo, args.model) if args.vector_memo else None
+        result = g6_inventory.collect(args.root, args.cache, memo.encode if memo else model.encode)
+        if memo:
+            memo.close()
+            result["vector_memo"] = memo.stats()
+        with open(args.out, "w" if args.precreated_out else "x") as f:
+            json.dump(result, f)
+        return
     queries = json.load(open(args.queries))
     t = time.time()
     engine = (Searcher(args.root, args.cache, args.model, args.path) if args.cmd == "search"
-              else Oracle(args.root, args.model))
+              else Oracle(args.root, args.model, args.vector_memo))
     ready = time.time() - t
-    results = {q["id"]: engine.search(q["question"], q["domain"], q["filter"]) for q in queries}
+    results = {q["id"]: engine.search(q["question"], q["domain"], q["filter"],
+                                      include_hashes=args.content_hashes) for q in queries}
     timed = None
     if args.timed:
         timed = {q["id"]: engine.search(q["question"], q["domain"], q["filter"])["seconds"]
                  for q in queries}
     out = {"results": results, "timed": timed, "ready_s": ready, "usage": usage(),
            "embeds": engine.enc.embeds, "truncated": engine.enc.truncated}
+    if getattr(engine, "memo", None):
+        out["vector_memo"] = engine.memo.stats()
     with open(args.out, "w") as f:
         json.dump(out, f)
 

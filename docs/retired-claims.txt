@@ -569,3 +569,16 @@ viram correções e uma investigação em aberto
 There is no independent reproduction yet (issue #68 asks
 a residual 1 to 3 % in p50
 against module 0102 remains unexplained
+
+# Journal 0307, 2026-10-31: G6 bounds accepted before the run.
+the latency, memory and relevance ceilings it needs stay unbound
+
+# Journal 0309, 2026-11-18: the G6 journals 0256/0257 of the branch were renumbered 0307/0308.
+(journals 0188, 0256)
+(journal 0257) / L
+journal [0257](history/0257-g6
+guest assets staged and read-only preflight passed 2026-11-02
+
+# Journal 0314, 2026-12-01: G6 passed in three gate runs.
+P2 final evaluation not run
+G6 final evaluation stays

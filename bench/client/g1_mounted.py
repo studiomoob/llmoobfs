@@ -86,7 +86,10 @@ def ensure_users():
             check(ent.pw_name == name, f"uid {uid} is {ent.pw_name}, not {name}")
         except KeyError:
             run(["useradd", "-u", str(uid), "-U", "-M", "-s", "/usr/sbin/nologin", name])
-        run(["usermod", "-aG", "moobteam", name])
+        # already a member: no write to the group files, which a guest sharing the host's
+        # /etc (virtme-ng) cannot open (journal 0311)
+        if name not in __import__("grp").getgrnam("moobteam").gr_mem:
+            run(["usermod", "-aG", "moobteam", name])
     return grp.gr_gid, pwd.getpwuid(ALICE).pw_gid, pwd.getpwuid(BOB).pw_gid
 
 

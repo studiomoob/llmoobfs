@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- G6 passed (journal 0314, ADR-0044): the integrated LangGraph `BaseStore` scenario met every
+  bound of protocol section 15.3 in three gate runs (gate1c, gate2c, gate3d) on commit 70d5073,
+  each in a fresh clone, alone on the dedicated host under virtme-ng: live freshness p99 0.15 to
+  0.23 s (bound 1 s), recovery 18 to 20 s (60 s), warm Q1 p95 0.09 s (0.5 s) and Q3 p95 1.0 s
+  (2.5 s), cold first query 0.44 s (10 s), peak memory about 1.2 GB (2 GiB), fusion all@10
+  0.845. The plain-files path's timings are descriptive (it was faster on these runs); no speed
+  winner is claimed. Two runs were void and are recorded: one overlapped the weekly syzkaller
+  round, one was cut by a host power loss. One host, one kernel, one data sample.
+- ADR-0045 (journal 0315), accepted on 2026-11-30: M4 is completed by a new campaign on the
+  current module (series M4-Q, M4-A, M4-B, M4-S, M4-P, M4-W, M4-C on the reference host, 30
+  repetitions), not by relabelling the pilot report of journal 0088. Decision rules set before any
+  number: `QUERY2_BATCH` is kept if no slower than single requests; projection gets its own ADR if
+  reading attributes takes at least as long as the query; a persistence format ADR is opened if
+  the cold first `QUERY2` at scale S6 has p95 above 10 s or the default budget refuses before S6.
+  Nothing has run yet.
 - Issue #68 (journal 0313): Marcelo Jorge Vieira's run on a second machine showed steady-state
   `QUERY2` on `main` 15 to 76 % slower than module 0.3.0. The reference host confirmed it and
   measured the module of every merge since: two steps, the memory-cgroup accounting of each
@@ -57,6 +72,48 @@
   site builds them again at each deploy. `docs/operations.md` gives the user's steps.
 - `v0.6.2-experimental` is tagged on `9a7384e` (2026-11-17) and its release is published and
   verified (journal 0302).
+- G6 decisions of 2026-11-18, protocol section 15.5 (journal 0309): the bounds of 2026-10-31
+  stand; the searcher is restarted on both paths after a mutation; the runs are made in a KVM
+  guest on the test host, after a new guest preflight; no speed-winner claim (the paired
+  comparison is deferred); integration burden is reported without a pass condition. G6 is
+  still not run.
+- G6 preparation (journal 0308, in progress): the offline checker now pins the
+  ordered G5 sample and caller coverage and
+  requires per-stage inventory plus acknowledgment-to-usable observations;
+  synthetic negative fixtures pass, while no mounted G6 gate has run.
+  An opt-in per-caller inventory command now compares readable files with
+  G5 SQLite rows, hashes and vectors and retains discrepancy receipts for
+  smoke snapshots; only small offline fixtures have run.
+  The exploratory smoke now records monotonic acknowledgment and validated
+  usable observations for all seven stages; these include sequential
+  validation overhead and are not G6 gate latency measurements.
+  The checker now requires raw inventory files and recomputes their five
+  difference counts from hashed manifests; missing or inconsistent evidence
+  fails closed. This path has only offline fixtures, not a mounted gate run.
+  A guest-side libvirt launcher
+  now defaults to read-only preflight and requires `--execute` for the
+  exploratory smoke. Its read-only preflight passed in the isolated Debian
+  guest on 2026-11-02 with pinned G5 assets; `--execute` was not used. The G5
+  searcher can optionally
+  include hashes of the bytes it re-opened, and its file-reading oracle can
+  include the corresponding hashes. An offline G6 checker rejects missing
+  episode stages, incomplete LongMemEval samples, differing top-10 keys or
+  content hashes, absent resource/freshness observations and breached bounds.
+  Snapshot helpers collect both uid/path answers with fresh searcher processes
+  and expose adapter update, revocation and deletion steps. A non-gating VM
+  smoke runner now wires the seven episode stages with fresh output paths.
+  A cgroup v2 collector keeps one `memory.peak` descriptor across reset and
+  read; an opt-in launcher joins the watcher/searcher cgroup before dropping
+  uid. The smoke runner now places watchers and searchers in separate uid/path
+  groups and records an index-cold peak window. Synthetic fixtures and a
+  Linux container check of the uid drop passed; the mounted smoke, real
+  cgroup calibration and full G6 runs have not run. A guarded virtme-ng host/
+  guest launcher is ready; its no-concurrent-QEMU refusal was observed.
+- G6's integrated reference-client protocol and numerical bounds were accepted on
+  2026-10-31 before implementation or measurement (journal 0307, protocol §15).
+  It compares the same LangGraph `BaseStore` workflow over MoobFS and plain ext4
+  with a scalar SQLite replica; both retain FTS5, vectors and the watcher.
+  G6 remains unrun. Documentation only.
 
 ## v0.6.2-experimental — 2026-11-17
 

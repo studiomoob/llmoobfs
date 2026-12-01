@@ -76,6 +76,7 @@ class Gate:
         self.misses = []
         self.rec = {}
         self.procs = {}
+        self.cgroups = {}  # Optional G6 (uid, path) -> exclusive cgroup; G5 leaves this empty.
 
     def miss(self, message):
         print(f"G5_MISS {message}", flush=True)
@@ -96,11 +97,16 @@ class Gate:
                 "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "OMP_NUM_THREADS": "2",
                 "TOKENIZERS_PARALLELISM": "false"}
 
-    def spawn(self, uid, cache, argv, log):
+    def spawn(self, uid, cache, argv, log, cgroup=None):
         cmd = [self.a.python, "-I", os.path.join(self.a.bin, "g5_retrieval.py")] + argv + [
             "--model", self.a.model]
         out = open(log, "w")
         os.chown(log, uid, self.gids[uid])
+        if cgroup is not None:
+            wrapper = [self.a.python, "-I", os.path.join(self.a.bin, "g6_cgexec.py"),
+                       cgroup, str(uid), str(self.gids[uid]), str(self.team_gid), "--"] + cmd
+            return subprocess.Popen(wrapper, cwd="/", env=self.env(cache), stdout=out,
+                                    stderr=subprocess.STDOUT)
         return subprocess.Popen(cmd, user=uid, group=self.gids[uid], extra_groups=[self.team_gid],
                                 cwd="/", env=self.env(cache), stdout=out, stderr=subprocess.STDOUT)
 
@@ -110,13 +116,15 @@ class Gate:
     def root(self, kind):
         return self.a.mnt if kind == "moob" else self.a.plain
 
-    def start_watcher(self, uid, kind):
+    def start_watcher(self, uid, kind, label=None):
         argv = ["watch", "--root", self.root(kind), "--cache", self.cache(uid, kind)]
         if kind == "plain":
             argv.append("--meta")
         t = time.time()
+        stem = f"watch-{uid}-{kind}" if label is None else f"watch-{label}-{uid}-{kind}"
         self.procs[(uid, kind)] = self.spawn(uid, self.cache(uid, kind), argv,
-                                             os.path.join(self.a.work, f"watch-{uid}-{kind}.log"))
+                                             os.path.join(self.a.work, stem + ".log"),
+                                             cgroup=self.cgroups.get((uid, kind)))
         return t
 
     def state(self, uid, kind):
@@ -138,7 +146,7 @@ class Gate:
             time.sleep(0.2)
         raise SystemExit(f"G5_MOUNTED_FAIL watcher {uid} {kind} did not settle")
 
-    def job(self, uid, kind, cmd, queries, name, timed=False):
+    def job(self, uid, kind, cmd, queries, name, timed=False, content_hashes=False):
         """Run search or oracle as uid over queries; return its output."""
         qpath = os.path.join(self.a.work, f"{name}-queries.json")
         opath = os.path.join(self.a.work, f"{name}.json")
@@ -147,13 +155,22 @@ class Gate:
         os.chmod(qpath, 0o644)
         cache = self.cache(uid, kind)
         argv = [cmd, "--root", self.root(kind), "--queries", qpath, "--out", opath]
-        if cmd == "search":
+        if cmd in ("search", "inventory"):
             argv += ["--cache", cache, "--path", kind]
+        if cmd == "inventory":
+            argv.append("--precreated-out")
+        memo_dir = getattr(self, "memo_dir", None)
+        if memo_dir and cmd in ("oracle", "inventory"):
+            argv += ["--vector-memo", os.path.join(memo_dir, str(uid), "memo.db")]
         if timed:
             argv.append("--timed")
-        open(opath, "w").close()
+        if content_hashes:
+            argv.append("--content-hashes")
+        open(opath, "x" if cmd == "inventory" else "w").close()
         os.chown(opath, uid, self.gids[uid])
-        return self.spawn(uid, cache, argv, os.path.join(self.a.work, f"{name}.log")), opath
+        cg = self.cgroups.get((uid, kind)) if cmd == "search" else None
+        return self.spawn(uid, cache, argv, os.path.join(self.a.work, f"{name}.log"),
+                          cgroup=cg), opath
 
     @staticmethod
     def wait(job):

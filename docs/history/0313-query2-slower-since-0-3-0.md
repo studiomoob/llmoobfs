@@ -137,3 +137,8 @@ The pull request of batch 45 with the maintainer's agreement, and the numbers po
 #68. The reply on issue #68, drafted outside the repository and posted by the maintainer
 ([comment](https://github.com/studiomoob/llmoobfs/issues/68#issuecomment-7018502478)). README (both languages), `docs/faq.md`, the site's FAQ and `docs/when-not-to-use.md`
 stated the 1 to 3 % residual of journal 0143 as the current difference: updated in this batch.
+
+*Note, 2026-11-21:* pull request #218 was merged as `8faeab7` after its 27 checks passed, with
+the maintainer's agreement. The numbers were posted on issue #68
+([comment](https://github.com/studiomoob/llmoobfs/issues/68#issuecomment-7022089287)), with a
+request to the reproducer to rerun `main` against `99302cb` on his machine.

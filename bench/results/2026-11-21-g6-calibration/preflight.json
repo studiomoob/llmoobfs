@@ -1,0 +1,19 @@
+{
+  "asset_sha256": {
+    "data/longmemeval_s_cleaned.json": "d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442",
+    "model/model.safetensors": "53aa51172d142c89d9012cce15ae4d6cc0ca6895895114379cacb4fab128d9db"
+  },
+  "cpus": 4,
+  "disk": {
+    "device": "/dev/vda",
+    "label": "moobg6gate",
+    "mount": "/tmp/moobg6-gate"
+  },
+  "kernel": "6.12.111+deb13-amd64",
+  "kind": "G6_GATE_PREFLIGHT",
+  "memory_kib": 8138016,
+  "module_sha256": "b0bea6d85ae9c3e80a42e8ddeb405c7a9a42fddf9a94c761213a87055be724e5",
+  "python_version": "Python 3.13.5",
+  "run_id": "cal1",
+  "source_commit": "3ab951fd4512e37bf197c8e7ed5caebbf584966b"
+}

@@ -850,3 +850,79 @@ The per-lower cursor fixtures use a private uid1001 directory and retain that ow
 on root-made tampered copies (journal0263); they assert output mode0600 before continuing.
 The ownership controls with an ioctl shim passed, but that later harness change has not yet
 run in a real VM. Do not present it as validated by the earlier full native/KASAN runs.
+
+## 11. G6 preparation (not a gate result)
+
+*Update, 2026-12-01 ([journal 0314](history/0314-g6-launcher-and-gate-gaps.md)):* G6 passed. The
+three gate runs of protocol section 15.3 (gate1c, gate2c, gate3d) ran on commit 70d5073 under
+the virtme-ng launcher of [ADR-0044](decisions/0044-g6-gate-runs-under-virtme-ng.md)
+(`sh vm/g6-gate-host.sh RUN_ID COMMIT gate`, in a fresh clone, alone on the Debian 6.12.111
+test host), and each ended with `G6_CHECK_PASS`: live freshness p99 0.15 to 0.23 s, recovery
+18 to 20 s, warm Q3 p95 1.0 s, cold first query 0.44 s, peak memory about 1.2 GB, fusion all@10
+0.845. The bounds are absolute; no speed comparison between the two paths is claimed (protocol
+D4). The preparation notes below are kept as they were written.
+
+The offline G6 checker and the seven-stage smoke runner are described in
+[protocol section 15](g6-evaluation-protocol.md#15-g6-integrated-evaluation-2026-10-31--accepted-before-implementation)
+and journal [0308](history/0308-g6-checker-and-content-observations.md).
+The checker rejects an incomplete full sample, missing measurements and
+answer or content-hash differences. Its internal run JSON also requires the
+pinned ordered 110 question IDs, exact caller/query coverage at publication,
+zero per-uid/path inventory differences at each stage, and separate mutation
+acknowledgment and usable timestamps. These are submitted observations; the
+future full runner must retain their raw provenance. The smoke runner does
+not emit a complete gate JSON. `bench/client/g6_smoke.py` takes six
+LongMemEval instances only, requires fresh output paths in a dedicated VM
+and retains its raw output. It cannot pass G6. As of 2026-10-31, its Python
+unit fixtures and syntax checks have run locally, but the mounted smoke,
+cgroup calibration and three full fresh gate runs have not run. The smoke
+runner records a cgroup peak window for each uid/path and its cache policy,
+but that path has not run in a VM. The collector and launcher need VM evidence
+that the watcher, searcher and module index are charged to the intended
+exclusive group before their peak can be used for the G6 bound.
+
+The offline inventory helper (`bench/client/g6_inventory.py`) compares the
+G5 SQLite rows with files readable under each caller's uid. A snapshot
+retains per-path, per-uid counts and the filenames/hashes of raw manifests.
+The smoke path now checks those counts, including for a caller not queried
+in a focused stage. Small offline fixtures passed on 2026-11-03; the helper
+has not yet been exercised under the two guest uids or against a mounted
+MoobFS run. Its vector comparison recomputes embeddings, so full-run cost
+must be recorded rather than included in query latency.
+For a full run, `g6_checks.py` now requires `--evidence-dir` pointing at the
+saved raw inventory JSON files. It checks each file's SHA-256, both manifest
+digests and reconstructed difference counts against the snapshot. A missing
+or inconsistent receipt fails closed; the collector's actual uid and model
+execution still require mounted validation.
+
+The exploratory smoke also records monotonic elapsed acknowledgment and
+usable timestamps. Its usable observation is taken after both paths' result
+and inventory comparisons, so sequential validation overhead remains in it.
+It does not establish the path-specific G6 publication-to-usable bound.
+
+The prepared host/guest entry points are `vm/g6-smoke-host.sh` and
+`vm/g6-smoke-guest.sh`. On the Debian x86-64 laboratory host with the pinned
+G5 assets, copy a fixed source checkout first and invoke the host script as
+`sh vm/g6-smoke-host.sh RUN_ID SOURCE_COMMIT` from that checkout. It refuses
+another active QEMU VM and an existing run directory, builds the module for
+that host's kernel, creates a new disposable ext4 image and retains the image,
+build log, environment record, console log and smoke JSON. This is an
+exploratory run, never one of the three G6 gate repetitions. The launcher
+has not completed a VM run as of 2026-10-31.
+
+The separate Debian libvirt guest uses `vm/g6-libvirt-guest.py` instead of
+the `virtme-ng` pair. It defaults to a read-only preflight; an operator must
+explicitly pass `--execute` for the exploratory mounted smoke. The preflight
+checks the full source commit and clean tracked checkout, guest identity,
+ext4 data disk/label, matching kernel headers, fresh output paths, the
+archived G5 dataset hash, a locally verified 36-file model manifest and a
+71-package version manifest from the G5 source host. This guest script does not
+start a VM or manage host resources. On 2026-11-02, the pinned dataset, all
+36 model files, the G5 venv and a fixed source checkout were staged in the
+dedicated guest. A checksum dry-run found no venv copy differences, all 71
+package versions matched, and the launcher's default read-only preflight
+passed without creating a run directory. A wrong source commit was refused.
+No module was loaded or mounted smoke run; package versions and transfer
+checksums do not amount to independent binary provenance for the venv.
+Decision D3 of protocol section 15.5 (2026-11-18) moves the runs to a KVM guest on the test
+host; that guest needs its own read-only preflight on the current module before the smoke.

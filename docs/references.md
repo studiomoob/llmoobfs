@@ -281,6 +281,7 @@ set. Read on 2026-10-14.
 | libmount (util-linux) | [`libmount/src/hook_mount.c`](https://github.com/util-linux/util-linux/blob/v2.41.2/libmount/src/hook_mount.c) (`hook_reconfigure_mount`, `configure_superblock`) and `libmount/src/context.c` (`mnt_context_apply_fstab`), v2.39.3 and v2.41.2 | what `mount -o remount` sends through the new mount API: every option of the mount's mountinfo line again (journal 0118) |
 | NFS remount comparison | `nfs_compare_remount_data()` and `nfs_reconfigure()` in `fs/nfs/super.c`, Linux 6.12.112 | precedent for accepting an option repeated on remount with its current value and refusing a change (journal 0118) |
 | SQLite | https://www.sqlite.org (public domain); [`sqlite3_busy_timeout()`](https://www.sqlite.org/c3ref/busy_timeout.html) and [`sqlite3_busy_handler()`](https://www.sqlite.org/c3ref/busy_handler.html), checked through Context7 `/websites/sqlite_docs` on 2026-10-31 | the benchmark baseline (`bench/sqlite-baseline.sh`, journal 0047), the WAL acceptance tests, the cost of a side index at write time (`bench/synccost.c`, journal 0088) and the user-space baseline of the index (`bench/userspace/`, journals 0092 and 0094; 3.46.1 on the benchmark host) |
+| SQLite WAL checkpoints | [Write-Ahead Logging, "Checkpointing" and "Automatic Checkpoint"](https://www.sqlite.org/wal.html) and [`PRAGMA synchronous`](https://www.sqlite.org/pragma.html#pragma_synchronous), checked through Context7 `/websites/sqlite_docs` on 2026-11-22: the automatic checkpoint runs in the committing thread, so an occasional commit is much slower; the application can disable it and checkpoint from a separate thread, and with `synchronous=NORMAL` only the checkpoint syncs | the G5/G6 watcher's `synchronous=NORMAL`, `wal_autocheckpoint=0` and passive checkpoint thread (`bench/client/g5_retrieval.py`, journal 0314) |
 | Be File System query engine (Haiku) | [`Query.cpp`](https://github.com/haiku/haiku/blob/master/src/add-ons/kernel/file_systems/bfs/Query.cpp), MIT | how BFS chooses an index (ADR-0009 C') |
 | GUFI | https://github.com/mar-file-system/GUFI, BSD-3-Clause | per-permission-domain index model (ADR-0009) |
 | YoloFS | https://yolofs.github.io/, https://github.com/YoloFS/YoloFS, GPL-2.0 | closest prior art (see §2) |
@@ -1117,6 +1118,15 @@ hand and carries the same code paths:
 - `Documentation/admin-guide/cgroup-v2.rst` of the same tree: `memory.events` (fields `max`,
   `oom`, `oom_kill`; hierarchical), `memory.events.local`, `memory.max`, `memory.current`, and
   the `memory_localevents` mount option; the files `moobfs diagnose` reads.
+- The [Linux 6.12 cgroup v2 documentation](https://docs.kernel.org/6.12/admin-guide/cgroup-v2.html),
+  `memory.peak` and `memory.stat` (`anon`, `file`, `kernel`): section 15 of the G6 protocol
+  uses a dedicated cgroup's peak for the **whole** uid/path workload instead of adding
+  overlapping RSS and kernel counters. Its page-cache charge depends on first touch,
+  so the protocol records cache policy and alternates path order. The documented
+  `memory.peak` reset applies to subsequent reads through **the same open FD**;
+  `bench/client/g6_memcg.py` keeps that descriptor across the query window.
+  This is a measurement
+  design accepted before execution (journal 0307), not an executed memory result.
 - systemd v257 manual pages ([source](https://github.com/systemd/systemd/tree/v257/man)), the
   systemd of Debian 13: `user@.service(5)`, "Controlling resources for logged-in users" (a
   drop-in for the truncated unit name `user-.slice` applies to every `user-UID.slice`; the
@@ -1126,6 +1136,11 @@ hand and carries the same code paths:
   `MEMORY_LIMIT` check of `make install-test` (`systemd-run --uid --slice --pipe --wait`).
   Context7 (`/systemd/systemd/v257`) was asked first and returned the user-record and
   delegation documents, not these pages, so they were read from the source tree.
+- [systemd-detect-virt(1), v257](https://www.freedesktop.org/software/systemd/man/257/systemd-detect-virt.html):
+  `--vm` limits detection to hardware virtualization; `--quiet` suppresses the
+  identifier; exit 0 reports a VM. The G6 smoke runner refuses a physical
+  host. Context7 (`/systemd/systemd/v257`, then `/websites/systemd_io`) did
+  not return the command options, so the official manual was checked.
 - Prior art for a per-user report of the limit that refused an operation: `quota(1)` of the
   Linux quota tools ([project](https://sourceforge.net/projects/linuxquota/)), which prints a
   user's usage against each soft and hard limit of each filesystem, the limits behind `EDQUOT`, and
