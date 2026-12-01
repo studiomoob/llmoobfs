@@ -133,4 +133,4 @@ difference detected on p50 or p99 of the three shapes (intervals within -4.2 .. 
 M4-B (`bench/m4-build.sh`, datasets at scales S1 to S6 on ext4, btrfs and XFS), then M4-Q against
 SQLite and the user-space index, M4-P, M4-W and M4-C with the existing `bench/run.sh`, and the
 report. The benchmark plan's smallest profile is "3", which `bench/gen` reads as 6 (its six fixed
-attributes, journal 0025); the campaign uses profiles 6, 8 and 16.
+attributes, as its header says); the campaign uses profiles 6, 8 and 16.
