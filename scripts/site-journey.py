@@ -99,6 +99,8 @@ MILESTONES = [
   'Os pacotes Debian são publicados num repositório apt assinado no site do projeto, a partir da v0.6.2-experimental. O mantenedor assina offline; o site recompila os pacotes a partir da tag a cada publicação e só os serve se baterem com a assinatura.', ['0301', '0302']),
  ('2026-11-18', 'The first independent reproduction: Marcelo Jorge Vieira runs the whole stage-2 route on his own KVM host. Almost everything passes; his six findings, among them a build that reports E2BIG on a small domain under fast writers on Debian 7.3, become fixes; the E2BIG is explained the same day: renames spent the build allowance (ADR-0043).',
   'A primeira reprodução independente: Marcelo Jorge Vieira roda toda a rota da etapa 2 no seu próprio host com KVM. Quase tudo passa; os seus seis achados, entre eles um build que devolve E2BIG num domínio pequeno sob escritas rápidas no Debian 7.3, viram correções; o E2BIG é explicado no mesmo dia: renomeações gastavam o limite do build (ADR-0043).', ['0306']),
+ ('2026-12-01', 'G6, the end-to-end evaluation, passes: a real memory client (a LangGraph store over about 54,000 memories, two users, private and shared domains) meets every bound set before the runs, in three runs on the dedicated host: changes visible to another user within 0.25 s, recovery within 20 s, warm queries within about 1 s, memory about 1.2 GB. The same client over plain files was as fast or faster; no speed advantage is claimed.',
+  'O G6, a avaliação de ponta a ponta, passa: um cliente real de memória (um store do LangGraph com cerca de 54 mil memórias, dois usuários, domínios privados e compartilhados) cumpre todos os limites fixados antes das rodadas, em três rodadas no host dedicado: mudanças visíveis a outro usuário em até 0,25 s, recuperação em até 20 s, consultas aquecidas em cerca de 1 s, memória de cerca de 1,2 GB. O mesmo cliente sobre arquivos comuns foi tão rápido ou mais; nenhuma vantagem de velocidade é afirmada.', ['0314']),
 ]
 
 T = {
@@ -126,7 +128,7 @@ T = {
    updated='Atualizado em'),
 }
 
-UPDATED = '2026-11-12'
+UPDATED = '2026-12-01'
 
 STATUS = [
  ('What does it do that existing filesystems do not? Why is FUSE not enough?',

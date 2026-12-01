@@ -17,7 +17,6 @@
   reading attributes takes at least as long as the query; a persistence format ADR is opened if
   the cold first `QUERY2` at scale S6 has p95 above 10 s or the default budget refuses before S6.
   Nothing has run yet.
-
 - Issue #68 (journal 0313): Marcelo Jorge Vieira's run on a second machine showed steady-state
   `QUERY2` on `main` 15 to 76 % slower than module 0.3.0. The reference host confirmed it and
   measured the module of every merge since: two steps, the memory-cgroup accounting of each
