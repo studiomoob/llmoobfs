@@ -1,6 +1,7 @@
 # 0314 — G6: the gate launcher under virtme-ng (ADR-0044) and what the collector still lacks
 
-Date: 2026-11-21. Work started at about 11:35 Brasília time. Status: **in progress.** Branch
+Date: 2026-11-21. Work started at about 11:35 Brasília time; ended on 2026-12-01 at about
+04:15 Brasília time. Status: **done**: G6 passed in three gate runs (gate1c, gate2c, gate3d). Branch
 `claudiofp/b42-g6`. Work done by Claude Code (an AI assistant) for the maintainer.
 
 ## Goal
@@ -366,3 +367,58 @@ no measurement. No syzkaller round ran in the meantime (the host was down on 202
 The third run was restarted from zero as gate3d on 2026-11-30 at about 15:25 UTC, in a fresh
 clone (`r5`) at the same commit `70d5073`, with the same guards (load below 0.5, no other guest,
 no syzkaller round). It ends before the next weekly round.
+
+### Gate run gate3d: passed
+
+Commit 70d5073, clone `r5`, 2026-11-30 15:25:23 UTC to 2026-12-01 07:03:55 UTC (15 h 39 min),
+guest exit 0, `G6_CHECK_PASS` with no problems. Only the gate's guest ran on the host, which stayed up
+through the run.
+
+| Measure | MoobFS | plain |
+|---|---|---|
+| Live freshness p99 = max (100 puts) | 0.153 s | — |
+| Recovery, max of 8 | 18.1 s | — |
+| Warm Q1 p95 | 0.095 s | 0.091 s |
+| Warm Q3 p95 | 1.030 s | 0.930 s |
+| Cold first query | 0.446 s | 0.061 s |
+| Peak memory | 1,208 MB | 1,165 MB |
+
+Relevance (all@10): vector 0.791, lexical 0.809, fusion 0.845, as in gate1c and gate2c.
+`readable_omitted_count` 1. Build times: plant 5,300 s; publish watchers 24,903–25,988 s;
+oracle priming 24,742–25,849 s; restore watchers 19,827–19,934 s.
+
+## Result: G6 passed
+
+Every bound of protocol section 15.3 held in each of the three gate runs, gate1c, gate2c and
+gate3d, all on commit 70d5073, each in a fresh clone and a fresh initial state on the dedicated
+host. gate1 (failed on live freshness before the watcher fix), gate1b and gate3c (both void)
+do not count, as decided on 2026-11-22.
+
+| Measure (bound) | gate1c | gate2c | gate3d |
+|---|---|---|---|
+| Live freshness p99 (≤ 1 s) and maximum (≤ 5 s) | 0.178 s | 0.232 s | 0.153 s |
+| Recovery, max (≤ 60 s) | 18.6 s | 20.1 s | 18.1 s |
+| Warm Q1 p95, MoobFS (≤ 0.5 s) | 0.096 s | 0.093 s | 0.095 s |
+| Warm Q3 p95, MoobFS (≤ 2.5 s) | 1.049 s | 1.008 s | 1.030 s |
+| Cold first query, MoobFS (≤ 10 s) | 0.442 s | 0.441 s | 0.446 s |
+| Peak memory, MoobFS (≤ 2 GiB) | 1,203 MB | 1,209 MB | 1,208 MB |
+| Fusion all@10 (section 13.6 floor) | 0.845 | 0.845 | 0.845 |
+
+What this result is and is not (protocol section 15.4 and D4): the three runs establish that the
+integrated LangGraph `BaseStore` scenario over MoobFS meets the pre-registered absolute bounds on
+this host and workload. They establish no speed winner: the plain path's timings are
+descriptive, and the paired 30-episode comparison stays deferred. On these runs the plain path's
+warm and cold first-query times were lower than the MoobFS path's, and its peak memory 43 to
+45 MB lower; that is reported, not tested. The integration-burden observation (D5) is the
+MoobFS path's lack of a scalar replica and its reconciliation; it has no pass condition. One
+host, one kernel (Debian 6.12.111 guest), one data sample.
+
+## Closing
+
+Calendar time: 2026-11-21 to 2026-12-01, ten days, of which the three gate runs that count took
+about 48 hours of host time and the two void runs and their waits most of the rest. Labor time
+was not recorded. The ROADMAP's estimate for G6 P2 was L (a week or more).
+
+Next step: publish the batch (rebase on `main`, lint and clang preflight, pull request with the
+maintainer's approval). Then M4's final campaign under ADR-0045, which needs the dedicated host
+for three to four days.

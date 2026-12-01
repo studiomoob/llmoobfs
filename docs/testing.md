@@ -853,6 +853,15 @@ run in a real VM. Do not present it as validated by the earlier full native/KASA
 
 ## 11. G6 preparation (not a gate result)
 
+*Update, 2026-12-01 ([journal 0314](history/0314-g6-launcher-and-gate-gaps.md)):* G6 passed. The
+three gate runs of protocol section 15.3 (gate1c, gate2c, gate3d) ran on commit 70d5073 under
+the virtme-ng launcher of [ADR-0044](decisions/0044-g6-gate-runs-under-virtme-ng.md)
+(`sh vm/g6-gate-host.sh RUN_ID COMMIT gate`, in a fresh clone, alone on the Debian 6.12.111
+test host), and each ended with `G6_CHECK_PASS`: live freshness p99 0.15 to 0.23 s, recovery
+18 to 20 s, warm Q3 p95 1.0 s, cold first query 0.44 s, peak memory about 1.2 GB, fusion all@10
+0.845. The bounds are absolute; no speed comparison between the two paths is claimed (protocol
+D4). The preparation notes below are kept as they were written.
+
 The offline G6 checker and the seven-stage smoke runner are described in
 [protocol section 15](g6-evaluation-protocol.md#15-g6-integrated-evaluation-2026-10-31--accepted-before-implementation)
 and journal [0308](history/0308-g6-checker-and-content-observations.md).

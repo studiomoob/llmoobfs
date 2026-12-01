@@ -578,3 +578,7 @@ the latency, memory and relevance ceilings it needs stay unbound
 (journal 0257) / L
 journal [0257](history/0257-g6
 guest assets staged and read-only preflight passed 2026-11-02
+
+# Journal 0314, 2026-12-01: G6 passed in three gate runs.
+P2 final evaluation not run
+G6 final evaluation stays

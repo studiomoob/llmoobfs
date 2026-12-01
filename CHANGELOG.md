@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- G6 passed (journal 0314, ADR-0044): the integrated LangGraph `BaseStore` scenario met every
+  bound of protocol section 15.3 in three gate runs (gate1c, gate2c, gate3d) on commit 70d5073,
+  each in a fresh clone, alone on the dedicated host under virtme-ng: live freshness p99 0.15 to
+  0.23 s (bound 1 s), recovery 18 to 20 s (60 s), warm Q1 p95 0.09 s (0.5 s) and Q3 p95 1.0 s
+  (2.5 s), cold first query 0.44 s (10 s), peak memory about 1.2 GB (2 GiB), fusion all@10
+  0.845. The plain-files path's timings are descriptive (it was faster on these runs); no speed
+  winner is claimed. Two runs were void and are recorded: one overlapped the weekly syzkaller
+  round, one was cut by a host power loss. One host, one kernel, one data sample.
+
 - Issue #68 (journal 0313): Marcelo Jorge Vieira's run on a second machine showed steady-state
   `QUERY2` on `main` 15 to 76 % slower than module 0.3.0. The reference host confirmed it and
   measured the module of every merge since: two steps, the memory-cgroup accounting of each

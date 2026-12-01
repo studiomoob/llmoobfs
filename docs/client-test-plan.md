@@ -3,7 +3,7 @@
 Status: original proposal 2026-10-12; stages 1/2 subsequently produced the bounded results
 recorded in journals 0057, 0064–0068 and 0071. Stage 3 end-to-end integration remains separate.
 The proposal and its original scope below are preserved; it is not evidence of a completed
-final usefulness evaluation (G6). Current-module reruns with intervals remain open (ROADMAP).
+final usefulness evaluation (G6), which passed separately on 2026-12-01 (journal 0314). Current-module reruns with intervals remain open (ROADMAP).
 
 ## Question
 
