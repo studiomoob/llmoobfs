@@ -180,8 +180,20 @@ below the 10 s threshold. M4-S (above) shows the default 128 MiB budget 28 % use
 S6 profile-8 index, with no refusal. Neither condition holds: index persistence stays under
 "depends on validation", and no format ADR is opened.
 
+## M4-Q against SQLite and the user-space index: trial and launch (2026-12-01)
+
+Trial of `bench/m4-query.sh` on ext4, scale 1 000, profile 8, 2 repetitions of 5 calls, in a
+separate directory removed afterwards: the data set was created in 11 s, the three `v2-dom`
+shapes gave the same counts on all five systems (3, 3, 39) and the same paths on the layer and
+`udx`, and every recorded call of the two ordered `v2-recent` shapes returned the same count on all
+five systems (20 and 3). The equivalence check compares counts and, for layer and `udx`, paths; it
+does not compare the order of the ordered answers, which the report states.
+
+The full series started at 17:28 BRT: ext4, btrfs and XFS, profiles 6, 8 and 16, scale S6
+(60 000), 30 repetitions of 50 calls, the five systems rotated each repetition.
+
 ## Next step
 
-M4-Q against SQLite and the user-space index, M4-P, M4-W and M4-C with the existing
+The M4-Q results, then M4-P, M4-W and M4-C with the existing
 `bench/run.sh`, and the report. The benchmark plan's smallest profile is "3", which `bench/gen` reads as 6 (its six fixed
 attributes, as its header says); the campaign uses profiles 6, 8 and 16.
