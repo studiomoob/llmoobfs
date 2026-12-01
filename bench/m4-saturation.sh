@@ -1,16 +1,20 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# M4-S (ADR-0045): the index near and at its budget. One domain is built once with the default
-# budget to learn how many bytes its index takes (GET_INFO index_used). Then, for each step, the
-# layer is mounted again with index_budget set so that this domain alone takes that share of it,
-# and the script records: the first query's build (time, errno and released domains, from the
-# moobfs_domain_build tracepoint), the index counters (bytes, entries, inodes), and the steady
-# W3 latency as an ordinary uid. A step above 100 % records the behaviour when the budget
-# refuses. The order of the steps is rotated each repetition.
+# M4-S (ADR-0045): the index near and at its budget. Every top-level domain of the lower is
+# built once with the default budget to learn how many bytes the whole index takes (GET_INFO
+# index_used). Then, for each step, the layer is mounted again with index_budget set so that the
+# whole index takes that share of it; the other domains are built first, as the same uid, and
+# the measured domain last, and the script records: that last build (time, errno, tries and
+# released domains, from the moobfs_domain_build tracepoint), the index counters (bytes,
+# entries, inodes, builds, releases), and the steady W3 latency on the measured domain as an
+# ordinary uid. A step above 100 % records what the budget does then (release another domain or
+# refuse). The order of the steps is rotated each repetition.
 #
 #   sh bench/m4-saturation.sh --src DIR --ko FILE --lower DIR --layer MOUNT --out DIR
 #                             [--domain ns3] [--uid 1001] [--reps 30] [--repeat 50]
-#                             [--steps "50 70 85 95 100 110"]
+#                             [--steps "50 70 85 95 100 110"] [--mount-opts OPTS]
+#   --mount-opts  extra layer options for every mount, e.g. index_idle=0 to let the budget release
+#                 the other domains at once (default: none, so index_idle=60 keeps them)
 #
 # Run as root on the host whose kernel the module was built for, with nothing else running,
 # tracefs mounted at /sys/kernel/tracing. Nothing is written to the lower. Layout of --out:
@@ -18,7 +22,7 @@
 # repetition), environment.txt.
 set -eu
 SRC=""; KO=""; LOWER=""; LAYER=""; OUT=""; DOM=ns3; UID_Q=1001; REPS=30; REPEAT=50
-STEPS="50 70 85 95 100 110"
+STEPS="50 70 85 95 100 110"; MOPTS=""
 while [ $# -gt 0 ]; do
     case $1 in
         --src) SRC=$2; shift 2 ;;
@@ -31,6 +35,7 @@ while [ $# -gt 0 ]; do
         --reps) REPS=$2; shift 2 ;;
         --repeat) REPEAT=$2; shift 2 ;;
         --steps) STEPS=$2; shift 2 ;;
+        --mount-opts) MOPTS=",$2"; shift 2 ;;
         *) echo "m4-saturation.sh: unknown option $1" >&2; exit 64 ;;
     esac
 done
@@ -61,7 +66,7 @@ trace_off() { echo 0 > "$T/events/moobfs/moobfs_domain_build/enable"; grep moobf
     echo "module: $KO sha256 $(sha256sum "$KO" | cut -c1-16)"
     echo "cpu: $(grep -m1 'model name' /proc/cpuinfo)"
     echo "loadavg before: $(cat /proc/loadavg)"
-    echo "domain: $DOM uid: $UID_Q reps: $REPS repeat: $REPEAT steps: $STEPS"
+    echo "domain: $DOM uid: $UID_Q reps: $REPS repeat: $REPEAT steps: $STEPS mount options: ${MOPTS#,}"
     echo "cpu-freq show (before fix): $(sh "$SRC/bench/cpu-freq.sh" show)"
 } > "$OUT/environment.txt"
 
@@ -82,22 +87,30 @@ echo "cpu-freq fix printed: $fix_out" >> "$OUT/environment.txt"
 printf '%s\n' "namespace eq string $DOM agent eq string a07" "agent eq string a07" "kind eq string note" > "$OUT/q-dom.txt"
 printf '%s\n' "kind eq string note" "agent eq string a07" > "$OUT/q-recent.txt"
 
-# the domain's index size with the default budget
+# the other domains: every top-level directory of the lower but lost+found and the measured one
+OTHERS=$(find "$LOWER" -mindepth 1 -maxdepth 1 -type d ! -name lost+found ! -name "$DOM" -printf '%f\n' | sort | tr '\n' ' ')
+build_others() { for o in $OTHERS; do "$BIN/query" --uid "$UID_Q" "$LAYER/$o" q2 kind eq string note > /dev/null 2>&1 || echo "$o:$?"; done; }
+# the whole index's size with the default budget
 insmod "$KO"
-mount -t moobfs_layer -o "lower=$LOWER" none "$LAYER"
+mount -t moobfs_layer -o "lower=$LOWER$MOPTS" none "$LAYER"
+bo=$(build_others)
 "$BIN/query" --uid "$UID_Q" "$LAYER/$DOM" q2 kind eq string note > /dev/null
 U=$(used)
-echo "domain index with the default budget: $(info)" >> "$OUT/environment.txt"
+echo "other domains: $OTHERS (failed builds: ${bo:-none})" >> "$OUT/environment.txt"
+echo "whole index with the default budget: $(info)" >> "$OUT/environment.txt"
 umount "$LAYER"; rmmod moobfs_layer
+[ -z "$bo" ] || { echo "m4-saturation.sh: building the other domains failed with the default budget: $bo" >&2; exit 1; }
 [ -n "$U" ] && [ "$U" -gt 0 ] || { echo "m4-saturation.sh: index_used not read (run as root?)" >&2; exit 1; }
-log "domain $DOM index_used=$U bytes"
+log "whole index_used=$U bytes ($OTHERS$DOM)"
 
 one() { # step rep
     s=$1; r=$2; d=$OUT/s$s/rep$r; w=$OUT/warmup/s$s/rep$r
     b=$(( (U * 100 + s - 1) / s ))
     [ "$b" -ge 1048576 ] || b=1048576
     insmod "$KO"
-    mount -t moobfs_layer -o "lower=$LOWER,index_budget=$b" none "$LAYER"
+    mount -t moobfs_layer -o "lower=$LOWER,index_budget=$b$MOPTS" none "$LAYER"
+    bo=$(build_others)
+    pre=$(info)
     trace_on
     t0=$(date +%s%N)
     rc=0; "$BIN/query" --uid "$UID_Q" "$LAYER/$DOM" q2 kind eq string note > /dev/null 2> "$OUT/first.s$s.rep$r.err" || rc=$?
@@ -110,7 +123,7 @@ one() { # step rep
             "$BIN/bench-load" --workload W3 --target "$LAYER/$DOM" --root "$LAYER/$DOM" --query2 1 --uid "$UID_Q" --order created:time:desc --limit 20 --queries "$OUT/q-recent.txt" --repeat "$REPEAT" --out "$x/v2-recent/w3"
         done
     fi
-    echo "rep=$r step=$s budget=$b first_rc=$rc first_ms=$first_ms build=[$ev] cpufreq=[$(sh "$SRC/bench/cpu-freq.sh" show)] loadavg=[$(cut -d' ' -f1-3 /proc/loadavg)] info=[$(info)]" >> "$OUT/steps.txt"
+    echo "rep=$r step=$s budget=$b others_failed=[${bo:-none}] first_rc=$rc first_ms=$first_ms build=[$ev] before=[$pre] cpufreq=[$(sh "$SRC/bench/cpu-freq.sh" show)] loadavg=[$(cut -d' ' -f1-3 /proc/loadavg)] info=[$(info)]" >> "$OUT/steps.txt"
     umount "$LAYER"; rmmod moobfs_layer
 }
 

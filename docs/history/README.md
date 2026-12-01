@@ -331,3 +331,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0313 — Issue #68: steady-state `QUERY2` 50 to 68 % slower than module 0.3.0; two merges, fixed](0313-query2-slower-since-0-3-0.md)
 - [0314 — G6: the gate launcher under virtme-ng (ADR-0044) and what the collector still lacks; G6 passed](0314-g6-launcher-and-gate-gaps.md)
 - [0315 — The final M4 campaign (ADR-0045)](0315-m4-final-campaign-proposal.md)
+- [0316 — M4: the harness of the final campaign (ADR-0045) (in progress)](0316-m4-harness.md)
