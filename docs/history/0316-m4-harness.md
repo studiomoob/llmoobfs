@@ -133,9 +133,55 @@ difference detected on p50 or p99 of the three shapes (intervals within -4.2 .. 
 110 %: +1.5 % p50 on Q1 and +0.7 % on Q3, detected but small. With this dataset the default
 128 MiB budget is 28 % used, so the steps were reached by lowering the budget, as described above.
 
+## M4-B: build time of one domain, cold and warm (2026-12-01)
+
+`bench/m4-build.sh`, 30 repetitions per lower and scale, profile 8, seed 1, domain `ns3` (about
+12.4 % of the files), module at main 6c8f24f, Mac mini on bare metal. The lowers are directories on
+the bench disk's ext4, btrfs and XFS partitions; each dataset was made once by `bench/gen` and W1
+through the layer. No first `QUERY2` was refused in any of the 1 080 runs. Times in ms; "first"
+is the whole first `QUERY2` as the client sees it, "build" is the `moobfs_domain_build`
+tracepoint's duration.
+
+| lower | scale | files in `ns3` | cold first p50 / p95 | cold build p50 | warm first p50 / p95 | warm build p50 |
+|---|---|---|---|---|---|---|
+| ext4 | S1 1 000 | 115 | 97.0 / 146.2 | 40.6 | 4.6 / 4.7 | 2.0 |
+| ext4 | S2 5 000 | 606 | 238.2 / 287.6 | 190.4 | 12.7 / 12.8 | 9.7 |
+| ext4 | S3 10 000 | 1 228 | 403.2 / 460.9 | 334.2 | 23.1 / 23.2 | 19.7 |
+| ext4 | S4 25 000 | 3 081 | 963.0 / 1 034.3 | 903.9 | 55.7 / 55.9 | 51.3 |
+| ext4 | S5 40 000 | 4 951 | 1 509.7 / 1 648.4 | 1 400.9 | 90.6 / 91.4 | 85.3 |
+| ext4 | S6 60 000 | 7 459 | 2 273.9 / 2 403.4 | 2 185.6 | 139.6 / 140.5 | 133.2 |
+| btrfs | S1 | 115 | 48.3 / 88.1 | 3.9 | 5.5 / 5.6 | 2.9 |
+| btrfs | S2 | 606 | 76.1 / 126.5 | 18.6 | 17.1 / 17.2 | 14.1 |
+| btrfs | S3 | 1 228 | 91.3 / 132.6 | 38.0 | 32.2 / 32.3 | 28.9 |
+| btrfs | S4 | 3 081 | 162.2 / 203.3 | 96.6 | 77.4 / 78.6 | 73.4 |
+| btrfs | S5 | 4 951 | 226.5 / 268.7 | 159.2 | 125.9 / 127.3 | 121.0 |
+| btrfs | S6 | 7 459 | 308.1 / 335.3 | 242.5 | 191.5 / 192.8 | 185.4 |
+| XFS | S1 | 115 | 77.0 / 131.7 | 21.5 | 4.1 / 4.4 | 1.5 |
+| XFS | S2 | 606 | 156.8 / 199.0 | 101.0 | 10.6 / 10.7 | 7.6 |
+| XFS | S3 | 1 228 | 238.5 / 287.9 | 184.6 | 18.9 / 19.0 | 15.6 |
+| XFS | S4 | 3 081 | 494.9 / 523.2 | 442.2 | 43.9 / 44.2 | 39.9 |
+| XFS | S5 | 4 951 | 829.5 / 869.5 | 762.3 | 70.3 / 70.6 | 65.4 |
+| XFS | S6 | 7 459 | 1 228.1 / 1 280.1 | 1 165.5 | 107.3 / 107.9 | 101.2 |
+
+Readings:
+
+- The build grows about linearly with the domain's files on every lower, cold and warm.
+- Warm, the build costs about 18 µs per file on ext4, 14 µs on XFS and 25 µs on btrfs.
+- Cold, the build is dominated by reading the lower from disk: ext4 about 290 µs per file at S6,
+  XFS about 155 µs, btrfs about 33 µs. btrfs's cold build is close to its warm one; why the three
+  lowers differ this much cold (inode and extended attribute layout on disk) was not
+  investigated in this series.
+- The mount takes about 3.3 ms warm and 275 to 330 ms cold on every lower and scale, so the cold
+  mount cost does not depend on the dataset's size. Its source was not investigated here.
+- The ext4 S1 dataset was made in an earlier smoke run, so its W1 time is not in `dataset.txt`.
+
+**Persistence rule (ADR-0045).** The worst cold first `QUERY2` at S6 is ext4's: p95 2 403.4 ms,
+below the 10 s threshold. M4-S (above) shows the default 128 MiB budget 28 % used by the whole
+S6 profile-8 index, with no refusal. Neither condition holds: index persistence stays under
+"depends on validation", and no format ADR is opened.
+
 ## Next step
 
-M4-B (`bench/m4-build.sh`, datasets at scales S1 to S6 on ext4, btrfs and XFS), then M4-Q against
-SQLite and the user-space index, M4-P, M4-W and M4-C with the existing `bench/run.sh`, and the
-report. The benchmark plan's smallest profile is "3", which `bench/gen` reads as 6 (its six fixed
+M4-Q against SQLite and the user-space index, M4-P, M4-W and M4-C with the existing
+`bench/run.sh`, and the report. The benchmark plan's smallest profile is "3", which `bench/gen` reads as 6 (its six fixed
 attributes, as its header says); the campaign uses profiles 6, 8 and 16.
