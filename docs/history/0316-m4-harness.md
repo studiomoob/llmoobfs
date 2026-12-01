@@ -192,8 +192,65 @@ does not compare the order of the ordered answers, which the report states.
 The full series started at 17:28 BRT: ext4, btrfs and XFS, profiles 6, 8 and 16, scale S6
 (60 000), 30 repetitions of 50 calls, the five systems rotated each repetition.
 
+## M4-Q results: `QUERY2` against SQLite and the user-space index (2026-12-01)
+
+`bench/m4-query.sh`, scale S6 (60 000), profiles 6, 8 and 16, ext4, btrfs and XFS, 30
+repetitions of 50 calls, module at main 6c8f24f, Mac mini on bare metal, 17:28 to 18:56 BRT.
+Every run's equivalence check passed: on profile 8 the three `v2-dom` shapes returned 253, 253
+and 3 030 results in every system, and the layer and `udx` returned the same paths. Analysis with
+`bench/compare.py`, layer (as uid 1001) against each other system, per shape, on each run's 30
+per-repetition medians; every one of the 180 comparisons below is "differs" (interval excluding
+zero, p < 0.05).
+
+p50 in µs, profile 8 (`v2-dom`: Q1 `namespace AND agent`, Q2 `agent` within the domain, Q3
+`kind = note`; `v2-recent`: the 20 most recent `kind = note` and `agent = a07`, ordered by
+`created`):
+
+| lower | shape | layer | SQLite default | SQLite 256 MiB cache | SQLite 256 MiB mmap | `udx` |
+|---|---|---|---|---|---|---|
+| ext4 | dom Q1 | 156.1 | 693.0 | 271.4 | 269.6 | 9 417.3 |
+| ext4 | dom Q2 | 95.5 | 256.1 | 247.9 | 253.7 | 344.7 |
+| ext4 | dom Q3 | 1 040.3 | 5 893.3 | 3 283.3 | 3 373.8 | 3 196.6 |
+| ext4 | recent Q1 | 29.2 | 59.0 | 58.8 | 59.9 | 5 841.9 |
+| ext4 | recent Q2 | 142.3 | 379.5 | 383.1 | 394.6 | 647.2 |
+| btrfs | dom Q1 | 140.6 | 667.0 | 271.9 | 270.6 | 9 659.9 |
+| btrfs | dom Q2 | 96.7 | 255.8 | 248.0 | 253.1 | 343.3 |
+| btrfs | dom Q3 | 986.9 | 5 680.5 | 3 199.6 | 3 298.2 | 3 194.6 |
+| btrfs | recent Q1 | 27.1 | 58.9 | 59.1 | 59.7 | 5 811.2 |
+| btrfs | recent Q2 | 116.8 | 374.4 | 379.2 | 384.7 | 637.2 |
+| XFS | dom Q1 | 146.9 | 561.2 | 264.7 | 265.2 | 9 791.8 |
+| XFS | dom Q2 | 95.1 | 247.7 | 242.7 | 248.1 | 352.1 |
+| XFS | dom Q3 | 998.2 | 6 324.5 | 3 661.7 | 3 702.3 | 4 510.9 |
+| XFS | recent Q1 | 26.3 | 60.7 | 60.5 | 61.0 | 6 150.7 |
+| XFS | recent Q2 | 116.3 | 375.8 | 376.8 | 392.4 | 657.8 |
+
+Readings:
+
+- On every lower, profile and shape, `QUERY2` answered faster than SQLite in each of the three
+  settings and faster than `udx`. Against the best SQLite setting the layer took 0.27 to 0.58 of
+  its time at profile 8 (0.27 to 0.32 on Q3, the largest answer).
+- Profiles 6 and 16 give the same ordering. The layer's Q1 grows with the profile (129, 156,
+  187 µs on ext4), as do `udx`'s; SQLite's flat table does not.
+- SQLite's default setting: Q1 and Q2 run the same SQL statement (the flat table has no domain),
+  yet Q1 costs about 2.7 times Q2 in the default setting and the same as Q2 with the larger cache
+  or mmap. Each round runs Q1 right after Q3, the largest answer; that is consistent with Q3
+  evicting the default page cache (about 2 MiB) before Q1, but it was not verified.
+- `udx` is slowest on the multi-term and ordered shapes (9 to 10 ms on Q1, 6 to 7.5 ms on the
+  ordered Q1): its schema keeps one row per attribute, and its SQL (`udx-dom.sql` in the
+  evidence) joins one such row per term and per ordering key; it is the user-space baseline of
+  journal 0094, not a tuned design.
+- The equivalence check compares counts and, for layer and `udx`, paths; for the ordered shapes
+  it compares counts only.
+
+The projection rule of ADR-0045 (does reading the results' attributes take at least as long as
+the query, at profile 8 on `namespace AND agent`) needs a measurement these series do not make.
+`bench/readcost.c` gained `--term` (files from the shape's terms, not "NAME exists") and a
+`pattrs` timing (attributes read by path, without opening the file, what a client without
+projection does), and `bench/m4-projection.sh` runs it 30 times with a fresh `insmod` on each
+lower's profile-8 data set. It runs after the M4-P/W/C series.
+
 ## Next step
 
-The M4-Q results, then M4-P, M4-W and M4-C with the existing
+The projection measurement, M4-P, M4-W and M4-C with the existing
 `bench/run.sh`, and the report. The benchmark plan's smallest profile is "3", which `bench/gen` reads as 6 (its six fixed
 attributes, as its header says); the campaign uses profiles 6, 8 and 16.
