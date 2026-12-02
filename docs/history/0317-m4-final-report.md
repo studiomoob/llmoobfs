@@ -141,10 +141,29 @@ three gate runs on this host, and every pre-registered bound of section 15.3 of 
 
 ## Other kernels: the ordering check (ADR-0045 decision 4)
 
-*To be filled when the run of 2026-12-01 22:20 BRT ends.* M4-Q's W3, profile 8, S6, ext4, 7
-repetitions, on Debian 7.3.4 and Ubuntu 7.0.0-43 in KVM guests on the same host
-(`vm/m4-order-host.sh`). Exploratory: it checks whether the order of the five systems holds, and
-its numbers are not compared with the reference host's.
+This check is exploratory. It ran M4-Q's W3 (profile 8, S6, ext4, 7 repetitions) in KVM guests
+on the same host (`vm/m4-order-host.sh`; 4 CPUs, 8 GiB) under two kernels: Debian 7.3.4 and
+Ubuntu 7.0.0-43. It asks only whether the five systems keep their order. Its numbers are not
+compared with the reference host's.
+
+**The order holds on both kernels.** Each kernel had 40 comparisons: the layer against each of the
+other four systems, on five shapes, at p50 and p95.
+
+- The layer was faster in 79 of the 80 and slower in none.
+- The one "no difference" is on Debian: Q1 p95 against SQLite with a 256 MiB cache.
+- With 7 repetitions, every verdict carries `compare.py`'s "fewer than 30 repetitions" label.
+
+| Shape, p50 | Debian 7.3.4: layer / best other | Ubuntu 7.0: layer / best other |
+|---|---|---|
+| `namespace AND agent` | 195 / 475 µs (SQLite, cache) | 207 / 381 µs (SQLite, mmap) |
+| `agent` in the domain | 110 / 281 µs (`udx`) | 108 / 249 µs (SQLite, default) |
+| `kind = note` | 1 162 / 2 475 µs (`udx`) | 1 168 / 2 451 µs (`udx`) |
+| 20 most recent notes | 69 / 221 µs (SQLite, mmap) | 76 / 135 µs (SQLite, cache) |
+| 20 most recent of an agent | 363 / 743 µs (`udx`) | 346 / 640 µs (`udx`) |
+
+- The layer took 0.31 to 0.56 of the time of the best other system on each shape.
+- The Ubuntu guest's records and logs are complete, but its run ended with exit status 255 and
+  an empty console (journal 0316); the cause was not found.
 
 ## The decision rules of ADR-0045, applied
 
@@ -178,6 +197,4 @@ archive on the `bench-evidence` release, with its SHA-256 in `bench/evidence-rel
 
 ## Next step
 
-The ordering check's section; the evidence copy; then the maintainer's acceptance, after which
-ROADMAP, the benchmark plan, distribution-strategy §8, CHANGELOG and the surfaces that quote
-0088's numbers are updated in the same unit of work (ADR-0045 decision 6).
+The evidence copy and the release archive; then the pull request of the branch.

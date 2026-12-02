@@ -85,8 +85,10 @@ vng -r "$root/boot/vmlinuz-$KREL" --root "$root" --user root --cpus "$CPUS" \
     --exec "sh /opt/src/vm/m4-order-guest.sh $KREL /out $REPS $PROFILE $SCALE $commit" \
     > "$OUT/console.log" 2>&1 || rc=$?
 echo "loadavg after: $(cat /proc/loadavg)" >> "$OUT/environment.txt"
-log "guest exited rc=$rc; $(grep -E '^M4ORDER_(DONE|FAIL)' "$OUT/console.log" | tail -1)"
+# the final line is on the console and, in case the console is lost, in the guest's status file
+final=$(cat "$OUT/console.log" "$OUT/guest/status" 2> /dev/null | grep -E '^M4ORDER_(DONE|FAIL)' | tail -1 || true)
+log "guest exited rc=$rc; $final"
 chmod -R u+w "$root" 2> /dev/null || true
 rm -rf "$root"
 rm -f "$disk"
-grep -q '^M4ORDER_DONE' "$OUT/console.log"
+case $final in M4ORDER_DONE*) ;; *) exit 1 ;; esac

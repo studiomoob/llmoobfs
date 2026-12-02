@@ -367,9 +367,35 @@ file; at S6 each kernel's data set takes about 3 hours to write, which is outsid
 measured (W3 reads a data set at rest). Both kernels, profile 8, S6, 7 repetitions, started at
 22:20 BRT, one after the other.
 
+## Ordering check: results
+
+- Debian 7.3.4: 22:20 BRT on 2026-12-01 to 00:08 BRT on 2026-12-02. The run finished, and the
+  equivalence check passed on all three shapes.
+- Ubuntu 7.0.0-43: the first attempt stopped at once with "has no kernel 7.0.0-43-generic with
+  headers". The image's `/lib/modules/7.0.0-43-generic/build` is an absolute link, which the
+  host script then resolved on the host instead of inside the unpacked root. The host script
+  now resolves it inside the root. Rerun from 11:14 to 12:58 BRT on 2026-12-02.
+  - The guest's `bench/m4-query.sh` completed. `M4Q_DONE` is in `m4q.log`, all 7 repetitions of
+    the five systems are present, and the equivalence check passed on all three shapes.
+  - Two things went wrong at the end. The guest's console reached the host empty, and
+    virtme-ng returned 255 four seconds after `M4Q_DONE`. Neither the cause of the 255 nor the
+    step that raised it (the `umount` of the lower, or the guest's exit) was found.
+  - The guest script now also writes its final line to `/out/status`, and the host script
+    accepts either source.
+- Analysis: `bench/compare.py`, the layer against each of the four other systems, on `v2-dom`
+  and `v2-recent`, with p50 and p95 per shape. That makes 40 comparisons per kernel, all with
+  fewer than 30 repetitions.
+  - Debian: 39 "differs", all with the layer faster. The one "no difference" is Q1 p95 against
+    SQLite with a 256 MiB cache (471 against 590 µs; interval −10 .. +67 %).
+  - Ubuntu: 40 "differs", all with the layer faster.
+  - Neither kernel has a comparison where the layer is slower.
+
+Layer p50 (Debian / Ubuntu): Q1 195 / 207 µs, Q2 110 / 108 µs, Q3 1 162 / 1 168 µs, the 20 most
+recent notes 69 / 76 µs, and the 20 most recent of an agent 363 / 346 µs. The best other system
+per shape is in journal 0317.
+
 ## Next step
 
-The ordering check on Debian 7.3.4 and Ubuntu 7.0 guests
-(decision 4 of ADR-0045), and the report. The benchmark plan's smallest profile is "3", which
+The report (journal 0317). The benchmark plan's smallest profile is "3", which
 `bench/gen` reads as 6 (its six fixed attributes, as its header says); the campaign uses profiles
 6, 8 and 16.

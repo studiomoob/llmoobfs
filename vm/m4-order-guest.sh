@@ -5,7 +5,7 @@
 #   sh vm/m4-order-guest.sh KREL OUT REPS PROFILE SCALE COMMIT
 set -eu
 KREL=$1; OUT=$2; REPS=$3; PROFILE=$4; SCALE=$5; COMMIT=$6
-fail() { echo "M4ORDER_FAIL: $*"; exit 1; }
+fail() { echo "M4ORDER_FAIL: $*" | tee "$OUT/status"; exit 1; }
 [ "$(uname -r)" = "$KREL" ] || fail "booted $(uname -r), not $KREL"
 SRC=/opt/src
 cd "$SRC"
@@ -26,4 +26,4 @@ sh bench/m4-query.sh --src "$SRC" --ko "$SRC/layer/moobfs_layer.ko" --fsdir /srv
 tail -5 "$OUT/m4q.log"
 umount /srv/m4/ext4
 [ "$rc" = 0 ] || fail "m4-query.sh rc=$rc"
-echo "M4ORDER_DONE: $OUT/m4q"
+echo "M4ORDER_DONE: $OUT/m4q" | tee "$OUT/status"
