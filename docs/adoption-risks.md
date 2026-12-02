@@ -65,7 +65,7 @@ Published baseline `main` at `e59a244`, with the explicitly local follow-up of j
 | 10 | Accepted. A SQLite virtual table (prototype, ADR-0013) and the Python library with a LangGraph store (C5) build on `QUERY2`; the kernel's query language is unchanged. |
 | 11 | `moobfs-check --domain-depth N` names the files left out and why (journal 0090); the per-domain flag in the `QUERY2` reply proposed above does not exist, so a client confined to its domain still cannot ask. |
 | 12 | The write sequence is part of the client contract ([client-contract.md](client-contract.md)); the suite's `powerloss` step replays crashes of the lower ext4 with `dm-log-writes`. |
-| 13 | The M4 report lists where the layer loses (journal 0088). |
+| 13 | The M4 final report (journal 0317, 2026-12-02) lists where the layer loses: a domain that falls back to per-result checks is slower than SQLite on every shape measured, and attribute changes wait behind long whole-mount queries under concurrent writes; the pilot (journal 0088) stays as history. |
 | 14 | Still one maintainer. The external reviewer's AI-assisted private reports are recorded in ADR-0011; no independent human reviewer and no second reviewer of `layer/` yet. |
 | 15 | A client contract exists ([client-contract.md](client-contract.md)); a second client, the LangGraph store, ran with answers equal to its own storage (journal 0089); an MCP adapter (C7) exists. A third system has not run. |
 <!-- /current-state -->

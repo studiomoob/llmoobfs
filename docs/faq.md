@@ -98,7 +98,7 @@ injection and syzkaller provide additional coverage.
 A persistent index (it lives in RAM and each domain's part is built by its first query),
 user-namespace and idmapped mounts (both refused, as is an idmapped mount as `lower=`), batch
 reads of results, a change cursor, revisions, values returned with the results (specified by
-ADR-0014, not implemented), published packages (DKMS and `.deb` packages are built and tested in a VM only, journal 0229), a stable UAPI, and the full
+ADR-0014, not implemented; the next kernel feature by ADR-0046), published packages (DKMS and `.deb` packages are built and tested in a VM only, journal 0229), a stable UAPI, and the full
 xfstests suite.
 [`docs/spec-m3.md`; `docs/distribution-strategy.md`; `ROADMAP.md`]
 
@@ -128,15 +128,21 @@ Prior art in agent filesystems such as YoloFS (2026) is acknowledged.
 ## 13. What is proven and what is still a hypothesis?
 Shown in the author's VM runs: answers equal to the oracle, isolation between users and domains
 on three lower filesystems, git and SQLite acceptance, and the suite under KASAN, UBSAN and
-lockdep on kernel 6.12.112. Measured, pilot-grade, on one host: against SQLite with composite
-indexes, `QUERY2` was 1.1 to 6 times faster on the five synthetic shapes after the optimization
-of journal 0048 (the low end is a tie). Earlier, SQLite was 4 to 6 times faster on "N most
-recent"; that result predates the optimization. The real client's long ordered traversal still
-lost, while answers matched from 150 to 60 000 memories. A later 40-repetition module comparison
-with confidence intervals found and fixed a roughly 2x regression; its p50 stayed 1 to 3 %
-above module 0102, unexplained, with larger differences in some p99 results. It did not repeat the SQLite comparison. On 2026-11-19 an outside contributor's run on a second machine (issue #68) showed `main` slower than module 0.3.0 in steady state; the reference host confirmed it, found the two causes and fixed them: `main` is now 14 to 25 % faster than 0.3.0 in p50 on the filtered shapes, with the two-equality p99 still 38 % above (journal 0313). Small-budget recovery
-is tested, but default-budget saturation at scale and long-running operation remain open. The stage-2 test evidence was reproduced independently on 2026-11-18 (issue #195, journal 0306).
-[`README.md` "What was measured"; journals 0047, 0048, 0088, 0130, 0139, 0143, 0313; `docs/benchmark-plan.md`]
+lockdep on kernel 6.12.112. Measured on one host, in the M4 final report (journal 0317: the
+current module, 30 repetitions with intervals, ext4, btrfs and XFS, three synthetic data
+profiles): `QUERY2` on one domain took 0.27 to 0.58 of the time of SQLite with a 256 MiB cache
+on five shapes at profile 8, and was faster than SQLite and a user-space per-domain index in all
+180 comparisons. It loses where the report says: a domain that falls back to per-result checks
+is slower than SQLite on every shape; attribute changes wait behind long whole-mount queries
+under concurrent writes; reading the results' attributes takes 34 to 68 times as long as the
+query, which is why projection (ADR-0046) is the next kernel feature. The layer adds about 3 µs
+to a read and 3 to 21 µs to an attribute change; btrfs writes 5.2 % more bytes on durable
+creates through the layer. The whole 60 000-file index used 28 % of the default budget, and
+budget saturation was measured with a lowered budget. The earlier pilot (journal 0088) is
+history. Still hypotheses: results on other hardware (no second physical machine has rerun the
+campaign), real workloads beyond the G6 reference client, and long-running operation. The
+stage-2 test evidence was reproduced independently on 2026-11-18 (issue #195, journal 0306).
+[`README.md` "What was measured"; journals 0088, 0306, 0314, 0316, 0317; ADR-0046; `docs/benchmark-plan.md`]
 
 ## 14. Which kernels are supported?
 Three series. 6.12: Debian kernels 6.12.111, 6.12.113 and 6.12.115 in a QEMU VM, and upstream

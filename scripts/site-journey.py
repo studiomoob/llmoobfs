@@ -101,6 +101,8 @@ MILESTONES = [
   'A primeira reprodução independente: Marcelo Jorge Vieira roda toda a rota da etapa 2 no seu próprio host com KVM. Quase tudo passa; os seus seis achados, entre eles um build que devolve E2BIG num domínio pequeno sob escritas rápidas no Debian 7.3, viram correções; o E2BIG é explicado no mesmo dia: renomeações gastavam o limite do build (ADR-0043).', ['0306']),
  ('2026-12-01', 'G6, the end-to-end evaluation, passes: a real memory client (a LangGraph store over about 54,000 memories, two users, private and shared domains) meets every bound set before the runs, in three runs on the dedicated host: changes visible to another user within 0.25 s, recovery within 20 s, warm queries within about 1 s, memory about 1.2 GB. The same client over plain files was as fast or faster; no speed advantage is claimed.',
   'O G6, a avaliação de ponta a ponta, passa: um cliente real de memória (um store do LangGraph com cerca de 54 mil memórias, dois usuários, domínios privados e compartilhados) cumpre todos os limites fixados antes das rodadas, em três rodadas no host dedicado: mudanças visíveis a outro usuário em até 0,25 s, recuperação em até 20 s, consultas aquecidas em cerca de 1 s, memória de cerca de 1,2 GB. O mesmo cliente sobre arquivos comuns foi tão rápido ou mais; nenhuma vantagem de velocidade é afirmada.', ['0314']),
+ ('2026-12-02', f'M4 final campaign complete, on the current module: 30 repetitions with confidence intervals, ext4, btrfs and XFS, three data profiles, one host. The per-directory query took 0.27 to 0.58 of the time of the best SQLite setting on five shapes; a directory that falls back to per-result checks loses to SQLite on every shape, and attribute changes wait behind long whole-mount queries under concurrent writes. Returning attribute values with the results (projection) is the next kernel feature ({adr("0046")}).',
+  f'Campanha final do M4 concluída, no módulo atual: 30 repetições com intervalos de confiança, ext4, btrfs e XFS, três perfis de dados, uma máquina. A consulta por diretório levou de 0,27 a 0,58 do tempo da melhor configuração do SQLite em cinco formatos; um diretório que passa à checagem resultado a resultado perde para o SQLite em todos os formatos, e as mudanças de atributo esperam consultas longas da montagem inteira sob escritas concorrentes. Devolver os valores dos atributos com os resultados (projeção) é a próxima funcionalidade do kernel ({adr("0046")}).', ['0316', '0317']),
 ]
 
 T = {
@@ -128,7 +130,7 @@ T = {
    updated='Atualizado em'),
 }
 
-UPDATED = '2026-12-01'
+UPDATED = '2026-12-02'
 
 STATUS = [
  ('What does it do that existing filesystems do not? Why is FUSE not enough?',
@@ -171,16 +173,16 @@ RESEARCH = [
   f'A consulta responde a partir de uma partição por diretório quando "todo mundo que atravessa consegue ler". Bits de modo e ACLs dão uma condição suficiente; rótulos de segurança (SELinux, Smack) ainda não cabem nela, e sistemas com rótulos voltam à checagem resultado a resultado ({j("0104")}). Existe uma condição correta que traga os rótulos para dentro da partição?',
   'Security, databases', 'Segurança, banco de dados'),
  ('Ordered traversals in a kernel index', 'Percursos ordenados num índice do kernel',
-  f'The optimization of {j("0048")} moved the short "N most recent" queries ahead of SQLite in that pilot. Long ordered traversals from the real client still lose, at about half the speed of SQLite at 60 000 memories ({j("0068")}, {j("0088")}). Which structure improves that measured case within the memory budget?',
-  f'A otimização do {j("0048")} colocou as consultas curtas "N mais recentes" à frente do SQLite naquele piloto. Os percursos ordenados longos do cliente real ainda perdem, com cerca de metade da velocidade do SQLite em 60 000 memórias ({j("0068")}, {j("0088")}). Que estrutura melhora esse caso medido dentro do orçamento de memória?',
+  f'The optimization of {j("0048")} moved the short "N most recent" queries ahead of SQLite, and the final M4 campaign kept them ahead with intervals ({j("0317")}). Two ordered cases still cost: the real client\'s long ordered traversal ran at about half the speed of SQLite at 60 000 memories in the pilot ({j("0068")}, {j("0088")}), and in a domain with per-result checks a top-20 query gathers 256 candidates per checked chunk before its limit applies ({j("0317")}). Which structure improves them within the memory budget?',
+  f'A otimização do {j("0048")} colocou as consultas curtas "N mais recentes" à frente do SQLite, e a campanha final do M4 as manteve à frente com intervalos ({j("0317")}). Dois casos ordenados ainda custam: o percurso ordenado longo do cliente real teve cerca de metade da velocidade do SQLite em 60 000 memórias no piloto ({j("0068")}, {j("0088")}), e num domínio com checagem resultado a resultado uma consulta dos 20 primeiros junta 256 candidatos por bloco checado antes de o limite valer ({j("0317")}). Que estrutura melhora esses casos dentro do orçamento de memória?',
   'Data structures, systems', 'Estruturas de dados, sistemas'),
  ('Kernel module or user-space index?', 'Módulo do kernel ou índice em espaço de usuário?',
   f'The same queries were measured against a per-domain SQLite index kept by inotify ({j("0092")}, {j("0094")}). Under which workloads does each win, and what does consistency cost on each side?',
   f'As mesmas consultas foram medidas contra um índice SQLite por domínio mantido por inotify ({j("0092")}, {j("0094")}). Em que cargas cada um ganha, e quanto custa a consistência de cada lado?',
   'Operating systems, evaluation', 'Sistemas operacionais, avaliação'),
  ('Measurement uncertainty in filesystem evaluation', 'Incerteza de medição na avaliação de sistemas de arquivos',
-  f'The early SQLite and client comparisons are pilots. The later module comparison uses 40 repetitions, held CPU frequency and confidence intervals ({j("0134")}, {j("0139")}, {j("0143")}). Repeating the SQLite comparisons with that method and reproducing them on other hardware remain open.',
-  f'As comparações iniciais com SQLite e com o cliente são pilotos. A comparação posterior entre módulos usa 40 repetições, frequência de CPU fixa e intervalos de confiança ({j("0134")}, {j("0139")}, {j("0143")}). Repetir as comparações com SQLite com esse método e reproduzi-las em outro hardware continua em aberto.',
+  f'The early SQLite and client comparisons were pilots ({j("0088")}). The module comparison then used 40 repetitions, held CPU frequency and confidence intervals ({j("0134")}, {j("0139")}, {j("0143")}), and the final M4 campaign repeated the SQLite comparisons with 30 repetitions and intervals on three lowers ({j("0317")}). Reproducing them on other hardware remains open: everything rests on one host.',
+  f'As comparações iniciais com SQLite e com o cliente foram pilotos ({j("0088")}). Depois, a comparação entre módulos usou 40 repetições, frequência de CPU fixa e intervalos de confiança ({j("0134")}, {j("0139")}, {j("0143")}), e a campanha final do M4 repetiu as comparações com SQLite com 30 repetições e intervalos em três sistemas de baixo ({j("0317")}). Reproduzi-las em outro hardware continua em aberto: tudo se apoia numa só máquina.',
   'Performance evaluation', 'Avaliação de desempenho'),
  ('Benchmarks for agent memory at the storage layer', 'Benchmarks de memória de agentes na camada de armazenamento',
   'Agent-memory papers benchmark recall quality; few measure the storage queries a memory system issues. A reproducible workload from real clients would be useful beyond this project.',
