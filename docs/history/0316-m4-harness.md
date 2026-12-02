@@ -249,8 +249,88 @@ the query, at profile 8 on `namespace AND agent`) needs a measurement these seri
 projection does), and `bench/m4-projection.sh` runs it 30 times with a fresh `insmod` on each
 lower's profile-8 data set. It runs after the M4-P/W/C series.
 
+## Projection rule: attributes of the results against the query (2026-12-01)
+
+`bench/m4-projection.sh`, 30 repetitions with a fresh `insmod`, 50 rounds each (first discarded),
+on the profile-8 S6 data set of M4-Q, `namespace = ns3 AND agent = a07` as uid 1001, 253 results
+per round (7.3 typed attributes per file). Round medians, median over repetitions, in µs:
+
+| lower | query | attributes by path (`pattrs`) | attributes on open descriptors (`attrs`) | `pattrs` / query (95 % interval) | `attrs` / query (95 % interval) |
+|---|---|---|---|---|---|
+| ext4 | 175.6 | 9 956.7 | 6 479.4 | 56.84 (56.26 .. 57.27) | 36.97 (36.62 .. 37.26) |
+| btrfs | 181.4 | 12 296.9 | 8 130.1 | 67.70 (67.39 .. 68.14) | 44.80 (44.44 .. 44.91) |
+| XFS | 158.6 | 8 703.9 | 5 353.9 | 54.68 (54.51 .. 55.21) | 33.67 (33.44 .. 33.86) |
+
+Rule (ADR-0045): reading the results' attributes takes at least as long as the query, by a wide
+margin, on every lower and with either way of reading them (both intervals far above 1). The
+rule's outcome is that projection (`READ_BATCH`, ADR-0014) gets its own ADR; per ADR-0042 that
+ADR builds nothing by itself. The trial on ext4 also timed the same attributes on the lower's
+files without the layer (`lattrs` 6 016 µs against `attrs` 6 483 µs in that trial), so most of the
+cost is the per-file extended attribute calls themselves, which is what a projection would
+avoid. That comparison was not part of the 30-repetition series.
+
+## M4-P, M4-W, M4-C: per-operation cost, device writes, concurrency (2026-12-01)
+
+`bench/m4-perf.sh`, scale S3 (10 000), profile 8, 4 processes for W1, W2 and W4, W8 at 1, 10 and
+100 processes, 30 repetitions plus a discarded warm-up, fresh `insmod` per repetition, layer and
+bare lower alternating, ext4 19:00 to 19:44, btrfs to 20:31, XFS to 21:09 BRT. Layer mounted with
+default options (domains on, `domain_depth=1`); the data set is one top-level directory, so one
+domain.
+
+**M4-P, layer against the bare lower** (p50 µs, bare → layer, difference with its 95 % interval;
+p99 in the evidence):
+
+| op | ext4 | btrfs | XFS |
+|---|---|---|---|
+| W1 create (write, attributes, fsync, rename, fsync dir) | 12 692 → 12 613, no difference | 14 119 → 14 321, +1.4 % [+0.5, +1.9] | 11 125 → 11 131, no difference |
+| W2 read | 10.9 → 14.1, +29.5 % | 16.4 → 16.0, no difference | 12.3 → 15.7, +27.4 % |
+| W4 attribute set | 11.7 → 14.7, +25.6 % | 14.5 → 22.6, +56.2 % | 7.7 → 10.5, +35.2 % |
+| W4 attribute remove | 16.5 → 22.6, +37.4 % | 33.0 → 54.1, +64.1 % | 12.6 → 19.6, +55.5 % |
+
+W1 is dominated by the two `fsync` calls (11 to 14 ms per file on this disk), and the layer adds
+nothing measurable to it on ext4 and XFS. On the per-call operations the layer adds about 3 µs to
+a read on ext4 and XFS (none detected on btrfs) and 3 to 21 µs to an attribute change, where the
+index is updated.
+
+**M4-W, bytes written to the device** (`/proc/diskstats`, after `sync`, layer / bare, 95 %
+interval):
+
+| lower | W1 (bare / layer MiB) | W1 ratio | W4 (bare / layer MiB) | W4 ratio |
+|---|---|---|---|---|
+| ext4 | 535.6 / 532.3 | 0.997 (0.990 .. 1.012) | 83.3 / 83.3 | 1.000 (1.000 .. 1.000) |
+| btrfs | 1 540.9 / 1 622.5 | 1.052 (1.049 .. 1.055) | 47.2 / 46.2 | 0.967 (0.958 .. 0.994) |
+| XFS | 230.8 / 230.5 | 0.991 (0.968 .. 1.034) | 4.4 / 4.5 | 1.000 (0.999 .. 1.003) |
+
+The layer writes nothing of its own (the index lives in memory), so on ext4 and XFS the bytes
+are the lower's. On btrfs W1 writes 5.2 % more through the layer; the cause was not investigated.
+
+**M4-C, W8 at 1, 10 and 100 processes.** W8 picks per memory a read (70 %), an attribute update
+(20 %) or, on the layer, one v1 `QUERY` over the whole mount (10 %); on the bare lower, with no
+query, that share goes to updates (W8's design), so the two mixes differ and the comparison is per
+operation. Q7 of `bench/queries-w3.txt` (`score` between 250 and 750) matches more than 4 096 of
+the 10 000 files, so it always returns `EOVERFLOW` and has no latency; the other eight shapes do.
+
+p50 µs at 1 → 100 processes (ext4; btrfs and XFS behave the same, in the evidence):
+
+| op | bare lower | layer |
+|---|---|---|
+| read | 11.2 → 15.8 | 14.2 → 21.0 |
+| attribute set | 7.3 → 13.5 | 18.2 → 10 413.6 |
+| attribute remove | 18.7 → 29.4 | 33.2 → 67.7 |
+| query Q1 (`kind = note`) | — | 9 937.7 → 237 667.5 |
+
+At 10 processes the layer's attribute set is already 488 µs at p50 (bare 12.3 µs), and at 100 its
+p99 is 33.6 ms. Reads scale like the bare lower's. The layer has one index lock per mount, an
+rwsem (`ix->lock` in `layer/index.c`): a query holds it for reading over each chunk of up to 256
+candidates, and every attribute change takes it for writing. The attribute-set delay is
+consistent with writers waiting behind the queries' read sections, but these numbers alone do
+not separate that from 100 processes sharing 8 hardware threads with queries of about 10 ms of CPU
+each. An exploratory run of the same series with the layer's W8 without queries
+(`--w8-queries 0`, ext4, 10 repetitions) is running to separate the two.
+
 ## Next step
 
-The projection measurement, M4-P, M4-W and M4-C with the existing
-`bench/run.sh`, and the report. The benchmark plan's smallest profile is "3", which `bench/gen` reads as 6 (its six fixed
-attributes, as its header says); the campaign uses profiles 6, 8 and 16.
+The exploratory W8 run without queries, the ordering check on Debian 7.3.4 and Ubuntu 7.0 guests
+(decision 4 of ADR-0045), and the report. The benchmark plan's smallest profile is "3", which
+`bench/gen` reads as 6 (its six fixed attributes, as its header says); the campaign uses profiles
+6, 8 and 16.
