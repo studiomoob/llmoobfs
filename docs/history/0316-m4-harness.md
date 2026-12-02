@@ -394,6 +394,24 @@ Layer p50 (Debian / Ubuntu): Q1 195 / 207 µs, Q2 110 / 108 µs, Q3 1 162 / 1 16
 recent notes 69 / 76 µs, and the 20 most recent of an agent 363 / 346 µs. The best other system
 per shape is in journal 0317.
 
+## Note, 2026-12-02: `sqlclient --pragma` replaced by `--setting`
+
+- **The alert.** CodeQL on pull request #226 raised `cpp/sql-injection` on `bench/sqlclient.c`.
+  The `--pragma` option this campaign added passed its command-line argument to
+  `sqlite3_exec()`.
+- **The fix.** The option is now `--setting default|cache|mmap`, which picks one of three PRAGMA
+  statements fixed in the source. `bench/m4-query.sh` passes the setting name.
+- **Effect on the measurements.** None. The three statements are the ones the M4-Q and ordering
+  series ran: `query_only=1`, `cache_size=-262144` and `mmap_size=268435456`.
+- **Checks.** On the test host:
+  - `make lint` passed;
+  - `bench-tools` built with gcc and clang;
+  - each setting ran against a small database, and a free-form value was refused (exit status 64);
+  - `make bench-smoke` passed under ASan/UBSan with no sanitizer report.
+
+The other open CodeQL alert, `cpp/cleartext-storage-file` in `tools/workspace.h`, has been open
+on `main` since 2026-11-21 and is not from this branch.
+
 ## Next step
 
 The report (journal 0317). The benchmark plan's smallest profile is "3", which

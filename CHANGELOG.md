@@ -17,7 +17,7 @@
   `QUERY2_BATCH` kept (-0.4 %), projection resumes as the next kernel feature (attribute reads
   cost 34 to 68 times the query; ADR-0046, accepted 2026-12-02), index persistence not opened.
   New drivers: `bench/m4-*.sh`, `bench/m4-*-summary.py`, `bench/readcost --term`,
-  `bench/load --batch`, `bench/sqlclient --pragma`, `vm/m4-order-host.sh` (the ordering check on
+  `bench/load --batch`, `bench/sqlclient --setting`, `vm/m4-order-host.sh` (the ordering check on
   Debian 7.3.4 and Ubuntu 7.0 under virtme-ng: the layer was faster in 79 of 80 comparisons and
   slower in none, 7 exploratory repetitions). Evidence: `bench/results/2026-12-01-macmini-m4/`
   and `2026-12-01-macmini-m4-raw.tgz` on the `bench-evidence` release.

@@ -153,9 +153,9 @@ sysrun() { # system dir
             "$BIN/bench-sqlclient" --db "$PLAIN/$DOM/.udx.db" --sql "$OUT/udx-dom.sql" --out "$d/v2-dom/w3" --repeat "$REPEAT"
             "$BIN/bench-sqlclient" --db "$PLAIN/$DOM/.udx.db" --sql "$OUT/udx-recent.sql" --out "$d/v2-recent/w3" --repeat "$REPEAT" ;;
         sql-*)
-            case $s in sql-def) p="PRAGMA query_only=1" ;; sql-cache) p="PRAGMA cache_size=-262144" ;; sql-mmap) p="PRAGMA mmap_size=268435456" ;; esac
-            "$BIN/bench-sqlclient" --db "$DB" --pragma "$p" --sql "$OUT/sql-dom.sql" --out "$d/v2-dom/w3" --repeat "$REPEAT"
-            "$BIN/bench-sqlclient" --db "$DB" --pragma "$p" --sql "$OUT/sql-recent.sql" --out "$d/v2-recent/w3" --repeat "$REPEAT" ;;
+            case $s in sql-def) p=default ;; sql-cache) p=cache ;; sql-mmap) p=mmap ;; esac
+            "$BIN/bench-sqlclient" --db "$DB" --setting "$p" --sql "$OUT/sql-dom.sql" --out "$d/v2-dom/w3" --repeat "$REPEAT"
+            "$BIN/bench-sqlclient" --db "$DB" --setting "$p" --sql "$OUT/sql-recent.sql" --out "$d/v2-recent/w3" --repeat "$REPEAT" ;;
     esac
 }
 
