@@ -1,0 +1,7 @@
+workload,op,metric,reps_a,reps_b,median_a,median_b,rel_diff,ci_low,ci_high,p_value,verdict
+W3,query:Q1,p50_us,30,30,28.4790,58.7673,1.0635,1.0480,1.0820,0.0000,differs
+W3,query:Q1,p95_us,30,30,30.1587,66.5493,1.2066,1.1486,1.2475,0.0000,differs
+W3,query:Q1,p99_us,30,30,49.3664,366.2189,6.4184,6.3050,6.7210,0.0000,differs
+W3,query:Q2,p50_us,30,30,132.4058,331.5828,1.5043,1.4749,1.5442,0.0000,differs
+W3,query:Q2,p95_us,30,30,138.4305,350.8474,1.5345,1.5047,1.5741,0.0000,differs
+W3,query:Q2,p99_us,30,30,235.7252,1097.6720,3.6566,3.6168,3.6905,0.0000,differs

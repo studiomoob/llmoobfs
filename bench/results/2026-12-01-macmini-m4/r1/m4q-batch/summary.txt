@@ -1,0 +1,5 @@
+repetitions: 30
+one by one, sum of medians: median 1269.0 us
+batch, median: median 1265.2 us
+paired difference (batch - one by one) / one by one: median -0.4 %, 95 % interval -0.6 .. -0.0 %
+rule (ADR-0045): KEEP: the batch is no slower (the interval includes or is below zero)

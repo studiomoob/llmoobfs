@@ -6,8 +6,9 @@ Each archive holds the raw records of one campaign: per-call latency records (`*
 baseline databases, dataset manifests and, for the profiles, `perf.data`. The summaries (reports,
 CSV and JSON results, environment, equivalence checks) and how each campaign ran are versioned in
 [`bench/results/`](https://github.com/studiomoob/llmoobfs/tree/main/bench/results), one directory per
-campaign. The reading of the results is in the technical journal. Every campaign listed here is
-pilot-grade on a single cloud VM. None of them is an M4 result.
+campaign. The reading of the results is in the technical journal. The first seven campaigns
+listed here are pilot-grade on a single cloud VM. `2026-12-01-macmini-m4` is the M4 final
+campaign on one bare-metal host (journal 0317).
 
 | Archive | Campaign (`bench/results/…`) | Journal | Original tag | Bytes | SHA-256 |
 | --- | --- | --- | --- | --- | --- |
@@ -18,6 +19,7 @@ pilot-grade on a single cloud VM. None of them is an M4 result.
 | `2026-10-11-azure-profile-q7.tgz` | `2026-10-11-azure-profile-q7` | 0028 | `bench-2026-10-11-azure-profile-q7` | 1093253 | `6357fa1c96d344b2bebe29b4397fcc08e7d893541fb637d331ceb16cd2d3f805` |
 | `2026-10-11-azure-query-scale-raw.tgz` | `2026-10-11-azure-query-scale` | 0029 | `bench-2026-10-11-azure-query-scale` | 129437302 | `c35cd91fe1ce6f3e6a23ae5974a566daf5bd05cbb70fbf09e729280e3570a7ae` |
 | `2026-10-11-azure-remount-raw.tgz` | `2026-10-11-azure-remount` | 0031 | `bench-2026-10-11-azure-remount` | 8216797 | `396983b28a34df1cad30d5729c5dab541b0bd6850167cc290de6b8688ed41f04` |
+| `2026-12-01-macmini-m4-raw.tgz` | `2026-12-01-macmini-m4` | 0317 | — | 184213251 | `100b55d95ededbb8d5ac981c852141a5152159669caf6c9002f0ee819fa4acd4` |
 
 The original tags remain in the repository. Each one marks the commit of the branch it came
 from, as when it was a separate pre-release. Journal 0041 records how the archives moved here.

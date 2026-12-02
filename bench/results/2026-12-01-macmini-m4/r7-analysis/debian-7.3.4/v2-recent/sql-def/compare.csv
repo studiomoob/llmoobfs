@@ -1,0 +1,7 @@
+workload,op,metric,reps_a,reps_b,median_a,median_b,rel_diff,ci_low,ci_high,p_value,verdict
+W3,query:Q1,p50_us,7,7,69.4025,235.4455,2.3925,2.0917,2.6476,0.0022,differs (fewer than 30 repetitions)
+W3,query:Q1,p95_us,7,7,81.1637,306.8912,2.7811,1.5802,3.6727,0.0022,differs (fewer than 30 repetitions)
+W3,query:Q1,p99_us,7,7,147.3967,1077.6633,6.3113,3.4188,7.4306,0.0022,differs (fewer than 30 repetitions)
+W3,query:Q2,p50_us,7,7,363.2560,998.2605,1.7481,1.6983,1.8016,0.0022,differs (fewer than 30 repetitions)
+W3,query:Q2,p95_us,7,7,438.0579,1133.3207,1.5871,1.4159,1.7496,0.0022,differs (fewer than 30 repetitions)
+W3,query:Q2,p99_us,7,7,664.6653,3967.0771,4.9685,4.4102,6.0114,0.0022,differs (fewer than 30 repetitions)

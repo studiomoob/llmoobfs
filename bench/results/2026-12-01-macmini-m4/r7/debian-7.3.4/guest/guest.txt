@@ -1,0 +1,1 @@
+guest: Linux virtme-ng 7.3.4+deb14-amd64 #1 SMP PREEMPT_DYNAMIC Debian 7.3.4-1 (2026-11-11) x86_64 GNU/Linux; commit 24a213524385420e74c7fbbe59c0a9fda5d00324; 4 cpus; MemTotal:        8133232 kB

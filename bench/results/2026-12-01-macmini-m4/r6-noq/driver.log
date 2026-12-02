@@ -1,0 +1,12 @@
+2026-12-01T21:25:58-03:00 rep 0 done (layer plain)
+2026-12-01T21:27:17-03:00 rep 1 done (plain layer)
+2026-12-01T21:28:34-03:00 rep 2 done (layer plain)
+2026-12-01T21:29:52-03:00 rep 3 done (plain layer)
+2026-12-01T21:31:09-03:00 rep 4 done (layer plain)
+2026-12-01T21:32:27-03:00 rep 5 done (plain layer)
+2026-12-01T21:33:46-03:00 rep 6 done (layer plain)
+2026-12-01T21:35:03-03:00 rep 7 done (plain layer)
+2026-12-01T21:36:20-03:00 rep 8 done (layer plain)
+2026-12-01T21:37:38-03:00 rep 9 done (plain layer)
+2026-12-01T21:38:55-03:00 rep 10 done (layer plain)
+2026-12-01T21:38:56-03:00 M4P_DONE: compare.py --a plain rep* --b layer rep* (and plain-c<n> against layer-c<n>); writes.txt

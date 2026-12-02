@@ -1,0 +1,3 @@
+2026-12-01T22:20:26-03:00 image moobfs-m4order-734 sha256:967ec726e9f78eddf53a85a139f2379f01b01dcf31afc3c7bd124eb81758ea49
+2026-12-01T22:20:33-03:00 booting 7.3.4+deb14-amd64
+2026-12-02T00:08:17-03:00 guest exited rc=0; M4ORDER_DONE: /out/m4q

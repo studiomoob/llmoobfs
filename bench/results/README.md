@@ -1,9 +1,11 @@
 # Benchmark campaign results
 
 One directory per campaign holds its text artifacts (report, `results.csv`, `results.json`,
-environment, equivalence checks, hash manifest) and a `README.md` that says how it ran. Every
-campaign so far is **pilot-grade, on one cloud VM, and not an M4 result**. Read the campaign
-README and its journal before quoting any number.
+environment, equivalence checks, hash manifest) and a `README.md` that says how it ran. The M4
+results are in [`2026-12-01-macmini-m4`](2026-12-01-macmini-m4/README.md) (journal 0317). That
+campaign ran on one bare-metal host. The earlier campaigns are pilot-grade, and the seven of
+2026-10-11 ran on one cloud VM. Read the campaign README and its journal before quoting any
+number.
 
 | Campaign | What it measured | Journal |
 | --- | --- | --- |
@@ -18,6 +20,10 @@ README and its journal before quoting any number.
 Later campaigns ran on a dedicated host (journal 0042) and have a directory each under this one,
 named `2026-10-12-macmini-*`, `2026-10-13-macmini-*` and `2026-10-14-macmini-*`, with their own `README.md`; the table
 above was not extended for them.
+
+| Campaign | What it measured | Journal |
+| --- | --- | --- |
+| [`2026-12-01-macmini-m4`](2026-12-01-macmini-m4/README.md) | M4 final campaign (ADR-0045): the four questions of the benchmark plan on the current module, three lowers | 0316, 0317 |
 
 The weekly benchmark workflow (`.github/workflows/bench.yml`, journal 0238) does not add
 campaigns here: its results stay Actions artifacts (`bench-ondemand-<fs>`, 90 days), since they

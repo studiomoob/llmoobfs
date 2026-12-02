@@ -1,0 +1,2 @@
+cold: n=30 refused=0 mount p50 327.2 ms first QUERY2 p50 48.3 ms p95 88.1 ms build p50 3.9 ms p95 3.9 ms
+warm: n=30 refused=0 mount p50 3.2 ms first QUERY2 p50 5.5 ms p95 5.6 ms build p50 2.9 ms p95 2.9 ms

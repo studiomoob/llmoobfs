@@ -1,0 +1,4 @@
+shape 1: layer=245 udx=245 sqlbase=245 same_paths_layer_udx=yes
+shape 2: layer=245 udx=245 sqlbase=245 same_paths_layer_udx=yes
+shape 3: layer=2981 udx=2981 sqlbase=2981 same_paths_layer_udx=yes
+EQUAL: shapes=3 different=0

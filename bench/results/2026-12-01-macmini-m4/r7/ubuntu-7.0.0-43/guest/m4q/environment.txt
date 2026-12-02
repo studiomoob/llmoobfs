@@ -1,0 +1,13 @@
+date: 2026-12-02T14:15:34+00:00
+uname: Linux virtme-ng 7.0.0-43-generic #43-Ubuntu SMP PREEMPT_DYNAMIC Fri Oct 23 13:25:25 UTC 2026 x86_64 GNU/Linux
+commit: unknown
+module: /opt/src/layer/moobfs_layer.ko sha256 edf0a6d8de1cf857
+cpu: model name	: Intel(R) Core(TM) i7-2635QM CPU @ 2.00GHz
+fs: /srv/m4/ext4 on /dev/vda ext4
+sqlite: 3.46.1
+loadavg before: 0.76 0.24 0.09 1/94 462
+scale=60000 profile=8 seed=1 domain: ns3 uid: 1001 reps: 7 repeat: 50
+cpu-freq show (before fix): cpufreq: governors [absent] turbo control absent driver absent
+cpu-freq fix printed: FIX FAILED: cpu-freq: no cpufreq on this machine (a VM?)
+cpu-freq restore printed: RESTORE FAILED: cpu-freq: nothing saved in /run/moob-cpufreq.state
+loadavg after: 2.05 4.03 4.66 1/92 1049

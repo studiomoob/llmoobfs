@@ -1,0 +1,3 @@
+WARNING: Image format was not specified for '/home/debian/m4/r7/ubuntu-7.0.0-43/lower.img' and probing guessed raw.
+         Automatically detecting the format is dangerous for raw images, write operations on block 0 will be restricted.
+         Specify the 'raw' format explicitly to remove the restrictions.

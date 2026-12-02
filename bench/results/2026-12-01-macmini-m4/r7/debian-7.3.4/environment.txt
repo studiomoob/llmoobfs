@@ -1,0 +1,6 @@
+kernel: debian-7.3.4 (7.3.4+deb14-amd64) image: moobfs-m4order-734 commit: 24a213524385420e74c7fbbe59c0a9fda5d00324
+host: 6.12.111+deb13-amd64 cpu: model name	: Intel(R) Core(TM) i7-2635QM CPU @ 2.00GHz
+guest: cpus 4 memory 8G; lower: ext4 on a sparse file attached by virtio-scsi
+vng: virtme-ng 1.42
+loadavg before: 1.35 1.22 0.91 1/217 116240
+loadavg after: 1.32 1.61 1.71 1/213 116614

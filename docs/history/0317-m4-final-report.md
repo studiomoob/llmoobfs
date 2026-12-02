@@ -191,10 +191,26 @@ other four systems, on five shapes, at p50 and p95.
 
 ## Evidence
 
-To be listed with the commit that copies it: `bench/results/2026-12-01-macmini-m4/` (per series:
-environment, runs, equivalence, summaries and `compare.csv` files) and the raw records as one
-archive on the `bench-evidence` release, with its SHA-256 in `bench/evidence-release.md`.
+- **Text**: [`bench/results/2026-12-01-macmini-m4/`](../../bench/results/2026-12-01-macmini-m4/README.md).
+  It has one directory per series (`r1` to `r7`), each with its environment, runs, driver
+  log, equivalence check and summaries. The `*-analysis` directories hold the `compare.csv`
+  files that this report and journal 0316 quote. The directory's README maps each series to
+  its driver and to its section of journal 0316.
+- **Raw**: `2026-12-01-macmini-m4-raw.tgz` on the
+  [`bench-evidence`](https://github.com/studiomoob/llmoobfs/releases/tag/bench-evidence) release.
+  - Size: 184 213 251 bytes.
+  - SHA-256: `100b55d95ededbb8d5ac981c852141a5152159669caf6c9002f0ee819fa4acd4` (also in
+    `bench/evidence-release.md`).
+  - Contents: the same trees plus the per-call records, data set manifests, `/proc/diskstats`
+    snapshots and per-path equivalence lists.
+  - It goes up with `scripts/bench-evidence-release.sh add` after this branch is merged, since
+    the script reads the manifest row from the checkout.
+- **Not kept**: the data sets and the SQLite databases. `bench/gen` with seed 1 and the drivers
+  recreate them.
 
 ## Next step
 
-The evidence copy and the release archive; then the pull request of the branch.
+The pull request of the branch (rebased on `main`, `make lint` and the clang preflight), then
+the upload of the raw archive once it is merged. After that, the kernel work this report
+indicates, each in its own batch: projection (ADR-0046), the fallback chunk correction, and an
+ADR on the index lock under mixed load.

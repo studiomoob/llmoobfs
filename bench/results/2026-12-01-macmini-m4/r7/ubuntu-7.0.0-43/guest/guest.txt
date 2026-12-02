@@ -1,0 +1,1 @@
+guest: Linux virtme-ng 7.0.0-43-generic #43-Ubuntu SMP PREEMPT_DYNAMIC Fri Oct 23 13:25:25 UTC 2026 x86_64 GNU/Linux; commit 4df3a0d9fe13b78e787d697a6cf7054b8352894d; 4 cpus; MemTotal:        8126456 kB

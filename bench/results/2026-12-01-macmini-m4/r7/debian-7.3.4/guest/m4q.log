@@ -1,0 +1,11 @@
+2026-12-02T01:21:42+00:00 creating the data set (scale=60000 profile=8 seed=1) under /srv/m4/ext4
+wal
+EQUAL: shapes=3 different=0
+2026-12-02T03:07:11+00:00 rep 1 done (sql-def sql-cache sql-mmap udx layer )
+2026-12-02T03:07:22+00:00 rep 2 done (sql-cache sql-mmap udx layer sql-def )
+2026-12-02T03:07:31+00:00 rep 3 done (sql-mmap udx layer sql-def sql-cache )
+2026-12-02T03:07:42+00:00 rep 4 done (udx layer sql-def sql-cache sql-mmap )
+2026-12-02T03:07:53+00:00 rep 5 done (layer sql-def sql-cache sql-mmap udx )
+2026-12-02T03:08:05+00:00 rep 6 done (sql-def sql-cache sql-mmap udx layer )
+2026-12-02T03:08:15+00:00 rep 7 done (sql-cache sql-mmap udx layer sql-def )
+2026-12-02T03:08:15+00:00 M4Q_DONE: compare with bench/compare.py --a layer ... --b <system> ... per v2-dom and v2-recent

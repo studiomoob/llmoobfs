@@ -618,3 +618,5 @@ throughput scaling across clients still missing
 Only pilot-grade measurements exist
 it remains paused pending project review and the maintainer
 Pilot campaign results and the
+campaign so far is **pilot-grade, on one cloud VM, and not an M4 result**
+None of them is an M4 result.

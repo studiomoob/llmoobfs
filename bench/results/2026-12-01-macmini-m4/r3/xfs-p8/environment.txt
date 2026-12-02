@@ -1,0 +1,13 @@
+date: 2026-12-01T18:37:34-03:00
+uname: Linux debian 6.12.111+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.111-1 (2026-09-28) x86_64 GNU/Linux
+commit: f7300e4a4752f0803c62f4fde7bb9f7f3b87844c
+module: /home/debian/m4/src/layer/moobfs_layer.ko sha256 b0bea6d85ae9c3e8
+cpu: model name	: Intel(R) Core(TM) i7-2635QM CPU @ 2.00GHz
+fs: /srv/moob/xfs/m4q on /dev/sda3 xfs
+sqlite: 3.46.1
+loadavg before: 1.39 2.95 3.43 1/216 74608
+scale=60000 profile=8 seed=1 domain: ns3 uid: 1001 reps: 30 repeat: 50
+cpu-freq show (before fix): cpufreq: governors [schedutil x8] no_turbo=0 driver intel_cpufreq
+cpu-freq fix printed: cpufreq: governors [performance x8] no_turbo=1 driver intel_cpufreq
+cpu-freq restore printed: cpufreq: governors [schedutil x8] no_turbo=0 driver intel_cpufreq
+loadavg after: 1.35 2.91 3.40 1/218 76414

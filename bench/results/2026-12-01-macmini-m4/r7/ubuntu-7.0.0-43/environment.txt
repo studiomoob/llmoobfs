@@ -1,0 +1,6 @@
+kernel: ubuntu-7.0.0-43 (7.0.0-43-generic) image: moobfs-m4order-ubuntu70 commit: 4df3a0d9fe13b78e787d697a6cf7054b8352894d
+host: 6.12.111+deb13-amd64 cpu: model name	: Intel(R) Core(TM) i7-2635QM CPU @ 2.00GHz
+guest: cpus 4 memory 8G; lower: ext4 on a sparse file attached by virtio-scsi
+vng: virtme-ng 1.42
+loadavg before: 0.58 0.15 0.05 1/217 119738
+loadavg after: 1.66 1.66 1.68 1/211 120149
