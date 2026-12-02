@@ -6,7 +6,7 @@
 #
 #   sh bench/m4-perf.sh --src DIR --ko FILE --fsdir DIR --layer MOUNT --out DIR
 #                       [--scale 10000] [--profile 8] [--reps 30] [--procs 4] [--conc "1 10 100"]
-#                       [--seed 1]
+#                       [--seed 1] [--w8-queries 1]
 #
 # Run as root on the host whose kernel the module was built for, with nothing else running.
 # --fsdir is a directory on the filesystem under test; the script uses <fsdir>/m4p-lower (the
@@ -15,12 +15,14 @@
 # both systems in an order that alternates between repetitions; each system writes the whole
 # data set (W1), reads it (W2), rewrites attributes (W4), runs W8 at every --conc process count,
 # and removes its tree. Repetition 0 is a warm-up kept under warmup/ and not analysed.
-# W8 issues v1 QUERY on the layer (as root, which domains allow) with bench/queries-w3.txt.
+# W8 issues v1 QUERY on the layer (as root, which domains allow) with bench/queries-w3.txt;
+# --w8-queries 0 runs the layer's W8 without them, as on the bare lower (to separate the queries'
+# share of the contention from the processes' share of the CPU).
 # Layout of --out: rep<r>/{layer,plain}/{w1,w2,w4}.<proc>.rec and diskstats.*,
 # rep<r>/{layer,plain}-c<n>/w8.<proc>.rec (bench/compare.py), runs.txt, environment.txt.
 set -eu
 SRC=""; KO=""; FSDIR=""; LAYER=""; OUT=""; SCALE=10000; PROFILE=8; REPS=30; PROCS=4
-CONC="1 10 100"; SEED=1
+CONC="1 10 100"; SEED=1; W8Q=1
 while [ $# -gt 0 ]; do
     case $1 in
         --src) SRC=$2; shift 2 ;;
@@ -34,6 +36,7 @@ while [ $# -gt 0 ]; do
         --procs) PROCS=$2; shift 2 ;;
         --conc) CONC=$2; shift 2 ;;
         --seed) SEED=$2; shift 2 ;;
+        --w8-queries) W8Q=$2; shift 2 ;;
         *) echo "m4-perf.sh: unknown option $1" >&2; exit 64 ;;
     esac
 done
@@ -65,7 +68,7 @@ unload_all() {
     echo "cpu: $(grep -m1 'model name' /proc/cpuinfo)"
     echo "fs: $FSDIR on $(df -T "$FSDIR" | awk 'NR == 2 { print $1 " " $2 }') device $DEV"
     echo "loadavg before: $(cat /proc/loadavg)"
-    echo "scale=$SCALE profile=$PROFILE seed=$SEED reps=$REPS procs=$PROCS conc=[$CONC]"
+    echo "scale=$SCALE profile=$PROFILE seed=$SEED reps=$REPS procs=$PROCS conc=[$CONC] w8-queries=$W8Q"
     echo "cpu-freq show (before fix): $(sh "$SRC/bench/cpu-freq.sh" show)"
 } > "$OUT/environment.txt"
 
@@ -99,7 +102,7 @@ system() { # rep-dir name target query-root
     disk "$d/diskstats.after-w4"
     for c in $CONC; do
         mkdir -p "$1/$2-c$c"
-        if [ -n "$qr" ]; then
+        if [ -n "$qr" ] && [ "$W8Q" = 1 ]; then
             "$BIN/bench-load" --manifest "$OUT/manifest.txt" --target "$t" --root "$qr" --queries "$OUT/queries.txt" --workload W8 --procs "$c" --out "$1/$2-c$c/w8"
         else
             "$BIN/bench-load" --manifest "$OUT/manifest.txt" --target "$t" --workload W8 --procs "$c" --out "$1/$2-c$c/w8"
