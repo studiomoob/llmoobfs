@@ -345,6 +345,28 @@ report states for a mixed load with long queries; QUERY2 on a domain walks one d
 but takes the same lock, and was not measured under this mix. Shortening the read sections (or a
 finer lock) would be a kernel change for its own ADR, not part of this campaign.
 
+## Ordering check on Debian 7.3.4 and Ubuntu 7.0 (ADR-0045 decision 4): harness and launch
+
+`vm/m4-order-host.sh` and `vm/m4-order-guest.sh`. The guest boots the distribution's own kernel
+under virtme-ng with KVM (4 CPUs, 8 GiB), and its root is the userland of the `vm/Dockerfile`
+image that carries that kernel, its headers and the compiler its headers need (sid for 7.3.4,
+Ubuntu 26.04 for 7.0.0-43, the images `make vm-test` already uses). The image is unpacked into
+the run directory as the host user, the guest writes only to overlays and to the run directory,
+and the host's root and `/lib/modules` are not touched. The lower is an 8 GiB ext4 file attached
+as a disk. The guest builds the module and the tools for its kernel and runs `bench/m4-query.sh`
+unchanged.
+
+Alternatives set aside: the `make vm-test` guest (an initramfs with 64 MiB lowers, 2 CPUs and no
+user-space index tools) would have needed its disks, memory and staging changed; installing the
+two kernels' packages on the host would have changed its boot configuration.
+
+Trial on 7.3.4, scale 1 000, one repetition (22:16 to 22:20 BRT): the module and the tools built,
+the equivalence check passed (3, 3 and 39 results on all five systems). W1 inside the guest is
+slow, 0.18 s (layer) to 0.36 s (bare) per file at p50, since every `fsync` reaches the host's
+file; at S6 each kernel's data set takes about 3 hours to write, which is outside what is
+measured (W3 reads a data set at rest). Both kernels, profile 8, S6, 7 repetitions, started at
+22:20 BRT, one after the other.
+
 ## Next step
 
 The ordering check on Debian 7.3.4 and Ubuntu 7.0 guests
