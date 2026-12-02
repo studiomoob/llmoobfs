@@ -175,3 +175,9 @@ trend monitor, not a reference comparison or the physical-hardware reproduction 
 *Note, 2026-11-24 (journal 0315):* [ADR-0045](decisions/0045-m4-final-campaign.md) (accepted 2026-11-30)
 sets the scope, the series and the decision rules of the final M4 campaign on the current
 module; the method above stands.
+
+*Note, 2026-12-02 (journal 0317):* the exit criterion above is met. The final campaign ran on
+the current module with this plan's method and ADR-0045's rules; its report,
+[journal 0317](history/0317-m4-final-report.md), answers the four questions, including where
+the layer loses, and was accepted by the maintainer. The pilot report (journal 0088) stays as
+history. The numbers rest on one host; the ordering check on two other kernels is in the report.

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- M4 complete (journal 0317, accepted 2026-12-02; harness in journal 0316): ADR-0045's final
+  campaign on module `main` 6c8f24f, one host (Debian 6.12.111, bare metal), 30 repetitions with
+  bootstrap intervals. `QUERY2` answered faster than SQLite in three cache settings and than the
+  user-space per-domain index on every shape, lower (ext4, btrfs, XFS) and profile (6, 8, 16) at
+  60 000 files: 0.27 to 0.58 of the best SQLite setting's time at profile 8. Where it loses: a
+  domain in per-result-check fallback is slower than SQLite on every shape (+227 to +406 %, the
+  ordered top-20 18 to 19 times as long), and under 100 processes mixing long whole-mount queries with
+  writes an attribute change waits for the index lock (10.4 ms p50 against 18 µs alone; 11 to 20 µs
+  without the queries). Per operation the layer adds about 3 µs to a read and 3 to 21 µs to an
+  attribute change; durable creates and device writes are unchanged on ext4 and XFS (btrfs writes
+  5.2 % more on creation). Mount 3 ms warm, 0.3 s cold; cold first query at 60 000 files p95 2.4 s
+  (ext4), 1.3 s (XFS), 0.34 s (btrfs); index about 620 bytes per file. Rules applied:
+  `QUERY2_BATCH` kept (-0.4 %), projection resumes as the next kernel feature (attribute reads
+  cost 34 to 68 times the query; ADR-0046, accepted 2026-12-02), index persistence not opened.
+  New drivers: `bench/m4-*.sh`, `bench/m4-*-summary.py`, `bench/readcost --term`,
+  `bench/load --batch`, `bench/sqlclient --pragma`, `vm/m4-order-host.sh` (the ordering check on
+  Debian 7.3.4 and Ubuntu 7.0 under virtme-ng).
 - G6 passed (journal 0314, ADR-0044): the integrated LangGraph `BaseStore` scenario met every
   bound of protocol section 15.3 in three gate runs (gate1c, gate2c, gate3d) on commit 70d5073,
   each in a fresh clone, alone on the dedicated host under virtme-ng: live freshness p99 0.15 to
@@ -16,7 +33,7 @@
   number: `QUERY2_BATCH` is kept if no slower than single requests; projection gets its own ADR if
   reading attributes takes at least as long as the query; a persistence format ADR is opened if
   the cold first `QUERY2` at scale S6 has p95 above 10 s or the default budget refuses before S6.
-  Nothing has run yet.
+  (Ran and reported on 2026-12-02, entry above.)
 - Issue #68 (journal 0313): Marcelo Jorge Vieira's run on a second machine showed steady-state
   `QUERY2` on `main` 15 to 76 % slower than module 0.3.0. The reference host confirmed it and
   measured the module of every merge since: two steps, the memory-cgroup accounting of each
