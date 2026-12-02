@@ -615,3 +615,6 @@ repetição das comparações com SQLite e com o cliente com intervalos de confi
 Repeating the SQLite comparisons with that method
 Repetir as comparações com SQLite com esse método
 throughput scaling across clients still missing
+Only pilot-grade measurements exist
+it remains paused pending project review and the maintainer
+Pilot campaign results and the
