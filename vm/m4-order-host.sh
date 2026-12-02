@@ -58,7 +58,7 @@ docker export "$cid" | tar -x --no-same-owner --exclude=dev/* -C "$root" 2> "$OU
 docker rm "$cid" > /dev/null
 [ -e "$root/boot/vmlinuz-$KREL" ] && [ -d "$root/lib/modules/$KREL/build" ] ||
     { echo "m4-order-host.sh: $TAG has no kernel $KREL with headers" >&2; exit 1; }
-mkdir -p "$root/opt/src" "$root/srv/m4"
+mkdir -p "$root/opt/src" "$root/srv/m4" "$root/out"   # mount points of the overlays and --rwdir
 git -C "$repo" archive HEAD | tar -x -C "$root/opt/src"
 commit=$(git -C "$repo" rev-parse HEAD)
 
