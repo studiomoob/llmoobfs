@@ -1,8 +1,8 @@
 # 0317 — M4 final report: the four questions of the benchmark plan on the current module
 
-Started: 2026-12-01, about 22:30 Brasília time. Status: **draft, for the maintainer's
-acceptance** (ADR-0045 decision 6); the ordering check of decision 4 is running and its section
-is filled when it ends. Branch `claudiofp/b47-m4`. Written by Claude Code (an AI assistant) for
+Started: 2026-12-01, about 22:30 Brasília time. Status: **accepted** by the maintainer on
+2026-12-02, with ADR-0046 and the publication of the evidence (ADR-0045 decision 6); M4 is
+complete. Branch `claudiofp/b47-m4`. Written by Claude Code (an AI assistant) for
 the maintainer. Effort recorded: calendar time; the estimate of ADR-0045 was L.
 
 This report completes M4 as [ADR-0045](../decisions/0045-m4-final-campaign.md) decided: a new
@@ -151,7 +151,7 @@ its numbers are not compared with the reference host's.
 | Rule | Measured | Outcome |
 |---|---|---|
 | `QUERY_BATCH`: kept if no slower than the same requests one by one | −0.4 % (−0.6 .. −0.0 %) | **Kept** |
-| `READ_BATCH` / projection: its own ADR if, at profile 8 on `namespace AND agent`, reading the results' attributes takes at least as long as the query | 34 to 68 times the query on the three lowers (intervals 33.4 .. 68.1) | **ADR opened**: [ADR-0046](../decisions/0046-projection-resumes.md), proposed; it builds nothing until accepted |
+| `READ_BATCH` / projection: its own ADR if, at profile 8 on `namespace AND agent`, reading the results' attributes takes at least as long as the query | 34 to 68 times the query on the three lowers (intervals 33.4 .. 68.1) | **ADR opened**: [ADR-0046](../decisions/0046-projection-resumes.md), accepted 2026-12-02; projection is the next kernel feature, in its own batch |
 | Index persistence: a format ADR if the cold first `QUERY2` at S6 has p95 > 10 s, or the default budget refuses before S6 at profile 8 | worst p95 2.4 s (ext4); default budget 28 % used at S6 | **Not opened**: persistence stays under "depends on validation" |
 
 ## What this changes
@@ -166,7 +166,7 @@ its numbers are not compared with the reference host's.
    the fallback chunk sized to the results still missing (a correction; journal 0316), and
    shorter read sections or a finer lock for the index under mixed load (a design change for an
    ADR).
-4. **Projection is the next measured case for a kernel feature** (ADR-0046, proposed).
+4. **Projection is the next kernel feature** (ADR-0046, accepted 2026-12-02), in its own batch.
 5. **Everything rests on one machine.** The second physical machine of journal 0313 has not
    rerun these series; the report does not wait for it (ADR-0045 decision 4).
 

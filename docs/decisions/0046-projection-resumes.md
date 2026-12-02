@@ -1,7 +1,7 @@
 # ADR-0046 — Projection (ADR-0014) resumes as the next kernel feature
 
-Date: 2026-12-01. Status: **proposed**, opened by the `READ_BATCH` rule of
-[ADR-0045](0045-m4-final-campaign.md) (journal 0317); the maintainer accepts or rejects it.
+Date: 2026-12-01. Status: **accepted** by the maintainer on 2026-12-02 (journal 0317); opened
+by the `READ_BATCH` rule of [ADR-0045](0045-m4-final-campaign.md).
 Estimated effort: M (one to three days) for the kernel change, its tests and the SQLite
 extension, as ADR-0014 estimated; plus the batch's full suite and KASAN/lockdep run.
 
@@ -30,7 +30,7 @@ lower's files without the layer the same reads cost about as much (6.0 against 6
 trial), so the cost is the per-file extended attribute calls, which a projection replaces with
 values the index already holds.
 
-## Decision (proposed)
+## Decision
 
 1. Projection, as ADR-0014 designs it, is the next kernel feature to be built, in its own batch:
    specification revision (spec-query-v2), implementation, the tests ADR-0014 lists, the SQLite

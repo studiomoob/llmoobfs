@@ -1,6 +1,6 @@
 # 0316 — M4: the harness of the final campaign (ADR-0045)
 
-Started: 2026-12-01, about 15:00 Brasília time. Status: **in progress**. Branch
+Started: 2026-12-01, about 15:00 Brasília time. Status: **done** 2026-12-02; the results are reported in journal 0317. Branch
 `claudiofp/b47-m4`. Work done by Claude Code (an AI assistant) for the maintainer.
 
 ## Goal
