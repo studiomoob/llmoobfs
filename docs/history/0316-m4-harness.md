@@ -325,12 +325,29 @@ rwsem (`ix->lock` in `layer/index.c`): a query holds it for reading over each ch
 candidates, and every attribute change takes it for writing. The attribute-set delay is
 consistent with writers waiting behind the queries' read sections, but these numbers alone do
 not separate that from 100 processes sharing 8 hardware threads with queries of about 10 ms of CPU
-each. An exploratory run of the same series with the layer's W8 without queries
-(`--w8-queries 0`, ext4, 10 repetitions) is running to separate the two.
+each.
+
+Exploratory run to separate the two (`--w8-queries 0`: the layer's W8 without queries, the same
+mix as the bare lower's; ext4, 10 repetitions, 21:20 to 21:39 BRT, fewer than the 30 the method
+asks for). p50 µs, bare → layer:
+
+| processes | read | attribute set | attribute remove |
+|---|---|---|---|
+| 1 | 11.2 → 14.1 | 7.3 → 10.9 | 18.6 → 24.9 |
+| 10 | 15.0 → 20.1 | 12.4 → 18.2 | 29.3 → 40.2 |
+| 100 | 15.9 → 21.1 | 13.5 → 19.6 | 29.1 → 39.1 |
+
+Without queries the layer's overhead stays the same from 1 to 100 processes (about +25 to +48 %
+on these calls), and no attribute-set p99 is above 31 µs. The milliseconds of the main series come
+from the queries: an attribute change waits for the index lock while whole-mount v1 queries,
+each walking thousands of entries in chunks, hold it for reading. This is the contention cost the
+report states for a mixed load with long queries; QUERY2 on a domain walks one domain's partition,
+but takes the same lock, and was not measured under this mix. Shortening the read sections (or a
+finer lock) would be a kernel change for its own ADR, not part of this campaign.
 
 ## Next step
 
-The exploratory W8 run without queries, the ordering check on Debian 7.3.4 and Ubuntu 7.0 guests
+The ordering check on Debian 7.3.4 and Ubuntu 7.0 guests
 (decision 4 of ADR-0045), and the report. The benchmark plan's smallest profile is "3", which
 `bench/gen` reads as 6 (its six fixed attributes, as its header says); the campaign uses profiles
 6, 8 and 16.
