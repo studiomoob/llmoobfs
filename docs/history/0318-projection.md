@@ -127,7 +127,16 @@ On the test host (Mac mini, Debian 13, kernel 6.12.111):
   `proj: FAIL: o1.md: kind is type 1 len 4, getxattr type 1 len 4`, then
   `MOOBFS_VM_FAIL: q3-plain-homogeneous-ext4`. The check is not vacuous.
 
-*To be completed: the full `make vm-test` and the local KASAN/lockdep suite; the measurement.*
+- **Full `make vm-test`** (KVM, Debian 6.12.111 guest), 09:23 to 09:44 BRT, on the commit before
+  `50dff11` plus the `sqlext` fix. It ended with `MOOBFS_VM_PASS`, `MOOBFS_LAYER_PASS` and
+  `MOOBFS_ACCEPTANCE_PASS`, among them `QUERY3_PROJ_PASS` on ext4, btrfs and XFS and
+  `SQLEXT_PASS`.
+- **Local KASAN/lockdep suite** (`vm/kasan-local.sh`, its 6.12 leg), 09:44 to 10:58 BRT:
+  `MOOBFS_KASAN_PASS: layer suite under KASAN, UBSAN and lockdep with no kernel diagnostics`.
+- The other kernels of the CI matrix (6.12.113, 6.12.115, 7.0, 7.3.3, 7.3.4, and KASAN on 7.0,
+  7.3.3 and 7.3.4) run on the pull request.
+
+*To be completed: the measurement.*
 
 ## Limitations
 
