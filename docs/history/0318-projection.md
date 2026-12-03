@@ -110,8 +110,24 @@ On the test host (Mac mini, Debian 13, kernel 6.12.111):
   - The second run passed: `QUERY3_PROJ_PASS: ext4, homogeneous and in fallback` and
     `MOOBFS_ONLY_PASS`.
 
-*To be completed: btrfs, XFS and `sqlext`; a negative round; the full `make vm-test` and the
-local KASAN/lockdep suite; the measurement.*
+- `MOOB_ONLY="btrfs xfs sqlext"`:
+  - `QUERY3_PROJ_PASS` on btrfs and on XFS. Each lower ran ten checks: five plans, homogeneous
+    and in fallback. They compared 4 to 120 values each, absent ones included; `pages` took 7
+    pages of a 300-byte buffer.
+  - `sqlext` failed: `sqlq` aborted with "double free or corruption". The cause was a bug of
+    this branch in the extension: `xFilter` allocated the single request of a statement
+    without an `IN` list without zeroing it, and `mv_reqs_free()` then freed the new `q3`,
+    `res3` and `vals` fields of that uninitialised memory. The request is now zeroed, as the
+    `IN` path already did.
+  - `MOOB_ONLY=sqlext` was rerun and passed: `SQLEXT_PASS: 33 statements equal to the ordinary
+    table`. The plans show the projected columns, for example `kind EXISTS; VALUES
+    kind,agent,created,score`.
+- **Negative round** (`MOOB_ONLY=ext4`). The module was built with `cand_values()` flipping the
+  last byte of every projected payload. The suite failed at its first check, as it should:
+  `proj: FAIL: o1.md: kind is type 1 len 4, getxattr type 1 len 4`, then
+  `MOOBFS_VM_FAIL: q3-plain-homogeneous-ext4`. The check is not vacuous.
+
+*To be completed: the full `make vm-test` and the local KASAN/lockdep suite; the measurement.*
 
 ## Limitations
 
