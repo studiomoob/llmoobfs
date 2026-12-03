@@ -176,6 +176,23 @@ the read path, a day apart. Nothing was concluded from the difference.
 Evidence: [`bench/results/2026-12-03-macmini-projection/`](../../bench/results/2026-12-03-macmini-projection/README.md).
 
 
+## Pull request #227, first CI run
+
+The first CI run had 23 checks passing and 2 failing.
+
+- **Static analysis** (`make static`): two new findings in this batch's code.
+  - **clang**, `unix.cstring.NullArg`: a path on which `vals_emit()` would copy from a null
+    `c->vals`. A candidate of a `QUERY3` always has its values, because a failing
+    `cand_values()` fails the query; the function now returns early under `WARN_ON_ONCE`.
+  - **Coccinelle**, "alloc with no test": `do_query3()` tested its `kzalloc()` only through
+    the buffer that followed; it now tests it at once.
+
+  After the fix, `make static` on the test host printed `STATIC_OK tools=7 findings=6, all in
+  the baseline`, and `make checkpatch` passed.
+- **KASAN/lockdep on 7.0.14**: the kernel source download failed on the runner
+  (`curl: (92) HTTP/2 stream 1 was not closed cleanly: PROTOCOL_ERROR`) before any test ran.
+  It is a network failure, unrelated to the change; the job runs again on the next push.
+
 ## Public surfaces
 
 A sub-agent of the same session updated the surfaces that said projection was "next" (commit

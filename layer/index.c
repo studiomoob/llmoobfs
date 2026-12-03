@@ -4013,6 +4013,9 @@ static u32 vals_emit(const struct moobl_candidate *c, u32 nproj, u8 *out)
 	struct moob_value_head h;
 	u32 j, n = 0;
 
+	/* a candidate of a QUERY3 has its values (cand_values() failing fails the query) */
+	if (WARN_ON_ONCE(!p))
+		return 0;
 	for (j = 0; j < nproj; j++) {
 		memcpy(&h, p, sizeof(h));
 		p += sizeof(h);
@@ -4864,9 +4867,12 @@ static long do_query3(struct super_block *sb, struct file *file, void __user *ar
 	if (err)
 		goto out;
 	vo = kzalloc(sizeof(*vo), GFP_KERNEL_ACCOUNT);
+	if (!vo) {
+		err = -ENOMEM;
+		goto out;
+	}
 	rsz = (size_t)q->base.limit * sizeof(*vo->res);
-	if (vo)
-		buf = moobl_qbuf_get(file, rsz + q->values_size);
+	buf = moobl_qbuf_get(file, rsz + q->values_size);
 	if (!buf) {
 		err = -ENOMEM;
 		goto out;
