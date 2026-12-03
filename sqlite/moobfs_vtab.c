@@ -895,6 +895,7 @@ static int mv_filter(sqlite3_vtab_cursor *cur, int idxNum, const char *idxStr, i
 		c->req = sqlite3_malloc64(sizeof(*c->req));
 		if (!c->req)
 			return SQLITE_NOMEM;
+		memset(c->req, 0, sizeof(*c->req));
 		c->nreq = 1;
 		c->req[0].q = base;
 	} else {
