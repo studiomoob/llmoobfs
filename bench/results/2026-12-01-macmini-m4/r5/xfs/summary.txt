@@ -1,0 +1,7 @@
+repetitions: 30; round medians in us, median over repetitions:
+  query: 158.6
+  pattrs: 8703.9
+  attrs: 5353.9
+  read: 2253.6
+pattrs / query: median 54.68 (95 % interval 54.51 .. 55.21) -> at least as long as the query
+attrs / query: median 33.67 (95 % interval 33.44 .. 33.86) -> at least as long as the query

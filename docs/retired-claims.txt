@@ -582,3 +582,41 @@ guest assets staged and read-only preflight passed 2026-11-02
 # Journal 0314, 2026-12-01: G6 passed in three gate runs.
 P2 final evaluation not run
 G6 final evaluation stays
+
+# Journal 0317, 2026-12-02: the M4 final report replaces the pilot (journal 0088) as the measurements.
+All four are pilot-grade
+Os quatro são de nível piloto
+measurements are pilot-grade
+medições são de nível piloto
+only pilot-grade campaigns exist
+só existem campanhas de nível piloto
+narrow and pilot-grade
+estreita e de nível piloto
+What has been measured so far (pilot-grade)?
+O que foi medido até agora (nível piloto)?
+Only pilot-grade figures exist
+Measured, pilot-grade, on one host
+beyond pilot-grade
+is a pilot-grade report
+is complete as a pilot
+PILOT COMPLETE · M4
+the M4 measurements are pilot-grade
+the M4 pilot is journal 0088
+and the M4 pilot report
+M4 pilot (journal 0088) measured latency
+fresh repetitions and other hosts remain open
+fresh SQLite comparisons and independent reproduction remain open
+physical write amplification still unmeasured
+the comparison with the bare lower filesystem on the current module is pending
+baixo puro no módulo atual
+a repeat of the SQLite/client comparisons with confidence intervals
+repeated SQLite/client comparisons with confidence intervals
+repetição das comparações com SQLite e com o cliente com intervalos de confiança
+Repeating the SQLite comparisons with that method
+Repetir as comparações com SQLite com esse método
+throughput scaling across clients still missing
+Only pilot-grade measurements exist
+it remains paused pending project review and the maintainer
+Pilot campaign results and the
+campaign so far is **pilot-grade, on one cloud VM, and not an M4 result**
+None of them is an M4 result.

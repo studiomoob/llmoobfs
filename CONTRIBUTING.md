@@ -11,7 +11,7 @@ The layer module has been tested on three kernel series (Debian 6.12.111, 6.12.1
 VM; the M1 module on 6.12 only. The
 attribute index lives only in RAM, built per domain by the first query on it and released under
 memory pressure (ADR-0012). The UAPI (v1 and v2) may
-change. Only pilot-grade measurements exist. Our own tests and reviews keep
+change. The M4 measurements (journal 0317) come from one host. Our own tests and reviews keep
 finding kernel-side defects (the README banner and `CHANGELOG.md` list them);
 there has been no independent human review of the kernel code, only automated tools and AI-assisted reviews (two source reviews by AI assistants, journals 0111 and 0114;
 an external reviewer's AI-assisted private reports found three kernel defects, and the reviewer wrote the fix of one, F16, journals 0215, 0216 and 0218;

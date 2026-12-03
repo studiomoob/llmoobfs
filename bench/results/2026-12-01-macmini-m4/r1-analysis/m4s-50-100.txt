@@ -1,0 +1,9 @@
+W3 query:Q1 p50_us: v2-dom=153.2us v2-dom=153.0us diff=-0.1% [95% CI -0.3%, +0.3%] p=0.923 n=30/30: no difference detected
+W3 query:Q1 p95_us: v2-dom=162.6us v2-dom=163.8us diff=+0.7% [95% CI -0.4%, +1.9%] p=0.181 n=30/30: no difference detected
+W3 query:Q1 p99_us: v2-dom=323.9us v2-dom=315.7us diff=-2.5% [95% CI -4.2%, +3.0%] p=0.865 n=30/30: no difference detected
+W3 query:Q2 p50_us: v2-dom=95.0us v2-dom=94.9us diff=-0.1% [95% CI -0.3%, +0.2%] p=0.935 n=30/30: no difference detected
+W3 query:Q2 p95_us: v2-dom=96.5us v2-dom=97.1us diff=+0.5% [95% CI -0.2%, +1.4%] p=0.115 n=30/30: no difference detected
+W3 query:Q2 p99_us: v2-dom=101.5us v2-dom=102.5us diff=+1.0% [95% CI -0.5%, +4.0%] p=0.455 n=30/30: no difference detected
+W3 query:Q3 p50_us: v2-dom=1019.7us v2-dom=1018.5us diff=-0.1% [95% CI -0.5%, +0.3%] p=0.762 n=30/30: no difference detected
+W3 query:Q3 p95_us: v2-dom=1039.9us v2-dom=1038.8us diff=-0.1% [95% CI -0.6%, +0.4%] p=0.569 n=30/30: no difference detected
+W3 query:Q3 p99_us: v2-dom=1378.4us v2-dom=1373.6us diff=-0.3% [95% CI -1.1%, +0.6%] p=0.83 n=30/30: no difference detected

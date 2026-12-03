@@ -422,3 +422,7 @@ was not recorded. The ROADMAP's estimate for G6 P2 was L (a week or more).
 Next step: publish the batch (rebase on `main`, lint and clang preflight, pull request with the
 maintainer's approval). Then M4's final campaign under ADR-0045, which needs the dedicated host
 for three to four days.
+
+*Note, 2026-12-01:* the batch was merged into `main` as
+[PR #225](https://github.com/studiomoob/llmoobfs/pull/225) (merge commit `6c8f24f`) at 14:48
+Brasília time, after its 21 required checks passed, with the maintainer's approval.

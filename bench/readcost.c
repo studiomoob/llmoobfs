@@ -7,14 +7,19 @@
  *   lower      the same files under the lower directory (--lower), without the layer
  *   pread      pread to the end on descriptors opened beforehand: the data copy alone
  *   attrs      flistxattr + fgetxattr of every user.moob.* attribute, on open descriptors
+ *   pattrs     listxattr + getxattr of every user.moob.* attribute by path, without opening the
+ *              file: what a client without projection does to read the results' attributes
  *   attr1      one fgetxattr of the attribute NAME per file, on open descriptors
  *   lattrs     as attrs, on descriptors of the lower files (--lower)
  *   nullsys    3 * N system calls that do nothing, the entry cost a batch call would avoid
  * The most a batch read could save is read - pread: everything in `read` that is not the copy.
  *
  *   readcost --dir DOMAIN_DIR --attr NAME [--lower LOWER_DOMAIN_DIR] [--n 20] [--repeat 500]
+ *            [--term NAME=VALUE ...]
  *
- * Files come from the term "NAME exists" in the index's scan order. Warm cache: the first round
+ * Files come from the term "NAME exists" in the index's scan order, or, with --term (up to
+ * MOOB_QUERY_MAX_TERMS, each "NAME eq string VALUE"), from those terms; --n must then be the
+ * answer's exact count (ADR-0045, series M4-Q: the projection rule on "namespace AND agent"). Warm cache: the first round
  * is not counted. Prints the median per round and per file.
  */
 #define _GNU_SOURCE
@@ -32,9 +37,9 @@
 #include "moobfs_attr.h"
 #include "moobfs_ioctl.h"
 
-enum { QUERY, READ, LOWER, PREAD, ATTRS, ATTR1, LATTRS, NULLSYS, NKINDS };
-static const char *const kind_name[NKINDS] = { "query", "read", "lower", "pread", "attrs", "attr1",
-						  "lattrs", "nullsys" };
+enum { QUERY, READ, LOWER, PREAD, ATTRS, PATTRS, ATTR1, LATTRS, NULLSYS, NKINDS };
+static const char *const kind_name[NKINDS] = { "query", "read", "lower", "pread", "attrs", "pattrs",
+						  "attr1", "lattrs", "nullsys" };
 
 static uint64_t now_ns(void)
 {
@@ -78,6 +83,29 @@ static uint64_t read_attrs(const int *fds, __u32 n)
 	return count;
 }
 
+/* Lists and reads every typed attribute of each result by its path below dir; returns how many. */
+static uint64_t read_attrs_path(const char *dir, const struct moob_query_result *res, __u32 n)
+{
+	static char names[1 << 16], value[MOOB_ATTR_VALUE_MAX], path[8192];
+	uint64_t count = 0;
+	__u32 i;
+
+	for (i = 0; i < n; i++) {
+		ssize_t len, off;
+
+		snprintf(path, sizeof path, "%s/%s", dir, res[i].path);
+		len = listxattr(path, names, sizeof names);
+		if (len < 0) die("listxattr");
+		for (off = 0; off < len; off += (ssize_t)strlen(names + off) + 1) {
+			if (strncmp(names + off, MOOB_ATTR_PREFIX, sizeof MOOB_ATTR_PREFIX - 1))
+				continue;
+			if (getxattr(path, names + off, value, sizeof value) < 0) die("getxattr");
+			count++;
+		}
+	}
+	return count;
+}
+
 /* Opens, reads to the end and closes each path below dirfd; returns the bytes read. */
 static uint64_t read_all(int dirfd, const struct moob_query_result *res, __u32 n, char *buf, size_t cap)
 {
@@ -100,7 +128,8 @@ static uint64_t read_all(int dirfd, const struct moob_query_result *res, __u32 n
 int main(int argc, char **argv)
 {
 	const char *dir = NULL, *lower = NULL, *attr = NULL;
-	int a, repeat = 500, rep, k, dfd, lfd = -1, *fds;
+	int a, repeat = 500, rep, k, dfd, lfd = -1, *fds, nterms = 0;
+	const char *terms[MOOB_QUERY_MAX_TERMS];
 	uint64_t *t[NKINDS], bytes = 0, nattrs = 0;
 	struct moob_query_result *res;
 	struct moob_query2 q;
@@ -113,6 +142,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[a], "--attr")) attr = argv[a + 1];
 		else if (!strcmp(argv[a], "--n")) n = (__u32)strtoul(argv[a + 1], NULL, 10);
 		else if (!strcmp(argv[a], "--repeat")) repeat = atoi(argv[a + 1]);
+		else if (!strcmp(argv[a], "--term") && nterms < (int)MOOB_QUERY_MAX_TERMS) terms[nterms++] = argv[a + 1];
 		else { fprintf(stderr, "readcost: unknown option %s\n", argv[a]); return 64; }
 	}
 	if (a != argc || !dir || !attr || strlen(attr) > MOOB_QUERY_NAME_MAX || n < 1 ||
@@ -136,6 +166,24 @@ int main(int argc, char **argv)
 	memcpy(q.terms[0].name, attr, strlen(attr));
 	snprintf(full, sizeof full, "%s%s", MOOB_ATTR_PREFIX, attr);
 	q.terms[0].op = MOOB_OP_EXISTS;
+	if (nterms) {
+		memset(q.terms, 0, sizeof q.terms);
+		q.nterms = (__u32)nterms;
+		for (k = 0; k < nterms; k++) {
+			const char *eq = strchr(terms[k], '=');
+			size_t nl = eq ? (size_t)(eq - terms[k]) : 0, vl = eq ? strlen(eq + 1) : 0;
+
+			if (!eq || nl < 1 || nl > MOOB_QUERY_NAME_MAX || vl > sizeof q.terms[k].value) {
+				fprintf(stderr, "readcost: bad --term %s\n", terms[k]);
+				return 64;
+			}
+			memcpy(q.terms[k].name, terms[k], nl);
+			q.terms[k].op = MOOB_OP_EQ;
+			q.terms[k].type = MOOB_T_STRING;
+			memcpy(q.terms[k].value, eq + 1, vl);
+			q.terms[k].len = (__u16)vl;
+		}
+	}
 
 	for (rep = 0; rep < repeat; rep++) {
 		uint64_t t0 = now_ns();
@@ -171,6 +219,10 @@ int main(int argc, char **argv)
 		t0 = now_ns();
 		nattrs = read_attrs(fds, n);
 		t[ATTRS][rep] = now_ns() - t0;
+
+		t0 = now_ns();
+		if (read_attrs_path(dir, res, n) != nattrs) { errno = EIO; die("attributes by path differ"); }
+		t[PATTRS][rep] = now_ns() - t0;
 
 		t0 = now_ns();
 		for (i = 0; i < n; i++)

@@ -44,6 +44,12 @@ module that no longer exists.
    Debian 6.12.111, KVM guest, CPU frequency held by `bench/cpu-freq.sh`), at 30 repetitions for
    any reported comparison, with `bench/compare.py`'s intervals and ECDFs.
 
+   *Correction, 2026-12-01 (journal 0316):* "KVM guest" above is wrong. The reference
+   measurements this campaign is compared with (journals 0139 and 0313) loaded the module on the
+   test host's own kernel, Debian 6.12.111 on bare metal, with a fresh `insmod` per repetition;
+   the series run the same way. Guests are used only for the 7.3.4 and Ubuntu 7.0 ordering check
+   of decision 4.
+
    | Series | Workloads | What it measures | Question |
    | --- | --- | --- | --- |
    | M4-Q | W3 on ext4, btrfs, XFS; profiles 3, 8, 16; scale S6 | `QUERY2` against SQLite (three cache settings) and the user-space per-domain index of `bench/userspace`; `QUERY2_BATCH` against the same requests sent one by one | 1 |

@@ -1,0 +1,12 @@
+files=253 bytes_per_file=3020 attrs_per_file=7.3 rounds=49
+what	round_p50_us	per_file_us
+query	170.0	0.67
+read	2234.4	8.83
+lower	1670.0	6.60
+pread	629.7	2.49
+attrs	6463.7	25.55
+pattrs	9941.5	39.29
+attr1	651.5	2.57
+lattrs	6012.0	23.76
+nullsys	452.0	1.79
+ceiling of a batch read (read - pread)	1604.6	6.34

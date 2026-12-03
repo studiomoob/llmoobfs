@@ -284,11 +284,11 @@ A client's first call (ioctl on the root, EXISTS; no command-line tool).
 | Topic | EXISTS | FUTURE | DEPENDS ON M4 |
 | --- | --- | --- | --- |
 | POSIX passthrough, typed attributes, ACLs | yes | client library | — |
-| `QUERY` authorized by the caller | yes (Debian VM) | KASAN on the branch; concurrent `chmod`/`rename` | per-candidate cost (W3) |
+| `QUERY` authorized by the caller | yes (Debian VM) | KASAN on the branch; concurrent `chmod`/`rename` | per-candidate cost measured (M4-A, journal 0317) |
 | `moobfs-check` with identity | yes | check modes and ACLs | — |
 | DKMS, packages, signing, `moobfs` CLI | yes, in a VM (C4, C6); packages published in a signed apt repository (ADR-0041) | other distributions; apt clients other than Debian 13 | — |
-| `QUERY` in a container with a subdirectory; index persistence | no | `ro` root or helper | persistence: M4 |
-| `QUERY_BATCH`, `READ_BATCH`, cursor; supported scale | no; no numbers | — | M4 (decision) |
+| `QUERY` in a container with a subdirectory; index persistence | no | `ro` root or helper | persistence: not opened by M4 (journal 0317), stays under "depends on validation" |
+| `QUERY_BATCH`, `READ_BATCH`, cursor; supported scale | `QUERY2_BATCH` and the cursor exist; measured to S6 (60 000 files) | projection ([ADR-0046](decisions/0046-projection-resumes.md)) | decided by M4 (journal 0317): batch kept, projection next |
 
 ## 3. Proposed CLI experience (FUTURE)
 
@@ -537,7 +537,9 @@ key is held offline by the maintainer.
 
 Preconditions: **M4 completed and published** (W3 with per-candidate authorization, mount
 and rebuild time, index memory, p50/p95/p99, write amplification) and decisions
-on `QUERY_BATCH`, `READ_BATCH` and persistence recorded (DEPENDS ON M4);
+on `QUERY_BATCH`, `READ_BATCH` and persistence recorded (DEPENDS ON M4). *Met on 2026-12-02
+(journal 0317): M4's final report is accepted, `QUERY2_BATCH` is kept, projection resumes
+(ADR-0046) and persistence is not opened; publication of the evidence follows the report.*
 **security roadmap** with S1 to S6 and S8 to S10 completed (S2 fstests, S3 syzkaller with
 defined coverage, S9 limits, S10 signing/DKMS), S7 scheduled and S11 reviewed; KASAN,
 lockdep, KFENCE and S8 options green on the full matrix.

@@ -1,0 +1,7 @@
+rep=1 order=[sql-def sql-cache sql-mmap udx layer ] cpufreq=[cpufreq: governors [absent] turbo control absent driver absent] loadavg=[3.93 4.76 4.92]
+rep=2 order=[sql-cache sql-mmap udx layer sql-def ] cpufreq=[cpufreq: governors [absent] turbo control absent driver absent] loadavg=[3.48 4.63 4.88]
+rep=3 order=[sql-mmap udx layer sql-def sql-cache ] cpufreq=[cpufreq: governors [absent] turbo control absent driver absent] loadavg=[3.17 4.53 4.84]
+rep=4 order=[udx layer sql-def sql-cache sql-mmap ] cpufreq=[cpufreq: governors [absent] turbo control absent driver absent] loadavg=[2.91 4.43 4.80]
+rep=5 order=[layer sql-def sql-cache sql-mmap udx ] cpufreq=[cpufreq: governors [absent] turbo control absent driver absent] loadavg=[2.62 4.32 4.76]
+rep=6 order=[sql-def sql-cache sql-mmap udx layer ] cpufreq=[cpufreq: governors [absent] turbo control absent driver absent] loadavg=[2.34 4.17 4.71]
+rep=7 order=[sql-cache sql-mmap udx layer sql-def ] cpufreq=[cpufreq: governors [absent] turbo control absent driver absent] loadavg=[2.13 4.06 4.67]

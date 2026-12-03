@@ -2,7 +2,7 @@
 
 **An agent's memory as ordinary files that the kernel can query, with file permissions deciding who sees what.**
 
-[Project site](https://studiomoob.github.io/llmoobfs/) · [Measurements](docs/history/0088-m4-report.md) · [Try it in a VM](#try-it-in-a-vm) · [Install](docs/operations.md) · [Status](docs/status.md) · [How to help](docs/help-wanted.md) · [Docs index](docs/README.md) · [FAQ](docs/faq.md) · [Roadmap](ROADMAP.md) · [Português](README.pt-BR.md)
+[Project site](https://studiomoob.github.io/llmoobfs/) · [Measurements](docs/history/0317-m4-final-report.md) · [Try it in a VM](#try-it-in-a-vm) · [Install](docs/operations.md) · [Status](docs/status.md) · [How to help](docs/help-wanted.md) · [Docs index](docs/README.md) · [FAQ](docs/faq.md) · [Roadmap](ROADMAP.md) · [Português](README.pt-BR.md)
 
 [![CI](https://github.com/studiomoob/llmoobfs/actions/workflows/ci.yml/badge.svg)](https://github.com/studiomoob/llmoobfs/actions/workflows/ci.yml)
 [![License: GPL-2.0-only](https://img.shields.io/badge/license-GPL--2.0--only-blue)](LICENSE)
@@ -70,21 +70,22 @@ then ([when-not-to-use.md](docs/when-not-to-use.md)).
 
 ## Four numbers
 
-All four are pilot-grade and from one host (a dedicated machine with a SATA SSD, Debian 13,
-kernel 6.12.111, ext4 below the layer): one data-set seed, and one run per scale for the client
-comparison. The first three compare `QUERY2` with the SQLite database of one real memory client,
-on that client's own six structured queries, issued by a test tool on both sides.
+From the [M4 final report](docs/history/0317-m4-final-report.md) (journal 0317): the current
+module, 30 repetitions per series with 95 % bootstrap intervals, ext4, btrfs and XFS below the
+layer, synthetic data at three profiles, all on one host (a dedicated machine, Debian 13, kernel
+6.12.111, CPU frequency held). Unless stated: ext4, profile 8, 60 000 files in eight domains.
 
 | | What | Condition | Source |
 | --- | --- | --- | --- |
-| **0 differences** | Answers of `QUERY2` against the client's SQLite | Every check, from 150 to 60 000 memories | [report, question 4](docs/history/0088-m4-report.md); journals [0064](docs/history/0064-client-stage2-first-run.md), [0068](docs/history/0068-client-stage2-scale.md) |
-| **5 to 6.5 times faster** | The layer wins on one query shape (a set of kinds); warm, median | 2 000 to 60 000 memories. Part of the gap is this client's schema, which keeps the field in a JSON column | [report, question 4](docs/history/0088-m4-report.md); [journal 0068](docs/history/0068-client-stage2-scale.md) |
-| **0.71 to 0.51 of the speed** | The layer loses on the long ordered traversal; warm, median | Slower at every scale and by more as the answer grows: about half of SQLite's speed at 60 000 memories | [report, question 4](docs/history/0088-m4-report.md); [journal 0068](docs/history/0068-client-stage2-scale.md) |
-| **2.7 s** | The first query on a domain costs a scan of that domain's files; the mount itself takes 0.3 s | A domain of 7 459 files out of 60 000, cold cache, on the SSD (0.1 s warm). Before journal 0098 the mount scanned every file: 19 s cold. The client's SQLite file opened cold in 17 to 23 ms | [journal 0098](docs/history/0098-index-on-demand.md); [report, question 2](docs/history/0088-m4-report.md) |
+| **0.27 to 0.58** | Time of `QUERY2` relative to SQLite with a 256 MiB cache, the best SQLite setting measured, on five query shapes in one domain | Faster in all 180 comparisons, against SQLite in three settings and a user-space per-domain index, on the three lowers and profiles 6, 8 and 16; the same counts from every system in every run | [report, question 1](docs/history/0317-m4-final-report.md) |
+| **+227 to +406 %** | The same queries in a domain that fell back to per-result checks (a directory whose permissions differ from its domain's, until the next mount) | Then slower than SQLite on every shape measured: 506 against 271 µs on `namespace AND agent` | [report, question 1](docs/history/0317-m4-final-report.md) |
+| **3 µs; 3 to 21 µs** | About what the layer adds to a read, and to an attribute change (the index update), against the bare lower | 10 000 files, 4 processes; a durable create does not move on ext4 and XFS (+1.4 % on btrfs) | [report, question 2](docs/history/0317-m4-final-report.md) |
+| **2.3 s** | The first `QUERY2` on a domain of 7 459 files builds its index, cold cache (p50, ext4; 1.2 s on XFS, 0.3 s on btrfs; 107 to 192 ms warm) | The mount itself takes 3.3 ms warm and 275 to 330 ms cold | [report, question 2](docs/history/0317-m4-final-report.md) |
 
-Of the other four shapes, the layer is faster on two and ties on two. The comparison counts
-only the paths returned, not reading the fields of each result, which SQL returns in the same
-call. More under [What was measured](#what-was-measured).
+Two more costs: under concurrent writes, long whole-mount queries make attribute changes wait
+(10.4 ms at 100 processes), and reading the results' attributes, which SQL returns in the same
+call, took 34 to 68 times as long as the query itself. More under
+[What was measured](#what-was-measured).
 
 ## See it run
 
@@ -186,8 +187,10 @@ Facts as of 2026-11-12:
   [0218](docs/history/0218-write-credentials-fsetid.md); the reviewer wrote the fix of F16. They
   are real defects, each reproduced, fixed and given a regression test.
   `v0.5.0-experimental` has these fixes; tags up to `v0.4.1-experimental` carry defects fixed since ([changelog](CHANGELOG.md)).
-- **The measurements are pilot-grade**, from one host; the report that gathers them is
-  [journal 0088](docs/history/0088-m4-report.md). They are not a general speed claim.
+- **The measurements come from one host.** The M4 final report,
+  [journal 0317](docs/history/0317-m4-final-report.md), has 30 repetitions with intervals on
+  three lowers; a second physical machine has not rerun it. It is not a general speed claim,
+  and it states where the layer loses.
 - The index lives **in RAM only** and cannot be paged out. It is built per domain by the first
   query on it, and released again under memory pressure or to stay within its budget, least
   recently queried first; a query that needs every domain (the
@@ -300,87 +303,115 @@ the complete Docker VM, dedicated-host KVM and KASAN suites afterward
 
 ## What was measured
 
-The [M4 report](docs/history/0088-m4-report.md) gathers the early campaigns: one data-set seed,
-three repetitions at most, often one run, and run-to-run noise of about 20 to 25 % on values of
-tens of microseconds. Those are historical results for the modules named in each journal, not
-fresh measurements of this tag. Numbers from different hosts are not compared with each other.
-
-The later module-to-module comparison uses 40 repetitions, held CPU frequency, rotated module
-order and 95 % bootstrap intervals ([method](docs/history/0134-measurement-method-review.md),
-[journal 0139](docs/history/0139-query-buffer-regression.md),
-[confirmation](docs/history/0143-syzkaller-fifth-run-threshold-met.md)). It found and fixed a
-roughly 2x query regression. The fixed module remains 1 to 3 % slower in median latency (p50) than module 0102 on three
-filtered shapes; the on-demand design in 0102 costs 7.6 to 12.5 % against the earlier module
-that built its index at mount. The cause of the remaining 1 to 3 % is unresolved. This is one
-host and one data set; it does not rerun the comparisons with SQLite or the real client.
-Tail latency differs more on some shapes: the median of per-run p99 for the two-equality
-query is 54 % above module 0102 in that confirmation (95 % interval: +51 to +55 %).
-*Update, 2026-11-19 ([journal 0313](docs/history/0313-query2-slower-since-0-3-0.md), issue #68):*
-a second machine, measured by an outside contributor, showed `main` 15 to 76 % slower than
-module 0.3.0 in steady state; the reference host confirmed it (50 to 69 % on the filtered
-shapes, 30 repetitions) and located it in two later merges, per-result costs of memory-cgroup
-accounting and of naming results through the inode cache. With their fixes, `main` is 14 to
-25 % faster than 0.3.0 in p50 on the three filtered shapes, within 1 % of it on "newest 20 of one
-kind" and 6 % faster on "newest 20 of one agent"; in p99 the two-equality shape stays 38 % above 0.3.0.
-
-What the layer added per operation in the M4 report's campaign (10 000 memories, medians, bare
-lower against the layer): a read by path went from 8.5 to 11.0 µs on ext4 (10.1 to 12.0 on btrfs,
-9.8 to 15.0 on XFS); setting one attribute from 8.9 to 21.7 µs (8.9 to 21.3; 6.0 to 11.6);
-creating a memory durably was unchanged within noise, because device flushes took 12 to 14 ms.
-
-What a side database costs at write time, which this project had assumed and never measured:
-almost nothing. Publishing a memory durably takes 6.6 to 8.5 ms with the file alone, and 6.6 to
-8.7 ms with a row added to a SQLite database in its usual mode; through the layer, with eight
-attributes, 7.0 to 9.8 ms. So the layer does not make writes cheaper. What it removes is the
-second copy of the fields, which can disagree with the files after a crash.
+The [M4 final report](docs/history/0317-m4-final-report.md) (journal 0317, accepted on
+2026-12-02) answers the four questions of the [benchmark plan](docs/benchmark-plan.md) on the
+current module (`main` at `6c8f24f`): a fresh module load per repetition, a discarded warm-up,
+conditions alternated between repetitions, 30 repetitions, 95 % bootstrap intervals and
+Mann-Whitney U ("differs" means the interval excludes zero and p < 0.05). The lowers are ext4,
+btrfs and XFS; the data are synthetic (`bench/gen`, seed 1, profiles 6, 8 and 16, 1 000 to
+60 000 files in eight domains). Everything rests on one host (Debian 13, kernel 6.12.111, CPU
+frequency held); a second physical machine has not rerun these series. The report also refers
+to an exploratory ordering check on other kernels, in KVM guests on the same host. The harness
+and every series' tables are in [journal 0316](docs/history/0316-m4-harness.md). The pilot
+report, [journal 0088](docs/history/0088-m4-report.md), stays as history.
 
 Where the layer wins:
 
-- **Selective queries inside one domain.** On a synthetic set of 60 000 memories, `QUERY2` was
-  1.1 to 6 times faster than SQLite with composite indexes on the five shapes measured, the
-  low end being a tie at SQLite's best case
-  (journals [0044](docs/history/0044-q2-measured-equality-plan.md),
-  [0047](docs/history/0047-sqlite-baseline-macmini.md),
-  [0048](docs/history/0048-recent-optimization.md), [0049](docs/history/0049-q2-btrfs-xfs.md)).
-- **Three of a real client's six query shapes** are faster, by 5 to 6.5 times and 1.6 to 3.8
-  times on the two clearest, with equal answers in every check from 150 to 60 000 memories
-  ([journal 0068](docs/history/0068-client-stage2-scale.md)).
-- **That client runs unchanged on the layer**: its 1 147 tests pass and its retrieval results
-  are identical, after a layer defect it exposed was fixed
-  (journals [0054](docs/history/0054-real-client-plan.md),
-  [0057](docs/history/0057-rename-over-deleted-name.md)).
+- **Queries in one domain.** `QUERY2` was faster than SQLite in three settings and than a
+  user-space per-domain index (`udx`) in all 180 comparisons, on the three lowers and the three
+  profiles. At profile 8 on ext4 (domain of 7 459 files):
 
-Where it loses, ties or costs:
+  | Shape | `QUERY2` | SQLite, 256 MiB cache | `udx` |
+  | --- | --- | --- | --- |
+  | `namespace AND agent`, 253 results | 156 µs | 271 µs | 9 417 µs |
+  | `agent` in the domain, 253 results | 96 µs | 248 µs | 345 µs |
+  | `kind = note`, 3 030 results | 1 040 µs | 3 283 µs | 3 197 µs |
+  | 20 most recent notes | 29 µs | 59 µs | 5 842 µs |
+  | 20 most recent of an agent | 142 µs | 383 µs | 647 µs |
 
-- **Long ordered traversal**: 0.71 to 0.51 of SQLite's speed, worse as the answer grows. Two
-  other shapes of the same client are ties.
-- **The first interface** (v1 `QUERY`, on the mount root) is slower than SQLite on every shape
-  that returns results: 18 times slower at 60 000 memories in one campaign
-  ([journal 0029](docs/history/0029-query-scale-series.md)).
-- **Fields of the results.** A query returns inode numbers and paths. Reading all attributes of
-  a result costs about 16 µs per file, against about 0.9 µs per result for the query; SQL
-  returns columns in the same call, and no comparison above counts this
-  ([journal 0072](docs/history/0072-m3-phase-3c.md)).
-- **Mount time and first query.** With the index built on demand, 0.31 s cold and 0.004 s warm
-  to mount 60 000 files on the SATA SSD; the first `QUERY2` on a domain of 7 459 of them, 2.7 s
-  cold and 0.10 s warm; the mount-wide `QUERY` right after mounting, 19.7 s cold and 0.74 s warm
-  ([journal 0098](docs/history/0098-index-on-demand.md)). Before, the mount scanned everything:
-  0.7 s warm and 18.5 to 19.3 s cold; 126 s cold on a cloud disk (journals
-  [0031](docs/history/0031-remount-time.md), [0055](docs/history/0055-measurement-gaps.md)).
-- **Memory.** About 0.5 to 0.6 KiB of kernel memory per file that cannot be paged out, by the
-  index's own accounting, which undercounts. The 128 MiB default budget was never reached in a
-  test. Query buffers are additional: up to about 1.1 MB is retained per open file that queried
-  with the maximum result limit, until close (journal 0139).
-- **Writes of the real client** were about 10 % slower in one run, and a page it writes is
-  queryable about 11 ms later, not when the write returns: a separate process copies its fields
-  into attributes ([journal 0071](docs/history/0071-client-stage2-live-mirror.md)). The client
-  itself never called `QUERY2`; a test tool issued the queries.
-- **Reflink and dedupe** work through the layer, but the saving is the lower filesystem's and is
-  small for small files: 6.7 % on btrfs and 13.6 % on XFS on a set where 15 % of the files are
-  copies, none on ext4 ([journal 0085](docs/history/0085-m4-question-3-space.md)).
+  btrfs, XFS and profiles 6 and 16 give the same ordering; SQLite with its default cache was
+  slower still. Every system returned the same counts; for the ordered shapes the order itself
+  was not compared.
+- **`QUERY2_BATCH`**: three requests in one call took 0.4 % less than the same three one by one
+  (interval −0.6 to −0.0 %), so the batch is kept.
+- **A real client**: the LangGraph `BaseStore` reference client ran its protocol over the layer
+  within every bound set before the runs (G6, [journal 0314](docs/history/0314-g6-launcher-and-gate-gaps.md));
+  the same client over plain files was as fast or faster, and no speed advantage is claimed.
 
-Still missing: CPU and memory per query, throughput under concurrency, a second client's
-latency, and a repeat of the SQLite/client comparisons with confidence intervals. Raw results: [bench/results/](bench/results/README.md).
+Where it loses or costs:
+
+- **Domains in fallback.** A directory whose permissions differ from its domain's switches the
+  domain to per-result checks until the next mount ([spec-query-v2](docs/spec-query-v2.md)). The
+  same 253 results then cost +227 % (155 → 506 µs) and `kind = note` +406 % (1.0 → 5.2 ms),
+  about 1.3 to 1.4 µs per result; the ordered top-20 shapes far more (29 → 547 µs,
+  138 → 2 418 µs), because a checked chunk gathers 256 candidates before the limit applies.
+  **A domain in fallback loses to SQLite on every shape measured.**
+- **Long queries beside writers.** Reads scale like the bare lower's from 1 to 100 processes.
+  Attribute changes do not when long whole-mount queries run beside them: 18 µs at 1 process,
+  488 µs at 10 and 10.4 ms at 100 (p99 33.6 ms), against 7 to 14 µs on the bare lower; without
+  those queries (exploratory, 10 repetitions) they stayed at 11 to 20 µs. The cause is the one
+  index lock per mount. `QUERY2` on one domain was not measured under this mix.
+- **Per operation**, against the bare lower (10 000 files, 4 processes; "no difference" means
+  the interval includes zero):
+
+  | Operation | ext4 | btrfs | XFS |
+  | --- | --- | --- | --- |
+  | Durable create (write, attributes, `fsync`, rename, `fsync` of the directory) | no difference (12.7 ms) | +1.4 % (14.1 → 14.3 ms) | no difference (11.1 ms) |
+  | Read | +29.5 % (10.9 → 14.1 µs) | no difference (16 µs) | +27.4 % (12.3 → 15.7 µs) |
+  | Attribute set | +25.6 % (11.7 → 14.7 µs) | +56.2 % (14.5 → 22.6 µs) | +35.2 % (7.7 → 10.5 µs) |
+  | Attribute remove | +37.4 % (16.5 → 22.6 µs) | +64.1 % (33.0 → 54.1 µs) | +55.5 % (12.6 → 19.6 µs) |
+
+- **Bytes written to the device**, layer against bare: no difference on ext4 and XFS; on btrfs
+  **+5.2 %** on durable creates (1.052, interval 1.049 to 1.055), not explained in this
+  campaign, and 0.967 on attribute changes. The index is in memory and writes nothing.
+- **Mount and first query.** The mount takes 3.3 ms warm and 275 to 330 ms cold at every scale.
+  The first `QUERY2` on a domain builds its index, linear in the domain's files: for 7 459
+  files, cold p50 / p95 2 274 / 2 403 ms on ext4, 1 228 / 1 280 ms on XFS, 308 / 335 ms on
+  btrfs; warm 107 to 192 ms (14 to 25 µs per file).
+- **Memory.** The whole index of 60 000 files (437 882 entries) used 37.4 MB, about 620 bytes per
+  file and 28 % of the default 128 MiB budget; it cannot be paged out. With the budget lowered so
+  that the index filled 110 % of it, each build released another domain and took 188.7 ms,
+  against 131.5 to 131.7 ms at 50 to 100 %. Query buffers are additional: up to about 1.1 MB is retained per open file that
+  queried with the maximum result limit, until close (journal 0139).
+- **Fields of the results.** A query returns inode numbers and paths. Reading the results'
+  attributes on `namespace AND agent` took 34 to 68 times as long as the query on the three
+  lowers; SQL returns columns in the same call, and no comparison above counts this. Returning
+  values with the results (projection, [ADR-0014](docs/decisions/0014-query-value-projection.md))
+  is therefore the next kernel feature ([ADR-0046](docs/decisions/0046-projection-resumes.md),
+  accepted 2026-12-02).
+- **Reflink and dedupe** were not measured again: they work through the layer, but the saving is
+  the lower filesystem's and small for small files: 6.7 % on btrfs and 13.6 % on XFS on a set
+  where 15 % of the files are copies, none on ext4
+  ([journal 0085](docs/history/0085-m4-question-3-space.md)).
+
+Earlier measurements, kept as history and not rerun on the current module:
+
+- **Module against module.** A comparison with 40 repetitions, held CPU frequency and 95 %
+  bootstrap intervals ([method](docs/history/0134-measurement-method-review.md),
+  [journal 0139](docs/history/0139-query-buffer-regression.md),
+  [confirmation](docs/history/0143-syzkaller-fifth-run-threshold-met.md)) found and fixed a
+  roughly 2x query regression. *Update, 2026-11-19
+  ([journal 0313](docs/history/0313-query2-slower-since-0-3-0.md), issue #68):* a second
+  machine, measured by an outside contributor, showed `main` 15 to 76 % slower than module 0.3.0
+  in steady state; the reference host confirmed it and located it in two later merges. With
+  their fixes, `main` is 14 to 25 % faster than 0.3.0 in p50 on the three filtered shapes; in
+  p99 the two-equality shape stays 38 % above 0.3.0.
+- **The pilot, [journal 0088](docs/history/0088-m4-report.md)** (one data-set seed, three
+  repetitions at most, often one run, noise of about 20 to 25 %): with the ai-memory client,
+  `QUERY2` gave answers equal to the client's SQLite from 150 to 60 000 memories, was 5 to 6.5
+  times faster on one of its six shapes and 0.71 to 0.51 of SQLite's speed on its long ordered
+  traversal ([journal 0068](docs/history/0068-client-stage2-scale.md)); the client's 1 147 tests
+  passed on the layer (journal [0057](docs/history/0057-rename-over-deleted-name.md)). A side
+  SQLite in its usual mode added almost nothing to a durable write (6.6 to 8.5 ms with the file
+  alone, 6.6 to 8.7 ms with a row; 7.0 to 9.8 ms through the layer with eight attributes): the
+  layer does not make writes cheaper; what it removes is the second copy of the fields. The
+  first interface (v1 `QUERY`, on the mount root) was 18 times slower than SQLite at 60 000
+  memories in one campaign ([journal 0029](docs/history/0029-query-scale-series.md)).
+
+Still missing: a rerun on a second physical machine, CPU per query, a comparison of the order of
+ordered answers, `QUERY2` on one domain under concurrent writes, and any comparison with FUSE.
+Raw results: [bench/results/](bench/results/README.md) and the
+[`bench-evidence`](https://github.com/studiomoob/llmoobfs/releases/tag/bench-evidence) release.
 
 ## Try it in a VM
 
@@ -543,11 +574,11 @@ KASAN harness runs the layer suite), and no benchmark exists.
   the layer; it can use one the host mounted (Podman `--userns=keep-id`,
   [container-integration.md](docs/container-integration.md)).
 - UAPI v1 and v2 may change, with no compatibility promise ([compatibility.md](docs/compatibility.md)); the `-experimental` tags are source snapshots, with no binaries, packaging or support.
-- Early SQLite/client figures are pilots: two hosts, one data-set seed, three repetitions at
-  most (journals 0025 to 0085). Later module comparisons use 40 repetitions and intervals
-  (journals 0139 and 0143). No speed or efficiency claim beyond the conditions stated in
-  [What was measured](#what-was-measured) may be made from them; no comparison with FUSE
-  exists, and the comparison with the bare lower filesystem on the current module is pending.
+- The M4 final report (journal 0317) has 30 repetitions with intervals, three lowers and three
+  data profiles, on one host and synthetic data; the early SQLite/client figures are pilots
+  (journals 0025 to 0088). No speed or efficiency claim beyond the conditions stated in
+  [What was measured](#what-was-measured) may be made from them, and no comparison with FUSE
+  exists.
 - No independent human review of the kernel code. Two source reviews by AI assistants (journals
   [0111](docs/history/0111-review-5582e06.md) and [0114](docs/history/0114-second-inspection-of-5582e06.md)),
   AI-assisted private reports from an external reviewer, who triaged and reproduced them (journals 0215, 0216, 0218; the reviewer wrote the fix of F16) and the project's own tests found and fixed kernel-side defects, security ones among them; the
@@ -622,9 +653,9 @@ as a regression in the same VM.
 | Batch 3: lookup errnos for a casefolded directory and a btrfs subvolume, the reserved byte of a query term (`EINVAL`), one privilege test, extended ACLs judged as the kernel does (F17), no index lock on instantiation or eviction of inodes without a record, and `fadvise`, `readahead`, `statx` fields, `drop_inode` and `O_NOATIME` passed to the lower; steps `casefold`, `minacl` and `ixlock`, markers `LAYER_SUBVOLUME_PASS` and `PASSTHROUGH_PASS`, each with a negative round | [0221](docs/history/0221-lookup-errnos-and-m8.md), [0222](docs/history/0222-term-padding-admin-test-extended-acl.md), [0223](docs/history/0223-index-lock-instantiation-eviction.md), [0224](docs/history/0224-passthrough-gaps-issue-115.md), [ADR-0026](docs/decisions/0026-ioctl-magic-term-padding-and-admin-test.md) | Debian 6.12.111; KASAN 6.12.112, full suite ([0225](docs/history/0225-security-batch-3.md)); ext4, btrfs, XFS (`minacl` and `ixlock` on ext4) |
 
 Not implemented: a persistent index, user-namespace or idmapped mounts, batch reads, a change
-cursor, revisions, packaging, a stable UAPI, the full xfstests suite, and the complete
-M4 method (only pilot-grade campaigns exist, in [bench/results/](bench/results/README.md);
-see [What was measured](#what-was-measured)). See [ROADMAP.md](ROADMAP.md) for the planned and validation-dependent items.
+cursor, revisions, packaging, a stable UAPI, and the full xfstests suite.
+Attribute values returned with query results (projection, ADR-0014) are the next kernel
+feature ([ADR-0046](docs/decisions/0046-projection-resumes.md)). See [ROADMAP.md](ROADMAP.md) for the planned and validation-dependent items.
 
 ## Compared with plain files, SQLite and memory frameworks
 
@@ -644,7 +675,8 @@ top of the layer, not competitors; the M4 plan uses them as workloads.
 **MoobFS.** One store, per-result authorization by the OS, no daemon, data readable without
 the module; in exchange, a kernel module written mostly by one author, one tested kernel, a RAM-only index
 and a measured
-advantage that is narrow and pilot-grade ([What was measured](#what-was-measured)). Full comparison table and the conditions under which it may be
+query advantage that holds on one host and disappears in a domain that falls back to per-result
+checks ([What was measured](#what-was-measured)). Full comparison table and the conditions under which it may be
 worth evaluating: [when-not-to-use.md](docs/when-not-to-use.md).
 
 ## Documentation map
@@ -662,7 +694,7 @@ Every document under `docs/`, with its language, is listed in the [docs index](d
 | What does M3 specify (identity, isolation, provenance, change cursor, batch reads)? | [spec-m3.md](docs/spec-m3.md) | EN |
 | How will performance be measured? | [benchmark-plan.md](docs/benchmark-plan.md), [benchmark-harness.md](docs/benchmark-harness.md) | PT (English translation in review) |
 | What does a memory system need to use the layer, and what does it risk? | [client-contract.md](docs/client-contract.md), [adoption-risks.md](docs/adoption-risks.md) | EN |
-| What has been measured so far (pilot-grade)? | [M4 report](docs/history/0088-m4-report.md); [bench/results/](bench/results/README.md); raw archives in the [`bench-evidence`](https://github.com/studiomoob/llmoobfs/releases/tag/bench-evidence) release | EN |
+| What has been measured? | [M4 final report](docs/history/0317-m4-final-report.md) (the pilot, [0088](docs/history/0088-m4-report.md), is history); [bench/results/](bench/results/README.md); raw archives in the [`bench-evidence`](https://github.com/studiomoob/llmoobfs/releases/tag/bench-evidence) release | EN |
 | What does the domain-scoped `QUERY2` (UAPI v2) specify? | [spec-query-v2.md](docs/spec-query-v2.md) | EN |
 | What is the M1 image format? | [format-m1.md](docs/format-m1.md) | EN |
 | What was the original full MVP proposal? | [native-mvp.md](docs/native-mvp.md) (write interface superseded by ADR-0007) | EN |

@@ -1,0 +1,10 @@
+workload,op,metric,reps_a,reps_b,median_a,median_b,rel_diff,ci_low,ci_high,p_value,verdict
+W8,attr_rm,p50_us,10,10,29.1300,39.1400,0.3436,0.3388,0.3543,0.0002,differs (fewer than 30 repetitions)
+W8,attr_rm,p95_us,10,10,33.3181,44.4366,0.3337,0.3247,0.3412,0.0002,differs (fewer than 30 repetitions)
+W8,attr_rm,p99_us,10,10,39.7061,54.1978,0.3650,0.3111,131.8965,0.0002,differs (fewer than 30 repetitions)
+W8,attr_set,p50_us,10,10,13.5280,19.5690,0.4466,0.4358,0.4568,0.0002,differs (fewer than 30 repetitions)
+W8,attr_set,p95_us,10,10,17.0774,24.2345,0.4191,0.4045,0.4280,0.0002,differs (fewer than 30 repetitions)
+W8,attr_set,p99_us,10,10,22.6044,30.8660,0.3655,0.2360,0.4009,0.0002,differs (fewer than 30 repetitions)
+W8,read,p50_us,10,10,15.8990,21.1480,0.3301,0.3221,0.3395,0.0002,differs (fewer than 30 repetitions)
+W8,read,p95_us,10,10,23.2160,29.4835,0.2700,0.2612,0.2843,0.0002,differs (fewer than 30 repetitions)
+W8,read,p99_us,10,10,33.9524,42.1693,0.2420,0.1987,0.3077,0.0002,differs (fewer than 30 repetitions)

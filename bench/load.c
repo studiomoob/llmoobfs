@@ -15,7 +15,11 @@
  *    line number as the shape (BENCH_QUERY_OP). --uid N runs as that user, to measure the
  *    per-result authorization of a regular caller. --query2 1 issues MOOB_IOC_QUERY2 instead,
  *    with --root naming a domain directory (docs/spec-query-v2.md); --order NAME:TYPE:asc|desc
- *    and --limit N give the ordered "N most recent" shape.
+ *    and --limit N give the ordered "N most recent" shape. --batch 1 (with --query2 1, at most
+ *    MOOB_QUERY2_BATCH_MAX lines) issues, per repetition, every line in one MOOB_IOC_QUERY2_BATCH
+ *    with its own results array each; the record's shape is the number of lines + 1 and its
+ *    result the sum of the counts (ADR-0045, series M4-Q: the batch against the same requests one
+ *    by one).
  * W4 rewrites "score" and then sets and removes a "scratch" attribute per memory.
  * W5 (needs --queries and --root): processes 1..N-1 walk their share of the manifest renaming
  *    each memory away and back, then unlinking and recreating it with its attributes, while
@@ -56,6 +60,7 @@
 static const char *manifest, *target, *out, *queries, *root, *lower;
 static const char *mount_opts;
 static int use_query2;	/* W3: MOOB_IOC_QUERY2 on --root, a domain directory */
+static int use_batch;	/* W3 with use_query2: every line in one MOOB_IOC_QUERY2_BATCH */
 static const char *q2_order;	/* W3 v2: NAME:TYPE:asc|desc */
 static unsigned q2_limit = MOOB_QUERY_MAX_LIMIT;	/* extra layer mount options for W6/W7, e.g. domain_depth=0 */
 static int workload, nprocs = 1, repeat = 1, run_uid = -1;
@@ -350,6 +355,45 @@ static int w3_queries(void)
 	if (!w8nq && (w8_load_queries() || !w8nq)) { fprintf(stderr, "load: W3 needs query lines\n"); return -1; }
 	fd = open(root ? root : target, O_RDONLY | O_DIRECTORY);
 	if (fd < 0) { perror("open root"); return -1; }
+	if (use_batch) {
+		struct moob_query2 bq[MOOB_QUERY2_BATCH_MAX];
+		struct moob_query2_batch b;
+		int rc = 0;
+
+		if (w8nq > (int)MOOB_QUERY2_BATCH_MAX || nprocs != 1) {
+			fprintf(stderr, "load: --batch takes at most %u query lines and one process\n", MOOB_QUERY2_BATCH_MAX);
+			close(fd); return -1;
+		}
+		res = calloc((size_t)w8nq * MOOB_QUERY_MAX_LIMIT, sizeof *res);
+		if (!res) { close(fd); return -1; }
+		for (r = 0; r < repeat && !rc; r++) {
+			uint64_t t0;
+			int32_t result = 0;
+
+			memset(bq, 0, sizeof bq);
+			for (i = 0; i < w8nq; i++) {
+				bq[i].version = MOOB_QUERY2_VERSION; bq[i].nterms = w8q[i].nterms;
+				bq[i].limit = q2_limit;
+				bq[i].results = (__u64)(uintptr_t)(res + (size_t)i * MOOB_QUERY_MAX_LIMIT);
+				memcpy(bq[i].terms, w8q[i].terms, sizeof bq[i].terms);
+				if (q2_order && q2_order_set(&bq[i])) rc = -1;
+			}
+			if (rc) break;
+			memset(&b, 0, sizeof b);
+			b.version = MOOB_QUERY2_VERSION; b.nqueries = (__u32)w8nq;
+			b.queries = (__u64)(uintptr_t)bq;
+			t0 = now_ns();
+			if (ioctl(fd, MOOB_IOC_QUERY2_BATCH, &b)) result = -errno;
+			else
+				for (i = 0; i < w8nq; i++) {
+					if (bq[i].truncated && !q2_order && q2_limit == MOOB_QUERY_MAX_LIMIT) { result = -EOVERFLOW; break; }
+					result += (int32_t)bq[i].count;
+				}
+			record((int)BENCH_QUERY_OP(w8nq + 1), t0, result);
+		}
+		free(res); close(fd);
+		return rc;
+	}
 	res = calloc(MOOB_QUERY_MAX_LIMIT, sizeof *res);
 	if (!res) { close(fd); return -1; }
 	for (r = 0; r < repeat; r++)
@@ -543,6 +587,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[a], "--lower")) lower = argv[a + 1];
 		else if (!strcmp(argv[a], "--mount-opts")) mount_opts = argv[a + 1];
 		else if (!strcmp(argv[a], "--query2")) use_query2 = atoi(argv[a + 1]);
+		else if (!strcmp(argv[a], "--batch")) use_batch = atoi(argv[a + 1]);
 		else if (!strcmp(argv[a], "--order")) q2_order = argv[a + 1];
 		else if (!strcmp(argv[a], "--limit")) q2_limit = (unsigned)atoi(argv[a + 1]);
 		else if (!strcmp(argv[a], "--repeat")) repeat = atoi(argv[a + 1]);
@@ -550,11 +595,11 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[a], "--workload") && argv[a + 1][0] == 'W') workload = atoi(argv[a + 1] + 1);
 		else { fprintf(stderr, "load: unknown option %s\n", argv[a]); return 64; }
 	}
-	if (a != argc || !target || !out || nprocs < 1 || nprocs > 1024 ||
+	if (a != argc || !target || !out || nprocs < 1 || nprocs > 1024 || (use_batch && (workload != 3 || !use_query2)) ||
 	    !(workload == 1 || workload == 2 || workload == 3 || workload == 4 || workload == 5 || workload == 6 || workload == 7 || workload == 8) ||
 	    (workload == 3 ? !queries : (workload == 6 || workload == 7) ? (!queries || !lower || repeat < 1) :
 	     workload == 5 ? (!manifest || !queries || !root || nprocs < 2) : !manifest)) {
-		fprintf(stderr, "usage: load --manifest FILE --target DIR --workload W1|W2|W3|W4|W5|W8 --out PREFIX [--procs N] [--queries FILE] [--root DIR] [--uid N] [--query2 1 [--order NAME:TYPE:asc|desc] [--limit N]]\n"
+		fprintf(stderr, "usage: load --manifest FILE --target DIR --workload W1|W2|W3|W4|W5|W8 --out PREFIX [--procs N] [--queries FILE] [--root DIR] [--uid N] [--query2 1 [--order NAME:TYPE:asc|desc] [--limit N] [--batch 1]]\n"
 				"       load --workload W6|W7 --target MOUNT --lower DIR --queries FILE --out PREFIX [--repeat N] [--mount-opts OPTS]   (root)\n");
 		return 64;
 	}

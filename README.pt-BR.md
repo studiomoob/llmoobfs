@@ -2,7 +2,7 @@
 
 **A memória de um agente como arquivos comuns que o kernel consegue consultar, com as permissões de arquivo decidindo quem vê o quê.**
 
-[Site do projeto](https://studiomoob.github.io/llmoobfs/) · [Medições](docs/history/0088-m4-report.md) · [Experimente numa VM](#experimente-numa-vm) · [Instalar](docs/operations.md) · [Estado](docs/status.pt-BR.md) · [Como ajudar](docs/help-wanted.md) · [Índice da documentação](docs/README.md) · [FAQ](docs/faq.md) · [Roadmap](ROADMAP.md) · [English](README.md)
+[Site do projeto](https://studiomoob.github.io/llmoobfs/) · [Medições](docs/history/0317-m4-final-report.md) · [Experimente numa VM](#experimente-numa-vm) · [Instalar](docs/operations.md) · [Estado](docs/status.pt-BR.md) · [Como ajudar](docs/help-wanted.md) · [Índice da documentação](docs/README.md) · [FAQ](docs/faq.md) · [Roadmap](ROADMAP.md) · [English](README.md)
 
 [![CI](https://github.com/studiomoob/llmoobfs/actions/workflows/ci.yml/badge.svg)](https://github.com/studiomoob/llmoobfs/actions/workflows/ci.yml)
 [![License: GPL-2.0-only](https://img.shields.io/badge/license-GPL--2.0--only-blue)](LICENSE)
@@ -77,22 +77,22 @@ ou arquivos comuns são a melhor escolha ([when-not-to-use.md](docs/when-not-to-
 
 ## Quatro números
 
-Os quatro são de nível piloto e de uma só máquina (dedicada, com SSD SATA, Debian 13, kernel
-6.12.111, ext4 abaixo da camada): uma semente de dados e uma rodada por escala na comparação com o
-cliente. Os três primeiros comparam o `QUERY2` com o banco SQLite de um cliente de memória real,
-nas seis consultas estruturadas do próprio cliente, emitidas por uma ferramenta de teste dos dois
-lados.
+Do [relatório final do M4](docs/history/0317-m4-final-report.md) (diário 0317): o módulo atual,
+30 repetições por série com intervalos bootstrap de 95 %, ext4, btrfs e XFS abaixo da camada,
+dados sintéticos em três perfis, tudo numa só máquina (dedicada, Debian 13, kernel 6.12.111,
+frequência de CPU fixa). Salvo indicação: ext4, perfil 8, 60 000 arquivos em oito domínios.
 
 | | O quê | Condição | Fonte |
 | --- | --- | --- | --- |
-| **0 diferenças** | Respostas do `QUERY2` contra o SQLite do cliente | Todas as verificações, de 150 a 60 000 memórias | [relatório, pergunta 4](docs/history/0088-m4-report.md); diários [0064](docs/history/0064-client-stage2-first-run.md), [0068](docs/history/0068-client-stage2-scale.md) |
-| **5 a 6,5 vezes mais rápido** | A camada vence num formato de consulta (um conjunto de tipos); cache quente, mediana | 2 000 a 60 000 memórias. Parte da diferença vem do esquema deste cliente, que guarda o campo numa coluna JSON | [relatório, pergunta 4](docs/history/0088-m4-report.md); [diário 0068](docs/history/0068-client-stage2-scale.md) |
-| **0,71 a 0,51 da velocidade** | A camada perde no percurso ordenado longo; cache quente, mediana | Mais lenta em todas as escalas, e mais quanto maior a resposta: cerca de metade da velocidade do SQLite com 60 000 memórias | [relatório, pergunta 4](docs/history/0088-m4-report.md); [diário 0068](docs/history/0068-client-stage2-scale.md) |
-| **2,7 s** | A primeira consulta a um domínio custa uma varredura dos arquivos dele; a montagem em si leva 0,3 s | Um domínio de 7 459 arquivos entre 60 000, cache frio, no SSD (0,1 s com cache quente). Antes do diário 0098 a montagem varria todos os arquivos: 19 s com cache frio. O arquivo SQLite do cliente abriu frio em 17 a 23 ms | [diário 0098](docs/history/0098-index-on-demand.md); [relatório, pergunta 2](docs/history/0088-m4-report.md) |
+| **0,27 a 0,58** | Tempo do `QUERY2` em relação ao SQLite com cache de 256 MiB, a melhor configuração do SQLite medida, em cinco formatos de consulta num domínio | Mais rápido nas 180 comparações, contra o SQLite em três configurações e um índice por domínio em espaço de usuário, nos três sistemas de baixo e nos perfis 6, 8 e 16; as mesmas contagens em todos os sistemas e em todas as rodadas | [relatório, pergunta 1](docs/history/0317-m4-final-report.md) |
+| **+227 a +406 %** | As mesmas consultas num domínio que passou à checagem resultado a resultado (um diretório com permissões diferentes das do seu domínio, até a próxima montagem) | Aí mais lento que o SQLite em todos os formatos medidos: 506 contra 271 µs em `namespace AND agent` | [relatório, pergunta 1](docs/history/0317-m4-final-report.md) |
+| **3 µs; 3 a 21 µs** | Mais ou menos o que a camada acrescenta a uma leitura, e a uma mudança de atributo (a atualização do índice), contra o sistema de baixo puro | 10 000 arquivos, 4 processos; uma criação durável não muda no ext4 e no XFS (+1,4 % no btrfs) | [relatório, pergunta 2](docs/history/0317-m4-final-report.md) |
+| **2,3 s** | A primeira `QUERY2` num domínio de 7 459 arquivos constrói o índice dele, cache frio (p50, ext4; 1,2 s no XFS, 0,3 s no btrfs; 107 a 192 ms com cache quente) | A montagem em si leva 3,3 ms com cache quente e 275 a 330 ms com cache frio | [relatório, pergunta 2](docs/history/0317-m4-final-report.md) |
 
-Dos outros quatro formatos, a camada é mais rápida em dois e empata em dois. A comparação conta só
-os caminhos devolvidos, não a leitura dos campos de cada resultado, que o SQL devolve na mesma
-chamada. Mais em [O que foi medido](#o-que-foi-medido).
+Mais dois custos: sob escritas concorrentes, consultas longas da montagem inteira fazem as
+mudanças de atributo esperar (10,4 ms com 100 processos), e ler os atributos dos resultados, que
+o SQL devolve na mesma chamada, levou de 34 a 68 vezes o tempo da própria consulta. Mais em
+[O que foi medido](#o-que-foi-medido).
 
 ## Veja funcionando
 
@@ -201,8 +201,10 @@ Fatos em 2026-11-12:
   [0218](docs/history/0218-write-credentials-fsetid.md); a correção do F16 é do revisor. São defeitos reais, cada um reproduzido, corrigido e com
   teste de regressão. A `v0.5.0-experimental` tem essas correções; as tags até a `v0.4.1-experimental`
   carregam defeitos corrigidos depois ([changelog](CHANGELOG.md)).
-- **As medições são de nível piloto**, de uma máquina; o relatório que as reúne é o
-  [diário 0088](docs/history/0088-m4-report.md). Não são uma afirmação geral de velocidade.
+- **As medições vêm de uma só máquina.** O relatório final do M4, o
+  [diário 0317](docs/history/0317-m4-final-report.md), tem 30 repetições com intervalos em três
+  sistemas de baixo; uma segunda máquina física não o repetiu. Não é uma afirmação geral de
+  velocidade, e ele diz onde a camada perde.
 - O índice vive **só em RAM** e não pode ir para o swap. Ele é construído por domínio na primeira
   consulta a cada um e liberado de novo sob pressão de memória ou para caber no orçamento, o
   consultado há mais tempo primeiro; uma consulta que precisa de todos os domínios (o `QUERY` da
@@ -320,91 +322,123 @@ KASAN depois dela ([diário 0179](docs/history/0179-kvm-overbudget-race-followup
 
 ## O que foi medido
 
-O [relatório M4](docs/history/0088-m4-report.md) reúne as campanhas iniciais: uma semente de
-dados, no máximo três repetições, muitas vezes uma só rodada, e ruído entre rodadas de cerca de
-20 a 25 % em valores de dezenas de microssegundos. São resultados históricos dos módulos
-indicados em cada diário, não novas medições desta tag. Números de máquinas diferentes não são
-comparados entre si.
-
-A comparação posterior entre módulos usa 40 repetições, frequência de CPU fixa, ordem dos
-módulos alternada e intervalos bootstrap de 95 %
-([método](docs/history/0134-measurement-method-review.md),
-[diário 0139](docs/history/0139-query-buffer-regression.md),
-[confirmação](docs/history/0143-syzkaller-fifth-run-threshold-met.md)). Ela encontrou e corrigiu
-uma regressão de aproximadamente 2x nas consultas. O módulo corrigido continua 1 a 3 % mais
-lento na latência mediana (p50) que o módulo 0102 em três formatos filtrados; o desenho sob demanda do 0102 custa 7,6 a
-12,5 % contra o módulo anterior, que construía o índice na montagem. A causa dos 1 a 3 % restantes
-segue sem explicação. É uma máquina e um conjunto de dados; essa comparação não repete as
-medições contra SQLite nem com o cliente real. A latência de cauda difere mais em alguns
-formatos: a mediana dos p99 de cada rodada na consulta de duas igualdades ficou 54 % acima do
-módulo 0102 nessa confirmação (intervalo de 95 %: +51 a +55 %).
-*Atualização, 2026-11-19 ([diário 0313](docs/history/0313-query2-slower-since-0-3-0.md), issue #68):*
-uma segunda máquina, medida por um colaborador de fora, mostrou a `main` 15 a 76 % mais lenta que
-o módulo 0.3.0 em regime estável; a máquina de referência confirmou (50 a 69 % nas formas com
-filtro, 30 repetições) e localizou a causa em dois merges posteriores, custos por resultado da
-contabilização no cgroup de memória e do nome buscado no cache de inodes. Com as correções, a
-`main` fica 14 a 25 % mais rápida que a 0.3.0 no p50 das três formas com filtro, a 1 % dela em
-"20 mais novos de um tipo" e 6 % mais rápida em "20 mais novos de um agente"; no p99, a forma de duas igualdades segue 38 % acima da 0.3.0.
-
-O que a camada acrescentou por operação na campanha do relatório M4 (10 000 memórias, medianas,
-sistema de baixo puro contra a camada): uma leitura por caminho passou de 8,5 para 11,0 µs no
-ext4 (10,1 para 12,0 no btrfs, 9,8 para 15,0 no XFS); gravar um atributo, de 8,9 para 21,7 µs
-(8,9 para 21,3; 6,0 para 11,6); criar uma memória de forma durável não mudou dentro do ruído,
-porque os flushes do dispositivo levavam 12 a 14 ms.
-
-O que um banco ao lado custa na escrita, que este projeto supunha e nunca tinha medido: quase
-nada. Publicar uma memória de forma durável leva 6,6 a 8,5 ms só com o arquivo, e 6,6 a 8,7 ms com
-uma linha acrescentada num banco SQLite no modo habitual; pela camada, com oito atributos, 7,0 a
-9,8 ms. Portanto a camada não deixa as escritas mais baratas. O que ela remove é a segunda cópia
-dos campos, que pode discordar dos arquivos depois de uma queda.
+O [relatório final do M4](docs/history/0317-m4-final-report.md) (diário 0317, aceito em
+2026-12-02) responde às quatro perguntas do [plano de medição](docs/benchmark-plan.md) no módulo
+atual (`main` em `6c8f24f`): um carregamento novo do módulo por repetição, um aquecimento
+descartado, condições alternadas entre repetições, 30 repetições, intervalos bootstrap de 95 % e
+Mann-Whitney U ("difere" quer dizer que o intervalo exclui o zero e p < 0,05). Os sistemas de
+baixo são ext4, btrfs e XFS; os dados são sintéticos (`bench/gen`, semente 1, perfis 6, 8 e 16,
+de 1 000 a 60 000 arquivos em oito domínios). Tudo se apoia numa só máquina (Debian 13, kernel
+6.12.111, frequência de CPU fixa); uma segunda máquina física não repetiu essas séries. O
+relatório também remete a uma verificação exploratória da ordem em outros kernels, em
+convidados KVM na mesma máquina. O instrumental e as tabelas de cada série estão no
+[diário 0316](docs/history/0316-m4-harness.md). O relatório piloto, o
+[diário 0088](docs/history/0088-m4-report.md), fica como histórico.
 
 Onde a camada vence:
 
-- **Consultas seletivas dentro de um domínio.** Num conjunto sintético de 60 000 memórias, o
-  `QUERY2` foi de 1,1 a 6 vezes mais rápido que o SQLite com índices compostos nos cinco formatos
-  medidos, sendo o limite inferior um empate no melhor caso do SQLite
-  (diários [0044](docs/history/0044-q2-measured-equality-plan.md),
-  [0047](docs/history/0047-sqlite-baseline-macmini.md),
-  [0048](docs/history/0048-recent-optimization.md), [0049](docs/history/0049-q2-btrfs-xfs.md)).
-- **Três dos seis formatos de consulta de um cliente real** são mais rápidos, por 5 a 6,5 vezes e
-  1,6 a 3,8 vezes nos dois mais claros, com respostas iguais em todas as verificações de 150 a
-  60 000 memórias ([diário 0068](docs/history/0068-client-stage2-scale.md)).
-- **Esse cliente roda sem mudanças na camada**: seus 1 147 testes passam e os resultados de
-  recuperação são idênticos, depois que um defeito da camada exposto por ele foi corrigido
-  (diários [0054](docs/history/0054-real-client-plan.md),
-  [0057](docs/history/0057-rename-over-deleted-name.md)).
+- **Consultas num domínio.** O `QUERY2` foi mais rápido que o SQLite em três configurações e
+  que um índice por domínio em espaço de usuário (`udx`) nas 180 comparações, nos três sistemas
+  de baixo e nos três perfis. No perfil 8, em ext4 (domínio de 7 459 arquivos):
 
-Onde perde, empata ou custa:
+  | Formato | `QUERY2` | SQLite, cache de 256 MiB | `udx` |
+  | --- | --- | --- | --- |
+  | `namespace AND agent`, 253 resultados | 156 µs | 271 µs | 9 417 µs |
+  | `agent` no domínio, 253 resultados | 96 µs | 248 µs | 345 µs |
+  | `kind = note`, 3 030 resultados | 1 040 µs | 3 283 µs | 3 197 µs |
+  | 20 notas mais recentes | 29 µs | 59 µs | 5 842 µs |
+  | 20 mais recentes de um agente | 142 µs | 383 µs | 647 µs |
 
-- **Percurso ordenado longo**: 0,71 a 0,51 da velocidade do SQLite, pior quanto maior a resposta.
-  Dois outros formatos do mesmo cliente empatam.
-- **A primeira interface** (`QUERY` v1, na raiz da montagem) é mais lenta que o SQLite em todo
-  formato que devolve resultados: 18 vezes mais lenta com 60 000 memórias numa campanha
-  ([diário 0029](docs/history/0029-query-scale-series.md)).
-- **Campos dos resultados.** Uma consulta devolve números de inode e caminhos. Ler todos os
-  atributos de um resultado custa cerca de 16 µs por arquivo, contra cerca de 0,9 µs por
-  resultado para a consulta; o SQL devolve as colunas na mesma chamada, e nenhuma comparação acima
-  conta isso ([diário 0072](docs/history/0072-m3-phase-3c.md)).
-- **Tempo de montagem e primeira consulta.** Com o índice construído sob demanda, 0,31 s com cache
-  frio e 0,004 s com cache quente para montar 60 000 arquivos no SSD SATA; a primeira `QUERY2`
-  num domínio de 7 459 deles, 2,7 s frio e 0,10 s quente; o `QUERY` da montagem inteira logo após
-  montar, 19,7 s frio e 0,74 s quente ([diário 0098](docs/history/0098-index-on-demand.md)). Antes,
-  a montagem varria tudo: 0,7 s quente e 18,5 a 19,3 s frio; 126 s frio num disco de nuvem
-  (diários [0031](docs/history/0031-remount-time.md), [0055](docs/history/0055-measurement-gaps.md)).
-- **Memória.** Cerca de 0,5 a 0,6 KiB de memória do kernel por arquivo, que não vai para o swap,
-  pela contagem do próprio índice, que subconta. O orçamento padrão de 128 MiB nunca foi atingido
-  num teste. Os buffers de consulta são adicionais: até cerca de 1,1 MB fica retido por arquivo
-  aberto que consultou com o limite máximo de resultados, até fechar (diário 0139).
-- **As escritas do cliente real** ficaram cerca de 10 % mais lentas numa rodada, e uma página que
-  ele escreve fica consultável cerca de 11 ms depois, não quando a escrita retorna: um processo à
-  parte copia os campos para atributos ([diário 0071](docs/history/0071-client-stage2-live-mirror.md)).
-  O próprio cliente nunca chamou o `QUERY2`; uma ferramenta de teste emitiu as consultas.
-- **Reflink e dedupe** funcionam pela camada, mas a economia é do sistema de arquivos de baixo e é
-  pequena para arquivos pequenos: 6,7 % no btrfs e 13,6 % no XFS num conjunto em que 15 % dos
-  arquivos são cópias, nenhuma no ext4 ([diário 0085](docs/history/0085-m4-question-3-space.md)).
+  btrfs, XFS e os perfis 6 e 16 dão a mesma ordem; o SQLite com o cache padrão foi mais lento
+  ainda. Todos os sistemas devolveram as mesmas contagens; nos formatos ordenados, a ordem em
+  si não foi comparada.
+- **`QUERY2_BATCH`**: três pedidos numa chamada levaram 0,4 % menos que os mesmos três um a um
+  (intervalo de −0,6 a −0,0 %), por isso o lote fica.
+- **Um cliente real**: o cliente de referência `BaseStore` do LangGraph rodou o seu protocolo
+  sobre a camada dentro de todos os limites fixados antes das rodadas (G6,
+  [diário 0314](docs/history/0314-g6-launcher-and-gate-gaps.md)); o mesmo cliente sobre arquivos
+  comuns foi tão rápido ou mais, e nenhuma vantagem de velocidade é afirmada.
 
-Ainda faltam: CPU e memória por consulta, vazão sob concorrência, latência de um segundo
-cliente e repetição das comparações com SQLite e com o cliente com intervalos de confiança. Resultados brutos: [bench/results/](bench/results/README.md).
+Onde perde ou custa:
+
+- **Domínios em checagem por resultado.** Um diretório com permissões diferentes das do seu
+  domínio passa o domínio à checagem resultado a resultado até a próxima montagem
+  ([spec-query-v2](docs/spec-query-v2.md)). Os mesmos 253 resultados custam então +227 %
+  (155 → 506 µs) e `kind = note` +406 % (1,0 → 5,2 ms), cerca de 1,3 a 1,4 µs por resultado;
+  os formatos ordenados dos 20 primeiros, muito mais (29 → 547 µs, 138 → 2 418 µs), porque um
+  bloco checado junta 256 candidatos antes de o limite valer. **Um domínio em checagem por
+  resultado perde para o SQLite em todos os formatos medidos.**
+- **Consultas longas ao lado de quem escreve.** As leituras escalam como as do sistema de baixo
+  puro de 1 a 100 processos. As mudanças de atributo não, quando consultas longas da montagem
+  inteira rodam ao lado: 18 µs com 1 processo, 488 µs com 10 e 10,4 ms com 100 (p99 de 33,6 ms),
+  contra 7 a 14 µs no sistema de baixo puro; sem essas consultas (exploratório, 10 repetições)
+  ficaram em 11 a 20 µs. A causa é a única trava do índice por montagem. O `QUERY2` num domínio
+  não foi medido com essa mistura.
+- **Por operação**, contra o sistema de baixo puro (10 000 arquivos, 4 processos; "sem
+  diferença" quer dizer que o intervalo inclui o zero):
+
+  | Operação | ext4 | btrfs | XFS |
+  | --- | --- | --- | --- |
+  | Criação durável (escrita, atributos, `fsync`, rename, `fsync` do diretório) | sem diferença (12,7 ms) | +1,4 % (14,1 → 14,3 ms) | sem diferença (11,1 ms) |
+  | Leitura | +29,5 % (10,9 → 14,1 µs) | sem diferença (16 µs) | +27,4 % (12,3 → 15,7 µs) |
+  | Gravar atributo | +25,6 % (11,7 → 14,7 µs) | +56,2 % (14,5 → 22,6 µs) | +35,2 % (7,7 → 10,5 µs) |
+  | Remover atributo | +37,4 % (16,5 → 22,6 µs) | +64,1 % (33,0 → 54,1 µs) | +55,5 % (12,6 → 19,6 µs) |
+
+- **Bytes gravados no dispositivo**, camada contra sistema de baixo puro: sem diferença no ext4
+  e no XFS; no btrfs, **+5,2 %** nas criações duráveis (1,052, intervalo de 1,049 a 1,055), sem
+  explicação nesta campanha, e 0,967 nas mudanças de atributo. O índice fica em memória e não
+  grava nada.
+- **Montagem e primeira consulta.** A montagem leva 3,3 ms com cache quente e 275 a 330 ms com
+  cache frio, em todas as escalas. A primeira `QUERY2` num domínio constrói o índice dele, em
+  tempo linear nos arquivos do domínio: para 7 459 arquivos, p50 / p95 com cache frio de
+  2 274 / 2 403 ms no ext4, 1 228 / 1 280 ms no XFS e 308 / 335 ms no btrfs; com cache quente,
+  107 a 192 ms (14 a 25 µs por arquivo).
+- **Memória.** O índice inteiro de 60 000 arquivos (437 882 entradas) usou 37,4 MB, cerca de 620
+  bytes por arquivo e 28 % do orçamento padrão de 128 MiB; ele não vai para o swap. Com o
+  orçamento reduzido para que o índice ocupasse 110 % dele, cada construção liberou outro
+  domínio e levou 188,7 ms, contra 131,5 a 131,7 ms de 50 a 100 %. Os buffers de consulta são
+  adicionais: até cerca de 1,1 MB fica retido por arquivo aberto que consultou com o limite
+  máximo de resultados, até fechar (diário 0139).
+- **Campos dos resultados.** Uma consulta devolve números de inode e caminhos. Ler os atributos
+  dos resultados de `namespace AND agent` levou de 34 a 68 vezes o tempo da consulta nos três
+  sistemas de baixo; o SQL devolve as colunas na mesma chamada, e nenhuma comparação acima conta
+  isso. Devolver os valores com os resultados (projeção,
+  [ADR-0014](docs/decisions/0014-query-value-projection.md)) é por isso a próxima funcionalidade
+  do kernel ([ADR-0046](docs/decisions/0046-projection-resumes.md), aceita em 2026-12-02).
+- **Reflink e dedupe** não foram medidos de novo: funcionam pela camada, mas a economia é do
+  sistema de arquivos de baixo e é pequena para arquivos pequenos: 6,7 % no btrfs e 13,6 % no
+  XFS num conjunto em que 15 % dos arquivos são cópias, nenhuma no ext4
+  ([diário 0085](docs/history/0085-m4-question-3-space.md)).
+
+Medições anteriores, mantidas como histórico e não repetidas no módulo atual:
+
+- **Módulo contra módulo.** Uma comparação com 40 repetições, frequência de CPU fixa e
+  intervalos bootstrap de 95 % ([método](docs/history/0134-measurement-method-review.md),
+  [diário 0139](docs/history/0139-query-buffer-regression.md),
+  [confirmação](docs/history/0143-syzkaller-fifth-run-threshold-met.md)) encontrou e corrigiu
+  uma regressão de aproximadamente 2x nas consultas. *Atualização, 2026-11-19
+  ([diário 0313](docs/history/0313-query2-slower-since-0-3-0.md), issue #68):* uma segunda
+  máquina, medida por um colaborador de fora, mostrou a `main` 15 a 76 % mais lenta que o módulo
+  0.3.0 em regime estável; a máquina de referência confirmou e localizou a causa em dois merges
+  posteriores. Com as correções, a `main` fica 14 a 25 % mais rápida que a 0.3.0 no p50 das três
+  formas com filtro; no p99, a forma de duas igualdades segue 38 % acima da 0.3.0.
+- **O piloto, o [diário 0088](docs/history/0088-m4-report.md)** (uma semente de dados, no
+  máximo três repetições, muitas vezes uma só rodada, ruído de cerca de 20 a 25 %): com o
+  cliente ai-memory, o `QUERY2` deu respostas iguais às do SQLite do cliente de 150 a 60 000
+  memórias, foi 5 a 6,5 vezes mais rápido num dos seus seis formatos e teve 0,71 a 0,51 da
+  velocidade do SQLite no percurso ordenado longo
+  ([diário 0068](docs/history/0068-client-stage2-scale.md)); os 1 147 testes do cliente passaram
+  sobre a camada ([diário 0057](docs/history/0057-rename-over-deleted-name.md)). Um SQLite ao
+  lado, no modo habitual, quase não acrescentou nada a uma escrita durável (6,6 a 8,5 ms só com o
+  arquivo, 6,6 a 8,7 ms com uma linha; 7,0 a 9,8 ms pela camada com oito atributos): a camada não
+  deixa as escritas mais baratas; o que ela remove é a segunda cópia dos campos. A primeira
+  interface (`QUERY` v1, na raiz da montagem) foi 18 vezes mais lenta que o SQLite com 60 000
+  memórias numa campanha ([diário 0029](docs/history/0029-query-scale-series.md)).
+
+Ainda faltam: uma repetição numa segunda máquina física, CPU por consulta, uma comparação da
+ordem das respostas ordenadas, o `QUERY2` num domínio sob escritas concorrentes e qualquer
+comparação com FUSE. Resultados brutos: [bench/results/](bench/results/README.md) e o release
+[`bench-evidence`](https://github.com/studiomoob/llmoobfs/releases/tag/bench-evidence).
 
 ## Experimente numa VM
 
@@ -574,12 +608,11 @@ sob KASAN (o arnês KASAN roda a suíte da camada), e não existe benchmark dele
   monta o layer; pode usar um que o host montou (Podman `--userns=keep-id`,
   [container-integration.md](docs/container-integration.md)).
 - As UAPIs v1 e v2 podem mudar, sem promessa de compatibilidade ([compatibility.md](docs/compatibility.md)); as tags `-experimental` são instantâneos do código-fonte, sem binários, empacotamento nem suporte.
-- Os números iniciais contra SQLite e com o cliente são pilotos: duas máquinas, uma semente de
-  dados, no máximo três repetições (diários 0025 a 0085). Comparações posteriores entre módulos
-  usam 40 repetições e intervalos (diários 0139 e 0143). Nenhuma afirmação de velocidade ou eficiência além das
-  condições descritas em [O que foi medido](#o-que-foi-medido) pode ser feita a partir deles; não
-  existe comparação com FUSE, e a comparação com o sistema de arquivos de baixo puro no módulo atual
-  está pendente.
+- O relatório final do M4 (diário 0317) tem 30 repetições com intervalos, três sistemas de
+  baixo e três perfis de dados, numa só máquina e com dados sintéticos; os números iniciais
+  contra SQLite e com o cliente são pilotos (diários 0025 a 0088). Nenhuma afirmação de
+  velocidade ou eficiência além das condições descritas em [O que foi medido](#o-que-foi-medido)
+  pode ser feita a partir deles, e não existe comparação com FUSE.
 - Sem revisão humana independente do código do kernel. Duas revisões do código, feitas por assistentes de IA
   (diários [0111](docs/history/0111-review-5582e06.md) e [0114](docs/history/0114-second-inspection-of-5582e06.md)),
   relatos privados de um revisor externo, assistidos por IA e triados e reproduzidos por ele (diários 0215, 0216, 0218; a correção do F16 é dele) e os testes do próprio projeto acharam e corrigiram defeitos do lado do kernel, alguns de
@@ -659,9 +692,9 @@ experimento M1 está congelado e roda como regressão na mesma VM.
 | Lote 3: errnos do lookup para um diretório com casefold e um subvolume btrfs, o byte reservado de um termo de consulta (`EINVAL`), um só teste de privilégio, ACLs estendidas julgadas como o kernel julga (F17), sem trava do índice na criação ou despejo de inodes sem registro, e `fadvise`, `readahead`, campos de `statx`, `drop_inode` e `O_NOATIME` repassados ao sistema de baixo; passos `casefold`, `minacl` e `ixlock`, marcadores `LAYER_SUBVOLUME_PASS` e `PASSTHROUGH_PASS`, cada um com rodada negativa | [0221](docs/history/0221-lookup-errnos-and-m8.md), [0222](docs/history/0222-term-padding-admin-test-extended-acl.md), [0223](docs/history/0223-index-lock-instantiation-eviction.md), [0224](docs/history/0224-passthrough-gaps-issue-115.md), [ADR-0026](docs/decisions/0026-ioctl-magic-term-padding-and-admin-test.md) | Debian 6.12.111; KASAN 6.12.112, suíte completa ([0225](docs/history/0225-security-batch-3.md)); ext4, btrfs, XFS (`minacl` e `ixlock` em ext4) |
 
 Não implementado: índice persistente, montagens em namespace de usuário ou idmapped, leituras em
-lote, cursor de mudanças, revisões, empacotamento, UAPI estável, a suíte xfstests completa e
-o método M4 completo (só existem campanhas de nível piloto, em
-[bench/results/](bench/results/README.md); veja [O que foi medido](#o-que-foi-medido)). Veja o
+lote, cursor de mudanças, revisões, empacotamento, UAPI estável e a suíte xfstests completa.
+Valores de atributos devolvidos com os resultados da consulta (projeção, ADR-0014) são a próxima
+funcionalidade do kernel ([ADR-0046](docs/decisions/0046-projection-resumes.md)). Veja o
 [ROADMAP.md](ROADMAP.md) para os itens planejados e os que dependem de validação.
 
 ## Comparado com arquivos comuns, SQLite e frameworks de memória
@@ -681,8 +714,8 @@ cima da camada, não concorrentes; o plano M4 os usa como cargas de trabalho.
 
 **MoobFS.** Um só armazenamento, autorização por resultado feita pelo SO, sem daemon, dados
 legíveis sem o módulo; em troca, um módulo de kernel escrito quase todo por um autor, um kernel testado, um índice só
-em RAM e uma vantagem medida que é estreita e de nível piloto
-([O que foi medido](#o-que-foi-medido)). Tabela de comparação completa e as condições em que pode
+em RAM e uma vantagem de consulta medida numa só máquina, que some num domínio que passa à
+checagem resultado a resultado ([O que foi medido](#o-que-foi-medido)). Tabela de comparação completa e as condições em que pode
 valer a pena avaliar: [when-not-to-use.md](docs/when-not-to-use.md).
 
 ## Mapa da documentação
@@ -701,7 +734,7 @@ Os documentos estão em inglês (ADR-0010).
 | O que o M3 especifica (identidade, isolamento, proveniência, cursor de mudanças, leituras em lote)? | [spec-m3.md](docs/spec-m3.md) |
 | Como o desempenho será medido? | [benchmark-plan.md](docs/benchmark-plan.md), [benchmark-harness.md](docs/benchmark-harness.md) |
 | Do que um sistema de memória precisa para usar a camada, e o que ele arrisca? | [client-contract.md](docs/client-contract.md), [adoption-risks.md](docs/adoption-risks.md) |
-| O que foi medido até agora (nível piloto)? | [Relatório M4](docs/history/0088-m4-report.md); [bench/results/](bench/results/README.md); arquivos brutos no release [`bench-evidence`](https://github.com/studiomoob/llmoobfs/releases/tag/bench-evidence) |
+| O que foi medido? | [Relatório final do M4](docs/history/0317-m4-final-report.md) (o piloto, [0088](docs/history/0088-m4-report.md), é histórico); [bench/results/](bench/results/README.md); arquivos brutos no release [`bench-evidence`](https://github.com/studiomoob/llmoobfs/releases/tag/bench-evidence) |
 | O que o `QUERY2` limitado por domínio (UAPI v2) especifica? | [spec-query-v2.md](docs/spec-query-v2.md) |
 | Qual é o formato de imagem do M1? | [format-m1.md](docs/format-m1.md) |
 | Qual era a proposta original completa do MVP? | [native-mvp.md](docs/native-mvp.md) (interface de escrita substituída pelo ADR-0007) |

@@ -14,12 +14,12 @@ recorded configurations, not arbitrary workloads or production use.
 
 | Criterion | Plain files | SQLite next to the files (WAL, composite indexes, `ANALYZE`) | FUSE-based filesystems | MoobFS |
 | --- | --- | --- | --- | --- |
-| Attribute query | `find` + `getfattr`, linear scan | Composite indexes, full SQL (mature) | Depends on the project; logic in a user-space process | Domain-scoped `QUERY2`, up to four ANDed predicates and one ordering attribute; oracle checks and bounded measurements in journals 0048 and 0088 |
+| Attribute query | `find` + `getfattr`, linear scan | Composite indexes, full SQL (mature) | Depends on the project; logic in a user-space process | Domain-scoped `QUERY2`, up to four ANDed predicates and one ordering attribute; oracle checks and measurements with intervals in journal 0317 |
 | Query authorization | POSIX per file, no query call | In the application | Usually in the daemon | Domain permission check and reader-set partition; per-result checks after permission changes or with security labels (spec-query-v2 §3) |
-| Read latency by path | Reference | Reference (file) | Extra user-space round trip | One extra VFS hop; 2 to 5 µs per read by path in the M4 pilot (journal 0088), not a measurement of every later module |
-| Writing a memory | Reference | File plus row (two writes) | Through the daemon | File plus xattr plus RAM update; durable-write latency measured, no demonstrated write-cost advantage (journal 0088); physical write amplification still unmeasured |
+| Read latency by path | Reference | Reference (file) | Extra user-space round trip | One extra VFS hop; about 3 µs per read on ext4 and XFS, no difference on btrfs (journal 0317) |
+| Writing a memory | Reference | File plus row (two writes) | Through the daemon | File plus xattr plus RAM update; no demonstrated write-cost advantage; a durable create unchanged on ext4 and XFS, 5.2 % more bytes written on btrfs (journal 0317) |
 | Recovery between sessions | Nothing to rebuild | Opens the file | Depends | Linear scan of each domain at its first query |
-| Memory | None | Page cache, pageable | Process memory | Non-pageable index; about 0.5 to 0.6 KiB per file in the M4 accounting, which undercounts; query buffers are additional |
+| Memory | None | Page cache, pageable | Process memory | Non-pageable index; about 620 bytes per file (37.4 MB for 60 000 files, journal 0317); query buffers are additional |
 | Maturity | Maximal | Decades | Varies | Experimental, one maintainer, no independent human review of the kernel code |
 | Failure domain | Minimal | Process | Process (the kernel survives) | Host (ring 0) |
 | Installation | None | Library | FUSE library and a process; often no root | Kernel module, root, module signing |
@@ -207,24 +207,20 @@ hypotheses to test in a disposable VM, not recommendations for deployment.
 
 ## 5. What has been measured, and what is still missing
 
-The [M4 report](history/0088-m4-report.md) is complete as a pilot, including losses. Its early
-SQLite and client comparisons used few repetitions and are not fresh results for every later
-tag. The [40-repetition confirmation](history/0143-syzkaller-fifth-run-threshold-met.md)
-compares modules, with confidence intervals: it confirms the query-buffer regression is fixed
-and leaves a 1 to 3 % residual in p50 against module 0102 on filtered queries, with larger
-differences in some p99 results. It does not update the
-SQLite comparison. *Update, 2026-11-19 (journal 0313, issue #68):* later merges had made
-steady-state `QUERY2` 50 to 69 % slower than module 0.3.0; with their fixes `main` is 14 to 25 %
-faster than 0.3.0 in p50 on the filtered shapes, and the two-equality p99 stays 38 % above it. See the [measurement plan](benchmark-plan.md) for the remaining methodology.
+The [M4 final report](history/0317-m4-final-report.md) (journal 0317, accepted 2026-12-02)
+measured the current module with 30 repetitions and 95 % intervals on ext4, btrfs and XFS,
+three synthetic data profiles and one host, including the losses; the pilot report,
+[journal 0088](history/0088-m4-report.md), stays as history. See the
+[measurement plan](benchmark-plan.md) for the method.
 
 | Measurement | Evidence and remaining gap |
 | --- | --- |
-| Query latency against SQLite | Synthetic and real-client shapes measured (journals 0048, 0068, 0088); repeat with current modules, intervals and SQLite cache settings; SQLite does not perform the same filesystem permission checks |
-| Durable writes and pass-through overhead | M4 pilot measured latency (journal 0088); physical write amplification still unmeasured |
-| Mount and first-query cost | On-demand index measured cold and warm (journal 0098); one data set and host |
-| Index budget | Small-budget release/rebuild and failed-update recovery tested (journals 0101, 0130); default-budget saturation series and actual RAM versus `index_used` still missing |
-| Concurrency | Correctness races tested (journals 0052, 0098); throughput scaling across clients still missing |
-| Real clients | ai-memory acceptance and structured queries, plus LangGraph adapter equivalence (journals 0057, 0068, 0089); no general client-performance claim |
+| Query latency against SQLite | `QUERY2` on one domain took 0.27 to 0.58 of the time of SQLite with a 256 MiB cache on five shapes at profile 8, faster in all 180 comparisons (journal 0317); a domain that falls back to per-result checks is slower than SQLite on every shape; the order of ordered answers was not compared; SQLite does not perform the same filesystem permission checks; one host |
+| Durable writes and pass-through overhead | About 3 µs added to a read, 3 to 21 µs to an attribute change; a durable create unchanged on ext4 and XFS, +1.4 % on btrfs; bytes written equal on ext4 and XFS, 5.2 % more on btrfs for durable creates, unexplained (journal 0317) |
+| Mount and first-query cost | Mount 3.3 ms warm, 275 to 330 ms cold; cold first `QUERY2` on a domain of 7 459 files, p95 2.4 s on ext4 at worst (journal 0317) |
+| Index budget | The whole 60 000-file index used 28 % of the default budget; with a lowered budget, saturation releases another domain per build (journal 0317); small-budget recovery tested (journals 0101, 0130) |
+| Concurrency | Reads scale like the bare lower's to 100 processes; attribute changes wait behind long whole-mount queries (10.4 ms at 100 processes, journal 0317); `QUERY2` on one domain under that mix not measured |
+| Real clients | ai-memory acceptance and structured queries, LangGraph adapter equivalence (journals 0057, 0068, 0089); the G6 reference client met every pre-registered bound (journal 0314); no general client-performance claim |
 | Authorization | Race and timing tests recorded (journals 0020, 0043, 0052, 0116); independent human review of the kernel code still missing (an external reviewer's AI-assisted private reports found F15, F16 and GHSA-756j-cgwq-gvwm) |
 
 A run in which the layer wins none of these is a valid result and, as

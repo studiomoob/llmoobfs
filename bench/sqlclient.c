@@ -7,7 +7,12 @@
  * Linked with the system SQLite library so the measured path is the library the
  * application would use, not the sqlite3 shell.
  *
- *   sqlclient --db FILE --sql FILE --out PREFIX [--repeat N]
+ *   sqlclient --db FILE --sql FILE --out PREFIX [--repeat N] [--setting default|cache|mmap]
+ *
+ * --setting runs one fixed PRAGMA after the open and before the timed statements, for the cache
+ * settings of ADR-0045's series M4-Q: "default" (query_only=1, the library's defaults), "cache"
+ * (cache_size=-262144, 256 MiB) or "mmap" (mmap_size=268435456, a 256 MiB memory map). The
+ * statements are constants of this file: nothing from the command line reaches sqlite3_exec().
  */
 #define _GNU_SOURCE
 #include <stdio.h>
@@ -28,7 +33,13 @@ static uint64_t now_ns(void)
 
 int main(int argc, char **argv)
 {
-	const char *db = NULL, *sqlf = NULL, *out = NULL;
+	static const struct { const char *name, *sql; } settings[] = {
+		{ "default", "PRAGMA query_only=1" },
+		{ "cache", "PRAGMA cache_size=-262144" },
+		{ "mmap", "PRAGMA mmap_size=268435456" },
+	};
+	const char *db = NULL, *sqlf = NULL, *out = NULL, *pragma = NULL;
+	size_t i;
 	int a, repeat = 1, r, rc = 0;
 	sqlite3 *h;
 	FILE *recf;
@@ -39,14 +50,24 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[a], "--sql")) sqlf = argv[a + 1];
 		else if (!strcmp(argv[a], "--out")) out = argv[a + 1];
 		else if (!strcmp(argv[a], "--repeat")) repeat = atoi(argv[a + 1]);
-		else { fprintf(stderr, "sqlclient: unknown option %s\n", argv[a]); return 64; }
+		else if (!strcmp(argv[a], "--setting")) {
+			pragma = NULL;
+			for (i = 0; i < sizeof settings / sizeof settings[0]; i++)
+				if (!strcmp(argv[a + 1], settings[i].name)) pragma = settings[i].sql;
+			if (!pragma) { fprintf(stderr, "sqlclient: unknown setting %s\n", argv[a + 1]); return 64; }
+		} else { fprintf(stderr, "sqlclient: unknown option %s\n", argv[a]); return 64; }
 	}
 	if (a != argc || !db || !sqlf || !out || repeat < 1) {
-		fprintf(stderr, "usage: sqlclient --db FILE --sql FILE --out PREFIX [--repeat N]\n");
+		fprintf(stderr, "usage: sqlclient --db FILE --sql FILE --out PREFIX [--repeat N] [--setting default|cache|mmap]\n");
 		return 64;
 	}
 	if (sqlite3_open_v2(db, &h, SQLITE_OPEN_READWRITE, NULL) != SQLITE_OK) {
 		fprintf(stderr, "sqlclient: %s: %s\n", db, sqlite3_errmsg(h));
+		return 1;
+	}
+	if (pragma && sqlite3_exec(h, pragma, NULL, NULL, NULL) != SQLITE_OK) {
+		fprintf(stderr, "sqlclient: %s: %s\n", pragma, sqlite3_errmsg(h));
+		sqlite3_close(h);
 		return 1;
 	}
 	snprintf(recname, sizeof recname, "%s.0.rec", out);
