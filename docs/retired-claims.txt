@@ -620,3 +620,16 @@ it remains paused pending project review and the maintainer
 Pilot campaign results and the
 campaign so far is **pilot-grade, on one cloud VM, and not an M4 result**
 None of them is an M4 result.
+
+# Journal 0318, 2026-12-03: projection (ADR-0014) is implemented as MOOB_IOC_QUERY3.
+is therefore the next kernel feature
+é por isso a próxima funcionalidade
+Attribute values returned with query results
+Valores de atributos devolvidos com os resultados da consulta
+is the next kernel feature, in its own batch
+batch kept, projection next
+not implemented; the next kernel feature by ADR-0046
+which is why projection (ADR-0046)
+Returning them with the results (projection, ADR-0046)
+NEXT · ADR-0046
+the next is returning attribute values with query results

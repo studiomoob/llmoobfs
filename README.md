@@ -84,7 +84,8 @@ layer, synthetic data at three profiles, all on one host (a dedicated machine, D
 
 Two more costs: under concurrent writes, long whole-mount queries make attribute changes wait
 (10.4 ms at 100 processes), and reading the results' attributes, which SQL returns in the same
-call, took 34 to 68 times as long as the query itself. More under
+call, took 34 to 68 times as long as the query itself; `QUERY3` now returns up to four of them
+with the results (journal 0318). More under
 [What was measured](#what-was-measured).
 
 ## See it run
@@ -373,12 +374,16 @@ Where it loses or costs:
   that the index filled 110 % of it, each build released another domain and took 188.7 ms,
   against 131.5 to 131.7 ms at 50 to 100 %. Query buffers are additional: up to about 1.1 MB is retained per open file that
   queried with the maximum result limit, until close (journal 0139).
-- **Fields of the results.** A query returns inode numbers and paths. Reading the results'
+- **Fields of the results.** `QUERY2` returns inode numbers and paths. Reading the results'
   attributes on `namespace AND agent` took 34 to 68 times as long as the query on the three
-  lowers; SQL returns columns in the same call, and no comparison above counts this. Returning
-  values with the results (projection, [ADR-0014](docs/decisions/0014-query-value-projection.md))
-  is therefore the next kernel feature ([ADR-0046](docs/decisions/0046-projection-resumes.md),
-  accepted 2026-12-02).
+  lowers; SQL returns columns in the same call, and no comparison above counts this.
+  `MOOB_IOC_QUERY3` (projection, [ADR-0014](docs/decisions/0014-query-value-projection.md),
+  [journal 0318](docs/history/0318-projection.md)) now returns the index's values of up to four named attributes with the
+  results. On the test host (profile 8, S6, 253 results, 30 repetitions, three lowers) the query
+  with four values took 1.57 to 1.75 times the query alone, and the query plus `getxattr` of the
+  same four values took 16.8 to 21.5 times as long as the query with values. The values are the
+  index's: a change made behind the layer reaches them at the next build. The `moobfs` CLI and
+  the Python library do not use `QUERY3` yet; the SQLite extension does.
 - **Reflink and dedupe** were not measured again: they work through the layer, but the saving is
   the lower filesystem's and small for small files: 6.7 % on btrfs and 13.6 % on XFS on a set
   where 15 % of the files are copies, none on ext4
@@ -651,11 +656,12 @@ as a regression in the same VM.
 | Security fixes of findings F9 to F12 (homogeneity rule, checks without the query semaphore, write access on the lower mount, idmapped lower refused), each with a test and a negative round | [0116](docs/history/0116-homogeneity-classes-and-checks-without-query-sem.md), [0117](docs/history/0117-lower-mount-write-access.md) | KASAN 6.12.112; ext4, btrfs, XFS |
 | Security fixes of F15, GHSA-756j-cgwq-gvwm and F16 (search-only directories, records of a reused inode number, set-user-ID kept through a write), each with a test and a negative round | [0215](docs/history/0215-search-only-directories.md), [0216](docs/history/0216-domain-record-generation.md), [0218](docs/history/0218-write-credentials-fsetid.md) | Debian 6.12.111; KASAN 6.12.112 ([0219](docs/history/0219-security-batch-checks.md)); ext4, btrfs, XFS |
 | Batch 3: lookup errnos for a casefolded directory and a btrfs subvolume, the reserved byte of a query term (`EINVAL`), one privilege test, extended ACLs judged as the kernel does (F17), no index lock on instantiation or eviction of inodes without a record, and `fadvise`, `readahead`, `statx` fields, `drop_inode` and `O_NOATIME` passed to the lower; steps `casefold`, `minacl` and `ixlock`, markers `LAYER_SUBVOLUME_PASS` and `PASSTHROUGH_PASS`, each with a negative round | [0221](docs/history/0221-lookup-errnos-and-m8.md), [0222](docs/history/0222-term-padding-admin-test-extended-acl.md), [0223](docs/history/0223-index-lock-instantiation-eviction.md), [0224](docs/history/0224-passthrough-gaps-issue-115.md), [ADR-0026](docs/decisions/0026-ioctl-magic-term-padding-and-admin-test.md) | Debian 6.12.111; KASAN 6.12.112, full suite ([0225](docs/history/0225-security-batch-3.md)); ext4, btrfs, XFS (`minacl` and `ixlock` on ext4) |
+| `MOOB_IOC_QUERY3`: `QUERY2`'s results plus the index's values of up to four named attributes (projection, ADR-0014; ioctl letter and scope by [ADR-0047](docs/decisions/0047-projection-ioctl-letter-and-scope.md), no version 3 batch); versions 1 and 2 and `QUERY2_BATCH` unchanged; the SQLite extension asks for up to four columns the statement uses (`colUsed`); marker `QUERY3_PROJ_PASS`, with a negative round | [0318](docs/history/0318-projection.md), [spec-query-v2 §4.6](docs/spec-query-v2.md) | Debian 6.12.111; KASAN 6.12.116 (local), full suite; ext4, btrfs, XFS |
 
 Not implemented: a persistent index, user-namespace or idmapped mounts, batch reads, a change
 cursor, revisions, packaging, a stable UAPI, and the full xfstests suite.
-Attribute values returned with query results (projection, ADR-0014) are the next kernel
-feature ([ADR-0046](docs/decisions/0046-projection-resumes.md)). See [ROADMAP.md](ROADMAP.md) for the planned and validation-dependent items.
+The next kernel work is the fallback-chunk correction and an ADR on the index lock under mixed
+load ([journal 0317](docs/history/0317-m4-final-report.md)). See [ROADMAP.md](ROADMAP.md) for the planned and validation-dependent items.
 
 ## Compared with plain files, SQLite and memory frameworks
 

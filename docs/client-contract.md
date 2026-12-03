@@ -139,6 +139,10 @@ not atomic as a group; rewrite the file when that matters.
   results per call and a cursor to continue;
 - up to eight requests in one `MOOB_IOC_QUERY2_BATCH`, each with its own answer. "Attribute in a
   set" is one request per value; the union is the client's.
+- `MOOB_IOC_QUERY3` (spec-query-v2 §4.6, journal 0318) returns the same results with the
+  index's values of up to four named attributes of each. A value is the index's: a change made
+  behind the layer reaches it at the next build. An absent value has type 0; on a result flagged
+  `MOOB_RES_VALUES_INCOMPLETE` absent values are not certain, and `getxattr` may tell more. There is no version 3 batch: `QUERY2_BATCH` refuses version 3 requests.
 
 For `QUERY2_BATCH`, consume outputs only after a zero return. On any error,
 discard all results and output counts, truncation flags and cursors from that

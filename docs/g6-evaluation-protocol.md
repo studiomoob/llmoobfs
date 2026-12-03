@@ -50,6 +50,8 @@ not rewrite the bounds already fixed.
 
 No kernel interface, disk format, mount option or attribute encoding. No new
 query operator. Projection stays the accepted and unimplemented ADR-0014.
+*Note, 2026-12-03 (journal [0318](history/0318-projection.md)): after G6, ADR-0014 was
+implemented as `MOOB_IOC_QUERY3`; this batch and its runs did not use it.*
 Richer SQL stays ADR-0013 and is not this package: the adapter keeps calling
 `QUERY2` directly. S9 fair sharing and the issue 118 resource limits stay on
 their own track. Algorithm experiments in
