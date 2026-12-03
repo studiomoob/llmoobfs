@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-only WITH Linux-syscall-note */
 /*
  * MoobFS layer ioctl interface (UAPI version 1). QUERY and GET_INFO are issued on an open
- * descriptor of the mount root directory, QUERY2 and QUERY2_BATCH on one of a domain
+ * descriptor of the mount root directory, QUERY2, QUERY2_BATCH and QUERY3 on one of a domain
  * directory. Unknown commands return ENOTTY; a request with
  * reserved fields set, an unknown version or an invalid term returns EINVAL.
  * Layout uses fixed-width fields in the host's byte order and explicit padding; the same
@@ -171,9 +171,59 @@ struct moob_query2_batch {
 	__u64 reserved[2];			/* must be 0 */
 };
 
+/*
+ * QUERY3 (docs/spec-query-v2.md §4.6; ADR-0014, ADR-0047): QUERY2 that also returns, with each
+ * result, the values of up to MOOB_PROJ_MAX attributes named in proj. base is a QUERY2 request
+ * with base.version = MOOB_QUERY3_VERSION and base.results pointing to struct
+ * moob_query3_result[base.limit]; it runs, is authorized and pages exactly as QUERY2 (the
+ * projection is not part of the cursor's digest). Each result's values are packed in proj
+ * order in the values buffer, from values_off for values_len bytes: per value a struct
+ * moob_value_head and len payload bytes, no alignment. A value is absent (type
+ * MOOB_VALUE_ABSENT, len 0) when the index holds no typed entry of that name for the file. A
+ * result whose values do not fit ends the page (truncated, with a cursor); if the first one
+ * does not fit, ERANGE. The values are the index's: a change made behind the layer reaches
+ * them at the domain's next build.
+ */
+#define MOOB_QUERY3_VERSION 3U
+#define MOOB_PROJ_MAX 4U
+#define MOOB_QUERY3_VALUES_MAX (1U << 20)
+#define MOOB_VALUE_ABSENT 0U
+/* the most one result's values can take: MOOB_PROJ_MAX heads and string payloads */
+#define MOOB_PROJ_RESULT_MAX (MOOB_PROJ_MAX * (4U + MOOB_QUERY_VALUE_MAX))
+/* Result flag: the result's absent values are not certain; getxattr may tell more. */
+#define MOOB_RES_VALUES_INCOMPLETE 0x4U
+
+struct moob_value_head {
+	__u8 type;				/* enum moob_attr_type, or MOOB_VALUE_ABSENT */
+	__u8 flags;				/* 0 */
+	__u16 len;				/* payload bytes that follow */
+};
+
+struct moob_query3_result {
+	__u64 ino;
+	__u32 flags;				/* MOOB_RES_* */
+	__u32 path_len;
+	__u32 values_off;			/* offset of this result's values in the values buffer */
+	__u32 values_len;			/* bytes of its values */
+	char path[MOOB_QUERY_PATH_MAX];
+};
+
+struct moob_query3 {
+	struct moob_query2 base;		/* version MOOB_QUERY3_VERSION; see above for results */
+	__u64 values;				/* user pointer to the values buffer */
+	__u32 values_size;			/* its size, 0..MOOB_QUERY3_VALUES_MAX */
+	__u32 values_used;			/* out: bytes written */
+	__u32 nproj;				/* 1..MOOB_PROJ_MAX */
+	__u32 pad;				/* must be 0 */
+	char proj[MOOB_PROJ_MAX][MOOB_QUERY_NAME_MAX + 1];	/* names, without "user.moob." */
+	__u8 pad2[4];				/* must be 0 */
+	__u64 reserved[4];			/* must be 0 */
+};
+
 #define MOOB_IOC_QUERY _IOWR(MOOB_IOC_MAGIC, 1, struct moob_query)
 #define MOOB_IOC_GET_INFO _IOR(MOOB_IOC_MAGIC, 2, struct moob_info)
 #define MOOB_IOC_QUERY2 _IOWR(MOOB_IOC_MAGIC, 3, struct moob_query2)
 #define MOOB_IOC_QUERY2_BATCH _IOWR(MOOB_IOC_MAGIC, 4, struct moob_query2_batch)
+#define MOOB_IOC_QUERY3 _IOWR(MOOB_IOC_MAGIC, 5, struct moob_query3)
 
 #endif

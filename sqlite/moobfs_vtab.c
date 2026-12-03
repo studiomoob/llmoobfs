@@ -12,8 +12,10 @@
  * columns are path (relative to the domain directory) and one column per declared attribute, NULL
  * when the file does not carry it. A required column is never NULL, so an ORDER BY on it can be
  * the kernel's, with the LIMIT; on any other column SQLite sorts. Nothing is stored: every row comes from
- * a QUERY2 the kernel answers for the calling process, and column values are read with getxattr as
- * that process, only for the columns the statement uses.
+ * a QUERY2 the kernel answers for the calling process. The values of up to four columns the
+ * statement uses (colUsed) come with the results, from QUERY3 (ADR-0014, journal 0318); any
+ * other column, a raw one, or one the kernel marks uncertain, is read with getxattr as that
+ * process. On a module without QUERY3 every column is read with getxattr.
  *
  * What is handed to the kernel: =, <, <=, >, >=, IS NOT NULL on attribute columns (up to the four
  * terms of QUERY2, the key's EXISTS included); an IN list, whole, as one QUERY2_BATCH per eight
@@ -57,6 +59,7 @@ struct mv_vtab {
 	char *domain;			/* domain directory, as given */
 	int ncol;			/* attribute columns */
 	int nrequired;			/* the key included; at most MOOB_QUERY_MAX_TERMS */
+	int no_query3;			/* the module refused QUERY3: getxattr for every column */
 	struct mv_col col[MV_MAX_COLS];	/* col[1..ncol]; col[1] is the key */
 };
 
@@ -77,6 +80,8 @@ struct mv_plan {
 	int order_col;			/* 0: none */
 	int desc;
 	int limit_argv;			/* 0: none */
+	int nproj;			/* columns whose values come with the results (QUERY3) */
+	int proj[MOOB_PROJ_MAX];
 };
 
 struct mv_req {
@@ -84,6 +89,10 @@ struct mv_req {
 	struct moob_query_result *res;
 	int pos;			/* next result of the page */
 	int done;			/* no page after this one */
+	/* with projected columns: the QUERY3 request, its records and values; NULL otherwise */
+	struct moob_query3 *q3;
+	struct moob_query3_result *res3;
+	unsigned char *vals;
 };
 
 struct mv_cursor {
@@ -93,6 +102,7 @@ struct mv_cursor {
 	int nreq, cur;
 	int eof;
 	unsigned int page;
+	struct mv_plan plan;		/* of the current xFilter: its projected columns */
 	/* the current row's attribute values, read on demand */
 	sqlite3_value *val[MV_MAX_COLS];
 	unsigned char have[MV_MAX_COLS];
@@ -391,6 +401,8 @@ static char *mv_plan_text(const struct mv_vtab *t, const struct mv_plan *p)
 				    p->desc ? "DESC" : "ASC");
 	if (p->limit_argv)
 		sqlite3_str_appendf(s, "; LIMIT ?%d", p->limit_argv);
+	for (i = 0; i < p->nproj; i++)
+		sqlite3_str_appendf(s, "%s%s", i ? "," : "; VALUES ", t->col[p->proj[i]].name);
 	return sqlite3_str_finish(s);
 }
 
@@ -423,6 +435,16 @@ static int mv_plan_parse(const struct mv_vtab *t, const char *s, struct mv_plan 
 			return 0;
 		if (sscanf(clause, "LIMIT ?%d", &arg) == 1) {
 			p->limit_argv = arg;
+		} else if (!strncmp(clause, "VALUES ", 7)) {
+			char *name = clause + 7, *comma;
+
+			for (; name; name = comma ? comma + 1 : NULL) {
+				comma = strchr(name, ',');
+				col = mv_col_of(t, name, comma ? (size_t)(comma - name) : strlen(name));
+				if (!col || p->nproj == (int)MOOB_PROJ_MAX)
+					return 0;
+				p->proj[p->nproj++] = col;
+			}
 		} else if (!strncmp(clause, "ORDER BY ", 9)) {
 			char *dir = strrchr(clause, ' ');
 
@@ -565,6 +587,24 @@ static int mv_best_index(sqlite3_vtab *vt, sqlite3_index_info *ix)
 			ix->aConstraintUsage[i].argvIndex = argv;
 			break;
 		}
+	/*
+	 * The values of up to four columns the statement reads come with the results (QUERY3),
+	 * which saves a getxattr per row and column. Not a raw column (never indexed, always
+	 * absent there), and not one an equality term answers already (mv_column).
+	 */
+	if (!t->no_query3)
+		for (i = 1; i <= t->ncol && plan.nproj < (int)MOOB_PROJ_MAX; i++) {
+			int k, eq = 0;
+
+			if (!(ix->colUsed & ((sqlite3_uint64)1 << (i < 63 ? i : 63))) ||
+			    t->col[i].type == MOOB_T_RAW)
+				continue;
+			for (k = 0; k < plan.nterm; k++)
+				if (plan.term[k].col == i && plan.term[k].op == MOOB_OP_EQ)
+					eq = 1;
+			if (!eq)
+				plan.proj[plan.nproj++] = i;
+		}
 	ix->estimatedCost = cost;
 	ix->estimatedRows = (sqlite3_int64)(rows < 1 ? 1 : rows);
 	ix->idxStr = mv_plan_text(t, &plan);
@@ -592,8 +632,12 @@ static void mv_reqs_free(struct mv_cursor *c)
 {
 	int i;
 
-	for (i = 0; i < c->nreq; i++)
+	for (i = 0; i < c->nreq; i++) {
 		sqlite3_free(c->req[i].res);
+		sqlite3_free(c->req[i].q3);
+		sqlite3_free(c->req[i].res3);
+		sqlite3_free(c->req[i].vals);
+	}
 	sqlite3_free(c->req);
 	c->req = NULL;
 	c->nreq = 0;
@@ -633,12 +677,67 @@ static int mv_fail(struct mv_cursor *c, const char *what, int e)
 	return SQLITE_ERROR;
 }
 
+/* Drops the projection of every request: the module has no QUERY3. */
+static void mv_no_query3(struct mv_cursor *c)
+{
+	int i;
+
+	((struct mv_vtab *)c->base.pVtab)->no_query3 = 1;
+	for (i = 0; i < c->nreq; i++) {
+		sqlite3_free(c->req[i].q3);
+		sqlite3_free(c->req[i].res3);
+		sqlite3_free(c->req[i].vals);
+		c->req[i].q3 = NULL;
+		c->req[i].res3 = NULL;
+		c->req[i].vals = NULL;
+	}
+}
+
+/*
+ * One QUERY3 page of r: the request is r->q with the projection; the records are copied back
+ * to r->res as QUERY2's, so that every other part reads them alike, and the values stay in
+ * r->res3 and r->vals for mv_column. Returns 0, or -1 with errno.
+ */
+static int mv_query3(struct mv_cursor *c, struct mv_req *r)
+{
+	unsigned int i;
+
+	r->q3->base = r->q;
+	r->q3->base.version = MOOB_QUERY3_VERSION;
+	r->q3->base.results = (uint64_t)(uintptr_t)r->res3;
+	if (ioctl(c->dirfd, MOOB_IOC_QUERY3, r->q3))
+		return -1;
+	r->q = r->q3->base;
+	r->q.version = MOOB_QUERY2_VERSION;
+	r->q.results = (uint64_t)(uintptr_t)r->res;
+	for (i = 0; i < r->q.count && i < r->q.limit; i++) {
+		r->res[i].ino = r->res3[i].ino;
+		r->res[i].flags = r->res3[i].flags;
+		r->res[i].path_len = r->res3[i].path_len;
+		memcpy(r->res[i].path, r->res3[i].path, sizeof(r->res[i].path));
+	}
+	return 0;
+}
+
 /* The next page of request r. */
 static int mv_fetch(struct mv_cursor *c, struct mv_req *r)
 {
 	int tries;
 
 	for (tries = 0; tries < MV_TRIES; tries++) {
+		if (r->q3) {
+			if (!mv_query3(c, r))
+				break;
+			/* a module older than QUERY3: ENOTTY, or EINVAL for an unknown version */
+			if (errno == ENOTTY || errno == EINVAL) {
+				mv_no_query3(c);
+				tries--;
+				continue;
+			}
+			if (errno != EAGAIN)
+				return mv_fail(c, "QUERY3", errno);
+			continue;
+		}
 		if (!ioctl(c->dirfd, MOOB_IOC_QUERY2, &r->q))
 			break;
 		if (errno != EAGAIN)
@@ -748,6 +847,7 @@ static int mv_filter(sqlite3_vtab_cursor *cur, int idxNum, const char *idxStr, i
 	c->eof = 0;
 	if (!mv_plan_parse(t, idxStr, &plan))
 		return mv_fail(c, "internal plan", EINVAL);
+	c->plan = plan;
 	if (c->dirfd < 0) {
 		c->dirfd = open(t->domain, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
 		if (c->dirfd < 0)
@@ -829,16 +929,46 @@ static int mv_filter(sqlite3_vtab_cursor *cur, int idxNum, const char *idxStr, i
 		c->nreq = n;
 	}
 	for (i = 0; i < c->nreq; i++) {
-		c->req[i].res = sqlite3_malloc64(sizeof(struct moob_query_result) * c->page);
-		if (!c->req[i].res)
+		struct mv_req *r = &c->req[i];
+
+		r->res = sqlite3_malloc64(sizeof(struct moob_query_result) * c->page);
+		if (!r->res)
 			return SQLITE_NOMEM;
-		c->req[i].q.results = (uint64_t)(uintptr_t)c->req[i].res;
+		r->q.results = (uint64_t)(uintptr_t)r->res;
+		if (plan.nproj && !t->no_query3) {
+			/* room for the page at 64 bytes a value, at least one result at its largest */
+			sqlite3_uint64 vsize = (sqlite3_uint64)c->page * (unsigned int)plan.nproj * 64;
+			int k;
+
+			if (vsize < MOOB_PROJ_RESULT_MAX)
+				vsize = MOOB_PROJ_RESULT_MAX;
+			if (vsize > MOOB_QUERY3_VALUES_MAX)
+				vsize = MOOB_QUERY3_VALUES_MAX;
+			r->q3 = sqlite3_malloc64(sizeof(*r->q3));
+			r->res3 = sqlite3_malloc64(sizeof(*r->res3) * c->page);
+			r->vals = sqlite3_malloc64(vsize);
+			if (!r->q3 || !r->res3 || !r->vals)
+				return SQLITE_NOMEM;
+			memset(r->q3, 0, sizeof(*r->q3));
+			r->q3->values = (uint64_t)(uintptr_t)r->vals;
+			r->q3->values_size = (unsigned int)vsize;
+			r->q3->nproj = (unsigned int)plan.nproj;
+			for (k = 0; k < plan.nproj; k++)
+				memcpy(r->q3->proj[k], t->col[plan.proj[k]].name,
+				       strlen(t->col[plan.proj[k]].name));
+		}
 	}
 	if (!c->nreq) {
 		c->eof = 1;
 		return SQLITE_OK;
 	}
-	rc = c->nreq > 1 ? mv_fetch_first(c) : mv_fetch(c, &c->req[0]);
+	/* with projected values, each request on its own: QUERY2_BATCH takes no QUERY3 (ADR-0047) */
+	if (c->nreq > 1 && !c->req[0].q3) {
+		rc = mv_fetch_first(c);
+	} else {
+		for (i = 0, rc = SQLITE_OK; i < c->nreq && rc == SQLITE_OK; i++)
+			rc = mv_fetch(c, &c->req[i]);
+	}
 	if (rc != SQLITE_OK)
 		return rc;
 	return mv_settle(c);
@@ -907,6 +1037,43 @@ static int mv_column(sqlite3_vtab_cursor *cur, sqlite3_context *ctx, int col)
 				mv_decode(ctx, buf, (ssize_t)qt->len + 1);
 				return SQLITE_OK;
 			}
+		}
+	}
+	/* a value that came with the result (QUERY3) */
+	{
+		const struct mv_req *r = &c->req[c->cur];
+		int j;
+
+		for (j = 0; r->q3 && j < c->plan.nproj; j++) {
+			const struct moob_query3_result *r3 = &r->res3[r->pos];
+			const unsigned char *p = r->vals + r3->values_off;
+			const unsigned char *end = p + r3->values_len;
+			struct moob_value_head h = { 0 };
+			int k;
+
+			if (c->plan.proj[j] != col)
+				continue;
+			for (k = 0; k <= j; k++) {
+				if (end - p < (long)sizeof(h))
+					return mv_fail(c, "QUERY3 values", EPROTO);
+				memcpy(&h, p, sizeof(h));
+				p += sizeof(h);
+				if (end - p < (long)h.len || h.len > MOOB_QUERY_VALUE_MAX)
+					return mv_fail(c, "QUERY3 values", EPROTO);
+				if (k < j)
+					p += h.len;
+			}
+			if (h.type != MOOB_VALUE_ABSENT) {
+				buf[0] = h.type;
+				memcpy(buf + 1, p, h.len);
+				mv_decode(ctx, buf, (ssize_t)h.len + 1);
+				return SQLITE_OK;
+			}
+			if (!(r3->flags & MOOB_RES_VALUES_INCOMPLETE)) {
+				sqlite3_result_null(ctx);
+				return SQLITE_OK;
+			}
+			break;	/* the kernel is not sure it is absent: ask the file */
 		}
 	}
 	if (!known) {

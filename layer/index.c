@@ -2624,6 +2624,16 @@ void moobl_index_init(struct super_block *sb, u64 budget, bool enabled, unsigned
 	/* every byte of a term is a named field that term_check() reads (ADR-0026) */
 	BUILD_BUG_ON(sizeof(struct moob_query_term) !=
 		     offsetof(struct moob_query_term, pad) + sizeof_field(struct moob_query_term, pad));
+	/* QUERY3 (ADR-0014): no implicit padding, the same layout on 32- and 64-bit callers */
+	BUILD_BUG_ON(sizeof(struct moob_query2) % sizeof(u64));
+	BUILD_BUG_ON(offsetof(struct moob_query3, values) != sizeof(struct moob_query2));
+	BUILD_BUG_ON(offsetof(struct moob_query3, pad2) !=
+		     offsetof(struct moob_query3, proj) + sizeof_field(struct moob_query3, proj));
+	BUILD_BUG_ON(sizeof(struct moob_query3) !=
+		     offsetof(struct moob_query3, reserved) + sizeof_field(struct moob_query3, reserved));
+	BUILD_BUG_ON(sizeof(struct moob_value_head) != 4);
+	BUILD_BUG_ON(sizeof(struct moob_query3_result) !=
+		     offsetof(struct moob_query3_result, path) + MOOB_QUERY_PATH_MAX);
 	init_rwsem(&ix->lock);
 	/* teach lockdep that reclaim takes this lock, so it reports an allocation outside a NOFS scope */
 	fs_reclaim_acquire(GFP_KERNEL);
@@ -3396,8 +3406,13 @@ struct moobl_candidate {
 	u16 len;
 	u8 *value;
 	bool ok;	/* a result: the caller may read it, or no check is asked */
-	bool path_heap;	/* path, value: kmalloc'ed, not taken from the chunk's arena */
+	bool path_heap;	/* path, value, vals: kmalloc'ed, not taken from the chunk's arena */
 	bool value_heap;
+	bool vals_heap;
+	u8 *vals;	/* QUERY3: one moob_value_head and payload per projected name, packed */
+	u32 vlen;
+	bool vpartial;	/* the record may lack attributes of its file (rec_whole) */
+	u8 vdenied;	/* bit j: the per-result check refused proj[j] (labelling LSM) */
 };
 
 /*
@@ -3437,10 +3452,14 @@ static void cand_free(struct moobl_candidate *c)
 		kfree(c->path);
 	if (c->value_heap)
 		kfree(c->value);
+	if (c->vals_heap)
+		kfree(c->vals);
 	c->path = NULL;
 	c->value = NULL;
+	c->vals = NULL;
 	c->path_heap = false;
 	c->value_heap = false;
+	c->vals_heap = false;
 }
 
 struct moobl_resume {
@@ -3533,9 +3552,32 @@ static int caller_may_get_terms(struct dentry *d, const struct moob_query_term *
 	return ok;
 }
 
-/* terms, nterms and order: the attributes to authorize as getxattr would; NULL terms: none */
+/* The projected names of a QUERY3 the caller may not read: bit j of *denied for proj[j]. */
+static int caller_may_get_proj(struct dentry *d, const char (*proj)[MOOB_QUERY_NAME_MAX + 1],
+			       u32 nproj, u8 *denied)
+{
+	int ok;
+	u32 j;
+
+	*denied = 0;
+	for (j = 0; j < nproj; j++) {
+		ok = caller_may_getxattr(d, proj[j]);
+		if (ok < 0)
+			return ok;
+		if (!ok)
+			*denied |= (u8)BIT(j);
+	}
+	return 1;
+}
+
+/*
+ * terms, nterms and order: the attributes to authorize as getxattr would; NULL terms: none.
+ * With terms, each of the nproj projected names is authorized too; one the caller may not read
+ * sets its bit in *denied (its value is returned absent), and does not refuse the result.
+ */
 static int caller_may_read(struct file *file, struct super_block *sb, const char *path, u64 ino,
-			   const struct moob_query_term *terms, u32 nterms, const char *order)
+			   const struct moob_query_term *terms, u32 nterms, const char *order,
+			   const char (*proj)[MOOB_QUERY_NAME_MAX + 1], u32 nproj, u8 *denied)
 {
 	struct path p;
 	unsigned int seq, tries;
@@ -3559,6 +3601,8 @@ static int caller_may_read(struct file *file, struct super_block *sb, const char
 				ok = caller_may_list_above(file->f_path.dentry, p.dentry);
 			if (ok == 1 && terms)
 				ok = caller_may_get_terms(p.dentry, terms, nterms, order);
+			if (ok == 1 && terms)
+				ok = caller_may_get_proj(p.dentry, proj, nproj, denied);
 		}
 		path_put(&p);
 		if (ok != 1 || !read_seqretry(&rename_lock, seq))
@@ -3698,6 +3742,8 @@ struct moobl_qscope {
 	u8 leap_idx[MOOB_QUERY_MAX_TERMS];	/* equality terms; the first one leads */
 	const char *prefix;	/* QUERY2: the domain directory's mount-relative path */
 	size_t plen;		/* its length; 0 when there is no domain (v1) */
+	u32 nproj;		/* QUERY3: names whose values go with each result; 0 otherwise */
+	const char (*proj)[MOOB_QUERY_NAME_MAX + 1];
 };
 
 /* Path relative to the scope: the mount-relative path without its first `strip` names. */
@@ -3710,6 +3756,46 @@ static const char *scope_path(const char *path, unsigned int strip)
 		path++;
 	}
 	return *path ? path : NULL;
+}
+
+/*
+ * QUERY3: the values of the projected names for rec, copied out of the index under its lock as
+ * the result's name is, packed as the caller receives them (docs/spec-query-v2.md §4.6). A name
+ * the record has no typed entry for is absent: not carried, raw or invalid. The same entries
+ * the terms were tested on, so a result and its values agree.
+ */
+static int cand_values(struct moobl_index *ix, struct moobl_ix_inode *rec,
+		       const struct moobl_qscope *sc, struct moobl_candidate *c,
+		       struct moobl_arena *arena)
+{
+	struct moobl_ix_entry *e[MOOB_PROJ_MAX];
+	struct moob_value_head h = { 0 };
+	size_t len = 0;
+	u8 *p;
+	u32 j;
+
+	lockdep_assert_held(&ix->lock);
+	for (j = 0; j < sc->nproj; j++) {
+		e[j] = entry_find(rec, sc->proj[j]);
+		len += sizeof(h) + (e[j] ? e[j]->len : 0);
+	}
+	p = arena_alloc(arena, len, &c->vals_heap);
+	if (!p)
+		return -ENOMEM;
+	c->vals = p;
+	c->vlen = (u32)len;
+	c->vpartial = !rec_whole(ix, rec);
+	for (j = 0; j < sc->nproj; j++) {
+		h.type = e[j] ? e[j]->type : MOOB_VALUE_ABSENT;
+		h.len = e[j] ? e[j]->len : 0;
+		memcpy(p, &h, sizeof(h));
+		p += sizeof(h);
+		if (e[j]) {
+			memcpy(p, e[j]->value, e[j]->len);
+			p += e[j]->len;
+		}
+	}
+	return 0;
 }
 
 /* Records the inode of e as a candidate; with want_key, also e's scan key for the cursor. */
@@ -3725,6 +3811,10 @@ static int add_candidate(struct moobl_index *ix, struct moobl_ix_entry *e,
 	c->ino = e->owner->ino;
 	c->path = NULL;
 	c->value = NULL;
+	c->vals = NULL;
+	c->vlen = 0;
+	c->vpartial = false;
+	c->vdenied = 0;
 	if (path) {
 		const char *rel;
 
@@ -3757,6 +3847,8 @@ static int add_candidate(struct moobl_index *ix, struct moobl_ix_entry *e,
 		else
 			err = -ENOMEM;
 	}
+	if (sc->nproj && cand_values(ix, e->owner, sc, c, arena))
+		err = -ENOMEM;
 	return err;
 }
 
@@ -3904,6 +3996,59 @@ static void put_result(struct moob_query_result *one, const struct moobl_candida
 	}
 }
 
+/* QUERY3 output, gathered in kernel memory like the results (results_to_user). */
+struct moobl_vout {
+	struct moob_query3_result *res;	/* base.limit records */
+	u8 *buf;			/* the values, copied to the caller's values buffer */
+	u32 size;			/* its capacity: the caller's values_size */
+	u32 used;
+	u32 nproj;
+	struct moob_query_result one;	/* put_result()'s record, rewritten as version 3 */
+};
+
+/* Bytes c's values take as returned; with out, writes them, a refused name as absent. */
+static u32 vals_emit(const struct moobl_candidate *c, u32 nproj, u8 *out)
+{
+	const u8 *p = c->vals;
+	struct moob_value_head h;
+	u32 j, n = 0;
+
+	for (j = 0; j < nproj; j++) {
+		memcpy(&h, p, sizeof(h));
+		p += sizeof(h);
+		if (c->vdenied & BIT(j)) {
+			p += h.len;
+			h.type = MOOB_VALUE_ABSENT;
+			h.len = 0;
+		}
+		if (out) {
+			memcpy(out + n, &h, sizeof(h));
+			memcpy(out + n + sizeof(h), p, h.len);
+		}
+		n += (u32)sizeof(h) + h.len;
+		p += h.len;
+	}
+	return n;
+}
+
+/* Fills result idx of a QUERY3 and appends its values; the caller checked that they fit. */
+static void put_result3(struct moobl_vout *vo, u32 idx, const struct moobl_candidate *c,
+			struct moobl_resume *last)
+{
+	struct moob_query3_result *r = &vo->res[idx];
+
+	put_result(&vo->one, c, last);
+	r->ino = vo->one.ino;
+	r->flags = vo->one.flags;
+	if (c->vpartial || c->vdenied)
+		r->flags |= MOOB_RES_VALUES_INCOMPLETE;
+	r->path_len = vo->one.path_len;
+	memcpy(r->path, vo->one.path, sizeof(r->path));
+	r->values_off = vo->used;
+	r->values_len = vals_emit(c, vo->nproj, vo->buf + vo->used);
+	vo->used += r->values_len;
+}
+
 /*
  * Results reach the caller only here, once ix->query_sem is released. A copy to user space can
  * wait on a page fault for as long as whoever backs that memory decides, and a query must not
@@ -3960,11 +4105,13 @@ static long query_repin(struct super_block *sb, struct file *file, const struct 
  * caller's credentials and can wait on anything the caller mounted, and a wait with
  * query_sem held would stop every query of the mount once a writer queues behind it
  * (rwsem_down_read_slowpath), the class of finding F7 (journal 0116).
+ * QUERY3 (vo not NULL) writes vo->res instead of kres, and a result whose values do not fit
+ * in vo->buf ends the page as the limit does, or gives ERANGE when it would be the first.
  */
 static long query_run(struct super_block *sb, struct file *file,
 		      const struct moob_query_term *terms, u32 nterms, u32 limit,
-		      struct moob_query_result *kres, const struct moobl_qscope *sc,
-		      const struct moobl_resume *start,
+		      struct moob_query_result *kres, struct moobl_vout *vo,
+		      const struct moobl_qscope *sc, const struct moobl_resume *start,
 		      struct moobl_resume *last, u32 *count_out, u32 *truncated_out)
 {
 	unsigned int nofs;
@@ -4101,7 +4248,9 @@ chunk_done:
 			for (i = 0; i < ncand && !err; i++) {
 				int readable = caller_may_read(file, sb, cand[i].path, cand[i].ino,
 							       sc->xattrs ? terms : NULL, nterms,
-							       sc->ordered ? sc->scan : NULL);
+							       sc->ordered ? sc->scan : NULL,
+							       sc->proj, sc->nproj,
+							       &cand[i].vdenied);
 
 				if (readable < 0)
 					err = readable;
@@ -4115,9 +4264,20 @@ chunk_done:
 		for (i = 0; i < ncand; i++) {
 			bool ok = !err && cand[i].ok;
 
-			if (ok && count == limit) {
+			if (ok && (truncated || count == limit)) {
 				truncated = 1;
 				exhausted = true;
+			} else if (ok && vo &&
+				   vo->size - vo->used < vals_emit(&cand[i], vo->nproj, NULL)) {
+				if (count) {
+					truncated = 1;
+					exhausted = true;
+				} else {
+					err = -ERANGE;
+				}
+			} else if (ok && vo) {
+				put_result3(vo, count, &cand[i], last);
+				count++;
 			} else if (ok) {
 				put_result(&kres[count], &cand[i], last);
 				count++;
@@ -4173,7 +4333,7 @@ static long do_query(struct super_block *sb, struct file *file, void __user *arg
 		err = term_check(&q->terms[i], 0);
 	if (err)
 		goto out;
-	kres = moobl_qbuf_get(file, q->limit);
+	kres = moobl_qbuf_get(file, (size_t)q->limit * sizeof(*kres));
 	if (!kres) {
 		err = -ENOMEM;
 		goto out;
@@ -4196,7 +4356,7 @@ static long do_query(struct super_block *sb, struct file *file, void __user *arg
 	}
 	sc.scan = q->terms[0].name;
 	sc.xattrs = lsm_labels(sb);
-	err = query_run(sb, file, q->terms, q->nterms, q->limit, kres, &sc, NULL, NULL,
+	err = query_run(sb, file, q->terms, q->nterms, q->limit, kres, NULL, &sc, NULL, NULL,
 			&q->count, &q->truncated);
 	up_read(&ix->query_sem);
 	if (!err)
@@ -4444,12 +4604,12 @@ static long query2_target(struct super_block *sb, struct file *file, u64 *domain
 	return 0;
 }
 
-static long query2_validate(const struct moob_query2 *q)
+static long query2_validate(const struct moob_query2 *q, u32 version)
 {
 	u32 i, plain = 0;
 	long err;
 
-	if (q->version != MOOB_QUERY2_VERSION || q->nterms > MOOB_QUERY_MAX_TERMS ||
+	if (q->version != version || q->nterms > MOOB_QUERY_MAX_TERMS ||
 	    !q->limit || q->limit > MOOB_QUERY_MAX_LIMIT || q->flags ||
 	    !all_zero(q->pad, sizeof(q->pad)) || !all_zero(q->reserved, sizeof(q->reserved)))
 		return -EINVAL;
@@ -4477,9 +4637,13 @@ static bool lsm_labels(struct super_block *sb)
 	return security_inode_listsecurity(d_inode(sb->s_root), NULL, 0) > 0;
 }
 
-/* Runs a validated request (kernel copy) and fills its count, truncated and cursor. */
+/*
+ * Runs a validated request (kernel copy) and fills its count, truncated and cursor. QUERY2
+ * fills kres; QUERY3 passes its request as q3 (q is &q3->base) and fills vo instead.
+ */
 static long query2_exec(struct super_block *sb, struct file *file, struct moob_query2 *q,
-			u64 domain, unsigned int depth, struct moob_query_result *kres)
+			u64 domain, unsigned int depth, struct moob_query_result *kres,
+			const struct moob_query3 *q3, struct moobl_vout *vo)
 {
 	struct moobl_index *ix = IX(sb);
 	struct moobl_qscope sc = { 0 };
@@ -4493,6 +4657,8 @@ static long query2_exec(struct super_block *sb, struct file *file, struct moob_q
 	sc.domain = domain;
 	sc.strip = depth;
 	sc.xattrs = lsm_labels(sb);
+	sc.nproj = q3 ? q3->nproj : 0;
+	sc.proj = q3 ? q3->proj : NULL;
 	sc.check = READ_ONCE(ix->fallback_all) ||
 		   xa_load(&ix->fallback, (unsigned long)domain) != NULL || sc.xattrs;
 	sc.ordered = q->order_by[0] != '\0';
@@ -4540,7 +4706,7 @@ static long query2_exec(struct super_block *sb, struct file *file, struct moob_q
 		if (err)
 			goto out;
 	}
-	err = query_run(sb, file, t, q->nterms, q->limit, kres, &sc, start, last,
+	err = query_run(sb, file, t, q->nterms, q->limit, kres, vo, &sc, start, last,
 			&q->count, &q->truncated);
 	if (err)
 		goto out;
@@ -4562,14 +4728,14 @@ out:
 static long query2_one(struct super_block *sb, struct file *file, struct moob_query2 *q,
 		       u64 domain, unsigned int depth)
 {
-	struct moob_query_result *kres = moobl_qbuf_get(file, q->limit);
+	struct moob_query_result *kres = moobl_qbuf_get(file, (size_t)q->limit * sizeof(*kres));
 	long err;
 
 	if (!kres)
 		return -ENOMEM;
 	err = query2_pin(sb, file, domain);
 	if (!err) {
-		err = query2_exec(sb, file, q, domain, depth, kres);
+		err = query2_exec(sb, file, q, domain, depth, kres, NULL, NULL);
 		up_read(&IX(sb)->query_sem);
 	}
 	if (!err)
@@ -4591,7 +4757,7 @@ static long do_query2(struct super_block *sb, struct file *file, void __user *ar
 	q = memdup_user(arg, sizeof(*q));
 	if (IS_ERR(q))
 		return PTR_ERR(q);
-	err = query2_validate(q);
+	err = query2_validate(q, MOOB_QUERY2_VERSION);
 	if (!err)
 		err = query2_one(sb, file, q, domain, depth);
 	if (!err && copy_to_user(arg, q, sizeof(*q)))
@@ -4628,13 +4794,106 @@ static long do_query2_batch(struct super_block *sb, struct file *file, void __us
 		goto out;
 	}
 	for (i = 0; i < b.nqueries && !err; i++)
-		err = query2_validate(&qs[i]);
+		err = query2_validate(&qs[i], MOOB_QUERY2_VERSION);
 	for (i = 0; i < b.nqueries && !err; i++)
 		err = query2_one(sb, file, &qs[i], domain, depth);
 	if (!err && copy_to_user(uq, qs, b.nqueries * sizeof(*qs)))
 		err = -EFAULT;
 out:
 	kvfree(qs);
+	return err;
+}
+
+/*
+ * QUERY3 (docs/spec-query-v2.md §4.6): the base request as QUERY2 does, plus the projected
+ * names (1..MOOB_PROJ_MAX, valid, each once, unused slots zero) and the values buffer.
+ */
+static long query3_validate(const struct moob_query3 *q)
+{
+	u32 i, j;
+	long err;
+
+	err = query2_validate(&q->base, MOOB_QUERY3_VERSION);
+	if (err)
+		return err;
+	if (!q->nproj || q->nproj > MOOB_PROJ_MAX || q->pad || !all_zero(q->pad2, sizeof(q->pad2)) ||
+	    !all_zero(q->reserved, sizeof(q->reserved)) || q->values_size > MOOB_QUERY3_VALUES_MAX ||
+	    (!q->values && q->values_size))
+		return -EINVAL;
+	for (i = 0; i < MOOB_PROJ_MAX; i++) {
+		size_t n = strnlen(q->proj[i], sizeof(q->proj[i]));
+
+		if (i >= q->nproj) {
+			if (!all_zero(q->proj[i], sizeof(q->proj[i])))
+				return -EINVAL;
+			continue;
+		}
+		if (n == sizeof(q->proj[i]) || !moob_attr_name_ok(q->proj[i], n) ||
+		    !all_zero(q->proj[i] + n, sizeof(q->proj[i]) - n))
+			return -EINVAL;
+		for (j = 0; j < i; j++)
+			if (!strcmp(q->proj[i], q->proj[j]))
+				return -EINVAL;
+	}
+	return 0;
+}
+
+/*
+ * One QUERY3: run as query2_one() runs a QUERY2, into one buffer kept with the file (the
+ * records, then the values), and copied to the caller only after query_sem is released.
+ */
+static long do_query3(struct super_block *sb, struct file *file, void __user *arg)
+{
+	struct moobl_index *ix = IX(sb);
+	struct moob_query3 *q;
+	struct moobl_vout *vo = NULL;
+	unsigned int depth;
+	size_t rsz;
+	void *buf = NULL;
+	u64 domain;
+	long err;
+
+	BUILD_BUG_ON(sizeof(struct moob_query3_result) % sizeof(u64));
+	err = query2_target(sb, file, &domain, &depth);
+	if (err)
+		return err;
+	q = memdup_user(arg, sizeof(*q));
+	if (IS_ERR(q))
+		return PTR_ERR(q);
+	err = query3_validate(q);
+	if (err)
+		goto out;
+	vo = kzalloc(sizeof(*vo), GFP_KERNEL_ACCOUNT);
+	rsz = (size_t)q->base.limit * sizeof(*vo->res);
+	if (vo)
+		buf = moobl_qbuf_get(file, rsz + q->values_size);
+	if (!buf) {
+		err = -ENOMEM;
+		goto out;
+	}
+	vo->res = buf;
+	vo->buf = (u8 *)buf + rsz;
+	vo->size = q->values_size;
+	vo->nproj = q->nproj;
+	err = query2_pin(sb, file, domain);
+	if (!err) {
+		err = query2_exec(sb, file, &q->base, domain, depth, NULL, q, vo);
+		up_read(&ix->query_sem);
+	}
+	lockdep_assert_not_held(&ix->query_sem);
+	if (!err && q->base.count &&
+	    copy_to_user(u64_to_user_ptr(q->base.results), vo->res,
+			 (size_t)q->base.count * sizeof(*vo->res)))
+		err = -EFAULT;
+	if (!err && vo->used && copy_to_user(u64_to_user_ptr(q->values), vo->buf, vo->used))
+		err = -EFAULT;
+	q->values_used = vo->used;
+	moobl_qbuf_put(file, buf);
+	if (!err && copy_to_user(arg, q, sizeof(*q)))
+		err = -EFAULT;
+out:
+	kfree(vo);
+	kfree(q);
 	return err;
 }
 
@@ -4712,6 +4971,8 @@ long moobl_root_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		return do_query2(sb, file, (void __user *)arg);
 	if (cmd == MOOB_IOC_QUERY2_BATCH)
 		return do_query2_batch(sb, file, (void __user *)arg);
+	if (cmd == MOOB_IOC_QUERY3)
+		return do_query3(sb, file, (void __user *)arg);
 	if (file->f_path.dentry != sb->s_root)
 		return -ENOTTY;
 	switch (cmd) {

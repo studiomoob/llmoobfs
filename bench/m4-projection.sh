@@ -7,14 +7,19 @@
 # terms and the answer's exact count; readcost times, per round, the QUERY2 call, the attributes
 # read by path (pattrs, what a client without projection does), the same on open descriptors
 # (attrs) and the rest of its list. Repetition 0 is a warm-up kept under warmup/.
+# With --proj NAMES (up to four, comma-separated; journal 0318), readcost also times the same
+# query as QUERY3 with those values (qproj) and getxattr by path of the same names (pnames), and
+# the summary compares the query with values against the query plus those reads (ADR-0046,
+# decision 2).
 #
 #   sh bench/m4-projection.sh --src DIR --ko FILE --fsdir DIR --layer MOUNT --out DIR
 #                             [--uid 1001] [--reps 30] [--repeat 50] [--domain ns3] [--agent a07]
+#                             [--proj NAME,...]
 #
 # Run as root on the host whose kernel the module was built for, with nothing else running.
 # Layout of --out: rep<r>.txt (readcost's output), environment.txt, runs.txt, summary.txt.
 set -eu
-SRC=""; KO=""; FSDIR=""; LAYER=""; OUT=""; UID_Q=1001; REPS=30; REPEAT=50; DOM=ns3; AGENT=a07
+SRC=""; KO=""; FSDIR=""; LAYER=""; OUT=""; UID_Q=1001; REPS=30; REPEAT=50; DOM=ns3; AGENT=a07; PROJ=
 while [ $# -gt 0 ]; do
     case $1 in
         --src) SRC=$2; shift 2 ;;
@@ -27,6 +32,7 @@ while [ $# -gt 0 ]; do
         --repeat) REPEAT=$2; shift 2 ;;
         --domain) DOM=$2; shift 2 ;;
         --agent) AGENT=$2; shift 2 ;;
+        --proj) PROJ=$2; shift 2 ;;
         *) echo "m4-projection.sh: unknown option $1" >&2; exit 64 ;;
     esac
 done
@@ -53,7 +59,7 @@ unload_all() {
     echo "module: $KO sha256 $(sha256sum "$KO" | cut -c1-16)"
     echo "cpu: $(grep -m1 'model name' /proc/cpuinfo)"
     echo "fs: $FSDIR on $(df -T "$FSDIR" | awk 'NR == 2 { print $1 " " $2 }')"
-    echo "data set: $(cat "$LOWER/.m4-dataset") domain: $DOM agent: $AGENT uid: $UID_Q reps: $REPS repeat: $REPEAT"
+    echo "data set: $(cat "$LOWER/.m4-dataset") domain: $DOM agent: $AGENT uid: $UID_Q reps: $REPS repeat: $REPEAT proj: ${PROJ:-none}"
     echo "loadavg before: $(cat /proc/loadavg)"
     echo "cpu-freq show (before fix): $(sh "$SRC/bench/cpu-freq.sh" show)"
 } > "$OUT/environment.txt"
@@ -78,7 +84,7 @@ for r in $(seq 0 "$REPS"); do
     if [ "$r" = 0 ]; then f=$OUT/warmup/rep0.txt; else f=$OUT/rep$r.txt; fi
     setpriv --reuid "$UID_Q" --regid "$UID_Q" --clear-groups "$BIN/bench-readcost" --dir "$LAYER/$DOM" \
         --lower "$LOWER/$DOM" --attr namespace --term "namespace=$DOM" --term "agent=$AGENT" \
-        --n "$n" --repeat "$REPEAT" > "$f"
+        --n "$n" --repeat "$REPEAT" ${PROJ:+--proj "$PROJ"} > "$f"
     echo "rep=$r results=$n cpufreq=[$(sh "$SRC/bench/cpu-freq.sh" show)] loadavg=[$(cut -d' ' -f1-3 /proc/loadavg)]" >> "$OUT/runs.txt"
     umount "$LAYER"; rmmod moobfs_layer
     log "rep $r done ($n results)"
@@ -95,13 +101,23 @@ for f in sorted(glob.glob(sys.argv[1] + "/rep*.txt")):
     v = {}
     for line in open(f):
         p = line.rstrip("\n").split("\t")
-        if len(p) == 3 and p[0] in ("query", "attrs", "pattrs", "read"):
+        if len(p) == 3 and p[0] in ("query", "attrs", "pattrs", "read", "qproj", "pnames"):
             v[p[0]] = float(p[1])
     rows.append(v)
+proj = all("qproj" in r for r in rows)
 print(f"repetitions: {len(rows)}; round medians in us, median over repetitions:")
-for k in ("query", "pattrs", "attrs", "read"):
+for k in ("query", "pattrs", "attrs", "read") + (("qproj", "pnames") if proj else ()):
     print(f"  {k}: {statistics.median(r[k] for r in rows):.1f}")
 rng = random.Random(1)
+def interval(ratio):
+    boots = sorted(statistics.median(rng.choice(ratio) for _ in ratio) for _ in range(10000))
+    return statistics.median(ratio), boots[249], boots[9749]
+if proj:
+    # ADR-0046 decision 2: the query with values against the query plus the same values read
+    m, lo, hi = interval([r["qproj"] / r["query"] for r in rows])
+    print(f"qproj / query: median {m:.2f} (95 % interval {lo:.2f} .. {hi:.2f})")
+    m, lo, hi = interval([(r["query"] + r["pnames"]) / r["qproj"] for r in rows])
+    print(f"(query + pnames) / qproj: median {m:.2f} (95 % interval {lo:.2f} .. {hi:.2f})")
 for k in ("pattrs", "attrs"):
     ratio = [r[k] / r["query"] for r in rows]
     boots = sorted(statistics.median(rng.choice(ratio) for _ in ratio) for _ in range(10000))
