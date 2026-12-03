@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Projection (journal 0318; ADR-0014, ADR-0046, ADR-0047): new ioctl `MOOB_IOC_QUERY3`
+  (`'M'`, 5).
+  - What it returns: QUERY2's results, plus the index's values of up to four named attributes
+    of each result, packed in a caller buffer of up to 1 MiB.
+  - Absent values: an absent value has type 0. A result flag, `MOOB_RES_VALUES_INCOMPLETE`,
+    marks absent values that are not certain.
+  - Paging: a buffer that is too small ends the page, or gives `ERANGE` when the first result
+    does not fit. Cursors are shared with QUERY2.
+  - Versions 1 and 2, and `QUERY2_BATCH`, are unchanged.
+  - The SQLite extension asks for up to four columns the statement uses (`colUsed`) and reads
+    the rest with `getxattr`.
+  - Measured on the test host (profile 8, S6, 253 results, 30 repetitions): the query with four
+    values took 1.57 to 1.75 times the query alone. Reading the same values with `getxattr`
+    after the query took 16.8 to 21.5 times as long as the query with values.
+  - Tests: `tests/proj.c` in the VM suite on ext4, btrfs and XFS, with a negative round. The
+    full suite and KASAN/lockdep passed.
 - M4 complete (journal 0317, accepted 2026-12-02; harness in journal 0316): ADR-0045's final
   campaign on module `main` 6c8f24f, one host (Debian 6.12.111, bare metal), 30 repetitions with
   bootstrap intervals. `QUERY2` answered faster than SQLite in three cache settings and than the
