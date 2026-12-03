@@ -1,0 +1,43 @@
+2026-12-03T11:02:31-03:00 rep 0 done (253 results)
+2026-12-03T11:02:33-03:00 rep 1 done (253 results)
+2026-12-03T11:02:35-03:00 rep 2 done (253 results)
+2026-12-03T11:02:36-03:00 rep 3 done (253 results)
+2026-12-03T11:02:38-03:00 rep 4 done (253 results)
+2026-12-03T11:02:40-03:00 rep 5 done (253 results)
+2026-12-03T11:02:42-03:00 rep 6 done (253 results)
+2026-12-03T11:02:44-03:00 rep 7 done (253 results)
+2026-12-03T11:02:46-03:00 rep 8 done (253 results)
+2026-12-03T11:02:48-03:00 rep 9 done (253 results)
+2026-12-03T11:02:49-03:00 rep 10 done (253 results)
+2026-12-03T11:02:51-03:00 rep 11 done (253 results)
+2026-12-03T11:02:53-03:00 rep 12 done (253 results)
+2026-12-03T11:02:55-03:00 rep 13 done (253 results)
+2026-12-03T11:02:57-03:00 rep 14 done (253 results)
+2026-12-03T11:02:59-03:00 rep 15 done (253 results)
+2026-12-03T11:03:00-03:00 rep 16 done (253 results)
+2026-12-03T11:03:02-03:00 rep 17 done (253 results)
+2026-12-03T11:03:04-03:00 rep 18 done (253 results)
+2026-12-03T11:03:06-03:00 rep 19 done (253 results)
+2026-12-03T11:03:08-03:00 rep 20 done (253 results)
+2026-12-03T11:03:10-03:00 rep 21 done (253 results)
+2026-12-03T11:03:12-03:00 rep 22 done (253 results)
+2026-12-03T11:03:13-03:00 rep 23 done (253 results)
+2026-12-03T11:03:15-03:00 rep 24 done (253 results)
+2026-12-03T11:03:17-03:00 rep 25 done (253 results)
+2026-12-03T11:03:19-03:00 rep 26 done (253 results)
+2026-12-03T11:03:21-03:00 rep 27 done (253 results)
+2026-12-03T11:03:23-03:00 rep 28 done (253 results)
+2026-12-03T11:03:25-03:00 rep 29 done (253 results)
+2026-12-03T11:03:26-03:00 rep 30 done (253 results)
+repetitions: 30; round medians in us, median over repetitions:
+  query: 150.6
+  pattrs: 8776.8
+  attrs: 5355.7
+  read: 2268.9
+  qproj: 236.4
+  pnames: 3814.8
+qproj / query: median 1.57 (95 % interval 1.56 .. 1.57)
+(query + pnames) / qproj: median 16.78 (95 % interval 16.68 .. 16.84)
+pattrs / query: median 58.17 (95 % interval 57.90 .. 58.53) -> at least as long as the query
+attrs / query: median 35.54 (95 % interval 35.38 .. 35.63) -> at least as long as the query
+2026-12-03T11:03:27-03:00 M4PROJ_DONE: /home/debian/m4/r8/xfs/summary.txt

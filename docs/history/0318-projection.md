@@ -136,7 +136,44 @@ On the test host (Mac mini, Debian 13, kernel 6.12.111):
 - The other kernels of the CI matrix (6.12.113, 6.12.115, 7.0, 7.3.3, 7.3.4, and KASAN on 7.0,
   7.3.3 and 7.3.4) run on the pull request.
 
-*To be completed: the measurement.*
+## Measurement (ADR-0046, decision 2)
+
+**Setup.** `bench/m4-projection.sh --proj kind,created,score,pinned` ran on the test host, on
+bare metal (6.12.111), with the CPU frequency held. It used the module and tools at `50dff11`
+and the projection rule's shape and data set: profile 8, S6, `namespace AND agent` on `ns3`,
+253 results of 7.3 attributes each, as uid 1001. It ran 30 repetitions, each with a fresh
+`insmod`, after a discarded warm-up, with 50 rounds per repetition. The run lasted from 11:00
+to 11:03 BRT. A one-repetition trial ran before it.
+
+**Results.** Round medians, median over the repetitions. The intervals are 95 % bootstrap
+intervals.
+
+| Lower | `QUERY2` | `QUERY3`, 4 values | `QUERY2` + `getxattr` of the 4 by path | `QUERY3` / `QUERY2` | (`QUERY2` + reads) / `QUERY3` |
+|---|---|---|---|---|---|
+| ext4 | 157 µs | 256 µs | 4 687 µs | 1.63 (1.62 .. 1.64) | 18.3 (18.2 .. 18.4) |
+| btrfs | 154 µs | 270 µs | 5 796 µs | 1.75 (1.74 .. 1.75) | 21.5 (21.4 .. 21.7) |
+| XFS | 151 µs | 236 µs | 3 965 µs | 1.57 (1.56 .. 1.57) | 16.8 (16.7 .. 16.8) |
+
+**Reading.** The outcome is the one ADR-0046 expected:
+
+- The query with values costs a small multiple of the query, 1.6 to 1.75 times: about 85 to 115
+  µs more for 253 results, or 0.3 to 0.5 µs per result for four values.
+- Reading the same values with `getxattr` costs 16.8 to 21.5 times as much, about 15 to 22 µs
+  per result.
+- In the first round of every repetition, `readcost` checked each projected value against
+  `getxattr`, and all of them matched.
+
+**Other columns of the run.** The measures of M4 came out close to the journal 0316 run:
+
+- the query took 151 to 157 µs (M4: 159 to 181);
+- reading all attributes by path took 58 to 81 times the query (M4: 55 to 68).
+
+btrfs's by-path reads were 12.5 ms against M4's 12.3 ms. The query was faster in this run
+(154 against 181 µs), which raises the ratio. These are two runs of the same module code on
+the read path, a day apart. Nothing was concluded from the difference.
+
+Evidence: [`bench/results/2026-12-03-macmini-projection/`](../../bench/results/2026-12-03-macmini-projection/README.md).
+
 
 ## Limitations
 

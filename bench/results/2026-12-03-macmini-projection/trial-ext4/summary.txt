@@ -1,0 +1,12 @@
+repetitions: 1; round medians in us, median over repetitions:
+  query: 156.1
+  pattrs: 9736.9
+  attrs: 6253.9
+  read: 2249.2
+  qproj: 256.9
+  pnames: 4538.8
+qproj / query: median 1.65 (95 % interval 1.65 .. 1.65)
+(query + pnames) / qproj: median 18.28 (95 % interval 18.28 .. 18.28)
+pattrs / query: median 62.38 (95 % interval 62.38 .. 62.38) -> at least as long as the query
+attrs / query: median 40.06 (95 % interval 40.06 .. 40.06) -> at least as long as the query
+note: fewer than 30 repetitions; the method asks for 30
