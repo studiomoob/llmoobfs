@@ -1,6 +1,7 @@
 # 0318 — Projection: `QUERY3` returns attribute values with the results (ADR-0014, ADR-0046)
 
-Started: 2026-12-03, about 08:00 Brasília time. Status: **in progress**. Branch
+Started: 2026-12-03, about 08:00 Brasília time. Ended: 2026-12-03, about 11:40 (calendar time,
+for an estimate of M). Status: **done**, pending the pull request and the maintainer's merge. Branch
 `claudiofp/b48-projection`. Written by Claude Code (an AI assistant) for the maintainer.
 Effort recorded: calendar time. The estimate of ADR-0046 is M (one to three days).
 
@@ -175,6 +176,22 @@ the read path, a day apart. Nothing was concluded from the difference.
 Evidence: [`bench/results/2026-12-03-macmini-projection/`](../../bench/results/2026-12-03-macmini-projection/README.md).
 
 
+## Public surfaces
+
+A sub-agent of the same session updated the surfaces that said projection was "next" (commit
+`9038bea`), and the old wordings went into `docs/retired-claims.txt`:
+
+- README (EN/PT): the results' fields, a row in "What is implemented", and the next kernel work;
+- ROADMAP, with a dated update and an ADR-0014 row;
+- distribution strategy;
+- FAQ (and `site/faq.html`);
+- client contract §6;
+- testing (the `QUERY3_PROJ_PASS` marker);
+- site index, plan and journey (a 2026-12-03 milestone).
+
+The G6 protocol keeps its sentence that projection was unimplemented when G6 ran, with a dated
+note below it. The dated 2026-12-02 texts of ROADMAP and the journey stay as written.
+
 ## Limitations
 
 - No version 3 batch (ADR-0047). The SQLite extension sends an `IN` list one request at a time
@@ -182,3 +199,10 @@ Evidence: [`bench/results/2026-12-03-macmini-projection/`](../../bench/results/2
 - The values are the index's: a change made behind the layer reaches them at the next build
   (§4.6).
 - The CLI (`moobfs`) and the Python library do not use `QUERY3` yet.
+
+## Next step
+
+The pull request of this batch, once the preflight on the test host (`make lint`, the clang
+builds, ASan/UBSan tests) passes. Then, each in its own batch: the fallback chunk sized to the
+results still missing (a correction, journal 0316), and an ADR on the index lock under mixed
+load (journal 0317).
