@@ -1,0 +1,2 @@
+rep=0 results=253 cpufreq=[cpufreq: governors [performance x8] no_turbo=1 driver intel_cpufreq] loadavg=[0.86 1.24 1.31]
+rep=1 results=253 cpufreq=[cpufreq: governors [performance x8] no_turbo=1 driver intel_cpufreq] loadavg=[0.86 1.24 1.31]

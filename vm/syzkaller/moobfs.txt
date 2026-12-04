@@ -48,6 +48,7 @@ ioctl$MOOB_IOC_GET_INFO(fd fd_moobfs_root, cmd const[MOOB_IOC_GET_INFO], arg ptr
 ioctl$MOOB_IOC_QUERY2(fd fd_moobfs_dom, cmd const[MOOB_IOC_QUERY2], arg ptr[inout, moob_query2_t[moob_cursor_out]])
 ioctl$MOOB_IOC_QUERY2_NEXT(fd fd_moobfs_dom, cmd const[MOOB_IOC_QUERY2], arg ptr[inout, moob_query2_t[moob_cursor]])
 ioctl$MOOB_IOC_QUERY2_BATCH(fd fd_moobfs_dom, cmd const[MOOB_IOC_QUERY2_BATCH], arg ptr[in, moob_query2_batch])
+ioctl$MOOB_IOC_QUERY3(fd fd_moobfs_dom, cmd const[MOOB_IOC_QUERY3], arg ptr[inout, moob_query3])
 
 # typed attributes: valid and broken names, every type, broken encodings
 # security.capability: its removal takes the mounter's credentials in moobl_xattr_set
@@ -262,4 +263,44 @@ moob_query2_batch {
 	nqueries	len[queries, int32]
 	queries		ptr64[inout, array[moob_query2_t[moob_cursor_out], 0:9]]
 	reserved	array[int64, 2]
+}
+
+# QUERY3 (journal 0318): a QUERY2 base with version 3 and its own records, up to four projected
+# names, and a values buffer of any size (ERANGE when the first result does not fit)
+moob_query3_result {
+	ino		int64
+	flags		int32
+	path_len	int32
+	values_off	int32
+	values_len	int32
+	path		array[int8, 256]
+}
+
+moob_query3_base {
+	version		int32[2:4]
+	nterms		int32[0:5]
+	limit		flags[moob_limits, int32]
+	flags		int32[0:1]
+	results		ptr64[out, array[moob_query3_result]]
+	count		int32
+	truncated	int32
+	order_by	string[moob_attr_names, 65]
+	order		int8[0:3]
+	order_type	int8[0:7]
+	pad		array[int8, 5]
+	cursor		moob_cursor_out
+	reserved	array[int64, 4]
+	terms		array[moob_query_term, 4]
+}
+
+moob_query3 {
+	base		moob_query3_base
+	values		ptr64[out, array[int8]]
+	values_size	len[values, int32]
+	values_used	int32
+	nproj		int32[0:5]
+	pad		int32[0:1]
+	proj		array[string[moob_attr_names, 65], 4]
+	pad2		array[int8, 4]
+	reserved	array[int64, 4]
 }

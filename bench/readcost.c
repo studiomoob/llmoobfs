@@ -12,10 +12,14 @@
  *   attr1      one fgetxattr of the attribute NAME per file, on open descriptors
  *   lattrs     as attrs, on descriptors of the lower files (--lower)
  *   nullsys    3 * N system calls that do nothing, the entry cost a batch call would avoid
+ *   qproj      with --proj: the same query as QUERY3, with the values of the named attributes
+ *              (docs/spec-query-v2.md §4.6, ADR-0046)
+ *   pnames     with --proj: getxattr by path of each named attribute of each file, what a
+ *              client without projection pays for the same values
  * The most a batch read could save is read - pread: everything in `read` that is not the copy.
  *
  *   readcost --dir DOMAIN_DIR --attr NAME [--lower LOWER_DOMAIN_DIR] [--n 20] [--repeat 500]
- *            [--term NAME=VALUE ...]
+ *            [--term NAME=VALUE ...] [--proj NAME[,NAME...]]
  *
  * Files come from the term "NAME exists" in the index's scan order, or, with --term (up to
  * MOOB_QUERY_MAX_TERMS, each "NAME eq string VALUE"), from those terms; --n must then be the
@@ -37,9 +41,9 @@
 #include "moobfs_attr.h"
 #include "moobfs_ioctl.h"
 
-enum { QUERY, READ, LOWER, PREAD, ATTRS, PATTRS, ATTR1, LATTRS, NULLSYS, NKINDS };
+enum { QUERY, READ, LOWER, PREAD, ATTRS, PATTRS, ATTR1, LATTRS, NULLSYS, QPROJ, PNAMES, NKINDS };
 static const char *const kind_name[NKINDS] = { "query", "read", "lower", "pread", "attrs", "pattrs",
-						  "attr1", "lattrs", "nullsys" };
+						  "attr1", "lattrs", "nullsys", "qproj", "pnames" };
 
 static uint64_t now_ns(void)
 {
@@ -107,6 +111,43 @@ static uint64_t read_attrs_path(const char *dir, const struct moob_query_result 
 }
 
 /* Opens, reads to the end and closes each path below dirfd; returns the bytes read. */
+/*
+ * getxattr by path of each projected name of each result; checks each value against what
+ * QUERY3 returned for it (vals, the packed values of res3), once, in the first round.
+ */
+static void read_names_path(const char *dir, const struct moob_query3_result *res3, __u32 n,
+			    const struct moob_query3 *q3, const unsigned char *vals, int verify)
+{
+	char path[4096], full[MOOB_ATTR_PREFIX_LEN + MOOB_QUERY_NAME_MAX + 1];
+	unsigned char v[MOOB_ATTR_VALUE_MAX];
+	__u32 i, j;
+
+	for (i = 0; i < n; i++) {
+		const unsigned char *p = vals + res3[i].values_off;
+
+		snprintf(path, sizeof path, "%s/%s", dir, res3[i].path);
+		for (j = 0; j < q3->nproj; j++) {
+			struct moob_value_head h;
+			ssize_t got;
+
+			snprintf(full, sizeof full, "%s%s", MOOB_ATTR_PREFIX, q3->proj[j]);
+			got = getxattr(path, full, v, sizeof v);
+			if (got < 0 && errno != ENODATA)
+				die(path);
+			if (!verify)
+				continue;
+			memcpy(&h, p, sizeof h);
+			p += sizeof h;
+			if (h.type == MOOB_VALUE_ABSENT ? got >= 0 && v[0] != MOOB_T_RAW :
+			    got != (ssize_t)h.len + 1 || v[0] != h.type || memcmp(v + 1, p, h.len)) {
+				errno = EIO;
+				die("a projected value differs from getxattr");
+			}
+			p += h.len;
+		}
+	}
+}
+
 static uint64_t read_all(int dirfd, const struct moob_query_result *res, __u32 n, char *buf, size_t cap)
 {
 	uint64_t bytes = 0;
@@ -129,7 +170,10 @@ int main(int argc, char **argv)
 {
 	const char *dir = NULL, *lower = NULL, *attr = NULL;
 	int a, repeat = 500, rep, k, dfd, lfd = -1, *fds, nterms = 0;
-	const char *terms[MOOB_QUERY_MAX_TERMS];
+	const char *terms[MOOB_QUERY_MAX_TERMS], *proj = NULL;
+	static struct moob_query3 q3;
+	struct moob_query3_result *res3 = NULL;
+	unsigned char *vals = NULL;
 	uint64_t *t[NKINDS], bytes = 0, nattrs = 0;
 	struct moob_query_result *res;
 	struct moob_query2 q;
@@ -143,6 +187,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[a], "--n")) n = (__u32)strtoul(argv[a + 1], NULL, 10);
 		else if (!strcmp(argv[a], "--repeat")) repeat = atoi(argv[a + 1]);
 		else if (!strcmp(argv[a], "--term") && nterms < (int)MOOB_QUERY_MAX_TERMS) terms[nterms++] = argv[a + 1];
+		else if (!strcmp(argv[a], "--proj")) proj = argv[a + 1];
 		else { fprintf(stderr, "readcost: unknown option %s\n", argv[a]); return 64; }
 	}
 	if (a != argc || !dir || !attr || strlen(attr) > MOOB_QUERY_NAME_MAX || n < 1 ||
@@ -183,6 +228,26 @@ int main(int argc, char **argv)
 			memcpy(q.terms[k].value, eq + 1, vl);
 			q.terms[k].len = (__u16)vl;
 		}
+	}
+
+	if (proj) {
+		const char *s = proj;
+
+		while (*s) {
+			size_t l = strcspn(s, ",");
+
+			if (!l || l > MOOB_QUERY_NAME_MAX || q3.nproj == MOOB_PROJ_MAX) {
+				fprintf(stderr, "readcost: bad --proj %s\n", proj);
+				return 64;
+			}
+			memcpy(q3.proj[q3.nproj++], s, l);
+			s += l + (s[l] == ',');
+		}
+		res3 = calloc(n, sizeof *res3);
+		vals = malloc(MOOB_QUERY3_VALUES_MAX);
+		if (!res3 || !vals) { errno = ENOMEM; die("alloc"); }
+		q3.values = (__u64)(uintptr_t)vals;
+		q3.values_size = MOOB_QUERY3_VALUES_MAX;
 	}
 
 	for (rep = 0; rep < repeat; rep++) {
@@ -245,6 +310,22 @@ int main(int argc, char **argv)
 		for (i = 0; i < 3 * n; i++)
 			syscall(SYS_getppid);
 		t[NULLSYS][rep] = now_ns() - t0;
+
+		if (proj) {
+			q3.base = q;
+			q3.base.version = MOOB_QUERY3_VERSION;
+			q3.base.results = (__u64)(uintptr_t)res3;
+			memset(q3.base.cursor, 0, sizeof q3.base.cursor);
+			t0 = now_ns();
+			if (ioctl(dfd, MOOB_IOC_QUERY3, &q3)) die("MOOB_IOC_QUERY3");
+			t[QPROJ][rep] = now_ns() - t0;
+			if (q3.base.count != n) { fprintf(stderr, "readcost: QUERY3 %u results, wanted %u\n", q3.base.count, n); return 1; }
+			t0 = now_ns();
+			read_names_path(dir, res3, n, &q3, vals, 0);
+			t[PNAMES][rep] = now_ns() - t0;
+			if (!rep)
+				read_names_path(dir, res3, n, &q3, vals, 1);
+		}
 	}
 
 	printf("files=%u bytes_per_file=%llu attrs_per_file=%.1f rounds=%d\n", n,
@@ -253,7 +334,7 @@ int main(int argc, char **argv)
 	for (k = 0; k < NKINDS; k++) {
 		double us;
 
-		if ((k == LOWER || k == LATTRS) && lfd < 0)
+		if (((k == LOWER || k == LATTRS) && lfd < 0) || ((k == QPROJ || k == PNAMES) && !proj))
 			continue;
 		qsort(t[k] + 1, (size_t)repeat - 1, sizeof **t, by_u64);
 		us = (double)t[k][1 + (repeat - 1) / 2] / 1e3;

@@ -148,8 +148,8 @@ static inline struct dentry *moobl_lower_dentry(struct dentry *dentry)
 struct inode *moobl_find_cached_inode(struct super_block *sb, u64 ino, u32 gen);
 int moobl_other_device(struct super_block *sb, struct dentry *lower);
 struct moob_query_result;
-struct moob_query_result *moobl_qbuf_get(struct file *file, u32 n);
-void moobl_qbuf_put(struct file *file, struct moob_query_result *buf);
+void *moobl_qbuf_get(struct file *file, size_t size);
+void moobl_qbuf_put(struct file *file, void *buf);
 bool moobl_casefolded(struct dentry *lower);
 
 /* index.c */

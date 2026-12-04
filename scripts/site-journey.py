@@ -103,6 +103,8 @@ MILESTONES = [
   'O G6, a avaliação de ponta a ponta, passa: um cliente real de memória (um store do LangGraph com cerca de 54 mil memórias, dois usuários, domínios privados e compartilhados) cumpre todos os limites fixados antes das rodadas, em três rodadas no host dedicado: mudanças visíveis a outro usuário em até 0,25 s, recuperação em até 20 s, consultas aquecidas em cerca de 1 s, memória de cerca de 1,2 GB. O mesmo cliente sobre arquivos comuns foi tão rápido ou mais; nenhuma vantagem de velocidade é afirmada.', ['0314']),
  ('2026-12-02', f'M4 final campaign complete, on the current module: 30 repetitions with confidence intervals, ext4, btrfs and XFS, three data profiles, one host. The per-directory query took 0.27 to 0.58 of the time of the best SQLite setting on five shapes; a directory that falls back to per-result checks loses to SQLite on every shape, and attribute changes wait behind long whole-mount queries under concurrent writes. Returning attribute values with the results (projection) is the next kernel feature ({adr("0046")}).',
   f'Campanha final do M4 concluída, no módulo atual: 30 repetições com intervalos de confiança, ext4, btrfs e XFS, três perfis de dados, uma máquina. A consulta por diretório levou de 0,27 a 0,58 do tempo da melhor configuração do SQLite em cinco formatos; um diretório que passa à checagem resultado a resultado perde para o SQLite em todos os formatos, e as mudanças de atributo esperam consultas longas da montagem inteira sob escritas concorrentes. Devolver os valores dos atributos com os resultados (projeção) é a próxima funcionalidade do kernel ({adr("0046")}).', ['0316', '0317']),
+ ('2026-12-03', f'Attribute values with the results: a new ioctl, QUERY3, returns the per-directory query\'s results plus the index\'s values of up to four named attributes ({adr("0014")}, {adr("0047")}). On the test host the query with four values took 1.57 to 1.75 times the query alone; the query followed by reading the same values with getxattr took 16.8 to 21.5 times as long as the query with values. The SQLite extension uses it; the command-line tool and the Python library do not yet.',
+  f'Valores dos atributos com os resultados: um ioctl novo, o QUERY3, devolve os resultados da consulta por diretório mais os valores, no índice, de até quatro atributos nomeados ({adr("0014")}, {adr("0047")}). Na máquina de teste a consulta com quatro valores levou de 1,57 a 1,75 vez o tempo da consulta sozinha; a consulta seguida da leitura dos mesmos valores com getxattr levou de 16,8 a 21,5 vezes o tempo da consulta com valores. A extensão SQLite usa o QUERY3; a ferramenta de linha de comando e a biblioteca Python ainda não.', ['0318']),
 ]
 
 T = {
@@ -130,7 +132,7 @@ T = {
    updated='Atualizado em'),
 }
 
-UPDATED = '2026-12-02'
+UPDATED = '2026-12-03'
 
 STATUS = [
  ('What does it do that existing filesystems do not? Why is FUSE not enough?',

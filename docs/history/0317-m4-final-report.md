@@ -214,3 +214,18 @@ The pull request of the branch (rebased on `main`, `make lint` and the clang pre
 the upload of the raw archive once it is merged. After that, the kernel work this report
 indicates, each in its own batch: projection (ADR-0046), the fallback chunk correction, and an
 ADR on the index lock under mixed load.
+
+## Note, 2026-12-03
+
+PR #226 was merged on 2026-12-03 at about 07:55 BRT (merge commit `d284165`), after all its
+checks passed.
+
+CodeQL's `cpp/sql-injection` alert on the first run was fixed in the branch before the merge
+(journal 0316, note of 2026-12-02).
+
+`2026-12-01-macmini-m4-raw.tgz` was uploaded to the `bench-evidence` release with
+`scripts/bench-evidence-release.sh --apply add`. The release notes were refreshed from
+`bench/evidence-release.md`. The script checked the archive against the manifest row (184 213 251
+bytes, SHA-256 `100b55d9…`) through the API and through the public URL, and both matched.
+
+Next: the projection batch (ADR-0046) on branch `claudiofp/b48-projection`.

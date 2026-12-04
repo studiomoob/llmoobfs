@@ -37,9 +37,10 @@ of the mount, `domain_depth=1` by default). It returns the inode number and the 
 to that directory of files matching up to four attribute predicates joined by AND (`=`, `<`,
 `<=`, `>`, `>=`, string prefix, "exists", and "missing or ..."), optionally ordered by one
 attribute and paged by an authenticated cursor; `QUERY2_BATCH` sends up to eight requests in
-one call. The first `QUERY` on the mount root is kept for administrators. Answers are checked
+one call. `QUERY3` returns the same results plus the index's values of up to four named
+attributes of each (projection, journal 0318). The first `QUERY` on the mount root is kept for administrators. Answers are checked
 against a user-space oracle (`moobfs-index`) on ext4, btrfs and XFS.
-[`include/moobfs_ioctl.h`; `docs/spec-query-v2.md`; journals 0035 to 0038]
+[`include/moobfs_ioctl.h`; `docs/spec-query-v2.md`; journals 0035 to 0038, 0318]
 
 ## 5. What does `QUERY` not do?
 In the kernel: no OR, no aggregation, no full-text, vector or semantic search, and at most one
@@ -84,7 +85,7 @@ this tracking and require remount for guaranteed resynchronization.
 A stacked pass-through layer over ext4, btrfs and XFS (`fsx`, fstests' `quick` and `auto` groups with justified exclusion lists; journal 0248), typed
 attributes validated in the kernel, an index built per domain by the first query and released
 under memory pressure, experimental per-build work and unprivileged frequency
-limits, `QUERY2` with ordering, cursors and batches, the first `QUERY` for
+limits, `QUERY2` with ordering, cursors and batches, `QUERY3` with attribute values, the first `QUERY` for
 administrators, `GET_INFO`, delegated reflink and dedupe, tracepoints, and acceptance runs with
 git, concurrent WAL-mode SQLite, `dm-log-writes` power-loss replay and `dm-flakey` error
 injection. A SQLite virtual table over `QUERY2` exists as a prototype. Everything is tested in a
@@ -97,8 +98,7 @@ injection and syzkaller provide additional coverage.
 ## 9. What is not implemented?
 A persistent index (it lives in RAM and each domain's part is built by its first query),
 user-namespace and idmapped mounts (both refused, as is an idmapped mount as `lower=`), batch
-reads of results, a change cursor, revisions, values returned with the results (specified by
-ADR-0014, not implemented; the next kernel feature by ADR-0046), published packages (DKMS and `.deb` packages are built and tested in a VM only, journal 0229), a stable UAPI, and the full
+reads of results, a change cursor, revisions, published packages (DKMS and `.deb` packages are built and tested in a VM only, journal 0229), a stable UAPI, and the full
 xfstests suite.
 [`docs/spec-m3.md`; `docs/distribution-strategy.md`; `ROADMAP.md`]
 
@@ -135,14 +135,16 @@ on five shapes at profile 8, and was faster than SQLite and a user-space per-dom
 180 comparisons. It loses where the report says: a domain that falls back to per-result checks
 is slower than SQLite on every shape; attribute changes wait behind long whole-mount queries
 under concurrent writes; reading the results' attributes takes 34 to 68 times as long as the
-query, which is why projection (ADR-0046) is the next kernel feature. The layer adds about 3 µs
+query; `QUERY3` (projection, journal 0318) returns up to four values with the results, and on
+the test host the query with four values took 1.57 to 1.75 times the query alone, while the
+query plus `getxattr` of the same values took 16.8 to 21.5 times as long. The layer adds about 3 µs
 to a read and 3 to 21 µs to an attribute change; btrfs writes 5.2 % more bytes on durable
 creates through the layer. The whole 60 000-file index used 28 % of the default budget, and
 budget saturation was measured with a lowered budget. The earlier pilot (journal 0088) is
 history. Still hypotheses: results on other hardware (no second physical machine has rerun the
 campaign), real workloads beyond the G6 reference client, and long-running operation. The
 stage-2 test evidence was reproduced independently on 2026-11-18 (issue #195, journal 0306).
-[`README.md` "What was measured"; journals 0088, 0306, 0314, 0316, 0317; ADR-0046; `docs/benchmark-plan.md`]
+[`README.md` "What was measured"; journals 0088, 0306, 0314, 0316, 0317, 0318; ADR-0046; `docs/benchmark-plan.md`]
 
 ## 14. Which kernels are supported?
 Three series. 6.12: Debian kernels 6.12.111, 6.12.113 and 6.12.115 in a QEMU VM, and upstream

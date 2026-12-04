@@ -91,7 +91,8 @@ frequência de CPU fixa). Salvo indicação: ext4, perfil 8, 60 000 arquivos em 
 
 Mais dois custos: sob escritas concorrentes, consultas longas da montagem inteira fazem as
 mudanças de atributo esperar (10,4 ms com 100 processos), e ler os atributos dos resultados, que
-o SQL devolve na mesma chamada, levou de 34 a 68 vezes o tempo da própria consulta. Mais em
+o SQL devolve na mesma chamada, levou de 34 a 68 vezes o tempo da própria consulta; o `QUERY3`
+agora devolve até quatro deles com os resultados (diário 0318). Mais em
 [O que foi medido](#o-que-foi-medido).
 
 ## Veja funcionando
@@ -399,12 +400,17 @@ Onde perde ou custa:
   domínio e levou 188,7 ms, contra 131,5 a 131,7 ms de 50 a 100 %. Os buffers de consulta são
   adicionais: até cerca de 1,1 MB fica retido por arquivo aberto que consultou com o limite
   máximo de resultados, até fechar (diário 0139).
-- **Campos dos resultados.** Uma consulta devolve números de inode e caminhos. Ler os atributos
+- **Campos dos resultados.** O `QUERY2` devolve números de inode e caminhos. Ler os atributos
   dos resultados de `namespace AND agent` levou de 34 a 68 vezes o tempo da consulta nos três
   sistemas de baixo; o SQL devolve as colunas na mesma chamada, e nenhuma comparação acima conta
-  isso. Devolver os valores com os resultados (projeção,
-  [ADR-0014](docs/decisions/0014-query-value-projection.md)) é por isso a próxima funcionalidade
-  do kernel ([ADR-0046](docs/decisions/0046-projection-resumes.md), aceita em 2026-12-02).
+  isso. O `MOOB_IOC_QUERY3` (projeção, [ADR-0014](docs/decisions/0014-query-value-projection.md),
+  [diário 0318](docs/history/0318-projection.md)) agora devolve com os resultados os valores, no
+  índice, de até quatro atributos nomeados. Na máquina de teste (perfil 8, S6, 253 resultados,
+  30 repetições, três sistemas de baixo) a consulta com quatro valores levou de 1,57 a 1,75 vez
+  o tempo da consulta sozinha, e a consulta seguida de `getxattr` dos mesmos quatro valores
+  levou de 16,8 a 21,5 vezes o tempo da consulta com valores. Os valores são os do índice: uma
+  mudança feita por trás da camada chega a eles no próximo build. A CLI `moobfs` e a biblioteca
+  Python ainda não usam o `QUERY3`; a extensão SQLite usa.
 - **Reflink e dedupe** não foram medidos de novo: funcionam pela camada, mas a economia é do
   sistema de arquivos de baixo e é pequena para arquivos pequenos: 6,7 % no btrfs e 13,6 % no
   XFS num conjunto em que 15 % dos arquivos são cópias, nenhuma no ext4
@@ -690,11 +696,13 @@ experimento M1 está congelado e roda como regressão na mesma VM.
 | Correções de segurança dos achados F9 a F12 (regra de homogeneidade, checagens sem o semáforo de consulta, acesso de escrita na montagem de baixo, lower idmapped recusado), cada uma com teste e rodada negativa | [0116](docs/history/0116-homogeneity-classes-and-checks-without-query-sem.md), [0117](docs/history/0117-lower-mount-write-access.md) | KASAN 6.12.112; ext4, btrfs, XFS |
 | Correções de segurança de F15, GHSA-756j-cgwq-gvwm e F16 (diretórios só de busca, registros de um número de inode reutilizado, set-user-ID mantido numa escrita), cada uma com teste e rodada negativa | [0215](docs/history/0215-search-only-directories.md), [0216](docs/history/0216-domain-record-generation.md), [0218](docs/history/0218-write-credentials-fsetid.md) | Debian 6.12.111; KASAN 6.12.112 ([0219](docs/history/0219-security-batch-checks.md)); ext4, btrfs, XFS |
 | Lote 3: errnos do lookup para um diretório com casefold e um subvolume btrfs, o byte reservado de um termo de consulta (`EINVAL`), um só teste de privilégio, ACLs estendidas julgadas como o kernel julga (F17), sem trava do índice na criação ou despejo de inodes sem registro, e `fadvise`, `readahead`, campos de `statx`, `drop_inode` e `O_NOATIME` repassados ao sistema de baixo; passos `casefold`, `minacl` e `ixlock`, marcadores `LAYER_SUBVOLUME_PASS` e `PASSTHROUGH_PASS`, cada um com rodada negativa | [0221](docs/history/0221-lookup-errnos-and-m8.md), [0222](docs/history/0222-term-padding-admin-test-extended-acl.md), [0223](docs/history/0223-index-lock-instantiation-eviction.md), [0224](docs/history/0224-passthrough-gaps-issue-115.md), [ADR-0026](docs/decisions/0026-ioctl-magic-term-padding-and-admin-test.md) | Debian 6.12.111; KASAN 6.12.112, suíte completa ([0225](docs/history/0225-security-batch-3.md)); ext4, btrfs, XFS (`minacl` e `ixlock` em ext4) |
+| `MOOB_IOC_QUERY3`: os resultados do `QUERY2` mais os valores, no índice, de até quatro atributos nomeados (projeção, ADR-0014; letra do ioctl e escopo pela [ADR-0047](docs/decisions/0047-projection-ioctl-letter-and-scope.md), sem lote da versão 3); versões 1 e 2 e `QUERY2_BATCH` inalterados; a extensão SQLite pede até quatro colunas que o comando usa (`colUsed`); marcador `QUERY3_PROJ_PASS`, com rodada negativa | [0318](docs/history/0318-projection.md), [spec-query-v2 §4.6](docs/spec-query-v2.md) | Debian 6.12.111; KASAN 6.12.116 (local), suíte completa; ext4, btrfs, XFS |
 
 Não implementado: índice persistente, montagens em namespace de usuário ou idmapped, leituras em
 lote, cursor de mudanças, revisões, empacotamento, UAPI estável e a suíte xfstests completa.
-Valores de atributos devolvidos com os resultados da consulta (projeção, ADR-0014) são a próxima
-funcionalidade do kernel ([ADR-0046](docs/decisions/0046-projection-resumes.md)). Veja o
+O próximo trabalho no kernel é a correção do bloco do modo de checagem resultado a resultado e
+uma ADR sobre a trava do índice sob carga mista
+([diário 0317](docs/history/0317-m4-final-report.md)). Veja o
 [ROADMAP.md](ROADMAP.md) para os itens planejados e os que dependem de validação.
 
 ## Comparado com arquivos comuns, SQLite e frameworks de memória

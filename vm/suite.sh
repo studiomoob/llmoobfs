@@ -743,7 +743,35 @@ run_lower() {
     [ "$("$BIN/query" "$LAYER/da" q2batcherrno -- kind exists x x -- kind eq? string note)" = "q2batch 22" ] || fail "q2d-batch-one-invalid-$fs"
     echo "QUERY2_MISSING_BATCH_PASS: $fs"
     set +f
+    # QUERY3, values with the results (docs/spec-query-v2.md §4.6, journal 0318): every
+    # projected value equals getxattr, absent ones included (no attribute, raw, a name no file
+    # carries), the results equal QUERY2's on the plain, equality and ordered plans, a small
+    # values buffer pages, and malformed requests are refused. Homogeneous here, in fallback
+    # below.
+    "$BIN/moobfs-attr" set "$LAYER/da/o1.md" score double 1.5 >/dev/null &&
+        "$BIN/moobfs-attr" set "$LAYER/da/o4.md" score double -2.25 >/dev/null &&
+        "$BIN/moobfs-attr" set "$LAYER/da/o2.md" flag bool 1 >/dev/null &&
+        "$BIN/moobfs-attr" set "$LAYER/da/o3.md" blob raw 00ff10 >/dev/null || fail "q3-attr-$fs"
+    q3check() {   # tag, then the arguments of proj check
+        tag=$1; shift
+        "$BIN/proj" --uid 1001 "$LAYER/da" check "$@" > /tmp/p3.txt || { cat /tmp/p3.txt; fail "q3-$tag-$fs"; }
+        grep -q '^PROJ_CHECK results=[1-9]' /tmp/p3.txt || { cat /tmp/p3.txt; fail "q3-$tag-empty-$fs"; }
+        sed "s/^/  q3 $tag: /" /tmp/p3.txt
+    }
+    q3proj() {   # tag: the four plans
+        q3check "plain-$1" --proj kind created score flag -- ns eq string n1
+        q3check "pages-$1" --limit 3 --values-size 300 --min-pages 3 --proj title blob nosuch rank -- kind eq string note
+        q3check "ordered-$1" --order created time desc --limit 4 --proj title created expires -- kind eq string note
+        q3check "leap-$1" --proj agent ns -- ns eq string n1 agent eq int64 2
+        q3check "types-$1" --proj score flag blob created -- rank exists x x
+    }
+    set -f
+    q3proj homogeneous
+    "$BIN/proj" --uid 1001 "$LAYER/da" invalid -- kind eq string note | grep -q '^PROJ_INVALID_PASS' || fail "q3-invalid-$fs"
+    set +f
     chmod 0700 "$LAYER/da/sub" || fail "q2c-fallback-$fs"
+    set -f; q3proj fallback; set +f
+    echo "QUERY3_PROJ_PASS: $fs, homogeneous and in fallback"
     q2ord leap-fallback 5 --limit 2 --pages ns eq string n1 kind eq string note -- "$LOWER/da" ns eq string n1 kind eq string note
     set -f; q2batchcmp fallback; set +f
     "$BIN/batch-errors" "$LAYER/da" || fail "q2-batch-errors-fallback-$fs"

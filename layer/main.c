@@ -100,8 +100,8 @@ struct moobl_file {
 	struct file *real;
 	spinlock_t lock;
 	const struct cred *wcred;	/* last write credentials built, or NULL */
-	struct moob_query_result *qbuf;	/* kept between queries, qcap records */
-	u32 qcap;
+	void *qbuf;			/* kept between queries, qcap bytes */
+	size_t qcap;
 	bool qbusy;			/* qbuf lent to a query now */
 };
 
@@ -1517,26 +1517,26 @@ static int moobl_file_init(struct file *file, struct file *real)
 }
 
 /*
- * A buffer for n query results. The results are copied to the caller only after query_sem is
+ * A buffer of size bytes for a query's results (and, for QUERY3, its values). The results are copied to the caller only after query_sem is
  * released (journal 0105), so they are first gathered in kernel memory; allocating that for
  * the requested limit on every call (up to 4096 records of 272 bytes, a vmalloc) doubled the
  * latency of a query (journal 0139). The buffer is kept with the open file and reused; a
  * query made while another one on the same file holds it gets a buffer of its own. Every
- * record a query returns is written in full first (put_result), so nothing of an earlier
- * query reaches the caller.
+ * record a query returns is written in full first (put_result), and only the values a query
+ * writes are copied out (values_used), so nothing of an earlier query reaches the caller.
  */
-struct moob_query_result *moobl_qbuf_get(struct file *file, u32 n)
+void *moobl_qbuf_get(struct file *file, size_t size)
 {
 	struct moobl_file *mf = file->private_data;
-	struct moob_query_result *old = NULL, *buf;
+	void *old = NULL, *buf;
 
 	spin_lock(&mf->lock);
 	if (mf->qbusy) {
 		spin_unlock(&mf->lock);
-		return kvmalloc_array(n, sizeof(*buf), GFP_KERNEL_ACCOUNT);
+		return kvmalloc(size, GFP_KERNEL_ACCOUNT);
 	}
 	mf->qbusy = true;
-	if (mf->qcap >= n) {
+	if (mf->qcap >= size) {
 		spin_unlock(&mf->lock);
 		return mf->qbuf;
 	}
@@ -1545,11 +1545,11 @@ struct moob_query_result *moobl_qbuf_get(struct file *file, u32 n)
 	mf->qcap = 0;
 	spin_unlock(&mf->lock);
 	kvfree(old);
-	buf = kvmalloc_array(n, sizeof(*buf), GFP_KERNEL_ACCOUNT);
+	buf = kvmalloc(size, GFP_KERNEL_ACCOUNT);
 	spin_lock(&mf->lock);
 	if (buf) {
 		mf->qbuf = buf;
-		mf->qcap = n;
+		mf->qcap = size;
 	} else {
 		mf->qbusy = false;
 	}
@@ -1557,7 +1557,7 @@ struct moob_query_result *moobl_qbuf_get(struct file *file, u32 n)
 	return buf;
 }
 
-void moobl_qbuf_put(struct file *file, struct moob_query_result *buf)
+void moobl_qbuf_put(struct file *file, void *buf)
 {
 	struct moobl_file *mf = file->private_data;
 

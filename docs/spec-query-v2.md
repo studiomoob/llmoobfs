@@ -227,6 +227,114 @@ semantics, but only for those with `CAP_SYS_ADMIN` in the initial user namespace
 tools and comparison with the oracle). For everyone else it returns `EPERM`, because it traverses all
 domains and keeps the timing channel. Alternative: keep v1 open and document the channel.
 
+### 4.6 `MOOB_IOC_QUERY3`: values with the results (projection; ADR-0014, ADR-0046, ADR-0047)
+
+*Revision of 2026-12-03 (journal 0318).* Proposed with the projection batch. It is implemented
+and tested only when journal 0318 says so. Versions 1 and 2 do not change.
+
+`QUERY3` is `QUERY2` that also returns, with each result, the values of up to four attributes
+the caller names. It is issued on the same descriptor as `QUERY2`, with the same errors for the
+descriptor and the domain. It runs the same plans with the same authorization, returns the same
+results and pages with the same cursors.
+
+**Request** (`struct moob_query3`):
+
+- `base`: a `struct moob_query2`, validated as in §4.1, with these differences:
+  - `base.version` is 3;
+  - `base.results` points to `struct moob_query3_result[base.limit]`.
+- `nproj`, from 1 to `MOOB_PROJ_MAX` (4).
+- `proj[0..nproj-1]`: attribute names as in the terms, without `user.moob.`.
+  - Each name is NUL-terminated, and the rest of its slot is zero.
+  - A name may appear only once.
+  - The slots after `nproj` are all zero.
+- `values` and `values_size`: a user buffer for the values.
+  - `values_size` is at most `MOOB_QUERY3_VALUES_MAX` (1 MiB).
+  - `values` may be 0 only when `values_size` is 0.
+- `values_used` (output): the bytes of the buffer that were written.
+- `pad` and `reserved` must be zero.
+
+Anything else gives `EINVAL`, and nothing is written. `QUERY2_BATCH` does not take version 3
+requests (ADR-0047).
+
+**Result** (`struct moob_query3_result`):
+
+- `ino`, `flags`, `path_len` and `path`, as in `struct moob_query_result`.
+- `values_off` and `values_len`: where in the values buffer this result's values are.
+
+**Values.** Each result has `nproj` values, packed one after the other in `proj` order with no
+alignment. Each value is:
+
+- a 4-byte head, `struct moob_value_head`:
+  - `type`: a `enum moob_attr_type`, or `MOOB_VALUE_ABSENT` (0);
+  - `flags`: 0;
+  - `len`: the payload's length, in host byte order;
+- followed by `len` bytes of payload, encoded as in an attribute after its type byte (values
+  little-endian, as in the terms).
+
+An absent value has `type` 0 and `len` 0. A value is absent when the index holds no typed
+entry for that name on that file. That includes:
+
+- an attribute the file does not have;
+- a raw attribute (never indexed);
+- an attribute with an invalid encoding.
+
+One result's values take at most `MOOB_PROJ_RESULT_MAX` bytes, that is 4 × (4 + 1024).
+
+**Paging with values.** Results are added in order while their values fit in the buffer.
+
+- A result whose values do not fit ends the page, as the result limit does: `truncated` is 1,
+  and the cursor points after the last result returned.
+- If the first result of the page does not fit, the call returns `ERANGE`, as `getxattr` does
+  for a buffer that is too small. A buffer of at least `MOOB_PROJ_RESULT_MAX` bytes never gives
+  `ERANGE`.
+
+The values are gathered in kernel memory while the index is read. Like the results, they are
+copied out only after `query_sem` is released (finding F7).
+
+**What a value means.** It is the value the index holds. That value is current for every change
+made through the layer.
+
+- A change made on the lower filesystem behind the layer (non-promise 2 of ADR-0011) reaches
+  the index only when the domain is next built. Until then, `getxattr` reads the file's current
+  value and `QUERY3` does not.
+- The terms are tested against the same entries, so a result and its values agree with each
+  other.
+
+PostgreSQL states the same limit for index-only scans, which can skip the heap only while its
+visibility map vouches for the entry.
+
+**`MOOB_RES_VALUES_INCOMPLETE`** (result flag). The absent values of this result are not
+certain, and `getxattr` may tell more. It is set in two cases:
+
+- **A partial record.** The index's record of the file is not known to hold every attribute of
+  the file. That happens when a write made during the domain's build created the record and a
+  rename then left the file to its hook (F1, journal 0266).
+- **Refused by a labelling LSM.** With an LSM that labels inodes (§4.2, finding F6), each
+  projected attribute is authorized as `getxattr` would authorize it. A projected attribute the
+  caller may not read is returned as absent, with this flag.
+
+A result is never dropped because of its projection, so `QUERY3` returns the same results as
+`QUERY2`.
+
+**Authorization.** Values are returned only for results the caller already gets: from the
+homogeneous partition, or after the per-result check (§4.2).
+
+**Cursors.** The projection is not part of the query digest. A cursor from `QUERY2` continues
+the same query under `QUERY3` and the reverse; only the terms and the order matter, as in §4.1.
+
+**Required tests** (in addition to §7):
+
+1. Every projected value is equal to `getxattr` on the same file, for every type, on the three
+   lowers.
+2. Absent values: an attribute the file does not have, a raw attribute and a name no file
+   carries.
+3. A values buffer too small for the first result gives `ERANGE`. One that fits only some
+   results ends the page, and continuing from the cursor returns the rest.
+4. Invalid requests: `nproj` of 0 or 5, an invalid name, a repeated name, a nonzero unused slot,
+   `values_size` above the ceiling, `values` 0 with a size, nonzero `pad` or `reserved`, and a
+   version 3 request in `QUERY2_BATCH`.
+5. `QUERY3` and `QUERY2` return the same results, homogeneous and in fallback.
+
 ## 5. Rename across domains
 
 A file renamed into another domain: its entries change partition in the same call, and the homogeneity
