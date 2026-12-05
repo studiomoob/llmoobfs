@@ -4125,7 +4125,7 @@ static long query_run(struct super_block *sb, struct file *file,
 	char *pathbuf;
 	struct moobl_ix_name *tn_buf[MOOB_QUERY_MAX_TERMS];
 	struct moobl_ix_name **tn = sc->all ? NULL : tn_buf;
-	u32 i, count = 0, truncated = 0;
+	u32 i, count = 0, truncated = 0, grow = 0;
 	bool exhausted = false;
 	long err = 0;
 
@@ -4152,15 +4152,18 @@ static long query_run(struct super_block *sb, struct file *file,
 		struct moobl_ix_name *nm;
 		struct moobl_ix_entry *seen = NULL;
 		struct rb_node *n;
-		u32 ncand = 0;
+		u32 ncand = 0, nres = count;
 		bool more = false;
 		/*
-		 * Without per-result checks every candidate is a result, so a chunk needs at most
-		 * the results still missing plus one (that one only sets truncated). Gathering a
-		 * full chunk for a small limit walked far past the answer (journal 0048).
+		 * A chunk needs at most the results still missing plus one (that one only sets
+		 * truncated): without per-result checks every candidate is a result, and gathering a
+		 * full chunk for a small limit walked far past the answer (journal 0048). With them,
+		 * a full chunk was gathered and checked whatever the limit, so an ordered top 20 of a
+		 * domain in fallback paid up to 256 checks (journal 0316). The chunk starts at what is
+		 * missing and doubles after each chunk whose checks refused a candidate, up to
+		 * MOOBL_QUERY_CHUNK, so that a run of refusals still takes few chunks (journal 0319).
 		 */
-		u32 cap = sc->check ? MOOBL_QUERY_CHUNK :
-			  min_t(u32, MOOBL_QUERY_CHUNK, limit - count + 1);
+		u32 cap = min_t(u32, MOOBL_QUERY_CHUNK, (limit - count + 1) << grow);
 
 		nofs = ix_read_lock(ix);
 		if (sc->leap) {
@@ -4287,6 +4290,10 @@ chunk_done:
 			}
 			cand_free(&cand[i]);
 		}
+		trace_moobfs_query_chunk(sb->s_dev, sc->all ? 0 : sc->domain, sc->check, cap, ncand,
+					 count - nres);
+		if (sc->check && count - nres < ncand && cap < MOOBL_QUERY_CHUNK)
+			grow++;
 		arena.used = 0;
 	}
 	*count_out = count;
