@@ -100,6 +100,13 @@ used here and is missing from this list, or is described wrongly, please open an
   These grounded the leapfrog (galloping) intersection of Q2c; measurement then replaced it with a
   scan of the shortest run (journal 0044).
 
+### Checked query chunks (journal 0319)
+
+- Linux 6.12.116, `fs/seq_file.c`, `seq_read_iter()` and `traverse()`: a buffer too small for a
+  record is doubled (`m->size <<= 1`) and the record is retried. The chunk of a checked query
+  grows the same way after refusals, so a long run of refusals costs a few chunks, not one per
+  refusal.
+
 ### The index built on demand (ADR-0012)
 
 - C. Mohan, Inderpal Narang. "Algorithms for Creating Indexes for Very Large Tables Without

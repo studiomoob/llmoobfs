@@ -215,7 +215,7 @@ three synthetic data profiles and one host, including the losses; the pilot repo
 
 | Measurement | Evidence and remaining gap |
 | --- | --- |
-| Query latency against SQLite | `QUERY2` on one domain took 0.27 to 0.58 of the time of SQLite with a 256 MiB cache on five shapes at profile 8, faster in all 180 comparisons (journal 0317); a domain that falls back to per-result checks is slower than SQLite on every shape; the order of ordered answers was not compared; SQLite does not perform the same filesystem permission checks; one host |
+| Query latency against SQLite | `QUERY2` on one domain took 0.27 to 0.58 of the time of SQLite with a 256 MiB cache on five shapes at profile 8, faster in all 180 comparisons (journal 0317); a domain that falls back to per-result checks is slower than SQLite on the three unordered shapes, and level with or faster than it on the two ordered top-20 shapes since journal 0319; the order of ordered answers was not compared; SQLite does not perform the same filesystem permission checks; one host |
 | Durable writes and pass-through overhead | About 3 µs added to a read, 3 to 21 µs to an attribute change; a durable create unchanged on ext4 and XFS, +1.4 % on btrfs; bytes written equal on ext4 and XFS, 5.2 % more on btrfs for durable creates, unexplained (journal 0317) |
 | Mount and first-query cost | Mount 3.3 ms warm, 275 to 330 ms cold; cold first `QUERY2` on a domain of 7 459 files, p95 2.4 s on ext4 at worst (journal 0317) |
 | Index budget | The whole 60 000-file index used 28 % of the default budget; with a lowered budget, saturation releases another domain per build (journal 0317); small-budget recovery tested (journals 0101, 0130) |

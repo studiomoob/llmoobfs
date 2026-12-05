@@ -1,0 +1,9 @@
+W3 query:Q1 p50_us: v2-dom=160.3us v2-dom=517.8us diff=+223.0% [95% CI +221.3%, +225.3%] p=3.02e-11 n=30/30: differs
+W3 query:Q1 p95_us: v2-dom=169.1us v2-dom=539.3us diff=+218.9% [95% CI +213.4%, +222.4%] p=3.02e-11 n=30/30: differs
+W3 query:Q1 p99_us: v2-dom=322.4us v2-dom=711.1us diff=+120.6% [95% CI +116.1%, +123.1%] p=3.02e-11 n=30/30: differs
+W3 query:Q2 p50_us: v2-dom=97.6us v2-dom=374.3us diff=+283.6% [95% CI +282.6%, +284.6%] p=3.02e-11 n=30/30: differs
+W3 query:Q2 p95_us: v2-dom=99.5us v2-dom=384.3us diff=+286.3% [95% CI +284.2%, +288.7%] p=3.02e-11 n=30/30: differs
+W3 query:Q2 p99_us: v2-dom=104.5us v2-dom=389.1us diff=+272.3% [95% CI +264.0%, +276.5%] p=3.02e-11 n=30/30: differs
+W3 query:Q3 p50_us: v2-dom=1041.8us v2-dom=5335.4us diff=+412.1% [95% CI +411.1%, +414.0%] p=3.02e-11 n=30/30: differs
+W3 query:Q3 p95_us: v2-dom=1062.2us v2-dom=5433.1us diff=+411.5% [95% CI +409.1%, +413.1%] p=3.02e-11 n=30/30: differs
+W3 query:Q3 p99_us: v2-dom=1402.2us v2-dom=5971.1us diff=+325.8% [95% CI +322.7%, +328.0%] p=3.02e-11 n=30/30: differs

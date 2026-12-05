@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Checked query chunks (journal 0319): with per-result permission checks (a domain in fallback,
+  or an inode-labelling LSM), a query chunk gathered 256 candidates before the limit applied. It
+  now gathers the results still missing plus one, as without checks, and doubles after a chunk
+  in which the checks refused a candidate, up to 256. Answers, order and cursors are unchanged.
+  - Measured on the test host (M4-A, ext4, S6, 30 repetitions, `main` and the correction in
+    one session): the ordered top-20 shapes in fallback took 562 → 59 µs and 2 473 → 173 µs
+    (−89.5 % and −93.0 %), now +89 % and +18.5 % over the homogeneous domain; the unordered
+    shapes are unchanged.
+  - New tracepoint `moobfs_query_chunk` (root only) and suite step `fbchunk`
+    (`FALLBACK_CHUNK_PASS`), with a negative round. The full suite and KASAN/lockdep passed.
 - Projection (journal 0318; ADR-0014, ADR-0046, ADR-0047): new ioctl `MOOB_IOC_QUERY3`
   (`'M'`, 5).
   - What it returns: QUERY2's results, plus the index's values of up to four named attributes

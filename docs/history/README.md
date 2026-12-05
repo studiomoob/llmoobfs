@@ -334,3 +334,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0316 — M4: the harness of the final campaign (ADR-0045)](0316-m4-harness.md)
 - [0317 — M4 final report: the four questions of the benchmark plan on the current module ](0317-m4-final-report.md)
 - [0318 — Projection: `QUERY3` returns attribute values with the results](0318-projection.md)
+- [0319 — Checked query chunks sized to the results still missing](0319-fallback-chunk.md)

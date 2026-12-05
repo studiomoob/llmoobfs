@@ -1,0 +1,6 @@
+W3 query:Q1 p50_us: v2-recent=31.2us v2-recent=58.9us diff=+88.7% [95% CI +87.6%, +89.8%] p=3.02e-11 n=30/30: differs
+W3 query:Q1 p95_us: v2-recent=33.0us v2-recent=60.6us diff=+83.5% [95% CI +81.3%, +86.0%] p=3.02e-11 n=30/30: differs
+W3 query:Q1 p99_us: v2-recent=51.8us v2-recent=85.4us diff=+65.0% [95% CI +61.4%, +70.6%] p=3.02e-11 n=30/30: differs
+W3 query:Q2 p50_us: v2-recent=146.1us v2-recent=173.2us diff=+18.5% [95% CI +17.4%, +19.1%] p=3.02e-11 n=30/30: differs
+W3 query:Q2 p95_us: v2-recent=153.9us v2-recent=180.6us diff=+17.3% [95% CI +16.5%, +19.0%] p=3.02e-11 n=30/30: differs
+W3 query:Q2 p99_us: v2-recent=255.3us v2-recent=304.2us diff=+19.2% [95% CI +18.2%, +20.6%] p=3.02e-11 n=30/30: differs
