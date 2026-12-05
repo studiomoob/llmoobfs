@@ -170,20 +170,23 @@ Added on 2026-10-11 (entry 0041). The campaign's text files (report, `results.cs
 `results.json`, environment, equivalences, hash manifest) are versioned in
 `bench/results/<date>-<host>-<campaign>/`, with a `README.md` describing the run. The raw
 package (`*.rec` records, SQLite databases, manifests, `perf.data`) does not enter Git: it
-goes as an attachment of the single `bench-evidence` release, never in a new pre-release.
-Steps:
+goes as an attachment of a GitHub release. Until 2026-12-05 that was the single
+`bench-evidence` release; it is immutable since then, so each new campaign gets its own
+pre-release, `bench-evidence-<campaign>` (journal 0320). Steps:
 
 1. Package the raws as `<date>-<host>-<campaign>-raw.tgz` and compute size and SHA-256.
-2. Add a row to `bench/evidence-release.md`'s table ("Original tag" column with `—`) and
-   cite in the campaign's `README.md` the link
-   `https://github.com/studiomoob/llmoobfs/releases/download/bench-evidence/<file>` and the
-   SHA-256.
-3. Run `scripts/bench-evidence-release.sh add <file>` (simulation) and then with `--apply`:
-   the script checks the file against the table, uploads, verifies size and digest via the
-   API and the public download, and updates the release text from `bench/evidence-release.md`.
+2. Add a row to `bench/evidence-release.md`'s table, with `bench-evidence-<campaign>` in the
+   "Original tag or release" column, and cite in the campaign's `README.md` the link
+   `https://github.com/studiomoob/llmoobfs/releases/download/bench-evidence-<campaign>/<file>`
+   and the SHA-256.
+3. Run `scripts/bench-evidence-release.sh campaign <file>` (simulation) and then with
+   `--apply`: the script checks the file against the table, creates the release as a draft,
+   uploads, verifies size and digest through the API, publishes it (pre-release, not "Latest")
+   and verifies the public download. A published release is immutable: its archive cannot be
+   replaced, only a new release made.
 
-If the repository moves to immutable releases, attachments can no longer be added to a
-published release; in that case this rule must be revisited.
+*Revised 2026-12-05 (journal 0320):* the repository's releases are immutable, as this section
+foresaw; the single-release rule of journal 0041 is replaced by one pre-release per campaign.
 
 ## 8. Execution
 

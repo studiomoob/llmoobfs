@@ -446,8 +446,8 @@ Medições anteriores, mantidas como histórico e não repetidas no módulo atua
 
 Ainda faltam: uma repetição numa segunda máquina física, CPU por consulta, uma comparação da
 ordem das respostas ordenadas, o `QUERY2` num domínio sob escritas concorrentes e qualquer
-comparação com FUSE. Resultados brutos: [bench/results/](bench/results/README.md) e o release
-[`bench-evidence`](https://github.com/studiomoob/llmoobfs/releases/tag/bench-evidence).
+comparação com FUSE. Resultados brutos: [bench/results/](bench/results/README.md) e os releases `bench-evidence`,
+listados em [bench/evidence-release.md](bench/evidence-release.md).
 
 ## Experimente numa VM
 
@@ -746,7 +746,7 @@ Os documentos estão em inglês (ADR-0010).
 | O que o M3 especifica (identidade, isolamento, proveniência, cursor de mudanças, leituras em lote)? | [spec-m3.md](docs/spec-m3.md) |
 | Como o desempenho será medido? | [benchmark-plan.md](docs/benchmark-plan.md), [benchmark-harness.md](docs/benchmark-harness.md) |
 | Do que um sistema de memória precisa para usar a camada, e o que ele arrisca? | [client-contract.md](docs/client-contract.md), [adoption-risks.md](docs/adoption-risks.md) |
-| O que foi medido? | [Relatório final do M4](docs/history/0317-m4-final-report.md) (o piloto, [0088](docs/history/0088-m4-report.md), é histórico); [bench/results/](bench/results/README.md); arquivos brutos no release [`bench-evidence`](https://github.com/studiomoob/llmoobfs/releases/tag/bench-evidence) |
+| O que foi medido? | [Relatório final do M4](docs/history/0317-m4-final-report.md) (o piloto, [0088](docs/history/0088-m4-report.md), é histórico); [bench/results/](bench/results/README.md); arquivos brutos nos releases `bench-evidence` ([manifesto](bench/evidence-release.md)) |
 | O que o `QUERY2` limitado por domínio (UAPI v2) especifica? | [spec-query-v2.md](docs/spec-query-v2.md) |
 | Qual é o formato de imagem do M1? | [format-m1.md](docs/format-m1.md) |
 | Qual era a proposta original completa do MVP? | [native-mvp.md](docs/native-mvp.md) (interface de escrita substituída pelo ADR-0007) |

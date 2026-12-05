@@ -418,8 +418,8 @@ Earlier measurements, kept as history and not rerun on the current module:
 
 Still missing: a rerun on a second physical machine, CPU per query, a comparison of the order of
 ordered answers, `QUERY2` on one domain under concurrent writes, and any comparison with FUSE.
-Raw results: [bench/results/](bench/results/README.md) and the
-[`bench-evidence`](https://github.com/studiomoob/llmoobfs/releases/tag/bench-evidence) release.
+Raw results: [bench/results/](bench/results/README.md) and the `bench-evidence` releases, listed
+in [bench/evidence-release.md](bench/evidence-release.md).
 
 ## Try it in a VM
 
@@ -705,7 +705,7 @@ Every document under `docs/`, with its language, is listed in the [docs index](d
 | What does M3 specify (identity, isolation, provenance, change cursor, batch reads)? | [spec-m3.md](docs/spec-m3.md) | EN |
 | How will performance be measured? | [benchmark-plan.md](docs/benchmark-plan.md), [benchmark-harness.md](docs/benchmark-harness.md) | PT (English translation in review) |
 | What does a memory system need to use the layer, and what does it risk? | [client-contract.md](docs/client-contract.md), [adoption-risks.md](docs/adoption-risks.md) | EN |
-| What has been measured? | [M4 final report](docs/history/0317-m4-final-report.md) (the pilot, [0088](docs/history/0088-m4-report.md), is history); [bench/results/](bench/results/README.md); raw archives in the [`bench-evidence`](https://github.com/studiomoob/llmoobfs/releases/tag/bench-evidence) release | EN |
+| What has been measured? | [M4 final report](docs/history/0317-m4-final-report.md) (the pilot, [0088](docs/history/0088-m4-report.md), is history); [bench/results/](bench/results/README.md); raw archives in the `bench-evidence` releases ([manifest](bench/evidence-release.md)) | EN |
 | What does the domain-scoped `QUERY2` (UAPI v2) specify? | [spec-query-v2.md](docs/spec-query-v2.md) | EN |
 | What is the M1 image format? | [format-m1.md](docs/format-m1.md) | EN |
 | What was the original full MVP proposal? | [native-mvp.md](docs/native-mvp.md) (write interface superseded by ADR-0007) | EN |

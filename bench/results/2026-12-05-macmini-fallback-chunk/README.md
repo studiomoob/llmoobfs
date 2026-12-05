@@ -31,5 +31,7 @@ M4-A (`bench/m4-authz.sh`, journal 0316) run twice in one session: once with the
 **Left out of Git.** The per-call records (`*.rec`), the `ecdf.csv` files and the per-repetition
 answer lists are in the raw archive `2026-12-05-macmini-fallback-chunk-raw.tgz`
 (689 615 bytes, SHA-256
-`ace58672910335157f5b9032519cebdfbd5a16d81f4b8572fc48a112bbb4db42`), listed in [`../../evidence-release.md`](../../evidence-release.md);
-it is uploaded to the `bench-evidence` release with the pull request of this batch.
+`ace58672910335157f5b9032519cebdfbd5a16d81f4b8572fc48a112bbb4db42`), listed in [`../../evidence-release.md`](../../evidence-release.md)
+and published in its own pre-release,
+[`bench-evidence-2026-12-05-macmini-fallback-chunk`](https://github.com/studiomoob/llmoobfs/releases/download/bench-evidence-2026-12-05-macmini-fallback-chunk/2026-12-05-macmini-fallback-chunk-raw.tgz)
+(journal 0320).

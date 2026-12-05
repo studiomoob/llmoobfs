@@ -34,13 +34,14 @@ are a trend monitor on GitHub's shared runners, not reference measurements.
 ## Raw archives
 
 The raw records (`*.rec`, SQLite databases, manifests, `perf.data`) are too large for Git. They
-are attached to a single GitHub release,
-[`bench-evidence`](https://github.com/studiomoob/llmoobfs/releases/tag/bench-evidence), whose
-text is [`../evidence-release.md`](../evidence-release.md). That file also lists the size and
-SHA-256 of each archive. Download URL pattern:
+are attached to GitHub releases. Until 2026-12-05 they went to one release,
+[`bench-evidence`](https://github.com/studiomoob/llmoobfs/releases/tag/bench-evidence); that
+release is immutable now, so each later campaign has its own pre-release,
+`bench-evidence-<campaign>` (journal 0320). [`../evidence-release.md`](../evidence-release.md)
+lists every archive with its release, size and SHA-256. Download URL pattern:
 
 ```text
-https://github.com/studiomoob/llmoobfs/releases/download/bench-evidence/<archive>
+https://github.com/studiomoob/llmoobfs/releases/download/<release>/<archive>
 ```
 
 The first seven archives were separate pre-releases named `bench-2026-10-11-*`. Their tags
