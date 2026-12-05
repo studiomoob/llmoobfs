@@ -129,3 +129,7 @@ reviewed in this session.
 
 The pull request of this batch, after the maintainer's approval. Then the ADR on the index lock
 under long queries mixed with writes (journal 0317, "What this changes").
+
+*Note, 2026-12-05:* pull request #228 was merged at 15:36 (merge commit `3f205f4`) after its 25
+checks passed, with no code-scanning alert on it. The raw archive could not be appended to the
+`bench-evidence` release, which had become immutable; it has its own pre-release (journal 0320).

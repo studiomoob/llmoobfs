@@ -335,3 +335,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0317 — M4 final report: the four questions of the benchmark plan on the current module ](0317-m4-final-report.md)
 - [0318 — Projection: `QUERY3` returns attribute values with the results](0318-projection.md)
 - [0319 — Checked query chunks sized to the results still missing](0319-fallback-chunk.md)
+- [0320 — One evidence pre-release per campaign, since `bench-evidence` is immutable](0320-evidence-release-per-campaign.md)

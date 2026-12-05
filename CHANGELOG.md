@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Raw benchmark archives (journal 0320): the `bench-evidence` release became immutable, so each
+  new campaign gets its own pre-release, `bench-evidence-<campaign>`, created and verified by
+  `scripts/bench-evidence-release.sh campaign`. `bench/evidence-release.md` remains the manifest
+  of every archive. The archive of journal 0319 is the first one published this way.
 - Checked query chunks (journal 0319): with per-result permission checks (a domain in fallback,
   or an inode-labelling LSM), a query chunk gathered 256 candidates before the limit applied. It
   now gathers the results still missing plus one, as without checks, and doubles after a chunk
