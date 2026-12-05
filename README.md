@@ -78,7 +78,7 @@ layer, synthetic data at three profiles, all on one host (a dedicated machine, D
 | | What | Condition | Source |
 | --- | --- | --- | --- |
 | **0.27 to 0.58** | Time of `QUERY2` relative to SQLite with a 256 MiB cache, the best SQLite setting measured, on five query shapes in one domain | Faster in all 180 comparisons, against SQLite in three settings and a user-space per-domain index, on the three lowers and profiles 6, 8 and 16; the same counts from every system in every run | [report, question 1](docs/history/0317-m4-final-report.md) |
-| **+227 to +406 %** | The same queries in a domain that fell back to per-result checks (a directory whose permissions differ from its domain's, until the next mount) | Then slower than SQLite on every shape measured: 506 against 271 µs on `namespace AND agent` | [report, question 1](docs/history/0317-m4-final-report.md) |
+| **+227 to +406 %** | The three unordered queries in a domain that fell back to per-result checks (a directory whose permissions differ from its domain's, until the next mount) | Then slower than SQLite on those three shapes: 506 against 271 µs on `namespace AND agent`; the ordered top-20 shapes cost +89 % and +18.5 % and are level with or faster than SQLite | [report, question 1](docs/history/0317-m4-final-report.md), [0319](docs/history/0319-fallback-chunk.md) |
 | **3 µs; 3 to 21 µs** | About what the layer adds to a read, and to an attribute change (the index update), against the bare lower | 10 000 files, 4 processes; a durable create does not move on ext4 and XFS (+1.4 % on btrfs) | [report, question 2](docs/history/0317-m4-final-report.md) |
 | **2.3 s** | The first `QUERY2` on a domain of 7 459 files builds its index, cold cache (p50, ext4; 1.2 s on XFS, 0.3 s on btrfs; 107 to 192 ms warm) | The mount itself takes 3.3 ms warm and 275 to 330 ms cold | [report, question 2](docs/history/0317-m4-final-report.md) |
 
@@ -344,9 +344,12 @@ Where it loses or costs:
 - **Domains in fallback.** A directory whose permissions differ from its domain's switches the
   domain to per-result checks until the next mount ([spec-query-v2](docs/spec-query-v2.md)). The
   same 253 results then cost +227 % (155 → 506 µs) and `kind = note` +406 % (1.0 → 5.2 ms),
-  about 1.3 to 1.4 µs per result; the ordered top-20 shapes far more (29 → 547 µs,
-  138 → 2 418 µs), because a checked chunk gathers 256 candidates before the limit applies.
-  **A domain in fallback loses to SQLite on every shape measured.**
+  about 1.3 to 1.4 µs per result. **On these three unordered shapes a domain in fallback is
+  slower than SQLite** (506 against 271 µs, 371 against 248 µs, 5.2 against 3.3 ms). The
+  ordered top-20 shapes, since the checked chunk is sized to the results still missing, cost
+  +89 % and +18.5 % (31 → 59 µs, 146 → 173 µs; they were 29 → 547 µs and 138 → 2 418 µs), level
+  with SQLite on the first (59 against 59 µs) and faster on the second (173 against 383 µs)
+  ([journal 0319](docs/history/0319-fallback-chunk.md)).
 - **Long queries beside writers.** Reads scale like the bare lower's from 1 to 100 processes.
   Attribute changes do not when long whole-mount queries run beside them: 18 µs at 1 process,
   488 µs at 10 and 10.4 ms at 100 (p99 33.6 ms), against 7 to 14 µs on the bare lower; without
@@ -657,11 +660,13 @@ as a regression in the same VM.
 | Security fixes of F15, GHSA-756j-cgwq-gvwm and F16 (search-only directories, records of a reused inode number, set-user-ID kept through a write), each with a test and a negative round | [0215](docs/history/0215-search-only-directories.md), [0216](docs/history/0216-domain-record-generation.md), [0218](docs/history/0218-write-credentials-fsetid.md) | Debian 6.12.111; KASAN 6.12.112 ([0219](docs/history/0219-security-batch-checks.md)); ext4, btrfs, XFS |
 | Batch 3: lookup errnos for a casefolded directory and a btrfs subvolume, the reserved byte of a query term (`EINVAL`), one privilege test, extended ACLs judged as the kernel does (F17), no index lock on instantiation or eviction of inodes without a record, and `fadvise`, `readahead`, `statx` fields, `drop_inode` and `O_NOATIME` passed to the lower; steps `casefold`, `minacl` and `ixlock`, markers `LAYER_SUBVOLUME_PASS` and `PASSTHROUGH_PASS`, each with a negative round | [0221](docs/history/0221-lookup-errnos-and-m8.md), [0222](docs/history/0222-term-padding-admin-test-extended-acl.md), [0223](docs/history/0223-index-lock-instantiation-eviction.md), [0224](docs/history/0224-passthrough-gaps-issue-115.md), [ADR-0026](docs/decisions/0026-ioctl-magic-term-padding-and-admin-test.md) | Debian 6.12.111; KASAN 6.12.112, full suite ([0225](docs/history/0225-security-batch-3.md)); ext4, btrfs, XFS (`minacl` and `ixlock` on ext4) |
 | `MOOB_IOC_QUERY3`: `QUERY2`'s results plus the index's values of up to four named attributes (projection, ADR-0014; ioctl letter and scope by [ADR-0047](docs/decisions/0047-projection-ioctl-letter-and-scope.md), no version 3 batch); versions 1 and 2 and `QUERY2_BATCH` unchanged; the SQLite extension asks for up to four columns the statement uses (`colUsed`); marker `QUERY3_PROJ_PASS`, with a negative round | [0318](docs/history/0318-projection.md), [spec-query-v2 §4.6](docs/spec-query-v2.md) | Debian 6.12.111; KASAN 6.12.116 (local), full suite; ext4, btrfs, XFS |
+| Query chunks with per-result checks (a domain in fallback) sized to the results still missing plus one, doubling after a chunk in which the checks refused a candidate, up to 256; answers, order and cursors unchanged; tracepoint `moobfs_query_chunk`; step `fbchunk`, marker `FALLBACK_CHUNK_PASS`, with a negative round; an ordered top 20 in fallback 562 → 59 µs | [0319](docs/history/0319-fallback-chunk.md) | Debian 6.12.111; KASAN 6.12.116 (local), full suite; ext4 (`fbchunk`) |
 
 Not implemented: a persistent index, user-namespace or idmapped mounts, batch reads, a change
 cursor, revisions, packaging, a stable UAPI, and the full xfstests suite.
-The next kernel work is the fallback-chunk correction and an ADR on the index lock under mixed
-load ([journal 0317](docs/history/0317-m4-final-report.md)). See [ROADMAP.md](ROADMAP.md) for the planned and validation-dependent items.
+The next kernel work is an ADR on the index lock under mixed load
+([journal 0317](docs/history/0317-m4-final-report.md)); the fallback chunk was corrected in
+[journal 0319](docs/history/0319-fallback-chunk.md). See [ROADMAP.md](ROADMAP.md) for the planned and validation-dependent items.
 
 ## Compared with plain files, SQLite and memory frameworks
 

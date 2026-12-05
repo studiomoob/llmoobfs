@@ -633,3 +633,19 @@ which is why projection (ADR-0046)
 Returning them with the results (projection, ADR-0046)
 NEXT · ADR-0046
 the next is returning attribute values with query results
+
+# Journal 0319, 2026-12-05: a checked query chunk is sized to the results still missing; a
+# domain in fallback is level with or faster than SQLite on the ordered top-20 shapes.
+loses to SQLite on every shape
+slower than SQLite on every shape
+a checked chunk gathers 256 candidates
+gathers 256 candidates per checked chunk
+the ordered top-20 shapes far more
+perde para o SQLite em todos os formatos
+mais lento que o SQLite em todos os formatos
+bloco checado junta 256 candidatos
+junta 256 candidatos por bloco checado
+os formatos ordenados dos 20 primeiros, muito mais
+the next kernel work is the fallback-chunk correction
+O próximo trabalho no kernel é a correção do bloco
+Fallback chunk and index lock

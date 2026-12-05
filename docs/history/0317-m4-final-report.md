@@ -63,6 +63,10 @@ was not compared.
    every shape: 506 against 271 µs (Q1), 371 against 248 µs (Q2), 5.2 against 3.3 ms (Q3),
    547 against 59 µs and 2 418 against 383 µs (the ordered shapes; M4-A and M4-Q are separate
    series on the same data set). **A domain in fallback loses to SQLite on every shape measured.**
+   *Note, 2026-12-05 (journal 0319):* a checked chunk now gathers the results still missing plus
+   one, doubling after refusals. The ordered shapes in fallback took 59 and 173 µs on the same
+   host (+89 % and +18.5 % over the homogeneous domain), level with or faster than SQLite; the
+   three unordered shapes are unchanged and still slower.
 2. **Long queries under concurrent writes** (M4-C, below): queries are not slowed by writers, but
    writers wait for them.
 
@@ -185,6 +189,7 @@ other four systems, on five shapes, at p50 and p95.
    the fallback chunk sized to the results still missing (a correction; journal 0316), and
    shorter read sections or a finer lock for the index under mixed load (a design change for an
    ADR).
+   *Note, 2026-12-05:* the first is done (journal 0319).
 4. **Projection is the next kernel feature** (ADR-0046, accepted 2026-12-02), in its own batch.
 5. **Everything rests on one machine.** The second physical machine of journal 0313 has not
    rerun these series; the report does not wait for it (ADR-0045 decision 4).

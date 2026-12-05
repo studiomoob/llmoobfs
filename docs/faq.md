@@ -133,7 +133,8 @@ current module, 30 repetitions with intervals, ext4, btrfs and XFS, three synthe
 profiles): `QUERY2` on one domain took 0.27 to 0.58 of the time of SQLite with a 256 MiB cache
 on five shapes at profile 8, and was faster than SQLite and a user-space per-domain index in all
 180 comparisons. It loses where the report says: a domain that falls back to per-result checks
-is slower than SQLite on every shape; attribute changes wait behind long whole-mount queries
+is slower than SQLite on the three unordered shapes (since journal 0319 its ordered top-20
+shapes are level with or faster than SQLite); attribute changes wait behind long whole-mount queries
 under concurrent writes; reading the results' attributes takes 34 to 68 times as long as the
 query; `QUERY3` (projection, journal 0318) returns up to four values with the results, and on
 the test host the query with four values took 1.57 to 1.75 times the query alone, while the

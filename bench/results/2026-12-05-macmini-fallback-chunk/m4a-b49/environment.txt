@@ -1,0 +1,11 @@
+date: 2026-12-05T07:51:33-03:00
+uname: Linux debian 6.12.111+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.111-1 (2026-09-28) x86_64 GNU/Linux
+commit: 255aa55f2a63dc2191b59ded71cb0ceea5026d6f
+module: /home/debian/m4/r9/b49.ko sha256 e1b719e826a43702
+cpu: model name	: Intel(R) Core(TM) i7-2635QM CPU @ 2.00GHz
+loadavg before: 0.73 1.03 1.32 1/224 165901
+domain: ns3 uid: 1001 reps: 30 repeat: 50
+cpu-freq show (before fix): cpufreq: governors [schedutil x8] no_turbo=0 driver intel_cpufreq
+cpu-freq fix printed: cpufreq: governors [performance x8] no_turbo=1 driver intel_cpufreq
+cpu-freq restore printed: cpufreq: governors [schedutil x8] no_turbo=0 driver intel_cpufreq
+loadavg after: 0.85 1.03 1.30 1/224 168051

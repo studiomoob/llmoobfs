@@ -223,3 +223,10 @@ The pull request of this batch, once the preflight on the test host (`make lint`
 builds, ASan/UBSan tests) passes. Then, each in its own batch: the fallback chunk sized to the
 results still missing (a correction, journal 0316), and an ADR on the index lock under mixed
 load (journal 0317).
+
+## Note, 2026-12-04
+
+PR #227 was merged on 2026-12-04 at about 05:37 BRT (merge commit `255aa55`). Its second CI run
+passed all 25 checks, including the VM suite and KASAN/lockdep on 6.12, 7.0 and 7.3; CodeQL
+left no alert open on the pull request. Next: the fallback chunk correction, on branch
+`claudiofp/b49-fallback-chunk`.

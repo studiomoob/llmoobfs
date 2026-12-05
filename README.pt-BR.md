@@ -85,7 +85,7 @@ frequência de CPU fixa). Salvo indicação: ext4, perfil 8, 60 000 arquivos em 
 | | O quê | Condição | Fonte |
 | --- | --- | --- | --- |
 | **0,27 a 0,58** | Tempo do `QUERY2` em relação ao SQLite com cache de 256 MiB, a melhor configuração do SQLite medida, em cinco formatos de consulta num domínio | Mais rápido nas 180 comparações, contra o SQLite em três configurações e um índice por domínio em espaço de usuário, nos três sistemas de baixo e nos perfis 6, 8 e 16; as mesmas contagens em todos os sistemas e em todas as rodadas | [relatório, pergunta 1](docs/history/0317-m4-final-report.md) |
-| **+227 a +406 %** | As mesmas consultas num domínio que passou à checagem resultado a resultado (um diretório com permissões diferentes das do seu domínio, até a próxima montagem) | Aí mais lento que o SQLite em todos os formatos medidos: 506 contra 271 µs em `namespace AND agent` | [relatório, pergunta 1](docs/history/0317-m4-final-report.md) |
+| **+227 a +406 %** | As três consultas sem ordem num domínio que passou à checagem resultado a resultado (um diretório com permissões diferentes das do seu domínio, até a próxima montagem) | Aí mais lento que o SQLite nesses três formatos: 506 contra 271 µs em `namespace AND agent`; os formatos ordenados dos 20 primeiros custam +89 % e +18,5 % e empatam com o SQLite ou ganham dele | [relatório, pergunta 1](docs/history/0317-m4-final-report.md), [0319](docs/history/0319-fallback-chunk.md) |
 | **3 µs; 3 a 21 µs** | Mais ou menos o que a camada acrescenta a uma leitura, e a uma mudança de atributo (a atualização do índice), contra o sistema de baixo puro | 10 000 arquivos, 4 processos; uma criação durável não muda no ext4 e no XFS (+1,4 % no btrfs) | [relatório, pergunta 2](docs/history/0317-m4-final-report.md) |
 | **2,3 s** | A primeira `QUERY2` num domínio de 7 459 arquivos constrói o índice dele, cache frio (p50, ext4; 1,2 s no XFS, 0,3 s no btrfs; 107 a 192 ms com cache quente) | A montagem em si leva 3,3 ms com cache quente e 275 a 330 ms com cache frio | [relatório, pergunta 2](docs/history/0317-m4-final-report.md) |
 
@@ -365,10 +365,13 @@ Onde perde ou custa:
 - **Domínios em checagem por resultado.** Um diretório com permissões diferentes das do seu
   domínio passa o domínio à checagem resultado a resultado até a próxima montagem
   ([spec-query-v2](docs/spec-query-v2.md)). Os mesmos 253 resultados custam então +227 %
-  (155 → 506 µs) e `kind = note` +406 % (1,0 → 5,2 ms), cerca de 1,3 a 1,4 µs por resultado;
-  os formatos ordenados dos 20 primeiros, muito mais (29 → 547 µs, 138 → 2 418 µs), porque um
-  bloco checado junta 256 candidatos antes de o limite valer. **Um domínio em checagem por
-  resultado perde para o SQLite em todos os formatos medidos.**
+  (155 → 506 µs) e `kind = note` +406 % (1,0 → 5,2 ms), cerca de 1,3 a 1,4 µs por resultado.
+  **Nesses três formatos sem ordem, um domínio em checagem por resultado é mais lento que o
+  SQLite** (506 contra 271 µs, 371 contra 248 µs, 5,2 contra 3,3 ms). Os formatos ordenados dos
+  20 primeiros, desde que o bloco checado tem o tamanho dos resultados que ainda faltam, custam
+  +89 % e +18,5 % (31 → 59 µs, 146 → 173 µs; eram 29 → 547 µs e 138 → 2 418 µs): empatam com o
+  SQLite no primeiro (59 contra 59 µs) e ganham no segundo (173 contra 383 µs)
+  ([diário 0319](docs/history/0319-fallback-chunk.md)).
 - **Consultas longas ao lado de quem escreve.** As leituras escalam como as do sistema de baixo
   puro de 1 a 100 processos. As mudanças de atributo não, quando consultas longas da montagem
   inteira rodam ao lado: 18 µs com 1 processo, 488 µs com 10 e 10,4 ms com 100 (p99 de 33,6 ms),
@@ -697,12 +700,13 @@ experimento M1 está congelado e roda como regressão na mesma VM.
 | Correções de segurança de F15, GHSA-756j-cgwq-gvwm e F16 (diretórios só de busca, registros de um número de inode reutilizado, set-user-ID mantido numa escrita), cada uma com teste e rodada negativa | [0215](docs/history/0215-search-only-directories.md), [0216](docs/history/0216-domain-record-generation.md), [0218](docs/history/0218-write-credentials-fsetid.md) | Debian 6.12.111; KASAN 6.12.112 ([0219](docs/history/0219-security-batch-checks.md)); ext4, btrfs, XFS |
 | Lote 3: errnos do lookup para um diretório com casefold e um subvolume btrfs, o byte reservado de um termo de consulta (`EINVAL`), um só teste de privilégio, ACLs estendidas julgadas como o kernel julga (F17), sem trava do índice na criação ou despejo de inodes sem registro, e `fadvise`, `readahead`, campos de `statx`, `drop_inode` e `O_NOATIME` repassados ao sistema de baixo; passos `casefold`, `minacl` e `ixlock`, marcadores `LAYER_SUBVOLUME_PASS` e `PASSTHROUGH_PASS`, cada um com rodada negativa | [0221](docs/history/0221-lookup-errnos-and-m8.md), [0222](docs/history/0222-term-padding-admin-test-extended-acl.md), [0223](docs/history/0223-index-lock-instantiation-eviction.md), [0224](docs/history/0224-passthrough-gaps-issue-115.md), [ADR-0026](docs/decisions/0026-ioctl-magic-term-padding-and-admin-test.md) | Debian 6.12.111; KASAN 6.12.112, suíte completa ([0225](docs/history/0225-security-batch-3.md)); ext4, btrfs, XFS (`minacl` e `ixlock` em ext4) |
 | `MOOB_IOC_QUERY3`: os resultados do `QUERY2` mais os valores, no índice, de até quatro atributos nomeados (projeção, ADR-0014; letra do ioctl e escopo pela [ADR-0047](docs/decisions/0047-projection-ioctl-letter-and-scope.md), sem lote da versão 3); versões 1 e 2 e `QUERY2_BATCH` inalterados; a extensão SQLite pede até quatro colunas que o comando usa (`colUsed`); marcador `QUERY3_PROJ_PASS`, com rodada negativa | [0318](docs/history/0318-projection.md), [spec-query-v2 §4.6](docs/spec-query-v2.md) | Debian 6.12.111; KASAN 6.12.116 (local), suíte completa; ext4, btrfs, XFS |
+| Blocos de consulta com checagem por resultado (um domínio em checagem por resultado) do tamanho dos resultados que ainda faltam mais um, dobrando depois de um bloco em que as checagens recusaram um candidato, até 256; respostas, ordem e cursores inalterados; tracepoint `moobfs_query_chunk`; passo `fbchunk`, marcador `FALLBACK_CHUNK_PASS`, com rodada negativa; os 20 mais recentes num domínio em checagem por resultado, 562 → 59 µs | [0319](docs/history/0319-fallback-chunk.md) | Debian 6.12.111; KASAN 6.12.116 (local), suíte completa; ext4 (`fbchunk`) |
 
 Não implementado: índice persistente, montagens em namespace de usuário ou idmapped, leituras em
 lote, cursor de mudanças, revisões, empacotamento, UAPI estável e a suíte xfstests completa.
-O próximo trabalho no kernel é a correção do bloco do modo de checagem resultado a resultado e
-uma ADR sobre a trava do índice sob carga mista
-([diário 0317](docs/history/0317-m4-final-report.md)). Veja o
+O próximo trabalho no kernel é uma ADR sobre a trava do índice sob carga mista
+([diário 0317](docs/history/0317-m4-final-report.md)); o bloco do modo de checagem resultado a
+resultado foi corrigido no [diário 0319](docs/history/0319-fallback-chunk.md). Veja o
 [ROADMAP.md](ROADMAP.md) para os itens planejados e os que dependem de validação.
 
 ## Comparado com arquivos comuns, SQLite e frameworks de memória

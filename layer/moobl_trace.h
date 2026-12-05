@@ -89,6 +89,36 @@ TRACE_EVENT(moobfs_index_incomplete,
 	TP_printk("dev=%u:%u err=%d", MAJOR(__entry->dev), MINOR(__entry->dev), __entry->err)
 );
 
+/*
+ * One chunk of a query's scan (query_run): how many candidates it gathered against the most it
+ * could (cap), and how many became results. With per-result checks, cap follows the results
+ * still missing and grows while checks refuse candidates (journal 0319).
+ */
+TRACE_EVENT(moobfs_query_chunk,
+	TP_PROTO(dev_t dev, u64 domain, bool check, unsigned int cap, unsigned int ncand,
+		 unsigned int results),
+	TP_ARGS(dev, domain, check, cap, ncand, results),
+	TP_STRUCT__entry(
+		__field(dev_t, dev)
+		__field(u64, domain)
+		__field(bool, check)
+		__field(unsigned int, cap)
+		__field(unsigned int, ncand)
+		__field(unsigned int, results)
+	),
+	TP_fast_assign(
+		__entry->dev = dev;
+		__entry->domain = domain;
+		__entry->check = check;
+		__entry->cap = cap;
+		__entry->ncand = ncand;
+		__entry->results = results;
+	),
+	TP_printk("dev=%u:%u domain=%llu check=%d cap=%u ncand=%u results=%u",
+		  MAJOR(__entry->dev), MINOR(__entry->dev), __entry->domain, __entry->check,
+		  __entry->cap, __entry->ncand, __entry->results)
+);
+
 #endif /* _MOOBL_TRACE_H */
 
 #undef TRACE_INCLUDE_PATH

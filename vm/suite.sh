@@ -110,7 +110,7 @@ want() {
     return 1
 }
 for step in ${MOOB_ONLY:-}; do
-    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
+    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
 done
 LOWER=${LOWER:-/lower}
 LAYER=${LAYER:-/mnt/layer}
@@ -1308,6 +1308,48 @@ tr_on() {
 }
 tr_off() { for e in "$@"; do echo 0 > $TR/events/moobfs/"$e/enable"; done; }
 tr_count() { grep -c " $1: " $TR/trace; }
+if want fbchunk; then
+# Chunks of a query with per-result checks (journal 0319): sized to the results still missing,
+# grown while checks refuse candidates. Domain df holds 300 notes with a time each, the 150
+# newest in df/sub; a chmod of the empty df/other switches the domain to per-result checks. The
+# five newest as uid 1001 must gather at most six candidates in one chunk (a full chunk of 256
+# before the correction). Then df/sub is closed (0700) after the build: its files stay in the
+# domain's partition and the checks refuse them, so the answer must skip 150 refusals and still
+# take few chunks.
+mount -t ext4 "$DEV_EXT4" "$LOWER" || fail fb-lower-mount
+rm -rf "$LOWER/fb" && mkdir -m 755 "$LOWER/fb" || fail fb-mkdir
+mount -t moobfs_layer -o lower="$LOWER/fb" none "$LAYER" || fail fb-mount
+mkdir -m 755 "$LAYER/df" "$LAYER/df/sub" "$LAYER/df/other" || fail fb-domain
+for i in $(seq 1 300); do
+    if [ "$i" -gt 150 ]; then f=$LAYER/df/sub/f$i.md; else f=$LAYER/df/f$i.md; fi
+    echo "$i" > "$f" && chmod 0644 "$f" &&
+        "$BIN/moobfs-attr" set "$f" kind string note >/dev/null &&
+        "$BIN/moobfs-attr" set "$f" created time $((i * 1000)) >/dev/null || fail fb-files
+done
+"$BIN/query" --uid 1001 "$LAYER/df" q2 kind eq string note > /dev/null || fail fb-build
+chmod 0700 "$LAYER/df/other" || fail fb-chmod
+"$BIN/query" "$LAYER" info | grep -q 'fallback_domains=[1-9]' || fail fb-not-in-fallback
+fbq() {   # tag expected-first-file: the five newest notes as uid 1001
+    tr_on moobfs_query_chunk || fail "fb-trace-on-$1"
+    "$BIN/query" --uid 1001 "$LAYER/df" q2 --order created time desc --limit 5 kind eq string note > /tmp/fb.txt || fail "fb-query-$1"
+    tr_off moobfs_query_chunk
+    grep ' moobfs_query_chunk: ' $TR/trace | sed 's/^.*moobfs_query_chunk: /  fb '"$1"': /' > /tmp/fb.tr
+    cat /tmp/fb.tr
+    [ "$(wc -l < /tmp/fb.txt)" -eq 5 ] || { cat /tmp/fb.txt; fail "fb-count-$1"; }
+    [ "$(head -1 /tmp/fb.txt | cut -f2)" = "$2" ] || { cat /tmp/fb.txt; fail "fb-first-$1"; }
+    grep -q 'check=1' /tmp/fb.tr || fail "fb-not-checked-$1"
+    fb_chunks=$(wc -l < /tmp/fb.tr)
+    fb_cand=$(sed 's/.*ncand=\([0-9]*\).*/\1/' /tmp/fb.tr | awk '{ s += $1 } END { print s + 0 }')
+}
+fbq readable sub/f300.md
+[ "$fb_chunks" -eq 1 ] && [ "$fb_cand" -le 6 ] || fail "fb-readable-gathered-$fb_cand-in-$fb_chunks-chunks"
+fb_first=$fb_cand
+chmod 0700 "$LAYER/df/sub" || fail fb-close-sub
+fbq refused f150.md
+[ "$fb_chunks" -ge 2 ] && [ "$fb_chunks" -le 8 ] || fail "fb-refused-took-$fb_chunks-chunks"
+echo "FALLBACK_CHUNK_PASS: the five newest in fallback gathered $fb_first candidates in one chunk; past 150 refusals, $fb_cand candidates in $fb_chunks chunks"
+umount "$LAYER" && rm -rf "$LOWER/fb" && umount "$LOWER" || fail fb-cleanup
+fi
 if want buildrace; then
 # ADR-0012: the index of a domain is built by the first query on it, with the domain still
 # being written. tests/buildrace.c writes, renames and unlinks inside each domain while the
