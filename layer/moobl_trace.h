@@ -92,12 +92,13 @@ TRACE_EVENT(moobfs_index_incomplete,
 /*
  * One chunk of a query's scan (query_run): how many candidates it gathered against the most it
  * could (cap), and how many became results. With per-result checks, cap follows the results
- * still missing and grows while checks refuse candidates (journal 0319).
+ * still missing and grows while checks refuse candidates (journal 0319). yielded: the chunk
+ * ended early because a writer waited for the index lock or the CPU was wanted (ADR-0048).
  */
 TRACE_EVENT(moobfs_query_chunk,
 	TP_PROTO(dev_t dev, u64 domain, bool check, unsigned int cap, unsigned int ncand,
-		 unsigned int results),
-	TP_ARGS(dev, domain, check, cap, ncand, results),
+		 unsigned int results, bool yielded),
+	TP_ARGS(dev, domain, check, cap, ncand, results, yielded),
 	TP_STRUCT__entry(
 		__field(dev_t, dev)
 		__field(u64, domain)
@@ -105,6 +106,7 @@ TRACE_EVENT(moobfs_query_chunk,
 		__field(unsigned int, cap)
 		__field(unsigned int, ncand)
 		__field(unsigned int, results)
+		__field(bool, yielded)
 	),
 	TP_fast_assign(
 		__entry->dev = dev;
@@ -113,10 +115,11 @@ TRACE_EVENT(moobfs_query_chunk,
 		__entry->cap = cap;
 		__entry->ncand = ncand;
 		__entry->results = results;
+		__entry->yielded = yielded;
 	),
-	TP_printk("dev=%u:%u domain=%llu check=%d cap=%u ncand=%u results=%u",
+	TP_printk("dev=%u:%u domain=%llu check=%d cap=%u ncand=%u results=%u yielded=%d",
 		  MAJOR(__entry->dev), MINOR(__entry->dev), __entry->domain, __entry->check,
-		  __entry->cap, __entry->ncand, __entry->results)
+		  __entry->cap, __entry->ncand, __entry->results, __entry->yielded)
 );
 
 #endif /* _MOOBL_TRACE_H */

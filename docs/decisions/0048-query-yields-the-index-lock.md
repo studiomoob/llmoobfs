@@ -1,6 +1,6 @@
 # ADR-0048 — A query yields the index lock to a waiting writer
 
-Date: 2026-12-06. Status: **proposed** (journal 0321). Estimated effort: M (one to three
+Date: 2026-12-06. Status: **accepted** by the maintainer on 2026-12-06 (journal 0321). Estimated effort: M (one to three
 days), the change, its suite step and the before-and-after measurement included. Estimate, not
 labor time. Under [ADR-0042](0042-no-human-review-gate-and-kernel-features-one-at-a-time.md), a kernel change
 enters with its own accepted ADR.
@@ -62,7 +62,7 @@ The kernel releases a long-held read lock when a writer waits, saves its positio
   `rwlock_t` the scheduler offers `cond_resched_rwlock_read()`, which has no `rw_semaphore`
   counterpart.
 
-## Decision (proposed)
+## Decision
 
 1. **A chunk ends early when a writer waits.** In the walk of `query_run()` and in
    `leap_collect()`, after every `MOOBL_QUERY_YIELD_EVERY` entries visited (64 proposed), the
@@ -97,7 +97,7 @@ session, `bench/compare.py`:
   results runs while another process sets attributes in a loop, with the tracepoint on.
   - At least one chunk must end with `yielded=1`.
   - The answer must equal `moobfs-index` for the files not touched by the writer.
-  - The writer's slowest call is printed but not judged: a VM's timings are not a measurement.
+  - How long a writer waits is not judged there: a VM's timings are not a measurement.
 - **A negative round.** Built without the check, the step shows no yielded chunk and fails.
 - **KASAN and lockdep.** The step runs under them at once, since locking is touched, and the
   full suite runs once per batch.
