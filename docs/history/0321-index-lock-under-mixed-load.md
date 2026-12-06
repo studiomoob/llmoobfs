@@ -1,6 +1,7 @@
 # 0321 — The index lock under long queries mixed with writes
 
-Started: 2026-12-06, about 06:40 Brasília time. Status: **in progress**. Branch
+Started: 2026-12-06, about 06:40 Brasília time. Ended: 2026-12-06, about 12:00 Brasília time. Status: **done** on the branch; the pull request
+awaits the maintainer. Branch
 `claudiofp/b51-index-lock`. Written by Claude Code (an AI assistant) for the maintainer.
 Effort recorded: calendar time.
 
@@ -139,4 +140,24 @@ What the numbers also show:
 - The interval of 64 entries was not tuned. A larger interval would cost the selective queries
   less and the writers more. The rule was met with the proposed value, so it was kept.
 
-*To be continued: the full suite and KASAN/lockdep.*
+## Full runs and preflight
+
+- **Full suite.** The full `make vm-test` passed on the test host (KVM, Debian 6.12.111 guest),
+  with `IXYIELD_PASS` (1 of 17 chunks yielded in that run) and `FALLBACK_CHUNK_PASS` among its
+  markers.
+- **KASAN/lockdep.** The layer suite under KASAN, UBSAN and lockdep (local kernel 6.12.116)
+  passed with no kernel diagnostics (`MOOBFS_KASAN_PASS`).
+- **Preflight**, on a fresh clone of the branch: `make lint`, the tools with gcc and clang, the
+  tests under ASan and UBSan, `make checkpatch`, `make static` (seven tools, six findings, all in
+  the baseline), the retired-claims and site checks, and `git diff --check`.
+
+## Effort
+
+Estimated M (one to three days). Calendar time, from the ADR's start to the end of the batch:
+about 06:40 to 12:00 on 2026-12-06, the two W8 series and the full suite included.
+
+## Next step
+
+The maintainer's review of the pull request. After the merge, the raw archive goes to its own
+pre-release, `bench-evidence-2026-12-06-macmini-index-lock` (journal 0320). Whether to take on
+alternative G for the remaining wait is a decision for a later ADR.
