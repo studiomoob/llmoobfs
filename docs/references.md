@@ -107,6 +107,18 @@ used here and is missing from this list, or is described wrongly, please open an
   grows the same way after refusals, so a long run of refusals costs a few chunks, not one per
   refusal.
 
+### A query yields the index lock (ADR-0048, journal 0321; proposed)
+
+- Linux 6.12.116, `fs/btrfs/block-group.c`, `load_extent_tree_free()`, and `fs/btrfs/send.c`:
+  a walk under `commit_root_sem` for reading checks `need_resched() ||
+  rwsem_is_contended()`, releases the semaphore, and resumes from the saved key.
+- Linux 6.12.116, `fs/f2fs/node.c`, `f2fs_get_node_info()`: gives up `nat_tree_lock` and
+  retries when a checkpoint waits for it (`f2fs_rwsem_is_contended()`).
+- Linux 6.12.116, `include/linux/rwsem.h` (`rwsem_is_contended()`), `kernel/locking/rwsem.c`
+  (waiting writers and readers), `include/linux/mmap_lock.h` (`mmap_lock_is_contended()`),
+  `include/linux/sched.h` (`cond_resched_rwlock_read()`, for `rwlock_t` only) and
+  `include/linux/rbtree_latch.h` (alternative C).
+
 ### The index built on demand (ADR-0012)
 
 - C. Mohan, Inderpal Narang. "Algorithms for Creating Indexes for Very Large Tables Without
