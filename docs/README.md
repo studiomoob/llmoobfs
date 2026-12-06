@@ -67,7 +67,7 @@ over a mature filesystem) and [ADR-0009](decisions/0009-query-role-and-user-spac
 | [g6-evaluation-protocol.md](g6-evaluation-protocol.md) | EN | G6 protocol and G1 scope; G1 mounted gate and the G3 identity-map drill passed on 2026-10-24; the G6 gate passed in three runs on 2026-12-01 |
 | [benchmark-harness.md](benchmark-harness.md) | EN | Harness specification: dataset, SQLite baselines, latency records, report, where raw archives go |
 | [bench-accelerated-guest.md](bench-accelerated-guest.md) | EN | How to run a campaign in an accelerated guest or a cloud VM |
-| [../bench/results/](../bench/results/README.md) | EN | Campaign results (pilots and the M4 final campaign) and the `bench-evidence` release for raw archives |
+| [../bench/results/](../bench/results/README.md) | EN | Campaign results (pilots and the M4 final campaign) and the `bench-evidence` releases for raw archives |
 
 ## Assessments and research
 
