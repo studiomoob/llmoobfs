@@ -142,3 +142,10 @@ stable interface of this module, and they are readable by root only (journal 010
 
 `fs/btrfs/block-group.c`, `fs/btrfs/send.c`, `fs/f2fs/node.c`, `include/linux/rwsem.h` and
 `include/linux/rbtree_latch.h` in Linux 6.12.116, listed in `docs/references.md`.
+
+## Outcome
+
+*2026-12-06 (journal 0321):* the rule was met. Under W8 the attribute set p50 fell by 61.0 % at
+10 processes and 59.7 % at 100 (11.4 → 4.6 ms); uncontended v1 queries moved by less than 1 %.
+At 100 processes the selective queries took up to 5.3 times as long, the whole-mount ones 9 to
+14 % more. The remaining wait at 100 processes is the case for alternative G.

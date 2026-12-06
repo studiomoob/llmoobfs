@@ -83,7 +83,8 @@ layer, synthetic data at three profiles, all on one host (a dedicated machine, D
 | **2.3 s** | The first `QUERY2` on a domain of 7 459 files builds its index, cold cache (p50, ext4; 1.2 s on XFS, 0.3 s on btrfs; 107 to 192 ms warm) | The mount itself takes 3.3 ms warm and 275 to 330 ms cold | [report, question 2](docs/history/0317-m4-final-report.md) |
 
 Two more costs: under concurrent writes, long whole-mount queries make attribute changes wait
-(10.4 ms at 100 processes), and reading the results' attributes, which SQL returns in the same
+(4.6 ms at 100 processes since a query yields the index lock to a waiting writer, 11.4 ms
+before; journal 0321), and reading the results' attributes, which SQL returns in the same
 call, took 34 to 68 times as long as the query itself; `QUERY3` now returns up to four of them
 with the results (journal 0318). More under
 [What was measured](#what-was-measured).
@@ -351,10 +352,15 @@ Where it loses or costs:
   with SQLite on the first (59 against 59 µs) and faster on the second (173 against 383 µs)
   ([journal 0319](docs/history/0319-fallback-chunk.md)).
 - **Long queries beside writers.** Reads scale like the bare lower's from 1 to 100 processes.
-  Attribute changes do not when long whole-mount queries run beside them: 18 µs at 1 process,
-  488 µs at 10 and 10.4 ms at 100 (p99 33.6 ms), against 7 to 14 µs on the bare lower; without
-  those queries (exploratory, 10 repetitions) they stayed at 11 to 20 µs. The cause is the one
-  index lock per mount. `QUERY2` on one domain was not measured under this mix.
+  Attribute changes do not when long whole-mount queries run beside them. Since a query yields
+  the index lock to a waiting writer ([ADR-0048](docs/decisions/0048-query-yields-the-index-lock.md),
+  [journal 0321](docs/history/0321-index-lock-under-mixed-load.md)), an attribute set takes
+  18.5 µs at 1 process, 197 µs at 10 and 4.6 ms at 100 (p99 22.7 ms), against 506 µs and
+  11.4 ms before the change in the same session, and 14 µs on the bare lower at 100. Without
+  those queries (exploratory, 10 repetitions, journal 0317) they stayed at 11 to 20 µs. The
+  queries pay for it at 100 processes: the selective ones took 2 to 5.3 times as long (Q4,
+  15.8 → 84.2 ms), the whole-mount ones 9 to 14 % more. At 1 process nothing moved by more
+  than 1 %. `QUERY2` on one domain was not measured under this mix.
 - **Per operation**, against the bare lower (10 000 files, 4 processes; "no difference" means
   the interval includes zero):
 
@@ -664,9 +670,11 @@ as a regression in the same VM.
 
 Not implemented: a persistent index, user-namespace or idmapped mounts, batch reads, a change
 cursor, revisions, packaging, a stable UAPI, and the full xfstests suite.
-The next kernel work is an ADR on the index lock under mixed load
-([journal 0317](docs/history/0317-m4-final-report.md)); the fallback chunk was corrected in
-[journal 0319](docs/history/0319-fallback-chunk.md). See [ROADMAP.md](ROADMAP.md) for the planned and validation-dependent items.
+The fallback chunk was corrected in [journal 0319](docs/history/0319-fallback-chunk.md), and a
+query now yields the index lock to a waiting writer
+([journal 0321](docs/history/0321-index-lock-under-mixed-load.md)); the attribute set still
+waits 4.6 ms at 100 processes, and building result paths outside the lock (ADR-0048,
+alternative G) is the option kept for the rest, by its own ADR if taken. See [ROADMAP.md](ROADMAP.md) for the planned and validation-dependent items.
 
 ## Compared with plain files, SQLite and memory frameworks
 

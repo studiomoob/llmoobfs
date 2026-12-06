@@ -649,3 +649,13 @@ os formatos ordenados dos 20 primeiros, muito mais
 the next kernel work is the fallback-chunk correction
 O próximo trabalho no kernel é a correção do bloco
 Fallback chunk and index lock
+# Journal 0321, 2026-12-06: a query yields the index lock to a waiting writer (ADR-0048); the
+# attribute set at 100 processes waits 4.6 ms, no longer 10.4 ms, and the ADR is done.
+(10.4 ms at 100 processes)
+488 µs at 10 and 10.4 ms at 100
+10,4 ms com 100 processos
+488 µs com 10 e 10,4 ms com 100
+The next kernel work is an ADR on the index lock
+O próximo trabalho no kernel é uma ADR sobre a trava
+the next kernel work is an ADR on the index lock under mixed load
+Index lock under mixed load

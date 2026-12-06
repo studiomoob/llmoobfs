@@ -26,6 +26,7 @@ above was not extended for them.
 | [`2026-12-01-macmini-m4`](2026-12-01-macmini-m4/README.md) | M4 final campaign (ADR-0045): the four questions of the benchmark plan on the current module, three lowers | 0316, 0317 |
 | [`2026-12-03-macmini-projection`](2026-12-03-macmini-projection/README.md) | `QUERY3` with four projected values against the query plus `getxattr`, three lowers | 0318 |
 | [`2026-12-05-macmini-fallback-chunk`](2026-12-05-macmini-fallback-chunk/README.md) | M4-A before and after the fallback chunk correction, ext4 | 0319 |
+| [`2026-12-06-macmini-index-lock`](2026-12-06-macmini-index-lock/README.md) | W8 (M4-C) before and after a query yields the index lock (ADR-0048), ext4 | 0321 |
 
 The weekly benchmark workflow (`.github/workflows/bench.yml`, journal 0238) does not add
 campaigns here: its results stay Actions artifacts (`bench-ondemand-<fs>`, 90 days), since they

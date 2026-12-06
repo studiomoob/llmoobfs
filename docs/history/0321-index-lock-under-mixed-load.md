@@ -74,5 +74,69 @@ Runs of the step on the test host (KVM, Debian 6.12.111 guest), `make checkpatch
   64 candidates, `ncand=64 yielded=1`. A v1 query is checked (`check=1`), so `query_sem` was
   also released between its chunks.
 
-*To be continued: the negative round, KASAN/lockdep, the W8 measurement, the
-full suite.*
+- **Negative round.** The module was built with `query_should_yield()` returning false. The
+  step failed as it should, `MOOBFS_VM_FAIL: iy-no-yield (20 queries beside 3239 sets, no chunk
+  yielded; last query 16 chunks)`: without the check, the 4000 results took 16 full chunks.
+- **KASAN, UBSAN and lockdep.** The step under `vm/kasan-local.sh` (local kernel 6.12.116):
+  `IXYIELD_PASS: query 1 of 4000 notes beside 429 attribute sets had 9 of 22 chunks yield the
+  index lock; every answer equal to the oracle`, then `MOOBFS_KASAN_ONLY_PASS` with no kernel
+  diagnostics.
+
+## Measurement
+
+W8 of M4-C (`bench/m4-perf.sh`) ran twice in one session on the test host (Debian 13, bare
+metal, kernel 6.12.111, CPU frequency held): with the module of `main` (`95a61be`) from 08:32 to
+09:16, then with the change from 09:16 to 10:00. ext4, S3 (10 000 files), profile 8, 1, 10 and
+100 processes, 30 repetitions each with a fresh `insmod`. Medians of the per-repetition p50 of
+the layer, `main` against the change, with `bench/compare.py` 95 % bootstrap intervals; the
+evidence is in `bench/results/2026-12-06-macmini-index-lock/`.
+
+| Operation | 1 process | 10 processes | 100 processes |
+| --- | --- | --- | --- |
+| attribute set | 18.4 → 18.5 µs, no difference | 505.8 → 197.3 µs, −61.0 % [−64.8, −59.4] | 11 379.5 → 4 580.7 µs, −59.7 % [−60.7, −56.2] |
+| attribute set, p95 | 33.2 → 33.4 µs | 1 920.6 → 957.2 µs, −50.2 % | 28 619.1 → 9 427.0 µs, −67.1 % |
+| attribute remove | 32.0 → 32.3 µs, +0.9 % | 501.3 → 372.6 µs, −25.7 % | 69.8 → 88.6 µs, +27.0 %; p95 −42.1 % |
+| read | 14.3 → 14.3 µs, +0.5 % | 19.6 → 19.7 µs, +0.6 % | 21.2 → 21.7 µs, +2.1 % |
+| Q1, `kind = note` (whole mount) | 9.98 → 10.06 ms, +0.8 % | 22.6 → 22.2 ms, −1.8 % | 238.9 → 261.4 ms, +9.4 % |
+| Q2, two terms | 3.34 → 3.37 ms, +0.8 % | 6.65 → 7.94 ms, +19.4 % | 60.2 → 120.8 ms, +100.5 % |
+| Q3, `namespace` and `agent` | 706 → 710 µs, +0.6 % | 1.46 → 2.21 ms, +50.6 % | 17.2 → 79.9 ms, +363.9 % |
+| Q4, three terms | 1.00 → 1.01 ms, +0.7 % | 1.92 → 2.82 ms, +46.3 % | 15.8 → 84.2 ms, +431.9 % |
+| Q5, two terms | 1.59 → 1.61 ms, +0.9 % | 3.27 → 3.67 ms, +12.1 % | 33.7 → 67.3 ms, +99.8 % |
+| Q6, prefix | 4.88 → 4.92 ms, +0.8 % | 11.1 → 10.5 ms, −5.3 % | 115.2 → 128.9 ms, +11.9 % |
+| Q8, empty answer | 39.5 → 39.6 µs, no difference | 607 → 144 µs, −76.3 % | 15.5 → 5.6 ms, −63.8 % |
+| Q9, `weight` exists | 7.35 → 7.42 ms, +0.9 % | 16.7 → 16.2 ms, −3.0 % | 171.0 → 195.2 ms, +14.1 % |
+
+Q7 has no latency in either series: it matches more than 4 096 files and returns `EOVERFLOW`,
+as in journal 0316.
+
+**The decision rule is met.**
+- **Attribute set.** It fell by 61.0 % at 10 processes and 59.7 % at 100. Both intervals
+  exclude a fall of a half.
+- **Queries at 1 process.** No uncontended v1 query moved by more than 1 % (+0.3 to +0.9 %),
+  well within ±5 %.
+
+What the numbers also show:
+
+- **The rest of the wait.** At 100 processes the attribute set still takes 4.6 ms, against
+  13.8 µs on the bare lower in the same series. Yielding shortened the sections, but with many
+  queries running at once a writer still waits for the sections in progress. Alternative G
+  (paths built outside the lock) and B (a lock per domain) remain the options for it. B would
+  not help these whole-mount queries.
+- **What the queries pay.** As the ADR expected, yielding moves the wait from the writers to the
+  queries, and the selective shapes pay most. Q3 and Q4 visit many entries per result, so they
+  check often and yield often. Each yield is a new chunk that queues behind the waiting writers
+  for the lock. At 100 processes they took 4.6 and 5.3 times as long. The whole-mount shapes
+  (Q1, Q6, Q9) took 9 to 14 % more. Q8, whose answer is empty, became faster, since it no
+  longer waits behind writers that waited behind long sections.
+- **Attribute remove at 100 processes.** The p50 rose from 70 to 89 µs while its p95 fell by
+  42 %. The cause was not investigated.
+
+## Limitations
+
+- One host, one lower (ext4), one data size. btrfs and XFS were not measured with the change,
+  since the walk does not depend on the lower.
+- `QUERY2` on one domain beside writers was not measured, as in journal 0317.
+- The interval of 64 entries was not tuned. A larger interval would cost the selective queries
+  less and the writers more. The rule was met with the proposed value, so it was kept.
+
+*To be continued: the full suite and KASAN/lockdep.*

@@ -107,7 +107,7 @@ used here and is missing from this list, or is described wrongly, please open an
   grows the same way after refusals, so a long run of refusals costs a few chunks, not one per
   refusal.
 
-### A query yields the index lock (ADR-0048, journal 0321; proposed)
+### A query yields the index lock (ADR-0048, journal 0321)
 
 - Linux 6.12.116, `fs/btrfs/block-group.c`, `load_extent_tree_free()`, and `fs/btrfs/send.c`:
   a walk under `commit_root_sem` for reading checks `need_resched() ||

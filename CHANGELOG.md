@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Index lock under mixed load (ADR-0048, journal 0321): a query chunk now ends early, every 64
+  entries visited, when a writer waits for the index lock or the CPU is wanted, and the query
+  resumes from the last entry it handled, as btrfs does with `commit_root_sem`. Answers, order,
+  cursors and the UAPI are unchanged.
+  - Measured on the test host (W8, ext4, S3, 30 repetitions, `main` and the change in one
+    session): the attribute set p50 fell from 506 to 197 µs at 10 processes (−61.0 %) and from
+    11.4 to 4.6 ms at 100 (−59.7 %), which meets the ADR's rule; uncontended queries moved by
+    less than 1 %. At 100 processes the selective queries took up to 5.3 times as long and
+    the whole-mount ones 9 to 14 % more.
+  - The `moobfs_query_chunk` tracepoint gains `yielded`; new suite step `ixyield`
+    (`IXYIELD_PASS`), with a negative round, and under KASAN/lockdep.
 - Raw benchmark archives (journal 0320): the `bench-evidence` release became immutable, so each
   new campaign gets its own pre-release, `bench-evidence-<campaign>`, created and verified by
   `scripts/bench-evidence-release.sh campaign`. `bench/evidence-release.md` remains the manifest

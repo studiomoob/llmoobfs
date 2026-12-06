@@ -26,6 +26,7 @@ behind the one in the repository.
 | `2026-10-11-azure-remount-raw.tgz` | `2026-10-11-azure-remount` | 0031 | `bench-2026-10-11-azure-remount` | 8216797 | `396983b28a34df1cad30d5729c5dab541b0bd6850167cc290de6b8688ed41f04` |
 | `2026-12-01-macmini-m4-raw.tgz` | `2026-12-01-macmini-m4` | 0317 | — | 184213251 | `100b55d95ededbb8d5ac981c852141a5152159669caf6c9002f0ee819fa4acd4` |
 | `2026-12-05-macmini-fallback-chunk-raw.tgz` | `2026-12-05-macmini-fallback-chunk` | 0319 | `bench-evidence-2026-12-05-macmini-fallback-chunk` | 689615 | `ace58672910335157f5b9032519cebdfbd5a16d81f4b8572fc48a112bbb4db42` |
+| `2026-12-06-macmini-index-lock-raw.tgz` | `2026-12-06-macmini-index-lock` | 0321 | `bench-evidence-2026-12-06-macmini-index-lock` | 91871433 | `3c5187e3a0a0bf4c37c6eac5b85efeb2b0b0a2fc3d4331a00edbe75542940d9e` |
 
 The original tags (`bench-<campaign>`) remain in the repository. Each one marks the commit of the branch it came
 from, as when it was a separate pre-release. Journal 0041 records how the archives moved here.
