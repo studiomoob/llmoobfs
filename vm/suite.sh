@@ -110,7 +110,7 @@ want() {
     return 1
 }
 for step in ${MOOB_ONLY:-}; do
-    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
+    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
 done
 LOWER=${LOWER:-/lower}
 LAYER=${LAYER:-/mnt/layer}
@@ -1349,6 +1349,56 @@ fbq refused f150.md
 [ "$fb_chunks" -ge 2 ] && [ "$fb_chunks" -le 8 ] || fail "fb-refused-took-$fb_chunks-chunks"
 echo "FALLBACK_CHUNK_PASS: the five newest in fallback gathered $fb_first candidates in one chunk; past 150 refusals, $fb_cand candidates in $fb_chunks chunks"
 umount "$LAYER" && rm -rf "$LOWER/fb" && umount "$LOWER" || fail fb-cleanup
+fi
+if want ixyield; then
+# ADR-0048 (journal 0321): a query's chunk ends early when a writer waits for the index lock.
+# 4000 notes under iy/q; four loops set an attribute on the files of iy/w, each set taking the
+# index lock for writing, while whole-mount v1 queries of the 4000 notes run with the
+# moobfs_query_chunk tracepoint on. At least one chunk must end with yielded=1, within 20
+# queries, and every answer must equal the user-space oracle (the writers touch no note). How
+# long a writer waits is not judged here: a VM's timings are not a measurement (journal 0321).
+mount -t ext4 "$DEV_EXT4" "$LOWER" || fail iy-lower-mount
+rm -rf "$LOWER/iy" && mkdir -m 755 "$LOWER/iy" || fail iy-mkdir
+mount -t moobfs_layer -o lower="$LOWER/iy" none "$LAYER" || fail iy-mount
+mkdir -p "$LAYER/q" "$LAYER/w" || fail iy-dirs
+for i in $(seq 1 4000); do
+    echo "$i" > "$LAYER/q/n$i.md" && "$BIN/moobfs-attr" set "$LAYER/q/n$i.md" kind string note >/dev/null || fail iy-notes
+done
+for i in $(seq 1 16); do
+    : > "$LAYER/w/w$i" && "$BIN/moobfs-attr" set "$LAYER/w/w$i" tick int64 0 >/dev/null || fail iy-wfiles
+done
+"$BIN/moobfs-index" "$LOWER/iy" kind eq string note > /tmp/iy-o.txt || fail iy-oracle
+[ "$(wc -l < /tmp/iy-o.txt)" -eq 4000 ] || fail iy-oracle-count
+rm -f /tmp/iy-stop
+for k in 1 2 3 4; do
+    (
+        n=0
+        while [ ! -e /tmp/iy-stop ]; do
+            "$BIN/moobfs-attr" set "$LAYER/w/w$(( (n % 4) * 4 + k ))" tick int64 $n >/dev/null || { echo fail > /tmp/iy-w$k; exit 1; }
+            n=$((n + 1))
+        done
+        echo "$n" > /tmp/iy-w$k
+    ) &
+done
+iy_q=0; iy_y=0; iy_chunks=0
+while [ $iy_q -lt 20 ] && [ "$iy_y" -eq 0 ]; do
+    iy_q=$((iy_q + 1))
+    tr_on moobfs_query_chunk || { touch /tmp/iy-stop; wait; fail iy-trace-on; }
+    "$BIN/query" "$LAYER" kind eq string note > /tmp/iy-k.txt || { touch /tmp/iy-stop; wait; fail "iy-query-$iy_q"; }
+    tr_off moobfs_query_chunk
+    cmp -s /tmp/iy-k.txt /tmp/iy-o.txt || { touch /tmp/iy-stop; wait; diff /tmp/iy-k.txt /tmp/iy-o.txt | head; fail "iy-answer-$iy_q"; }
+    iy_chunks=$(tr_count moobfs_query_chunk)
+    iy_y=$(grep -c ' moobfs_query_chunk: .*yielded=1' $TR/trace)
+done
+touch /tmp/iy-stop; wait
+grep ' moobfs_query_chunk: ' $TR/trace | sed 's/^.*moobfs_query_chunk: /  iy: /' | head -12
+for k in 1 2 3 4; do grep -qE '^[0-9]+$' /tmp/iy-w$k || fail "iy-writer-$k"; done
+iy_sets=$(cat /tmp/iy-w1 /tmp/iy-w2 /tmp/iy-w3 /tmp/iy-w4 | awk '{ s += $1 } END { print s + 0 }')
+[ "$iy_sets" -gt 0 ] || fail "iy-no-writes (the writers set nothing: the test proved nothing)"
+[ "$iy_y" -gt 0 ] || fail "iy-no-yield (20 queries beside $iy_sets sets, no chunk yielded; last query $iy_chunks chunks)"
+echo "IXYIELD_PASS: query $iy_q of 4000 notes beside $iy_sets attribute sets had $iy_y of $iy_chunks chunks yield the index lock; every answer equal to the oracle"
+rm -f /tmp/iy-stop /tmp/iy-w1 /tmp/iy-w2 /tmp/iy-w3 /tmp/iy-w4
+umount "$LAYER" && rm -rf "$LOWER/iy" && umount "$LOWER" || fail iy-cleanup
 fi
 if want buildrace; then
 # ADR-0012: the index of a domain is built by the first query on it, with the domain still

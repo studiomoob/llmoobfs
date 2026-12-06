@@ -219,7 +219,7 @@ three synthetic data profiles and one host, including the losses; the pilot repo
 | Durable writes and pass-through overhead | About 3 µs added to a read, 3 to 21 µs to an attribute change; a durable create unchanged on ext4 and XFS, +1.4 % on btrfs; bytes written equal on ext4 and XFS, 5.2 % more on btrfs for durable creates, unexplained (journal 0317) |
 | Mount and first-query cost | Mount 3.3 ms warm, 275 to 330 ms cold; cold first `QUERY2` on a domain of 7 459 files, p95 2.4 s on ext4 at worst (journal 0317) |
 | Index budget | The whole 60 000-file index used 28 % of the default budget; with a lowered budget, saturation releases another domain per build (journal 0317); small-budget recovery tested (journals 0101, 0130) |
-| Concurrency | Reads scale like the bare lower's to 100 processes; attribute changes wait behind long whole-mount queries (10.4 ms at 100 processes, journal 0317); `QUERY2` on one domain under that mix not measured |
+| Concurrency | Reads scale like the bare lower's to 100 processes; attribute changes wait behind long whole-mount queries (4.6 ms at 100 processes since a query yields the index lock, 11.4 ms before, journal 0321); selective queries take up to 5.3 times as long at 100 processes; `QUERY2` on one domain under that mix not measured |
 | Real clients | ai-memory acceptance and structured queries, LangGraph adapter equivalence (journals 0057, 0068, 0089); the G6 reference client met every pre-registered bound (journal 0314); no general client-performance claim |
 | Authorization | Race and timing tests recorded (journals 0020, 0043, 0052, 0116); independent human review of the kernel code still missing (an external reviewer's AI-assisted private reports found F15, F16 and GHSA-756j-cgwq-gvwm) |
 

@@ -1,0 +1,36 @@
+W8 attr_rm p50_us: layer-c10=501.3us layer-c10=372.6us diff=-25.7% [95% CI -31.8%, -22.5%] p=1.78e-10 n=30/30: differs
+W8 attr_rm p95_us: layer-c10=2602.2us layer-c10=1512.8us diff=-41.9% [95% CI -45.0%, -39.5%] p=3.02e-11 n=30/30: differs
+W8 attr_rm p99_us: layer-c10=4317.4us layer-c10=3917.8us diff=-9.3% [95% CI -12.9%, -5.9%] p=1.09e-05 n=30/30: differs
+W8 attr_set p50_us: layer-c10=505.8us layer-c10=197.3us diff=-61.0% [95% CI -64.8%, -59.4%] p=3.02e-11 n=30/30: differs
+W8 attr_set p95_us: layer-c10=1920.6us layer-c10=957.2us diff=-50.2% [95% CI -51.5%, -48.8%] p=3.02e-11 n=30/30: differs
+W8 attr_set p99_us: layer-c10=3686.9us layer-c10=3283.5us diff=-10.9% [95% CI -17.3%, -5.1%] p=9.21e-05 n=30/30: differs
+W8 query:Q1 p50_us: layer-c10=22616.8us layer-c10=22206.7us diff=-1.8% [95% CI -3.0%, -0.3%] p=0.00423 n=30/30: differs
+W8 query:Q1 p95_us: layer-c10=28058.0us layer-c10=29476.4us diff=+5.1% [95% CI +3.7%, +7.9%] p=8.2e-07 n=30/30: differs
+W8 query:Q1 p99_us: layer-c10=30807.4us layer-c10=32545.7us diff=+5.6% [95% CI +2.2%, +9.2%] p=7.74e-06 n=30/30: differs
+W8 query:Q2 p50_us: layer-c10=6649.4us layer-c10=7937.6us diff=+19.4% [95% CI +17.3%, +21.6%] p=3.02e-11 n=30/30: differs
+W8 query:Q2 p95_us: layer-c10=9683.3us layer-c10=13172.2us diff=+36.0% [95% CI +32.4%, +41.0%] p=3.02e-11 n=30/30: differs
+W8 query:Q2 p99_us: layer-c10=11116.4us layer-c10=15251.9us diff=+37.2% [95% CI +30.8%, +47.2%] p=3.02e-11 n=30/30: differs
+W8 query:Q3 p50_us: layer-c10=1464.7us layer-c10=2206.2us diff=+50.6% [95% CI +36.8%, +60.3%] p=9.92e-11 n=30/30: differs
+W8 query:Q3 p95_us: layer-c10=3153.0us layer-c10=5602.7us diff=+77.7% [95% CI +71.7%, +89.9%] p=3.34e-11 n=30/30: differs
+W8 query:Q3 p99_us: layer-c10=4632.3us layer-c10=7392.9us diff=+59.6% [95% CI +45.7%, +78.3%] p=1.21e-10 n=30/30: differs
+W8 query:Q4 p50_us: layer-c10=1924.3us layer-c10=2815.1us diff=+46.3% [95% CI +40.3%, +53.6%] p=3.02e-11 n=30/30: differs
+W8 query:Q4 p95_us: layer-c10=3647.8us layer-c10=6678.6us diff=+83.1% [95% CI +76.8%, +94.1%] p=3.02e-11 n=30/30: differs
+W8 query:Q4 p99_us: layer-c10=5216.0us layer-c10=8779.1us diff=+68.3% [95% CI +49.6%, +84.5%] p=3.02e-11 n=30/30: differs
+W8 query:Q5 p50_us: layer-c10=3273.2us layer-c10=3668.9us diff=+12.1% [95% CI +8.3%, +15.9%] p=4.31e-08 n=30/30: differs
+W8 query:Q5 p95_us: layer-c10=5416.8us layer-c10=7437.2us diff=+37.3% [95% CI +28.9%, +45.2%] p=8.15e-11 n=30/30: differs
+W8 query:Q5 p99_us: layer-c10=6752.4us layer-c10=8867.6us diff=+31.3% [95% CI +21.5%, +42.4%] p=1.55e-09 n=30/30: differs
+W8 query:Q6 p50_us: layer-c10=11060.0us layer-c10=10469.6us diff=-5.3% [95% CI -6.2%, -4.0%] p=4.18e-09 n=30/30: differs
+W8 query:Q6 p95_us: layer-c10=15135.1us layer-c10=16509.2us diff=+9.1% [95% CI +4.5%, +11.5%] p=3.83e-06 n=30/30: differs
+W8 query:Q6 p99_us: layer-c10=17100.6us layer-c10=18781.7us diff=+9.8% [95% CI +4.2%, +14.1%] p=1.75e-05 n=30/30: differs
+W8 query:Q7 p50_us: n=0/0: too few repetitions (fewer than 30 repetitions)
+W8 query:Q7 p95_us: n=0/0: too few repetitions (fewer than 30 repetitions)
+W8 query:Q7 p99_us: n=0/0: too few repetitions (fewer than 30 repetitions)
+W8 query:Q8 p50_us: layer-c10=606.6us layer-c10=144.0us diff=-76.3% [95% CI -83.5%, -72.6%] p=3.02e-11 n=30/30: differs
+W8 query:Q8 p95_us: layer-c10=2344.9us layer-c10=946.7us diff=-59.6% [95% CI -63.6%, -55.0%] p=3.02e-11 n=30/30: differs
+W8 query:Q8 p99_us: layer-c10=3842.8us layer-c10=2262.3us diff=-41.1% [95% CI -66.8%, -23.2%] p=9.53e-07 n=30/30: differs
+W8 query:Q9 p50_us: layer-c10=16684.2us layer-c10=16182.6us diff=-3.0% [95% CI -4.9%, -2.0%] p=5.6e-07 n=30/30: differs
+W8 query:Q9 p95_us: layer-c10=21584.9us layer-c10=22629.0us diff=+4.8% [95% CI +2.2%, +7.4%] p=0.000268 n=30/30: differs
+W8 query:Q9 p99_us: layer-c10=23964.7us layer-c10=25507.4us diff=+6.4% [95% CI +4.8%, +12.2%] p=2.43e-05 n=30/30: differs
+W8 read p50_us: layer-c10=19.6us layer-c10=19.7us diff=+0.6% [95% CI +0.2%, +1.1%] p=0.018 n=30/30: differs
+W8 read p95_us: layer-c10=37.9us layer-c10=37.3us diff=-1.6% [95% CI -2.1%, -1.1%] p=1.16e-07 n=30/30: differs
+W8 read p99_us: layer-c10=47.8us layer-c10=48.0us diff=+0.5% [95% CI -0.5%, +1.6%] p=0.277 n=30/30: no difference detected

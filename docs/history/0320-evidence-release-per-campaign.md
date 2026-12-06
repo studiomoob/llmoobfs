@@ -59,3 +59,6 @@ release as immutable, pre-release and not a draft.
 ## Next step
 
 The ADR on the index lock under long queries mixed with writes (journal 0317).
+
+*Note, 2026-12-06:* pull request #229 was merged at 06:33 (merge commit `95a61be`) after its 19
+checks passed.

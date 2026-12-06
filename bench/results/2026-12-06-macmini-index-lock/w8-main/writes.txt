@@ -1,0 +1,2 @@
+W1: repetitions 30; written, median: plain 539.9 MiB, layer 540.3 MiB; layer / plain median 0.995 (95 % interval 0.990 .. 1.009)
+W4: repetitions 30; written, median: plain 92.9 MiB, layer 92.9 MiB; layer / plain median 1.000 (95 % interval 1.000 .. 1.001)

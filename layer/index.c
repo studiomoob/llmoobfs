@@ -3397,6 +3397,23 @@ static const char *result_path(struct moobl_index *ix, struct moobl_ix_inode *re
  */
 #define MOOBL_QUERY_CHUNK 256U
 
+/*
+ * A chunk's walk checks every MOOBL_QUERY_YIELD_EVERY entries visited whether a writer waits
+ * for the index lock or the CPU is wanted, and ends the chunk there if so (ADR-0048). A
+ * rw_semaphore makes a writer wait for the readers holding it, and a chunk is bounded in
+ * candidates, not in entries visited, with a path built for each candidate under the lock.
+ * btrfs ends its read sections of commit_root_sem the same way (load_extent_tree_free()).
+ * The chunk resumes from the key of the last entry it handled, so it yields only after
+ * handling one: the scan moves forward whatever the writers do.
+ */
+#define MOOBL_QUERY_YIELD_EVERY 64U
+
+static bool query_should_yield(struct moobl_index *ix, u32 visited)
+{
+	return visited % MOOBL_QUERY_YIELD_EVERY == 0 &&
+	       (need_resched() || rwsem_is_contended(&ix->lock));
+}
+
 struct moobl_candidate {
 	u64 ino;
 	char *path;	/* mount-relative, or NULL when unknown */
@@ -3897,7 +3914,7 @@ static int leap_collect(struct moobl_index *ix, const struct moobl_qscope *sc,
 			const struct moob_query_term *terms, u32 nterms,
 			struct moobl_resume *resume, struct moobl_candidate *cand, u32 *ncand,
 			u32 cap, char *pathbuf, struct moobl_arena *arena, bool want_key,
-			bool *more)
+			bool *more, bool *yielded)
 {
 	struct moobl_ix_name *nm[MOOB_QUERY_MAX_TERMS];
 	struct moobl_ix_name *tn[MOOB_QUERY_MAX_TERMS];
@@ -3905,7 +3922,7 @@ static int leap_collect(struct moobl_index *ix, const struct moobl_qscope *sc,
 	const struct moob_query_term *lt;
 	struct moobl_ix_entry *e;
 	u64 x = 0;
-	u32 k;
+	u32 k, visited = 0;
 
 	lockdep_assert_held(&ix->lock);
 	for (k = 0; k < nterms; k++)
@@ -3960,6 +3977,12 @@ static int leap_collect(struct moobl_index *ix, const struct moobl_qscope *sc,
 				*more = true;
 				return 0;
 			}
+		}
+		/* e is handled and is the resume key: the chunk may end here (ADR-0048) */
+		if (query_should_yield(ix, ++visited)) {
+			*more = true;
+			*yielded = true;
+			return 0;
 		}
 		n = rb_next(&e->node);
 		e = n ? rb_entry(n, struct moobl_ix_entry, node) : NULL;
@@ -4152,8 +4175,8 @@ static long query_run(struct super_block *sb, struct file *file,
 		struct moobl_ix_name *nm;
 		struct moobl_ix_entry *seen = NULL;
 		struct rb_node *n;
-		u32 ncand = 0, nres = count;
-		bool more = false;
+		u32 ncand = 0, nres = count, visited = 0;
+		bool more = false, yielded = false;
 		/*
 		 * A chunk needs at most the results still missing plus one (that one only sets
 		 * truncated): without per-result checks every candidate is a result, and gathering a
@@ -4168,7 +4191,7 @@ static long query_run(struct super_block *sb, struct file *file,
 		nofs = ix_read_lock(ix);
 		if (sc->leap) {
 			err = leap_collect(ix, sc, terms, nterms, resume, cand, &ncand, cap, pathbuf,
-					   &arena, last != NULL, &more);
+					   &arena, last != NULL, &more, &yielded);
 			goto chunk_done;
 		}
 		/*
@@ -4192,10 +4215,17 @@ static long query_run(struct super_block *sb, struct file *file,
 		else
 			n = sc->ordered ? seek_type(nm, sc->otype, sc->desc) : seek_first(nm, &terms[0]);
 		while (nm && !err) {
-			struct moobl_ix_entry *e = n ? rb_entry(n, struct moobl_ix_entry, node) : NULL;
-			bool end = !e || (sc->ordered ? e->type != sc->otype : past_end(e, &terms[0]));
-			bool match;
+			struct moobl_ix_entry *e;
+			bool end, match;
 
+			/* seen is handled and is the resume key: the chunk may end here (ADR-0048) */
+			if (seen && query_should_yield(ix, ++visited)) {
+				more = true;
+				yielded = true;
+				break;
+			}
+			e = n ? rb_entry(n, struct moobl_ix_entry, node) : NULL;
+			end = !e || (sc->ordered ? e->type != sc->otype : past_end(e, &terms[0]));
 			if (end) {
 				struct rb_node *next = sc->all ? rb_next(&nm->node) : NULL;
 				struct moobl_ix_name *nx = next ? rb_entry(next, struct moobl_ix_name, node)
@@ -4238,6 +4268,8 @@ chunk_done:
 		if (!more)
 			exhausted = true;
 		ix_read_unlock(ix, nofs);
+		if (yielded)
+			cond_resched();
 		for (i = 0; i < ncand; i++) {
 			dput(cand[i].held);
 			cand[i].held = NULL;
@@ -4291,7 +4323,7 @@ chunk_done:
 			cand_free(&cand[i]);
 		}
 		trace_moobfs_query_chunk(sb->s_dev, sc->all ? 0 : sc->domain, sc->check, cap, ncand,
-					 count - nres);
+					 count - nres, yielded);
 		if (sc->check && count - nres < ncand && cap < MOOBL_QUERY_CHUNK)
 			grow++;
 		arena.used = 0;

@@ -90,7 +90,8 @@ frequência de CPU fixa). Salvo indicação: ext4, perfil 8, 60 000 arquivos em 
 | **2,3 s** | A primeira `QUERY2` num domínio de 7 459 arquivos constrói o índice dele, cache frio (p50, ext4; 1,2 s no XFS, 0,3 s no btrfs; 107 a 192 ms com cache quente) | A montagem em si leva 3,3 ms com cache quente e 275 a 330 ms com cache frio | [relatório, pergunta 2](docs/history/0317-m4-final-report.md) |
 
 Mais dois custos: sob escritas concorrentes, consultas longas da montagem inteira fazem as
-mudanças de atributo esperar (10,4 ms com 100 processos), e ler os atributos dos resultados, que
+mudanças de atributo esperar (4,6 ms com 100 processos desde que a consulta cede a trava do
+índice a quem escreve, 11,4 ms antes; diário 0321), e ler os atributos dos resultados, que
 o SQL devolve na mesma chamada, levou de 34 a 68 vezes o tempo da própria consulta; o `QUERY3`
 agora devolve até quatro deles com os resultados (diário 0318). Mais em
 [O que foi medido](#o-que-foi-medido).
@@ -374,10 +375,15 @@ Onde perde ou custa:
   ([diário 0319](docs/history/0319-fallback-chunk.md)).
 - **Consultas longas ao lado de quem escreve.** As leituras escalam como as do sistema de baixo
   puro de 1 a 100 processos. As mudanças de atributo não, quando consultas longas da montagem
-  inteira rodam ao lado: 18 µs com 1 processo, 488 µs com 10 e 10,4 ms com 100 (p99 de 33,6 ms),
-  contra 7 a 14 µs no sistema de baixo puro; sem essas consultas (exploratório, 10 repetições)
-  ficaram em 11 a 20 µs. A causa é a única trava do índice por montagem. O `QUERY2` num domínio
-  não foi medido com essa mistura.
+  inteira rodam ao lado. Desde que a consulta cede a trava do índice a quem escreve e espera
+  ([ADR-0048](docs/decisions/0048-query-yields-the-index-lock.md),
+  [diário 0321](docs/history/0321-index-lock-under-mixed-load.md)), gravar um atributo leva
+  18,5 µs com 1 processo, 197 µs com 10 e 4,6 ms com 100 (p99 de 22,7 ms), contra 506 µs e
+  11,4 ms antes da mudança na mesma sessão, e 14 µs no sistema de baixo puro com 100. Sem essas
+  consultas (exploratório, 10 repetições, diário 0317) ficaram em 11 a 20 µs. As consultas pagam
+  por isso com 100 processos: as seletivas levaram de 2 a 5,3 vezes o tempo (Q4, 15,8 → 84,2 ms),
+  as da montagem inteira de 9 a 14 % a mais. Com 1 processo nada mudou mais que 1 %. O `QUERY2`
+  num domínio não foi medido com essa mistura.
 - **Por operação**, contra o sistema de baixo puro (10 000 arquivos, 4 processos; "sem
   diferença" quer dizer que o intervalo inclui o zero):
 
@@ -704,9 +710,11 @@ experimento M1 está congelado e roda como regressão na mesma VM.
 
 Não implementado: índice persistente, montagens em namespace de usuário ou idmapped, leituras em
 lote, cursor de mudanças, revisões, empacotamento, UAPI estável e a suíte xfstests completa.
-O próximo trabalho no kernel é uma ADR sobre a trava do índice sob carga mista
-([diário 0317](docs/history/0317-m4-final-report.md)); o bloco do modo de checagem resultado a
-resultado foi corrigido no [diário 0319](docs/history/0319-fallback-chunk.md). Veja o
+O bloco do modo de checagem resultado a resultado foi corrigido no
+[diário 0319](docs/history/0319-fallback-chunk.md), e a consulta agora cede a trava do índice a
+quem escreve e espera ([diário 0321](docs/history/0321-index-lock-under-mixed-load.md)); gravar um
+atributo ainda espera 4,6 ms com 100 processos, e montar os caminhos dos resultados fora da
+trava (ADR-0048, alternativa G) é a opção guardada para o resto, com ADR própria se for adiante. Veja o
 [ROADMAP.md](ROADMAP.md) para os itens planejados e os que dependem de validação.
 
 ## Comparado com arquivos comuns, SQLite e frameworks de memória
