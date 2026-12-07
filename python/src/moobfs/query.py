@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Queries: terms, ordering, and MOOB_IOC_QUERY2 / QUERY2_BATCH on a domain directory
+"""Queries: terms, ordering, and MOOB_IOC_QUERY2 / QUERY2_BATCH / QUERY3 on a domain directory
 (docs/spec-query-v2.md section 4).
 
 The matching rules here are the kernel's (layer/index.c: term_check, entry_matches,
@@ -24,6 +24,12 @@ UNAVAILABLE_ERRNO = frozenset({errno.ENOTTY, errno.ENODEV, errno.EOPNOTSUPP})
 Match = namedtuple("Match", "path ino")
 Match.__doc__ = """One answer: path relative to the domain directory (None when the kernel had no
 name for the inode or the name was longer than 256 bytes), and inode number."""
+
+
+Valued = namedtuple("Valued", "path ino values incomplete")
+Valued.__doc__ = """One answer of a query with values (QUERY3, spec-query-v2 section 4.6): path
+and ino as in Match; values, a dict from each requested name to its Value or None when absent;
+incomplete, True when the kernel was not sure of the absent ones (MOOB_RES_VALUES_INCOMPLETE)."""
 
 
 class QueryRefused(OSError):
@@ -117,6 +123,18 @@ def check_request(terms, order):
         raise ValueError("at least one term must be without missing_ok, unless ordered")
 
 
+def check_projection(names):
+    """The names whose values come with the results: 1 to 4, distinct, valid names."""
+    names = list(names)
+    if not 0 < len(names) <= u.PROJ_MAX:
+        raise ValueError(f"values of 1 to {u.PROJ_MAX} attributes")
+    if len(set(names)) != len(names):
+        raise ValueError("an attribute is named twice in values")
+    for n in names:
+        check_name(n)
+    return names
+
+
 def _fill(q, terms, order, limit, results):
     q.version, q.nterms, q.limit, q.results = u.QUERY2_VERSION, len(terms), limit, results
     for i, t in enumerate(terms):
@@ -143,15 +161,19 @@ def _matches(buf, count):
     return out
 
 
+def _ioctl_error(err, what="QUERY2"):
+    if err.errno in RESOURCE_ERRNO:
+        raise QueryRefused(err.errno, f"{what} refused: {os.strerror(err.errno)}") from err
+    if err.errno in UNAVAILABLE_ERRNO:
+        raise KernelUnavailable(err.errno, f"{what} not served: {os.strerror(err.errno)}") from err
+    raise err
+
+
 def _ioctl(fd, request, arg):
     try:
         fcntl.ioctl(fd, request, arg)
     except OSError as err:
-        if err.errno in RESOURCE_ERRNO:
-            raise QueryRefused(err.errno, f"QUERY2 refused: {os.strerror(err.errno)}") from err
-        if err.errno in UNAVAILABLE_ERRNO:
-            raise KernelUnavailable(err.errno, f"QUERY2 not served: {os.strerror(err.errno)}") from err
-        raise
+        _ioctl_error(err)
 
 
 def kernel_query(fd, terms, order=None, page=u.MAX_LIMIT, stats=None):
@@ -172,6 +194,65 @@ def kernel_query(fd, terms, order=None, page=u.MAX_LIMIT, stats=None):
         if not q.truncated:
             return out
         q.count = q.truncated = 0
+
+
+class Query3Unsupported(Exception):
+    """The module refused QUERY3 as unknown (ENOTTY, or EINVAL for version 3): a module older
+    than the projection, or a descriptor that serves no query at all; QUERY2 tells which."""
+
+
+def _values(buf, r, names):
+    """The values of one QUERY3 result, as {name: Value or None}."""
+    raw = bytes(buf[r.values_off:r.values_off + r.values_len])
+    if r.values_off + r.values_len > len(buf) or len(raw) != r.values_len:
+        raise OSError(errno.EPROTO, "QUERY3 values outside the buffer")
+    out, pos = {}, 0
+    for name in names:
+        if len(raw) - pos < ctypes.sizeof(u.ValueHead):
+            raise OSError(errno.EPROTO, "QUERY3 values shorter than their heads")
+        h = u.ValueHead.from_buffer_copy(raw, pos)
+        pos += ctypes.sizeof(u.ValueHead)
+        if h.len > u.VALUE_MAX or len(raw) - pos < h.len:
+            raise OSError(errno.EPROTO, "QUERY3 value longer than its record")
+        out[name] = None if h.type == u.VALUE_ABSENT else Value(h.type, raw[pos:pos + h.len])
+        pos += h.len
+    return out
+
+
+def kernel_query3(fd, terms, names, order=None, page=u.MAX_LIMIT, stats=None):
+    """Every answer of one QUERY3 on an open domain directory, as Valued, all pages followed.
+    The values are the index's (spec-query-v2 section 4.6). Raises Query3Unsupported when the
+    module does not know QUERY3, else as kernel_query. stats counts "query3_calls"."""
+    terms, names = list(terms), check_projection(names)
+    check_request(terms, order)
+    q3 = u.Query3()
+    buf = (u.Result3 * page)()
+    vals = (ctypes.c_uint8 * u.QUERY3_VALUES_MAX)()
+    _fill(q3.base, terms, order, page, ctypes.addressof(buf))
+    q3.base.version = u.QUERY3_VERSION
+    q3.values, q3.values_size, q3.nproj = ctypes.addressof(vals), u.QUERY3_VALUES_MAX, len(names)
+    for i, n in enumerate(names):
+        q3.proj[i].value = n.encode()
+    out = []
+    while True:
+        try:
+            fcntl.ioctl(fd, u.IOC_QUERY3, q3)
+        except OSError as err:
+            if err.errno in (errno.ENOTTY, errno.EINVAL):
+                raise Query3Unsupported() from err
+            _ioctl_error(err, "QUERY3")
+        if stats is not None:
+            stats["query3_calls"] = stats.get("query3_calls", 0) + 1
+        if q3.base.count > q3.base.limit or q3.values_used > q3.values_size:
+            raise OSError(errno.EPROTO, "QUERY3 returned more than it was given room for")
+        for r in buf[:q3.base.count]:
+            known = not r.flags & (u.RES_PATH_UNKNOWN | u.RES_PATH_TRUNCATED)
+            out.append(Valued(os.fsdecode(r.path[:r.path_len]) if known else None, r.ino,
+                              _values(vals, r, names),
+                              bool(r.flags & u.RES_VALUES_INCOMPLETE)))
+        if not q3.base.truncated:
+            return out
+        q3.base.count = q3.base.truncated = q3.values_used = 0
 
 
 def kernel_batch(fd, requests, page=u.MAX_LIMIT, stats=None):

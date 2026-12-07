@@ -10,7 +10,8 @@ rest of the project.
 
 ```
 moobfs info [--json] <path>
-moobfs query [--json] [--ino] [--order NAME TYPE asc|desc] [--limit N] [--page N] <dir> [terms...]
+moobfs query [--json] [--ino] [--order NAME TYPE asc|desc] [--limit N] [--page N]
+             [--values NAME[,NAME...]] <dir> [terms...]
 moobfs check [moobfs-check arguments]
 moobfs diagnose [--json] <path>
 moobfs mount <lower> <mountpoint> [--domain-depth N] [--nolinks] [--noindex] [--index-budget B]
@@ -41,6 +42,16 @@ journal 0273) and pass in a disposable Debian 13 VM (`make workspace-test`).
   know). Without `--order` the results are sorted by inode number, as `moobfs-index` prints
   them. A cursor made stale by the domain changing restarts the answer, at most three times;
   `EAGAIN` is retried three times.
+- `query --values a,b` (up to four distinct names, journal 0322) also prints each result's
+  values of those attributes, from `QUERY3` (spec-query-v2 §4.6): after the path, one
+  tab-separated field per name, empty when the value is absent; with `--json`, a `values`
+  object with, per name, `{"type": ..., "value": ...}` or `null`, and `"ioctl": "QUERY3"`.
+  The values are the index's, so a change made behind the layer shows at the domain's next
+  build. Read from the file with `getxattr`, as the caller, are: a value the kernel is not
+  sure is absent (`MOOB_RES_VALUES_INCOMPLETE`), and every value on a module without `QUERY3`
+  or of the mount-wide `QUERY`. Those reads open the file, so a file the caller cannot open
+  shows them as absent. A raw or invalid attribute is absent, as the index never holds it.
+  Use `--json` to tell an empty string from an absent value.
 - `check` runs `moobfs-check` from the same directory, else from `PATH`, with its arguments
   and exit status.
 - `diagnose` (roadmap item G2, journal 0243) reports, without changing anything, what bounds a

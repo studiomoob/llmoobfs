@@ -143,6 +143,27 @@ case "${MOOB_SELFCHECK:-}" in
 esac
 mount -t moobfs_layer none "$LAYER" && fail layer-mount-without-lower
 mount -t moobfs_layer -o lower=/nonexistent none "$LAYER" && fail layer-mount-bad-lower
+# moobfs query --values (QUERY3 in the CLI, journal 0322): rebuilds /tmp/cv.txt, the CLI's
+# "path<TAB>value..." lines, from moobfs-attr get on the lower directory $1 for the names that
+# follow; a raw, invalid or missing attribute is an empty field, as the index never holds it.
+cli_values_oracle() {
+    cvd=$1; shift
+    cvt=$(printf '\t')
+    : > /tmp/cvo.txt
+    while IFS= read -r cvl; do
+        cvp=${cvl%%"$cvt"*}
+        cvo=$cvp
+        for cvn in "$@"; do
+            cvv=$("$BIN/moobfs-attr" get "$cvd/$cvp" "$cvn" 2>/dev/null) &&
+                [ "$(printf '%s' "$cvv" | cut -f2)" != raw ] &&
+                cvv=$(printf '%s' "$cvv" | cut -f3-) || cvv=
+            cvo="$cvo$cvt$cvv"
+        done
+        printf '%s\n' "$cvo" >> /tmp/cvo.txt
+    done < /tmp/cv.txt
+    [ -s /tmp/cv.txt ] && cmp -s /tmp/cv.txt /tmp/cvo.txt ||
+        { echo "cli:"; cat /tmp/cv.txt; echo "getxattr:"; cat /tmp/cvo.txt; return 1; }
+}
 run_lower() {
     fs=$1; dev=$2; reflink=$3
     mount -t "$fs" "$dev" "$LOWER" || fail "lower-mount-$fs"
@@ -315,6 +336,9 @@ run_lower() {
     [ "$(wc -l < /tmp/k.txt)" -eq 4 ] || fail "cli-v1-count-$fs"
     "$BIN/moobfs" query "$LAYER/r" score ge int64 10 > /dev/null 2> /tmp/e.txt; [ $? -eq 69 ] || fail "cli-v1-subdir-status-$fs"
     grep -q 'domains are off' /tmp/e.txt || { cat /tmp/e.txt; fail "cli-v1-subdir-message-$fs"; }
+    # the mount-wide QUERY has no projection: the CLI reads --values with getxattr
+    "$BIN/moobfs" query --values score,kind,nosuch "$LAYER" score ge int64 10 > /tmp/cv.txt || fail "cli-v1-values-$fs"
+    cli_values_oracle "$LOWER" score kind nosuch || fail "cli-v1-values-mismatch-$fs"
     umount "$LAYER" || fail "q-umount2-$fs"
     mount -t moobfs_layer -o lower="$LOWER",domain_depth=0,noindex none "$LAYER" || fail "q-noindex-mount-$fs"
     "$BIN/query" "$LAYER" score ge int64 10 > /tmp/noindex.txt 2>&1 && fail "query-noindex-answered-$fs"
@@ -771,7 +795,27 @@ run_lower() {
     set +f
     chmod 0700 "$LAYER/da/sub" || fail "q2c-fallback-$fs"
     set -f; q3proj fallback; set +f
-    echo "QUERY3_PROJ_PASS: $fs, homogeneous and in fallback"
+    cliq3() {   # tag: moobfs query --values (QUERY3) equal to getxattr, paged and ordered
+        for cq in "ns eq string n1" "kind eq string note"; do
+            for cn in kind,score,flag,blob created,title,nosuch,rank; do
+                # shellcheck disable=SC2086
+                "$BIN/asuid" 1001 "$BIN/moobfs" query "$@" --values "$cn" "$LAYER/da" $cq > /tmp/cv.txt || fail "cli-q3-$1-$fs"
+                # shellcheck disable=SC2046
+                cli_values_oracle "$LOWER/da" $(echo "$cn" | tr , ' ') || fail "cli-q3-mismatch-$cn-$fs"
+            done
+        done
+    }
+    set -f
+    cliq3 --page 1
+    cliq3 --order created time desc
+    set +f
+    "$BIN/asuid" 1001 "$BIN/moobfs" query --json --values kind,blob,nosuch "$LAYER/da" kind eq string note > /tmp/k.json || fail "cli-q3-json-$fs"
+    grep -q '"ioctl": "QUERY3"' /tmp/k.json &&
+        grep -q '"values": {"kind": {"type": "string", "value": "note"}, "blob": null, "nosuch": null}' /tmp/k.json ||
+        { cat /tmp/k.json; fail "cli-q3-json-content-$fs"; }
+    "$BIN/moobfs" query --values kind,kind "$LAYER/da" kind exists x x > /dev/null 2>&1; [ $? -eq 64 ] || fail "cli-q3-twice-$fs"
+    "$BIN/moobfs" query --values a,b,c,d,e "$LAYER/da" kind exists x x > /dev/null 2>&1; [ $? -eq 64 ] || fail "cli-q3-five-$fs"
+    echo "QUERY3_PROJ_PASS: $fs, homogeneous and in fallback; moobfs query --values equal to getxattr"
     q2ord leap-fallback 5 --limit 2 --pages ns eq string n1 kind eq string note -- "$LOWER/da" ns eq string n1 kind eq string note
     set -f; q2batchcmp fallback; set +f
     "$BIN/batch-errors" "$LAYER/da" || fail "q2-batch-errors-fallback-$fs"

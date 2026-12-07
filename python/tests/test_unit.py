@@ -246,5 +246,83 @@ class StatfsFType(unittest.TestCase):
         self.assertEqual(_statfs_f_type(raw), u.FS_MAGIC)
 
 
+def _q3_record(ino, path, vals):
+    """A QUERY3 page of one result: the record and the packed values."""
+    raw = b"".join(bytes(u.ValueHead(type=t, flags=0, len=len(pl))) + pl for t, pl in vals)
+    r = u.Result3(ino=ino, flags=0, path_len=len(path), values_off=0, values_len=len(raw))
+    r.path = path.encode()
+    return r, raw
+
+
+class Projection(unittest.TestCase):
+    """QUERY3 in the library (spec-query-v2 section 4.6): parsing of the values and the
+    fallback to getxattr; the kernel side runs in vm/suite.sh (pylib)."""
+
+    def test_names(self):
+        from moobfs.query import check_projection
+        self.assertEqual(check_projection(["a", "b"]), ["a", "b"])
+        for bad in ([], ["a"] * 2, ["a", "b", "c", "d", "e"], ["bad name"], ["format"]):
+            with self.assertRaises(ValueError, msg=bad):
+                check_projection(bad)
+
+    def test_values_parsed_in_order(self):
+        from moobfs.query import _values
+        r, raw = _q3_record(7, "x", [(u.T_INT64, struct.pack("<q", -3)), (u.VALUE_ABSENT, b""),
+                                     (u.T_STRING, "é".encode())])
+        got = _values(raw, r, ["n", "gone", "s"])
+        self.assertEqual(got, {"n": Value.of(-3), "gone": None, "s": Value.of("é")})
+
+    def test_values_out_of_bounds(self):
+        from moobfs.query import _values
+        r, raw = _q3_record(7, "x", [(u.T_STRING, b"abc")])
+        for cut in (raw[:2], raw[:5]):
+            r.values_len = len(cut)
+            with self.assertRaises(OSError) as e:
+                _values(cut, r, ["s"])
+            self.assertEqual(e.exception.errno, errno.EPROTO)
+        r.values_off, r.values_len = 4, len(raw)
+        with self.assertRaises(OSError):
+            _values(raw, r, ["s"])
+
+    def _domain(self):
+        with mock.patch("moobfs.domain.layer_mounted", return_value=True):
+            return moobfs.Domain("/nonexistent-moobfs-test", backend="kernel")
+
+    def test_old_module_reads_values_from_files(self):
+        from moobfs import query as qm
+        stored = {"/nonexistent-moobfs-test/a": {"user.moob.n": Value.of(5).encode(),
+                                                 "user.moob.r": Value.of(b"\x01").encode()}}
+
+        def getxattr(path, name, follow_symlinks=True):
+            self.assertFalse(follow_symlinks)
+            try:
+                return stored[path][name]
+            except KeyError:
+                raise OSError(errno.ENODATA, "no data") from None
+
+        d = self._domain()
+        with mock.patch.object(qm, "kernel_query3", side_effect=qm.Query3Unsupported()), \
+                mock.patch.object(qm, "kernel_query", return_value=[qm.Match("a", 9)]), \
+                mock.patch("moobfs.domain.os.getxattr", getxattr, create=True):
+            got = d._kernel_valued(-1, [Term("n", "exists")], None, ["n", "r", "x"])
+        self.assertEqual(got, [qm.Valued("a", 9, {"n": Value.of(5), "r": None, "x": None},
+                                         False)])
+        self.assertIs(d.query3, False)
+
+    def test_incomplete_absent_values_are_read(self):
+        from moobfs import query as qm
+        out = [qm.Valued("a", 9, {"n": Value.of(1), "m": None}, True),
+               qm.Valued("b", 10, {"n": Value.of(2), "m": None}, False)]
+        d = self._domain()
+        with mock.patch.object(qm, "kernel_query3", return_value=out), \
+                mock.patch("moobfs.domain.os.getxattr", create=True,
+                           return_value=Value.of("x").encode()) as gx:
+            got = d._kernel_valued(-1, [Term("n", "exists")], None, ["n", "m"])
+        gx.assert_called_once()
+        self.assertEqual(got[0], qm.Valued("a", 9, {"n": Value.of(1), "m": Value.of("x")}, False))
+        self.assertEqual(got[1], out[1])
+        self.assertIs(d.query3, True)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -659,3 +659,8 @@ The next kernel work is an ADR on the index lock
 O próximo trabalho no kernel é uma ADR sobre a trava
 the next kernel work is an ADR on the index lock under mixed load
 Index lock under mixed load
+# Journal 0322, 2026-12-07: the moobfs CLI (--values) and the Python library (values=) use QUERY3.
+the Python library do not use `QUERY3` yet
+the Python library do not use it yet
+Python ainda não usam o `QUERY3`
+use by the `moobfs` CLI and the Python library

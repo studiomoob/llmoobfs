@@ -13,6 +13,10 @@ repository is GPL-2.0-only.
   otherwise walks the directory with the kernel's matching and homogeneity rules. Both give the
   same answers (`python/tests/kernel_equal.py`). `Domain.batch` sends up to eight requests.
   `QueryRefused` means a resource limit; `on_refusal="scan"` answers it from the walk instead.
+  `query(..., values=["title", "t"])` also returns up to four attributes' values with each
+  answer (a `Valued`: `path`, `ino`, `values` as a dict, `None` when absent), from `QUERY3`.
+  Those values are the index's; the walk, a module without `QUERY3` and a value the kernel is
+  not sure of read the file with `getxattr` instead.
 - **Detection**: `layer_mounted(path)`, `get_info(mount_root)`, `usable_info(info)`.
 - **LangGraph**: `moobfs.langgraph.MoobStore`, a `BaseStore` on the same files as the G1
   adapter, with filters pushed into `QUERY2` where they can be and checked again after the read.

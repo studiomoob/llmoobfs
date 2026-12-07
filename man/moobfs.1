@@ -17,6 +17,7 @@
 .Op Fl -order Ar name type Cm asc | desc
 .Op Fl -limit Ar N
 .Op Fl -page Ar N
+.Op Fl -values Ar name Ns Op , Ns Ar name ...
 .Ar directory
 .Op Ar term ...
 .Nm
@@ -76,6 +77,10 @@ On the root of a mount without domains it asks the mount-wide QUERY, which has n
 Without
 .Fl -order
 the results are sorted by inode number.
+.Fl -values
+also prints, after each path, the values of up to four attributes, tab-separated and empty
+when absent, as the index holds them (QUERY3); on a module without QUERY3 they are read with
+.Xr getxattr 2 .
 .It Cm check
 runs
 .Xr moobfs-check 1

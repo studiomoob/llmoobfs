@@ -5,7 +5,7 @@
  *
  *   moobfs info [--json] <path>
  *   moobfs query [--json] [--ino] [--order NAME TYPE asc|desc] [--limit N] [--page N]
- *                <dir> [terms...]
+ *                [--values NAME[,NAME...]] <dir> [terms...]
  *   moobfs check [moobfs-check arguments]
  *   moobfs diagnose [--json] <path>
  *   moobfs mount <lower> <mountpoint> [--domain-depth N] [--nolinks] [--noindex]
@@ -19,7 +19,13 @@
  * is complete or --limit results were printed; on the mount root of a mount without domains it
  * issues the mount-wide QUERY, which has no cursor. Paths are relative to <dir>. Without
  * --order the results are sorted by inode number, as moobfs-index prints them. Terms are those
- * of moobfs-index: "name op type value", up to four. check runs moobfs-check. diagnose reports,
+ * of moobfs-index: "name op type value", up to four. --values prints, after each result, the
+ * values of up to four attributes (tab-separated, absent as an empty field; in --json an
+ * object per name with its type and value, or null), from QUERY3 (spec-query-v2 section 4.6):
+ * the index's values; a value the kernel is not sure is absent, and every value on a module
+ * without QUERY3 or of the mount-wide QUERY, is read from the file with getxattr, as the
+ * caller (opening it, so a file the caller cannot open shows its values as absent). check
+ * runs moobfs-check. diagnose reports,
  * without changing anything, the limits that apply to the caller of a query on <path>: the
  * mount's index settings, the memory cgroup limits above the calling process and how often they
  * were reached, the descriptor limit, test-only module parameters left set and, for an
@@ -71,7 +77,7 @@
 static const char synopsis[] =
 	"usage: moobfs info [--json] <path>\n"
 	"       moobfs query [--json] [--ino] [--order NAME TYPE asc|desc] [--limit N] [--page N]\n"
-	"                    <dir> [name op type value]...\n"
+	"                    [--values NAME[,NAME...]] <dir> [name op type value]...\n"
 	"       moobfs check [moobfs-check arguments]\n"
 	"       moobfs diagnose [--json] <path>\n"
 	"       moobfs mount <lower> <mountpoint> [--domain-depth N] [--nolinks] [--noindex]\n"
@@ -378,13 +384,6 @@ static int cmd_info(int argc, char **argv)
 	return rc;
 }
 
-static int by_ino(const void *a, const void *b)
-{
-	const struct moob_query_result *x = a, *y = b;
-
-	return x->ino < y->ino ? -1 : x->ino > y->ino;
-}
-
 /* An errno from QUERY or QUERY2 as a sentence and an exit status. */
 static int query_error(int err, const char *dir, const char *op, int depth)
 {
@@ -643,20 +642,304 @@ static int enomem_error(const char *dir, const char *point, const struct diag_ch
 	return EX_TEMPFAIL;
 }
 
+/*
+ * Values with the results (--values, QUERY3, spec-query-v2 section 4.6). Each result's values
+ * are kept as QUERY3 packs them: per name a struct moob_value_head and its payload, absent as
+ * type MOOB_VALUE_ABSENT and length 0. off[i] is where result i's values start in v.
+ */
+struct values {
+	unsigned char *v;
+	size_t n, cap;
+	size_t *off;
+	size_t noff, offcap;
+};
+
+static int values_reserve(struct values *vs, size_t more)
+{
+	if (vs->n + more > vs->cap) {
+		size_t cap = vs->cap ? vs->cap : 65536;
+		unsigned char *v;
+
+		while (cap < vs->n + more)
+			cap *= 2;
+		v = realloc(vs->v, cap);
+		if (!v)
+			return -1;
+		vs->v = v;
+		vs->cap = cap;
+	}
+	if (vs->noff == vs->offcap) {
+		size_t cap = vs->offcap ? vs->offcap * 2 : 256;
+		size_t *off = realloc(vs->off, cap * sizeof *off);
+
+		if (!off)
+			return -1;
+		vs->off = off;
+		vs->offcap = cap;
+	}
+	return 0;
+}
+
+/* The j-th value of a packed run of nproj values that was checked by values_check(). */
+static const unsigned char *value_at(const unsigned char *p, int j, struct moob_value_head *h)
+{
+	int k;
+
+	for (k = 0;; k++) {
+		memcpy(h, p, sizeof *h);
+		p += sizeof *h;
+		if (k == j)
+			return p;
+		p += h->len;
+	}
+}
+
+/* 0 when len bytes hold exactly nproj well-formed values. */
+static int values_check(const unsigned char *p, size_t len, int nproj)
+{
+	struct moob_value_head h;
+	int j;
+
+	for (j = 0; j < nproj; j++) {
+		if (len < sizeof h)
+			return -1;
+		memcpy(&h, p, sizeof h);
+		p += sizeof h;
+		len -= sizeof h;
+		if (h.len > MOOB_QUERY_VALUE_MAX || h.len > len ||
+		    (h.type == MOOB_VALUE_ABSENT && h.len))
+			return -1;
+		p += h.len;
+		len -= h.len;
+	}
+	return len ? -1 : 0;
+}
+
+/* QUERY3 pages, as run_query2 (restarts after ESTALE); records go to out, values to vs. */
+static int run_query3(int fd, const struct moob_query3 *proto, size_t max, __u32 page,
+		      struct moob_query3_result *buf, unsigned char *vbuf, struct results *out,
+		      struct values *vs)
+{
+	int restarts = 0;
+
+	for (;;) {
+		struct moob_query3 q = *proto;
+
+		out->n = 0;
+		vs->n = vs->noff = 0;
+		for (;;) {
+			size_t want = max ? max - out->n : page;
+			__u32 i;
+
+			q.base.limit = want < page ? (__u32)want : page;
+			q.base.results = (__u64)(uintptr_t)buf;
+			q.values = (__u64)(uintptr_t)vbuf;
+			q.values_size = MOOB_QUERY3_VALUES_MAX;
+			q.values_used = 0;
+			if (ioctl_retry(fd, MOOB_IOC_QUERY3, &q))
+				break;
+			if (q.base.count > q.base.limit || q.values_used > q.values_size)
+				return EPROTO;
+			for (i = 0; i < q.base.count; i++) {
+				struct moob_query_result r;
+				const struct moob_query3_result *b = &buf[i];
+
+				if ((size_t)b->values_off + b->values_len > q.values_used ||
+				    values_check(vbuf + b->values_off, b->values_len, (int)q.nproj))
+					return EPROTO;
+				memset(&r, 0, sizeof r);
+				r.ino = b->ino;
+				r.flags = b->flags;
+				r.path_len = b->path_len;
+				memcpy(r.path, b->path, sizeof r.path);
+				if (append(out, &r, 1) || values_reserve(vs, b->values_len))
+					return ENOMEM;
+				vs->off[vs->noff++] = vs->n;
+				memcpy(vs->v + vs->n, vbuf + b->values_off, b->values_len);
+				vs->n += b->values_len;
+			}
+			if (!q.base.truncated || (max && out->n >= max))
+				return 0;
+			q.base.count = q.base.truncated = 0;
+		}
+		if (errno != ESTALE || ++restarts > 3)
+			return errno;
+	}
+}
+
+/*
+ * One value read from the file as the caller, through the path the kernel returned: absent
+ * when the path is unknown, the file cannot be opened or has no such attribute, or the
+ * attribute is raw or not validly encoded, which the index never holds either.
+ */
+static void read_value(int dirfd, const struct moob_query_result *r, const char *name,
+		       unsigned char *out, struct moob_value_head *h)
+{
+	char full[MOOB_ATTR_PREFIX_LEN + MOOB_QUERY_NAME_MAX + 1];
+	unsigned char raw[1 + MOOB_QUERY_VALUE_MAX];
+	ssize_t n = -1;
+	int fd;
+
+	memset(h, 0, sizeof *h);
+	if (r->flags & (MOOB_RES_PATH_UNKNOWN | MOOB_RES_PATH_TRUNCATED))
+		return;
+	snprintf(full, sizeof full, "%s%s", MOOB_ATTR_PREFIX, name);
+	fd = openat(dirfd, r->path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+	if (fd >= 0) {
+		n = fgetxattr(fd, full, raw, sizeof raw);
+		close(fd);
+	}
+	if (n < 2 || moob_attr_validate(raw, (size_t)n) || raw[0] == MOOB_T_RAW)
+		return;
+	h->type = raw[0];
+	h->len = (__u16)(n - 1);
+	memcpy(out, raw + 1, (size_t)(n - 1));
+}
+
+/*
+ * The values every result ends with: those QUERY3 returned (kernel), and from the file every
+ * value of a query without QUERY3, and the absent values of a result the kernel was not sure
+ * of (MOOB_RES_VALUES_INCOMPLETE). Builds a new packed run per result into vs.
+ */
+static int complete_values(int dirfd, const struct results *res, struct values *vs, int kernel,
+			   char proj[][MOOB_QUERY_NAME_MAX + 1], int nproj)
+{
+	struct values nv = { NULL, 0, 0, NULL, 0, 0 };
+	unsigned char payload[MOOB_QUERY_VALUE_MAX];
+	size_t i;
+
+	for (i = 0; i < res->n; i++) {
+		int j, ask = !kernel || (res->v[i].flags & MOOB_RES_VALUES_INCOMPLETE);
+
+		if (values_reserve(&nv, MOOB_PROJ_RESULT_MAX))
+			goto nomem;
+		nv.off[nv.noff++] = nv.n;
+		for (j = 0; j < nproj; j++) {
+			struct moob_value_head h = { 0, 0, 0 };
+			const unsigned char *p = NULL;
+
+			if (kernel)
+				p = value_at(vs->v + vs->off[i], j, &h);
+			if (h.type == MOOB_VALUE_ABSENT && ask) {
+				read_value(dirfd, &res->v[i], proj[j], payload, &h);
+				p = payload;
+			}
+			memcpy(nv.v + nv.n, &h, sizeof h);
+			nv.n += sizeof h;
+			if (h.len)
+				memcpy(nv.v + nv.n, p, h.len);
+			nv.n += h.len;
+		}
+	}
+	free(vs->v);
+	free(vs->off);
+	*vs = nv;
+	return 0;
+nomem:
+	free(nv.v);
+	free(nv.off);
+	return ENOMEM;
+}
+
+/* One value as text (after a tab) or as JSON; absent is empty text or null. */
+static void print_value(const unsigned char *p, const struct moob_value_head *h, int json)
+{
+	uint64_t bits = 0;
+	double d;
+
+	if (h->type == MOOB_VALUE_ABSENT) {
+		if (json)
+			fputs("null", stdout);
+		return;
+	}
+	if (h->type == MOOB_T_INT64 || h->type == MOOB_T_TIME || h->type == MOOB_T_DOUBLE)
+		bits = moob_attr_get64(p);
+	if (json)
+		printf("{\"type\": \"%s\", \"value\": ", moob_attr_type_name(h->type));
+	switch (h->type) {
+	case MOOB_T_STRING: {
+		char s[MOOB_QUERY_VALUE_MAX + 1];
+
+		memcpy(s, p, h->len);
+		s[h->len] = '\0';
+		if (json)
+			json_str(s);
+		else
+			fputs(s, stdout);
+		break;
+	}
+	case MOOB_T_INT64:
+	case MOOB_T_TIME:
+		printf("%" PRId64, (int64_t)bits);
+		break;
+	case MOOB_T_DOUBLE:
+		memcpy(&d, &bits, sizeof d);
+		if (json && (d != d || d - d != 0))	/* NaN and infinities are not JSON numbers */
+			printf("\"%.17g\"", d);
+		else
+			printf("%.17g", d);
+		break;
+	case MOOB_T_BOOL:
+		fputs(p[0] ? "true" : "false", stdout);
+		break;
+	}
+	if (json)
+		putchar('}');
+}
+
+/* --values a,b: 1 to MOOB_PROJ_MAX distinct valid names. Returns the count, or -1. */
+static int parse_values(const char *arg, char proj[][MOOB_QUERY_NAME_MAX + 1])
+{
+	int n = 0, j;
+	const char *p = arg;
+
+	for (;;) {
+		const char *e = strchr(p, ',');
+		size_t len = e ? (size_t)(e - p) : strlen(p);
+
+		if (n == (int)MOOB_PROJ_MAX || !len || len > MOOB_QUERY_NAME_MAX ||
+		    !moob_attr_name_ok(p, len) || moob_attr_name_reserved(p, len))
+			return -1;
+		memcpy(proj[n], p, len);
+		proj[n][len] = '\0';
+		for (j = 0; j < n; j++)
+			if (!strcmp(proj[j], proj[n]))
+				return -1;
+		n++;
+		if (!e)
+			return n;
+		p = e + 1;
+	}
+}
+
+static const struct moob_query_result *sort_base;
+
+static int by_ino_idx_cmp(const void *a, const void *b)
+{
+	const struct moob_query_result *x = &sort_base[*(const size_t *)a];
+	const struct moob_query_result *y = &sort_base[*(const size_t *)b];
+
+	return x->ino < y->ino ? -1 : x->ino > y->ino;
+}
+
 static int cmd_query(int argc, char **argv)
 {
 	struct moob_query2 q2;
 	struct moob_query_result *buf;
 	struct results res = { NULL, 0, 0 };
+	struct values vs = { NULL, 0, 0, NULL, 0, 0 };
+	char proj[MOOB_PROJ_MAX][MOOB_QUERY_NAME_MAX + 1];
 	struct mnt m;
 	struct diag_chain *cg;
-	int json = 0, ino = 0, n, k = 1, fd, rc, truncated = 0, v1 = 0;
+	int json = 0, ino = 0, n, k = 1, fd, rc, truncated = 0, v1 = 0, nproj = 0, q3 = 0;
 	unsigned long max = 0, page = MOOB_QUERY_MAX_LIMIT;
+	const char *op;
+	size_t i, *idx = NULL;
 	int depth;
-	size_t i;
 	char *end;
 
 	memset(&q2, 0, sizeof q2);
+	memset(proj, 0, sizeof proj);
 	while (k < argc && !strncmp(argv[k], "--", 2)) {
 		if (!strcmp(argv[k], "--json")) {
 			json = 1;
@@ -685,6 +968,11 @@ static int cmd_query(int argc, char **argv)
 			errno = 0;
 			page = strtoul(argv[k + 1], &end, 10);
 			if (errno || *end || !page || page > MOOB_QUERY_MAX_LIMIT)
+				return usage();
+			k += 2;
+		} else if (!strcmp(argv[k], "--values") && k + 1 < argc) {
+			nproj = parse_values(argv[k + 1], proj);
+			if (nproj < 0)
 				return usage();
 			k += 2;
 		} else {
@@ -721,7 +1009,30 @@ static int cmd_query(int argc, char **argv)
 		free(cg);
 		cg = NULL;
 	}
-	rc = run_query2(fd, &q2, max, (__u32)page, buf, &res);
+	rc = ENOTTY;
+	if (nproj) {
+		/* the values come with the results; a module older than QUERY3 refuses it with
+		 * ENOTTY, or EINVAL for an unknown version, and QUERY2 then answers */
+		struct moob_query3 *q = calloc(1, sizeof *q);
+		struct moob_query3_result *b3 = calloc(MOOB_QUERY_MAX_LIMIT, sizeof *b3);
+		unsigned char *vbuf = malloc(MOOB_QUERY3_VALUES_MAX);
+
+		if (!q || !b3 || !vbuf) {
+			rc = ENOMEM;
+		} else {
+			q->base = q2;
+			q->base.version = MOOB_QUERY3_VERSION;
+			q->nproj = (__u32)nproj;
+			memcpy(q->proj, proj, sizeof q->proj);
+			rc = run_query3(fd, q, max, (__u32)page, b3, vbuf, &res, &vs);
+			q3 = !rc;
+		}
+		free(q);
+		free(b3);
+		free(vbuf);
+	}
+	if (!nproj || rc == ENOTTY || rc == EINVAL)
+		rc = run_query2(fd, &q2, max, (__u32)page, buf, &res);
 	if ((rc == ENOTTY || rc == EOPNOTSUPP) && depth < 0) {
 		struct moob_info info;
 
@@ -747,7 +1058,10 @@ static int cmd_query(int argc, char **argv)
 			rc = ENOMEM;
 		truncated = q.truncated && !(max && res.n >= max);
 	}
+	if (!rc && nproj)
+		rc = complete_values(fd, &res, &vs, q3, proj, nproj);
 	close(fd);
+	op = v1 ? "QUERY" : q3 ? "QUERY3" : "QUERY2";
 	if (rc == ENOMEM) {
 		rc = enomem_error(argv[k], m.point, cg);
 		free(cg);
@@ -755,31 +1069,63 @@ static int cmd_query(int argc, char **argv)
 	}
 	free(cg);
 	if (rc)
-		return query_error(rc, argv[k], v1 ? "QUERY" : "QUERY2", depth);
-	if (!q2.order_by[0] && res.n)
-		qsort(res.v, res.n, sizeof *res.v, by_ino);
+		return query_error(rc, argv[k], op, depth);
+	idx = malloc((res.n ? res.n : 1) * sizeof *idx);
+	if (!idx)
+		return 1;
+	for (i = 0; i < res.n; i++)
+		idx[i] = i;
+	if (!q2.order_by[0] && res.n) {
+		sort_base = res.v;
+		qsort(idx, res.n, sizeof *idx, by_ino_idx_cmp);
+	}
 	if (json) {
 		printf("{\"dir\": ");
 		json_str(argv[k]);
 		printf(", \"ioctl\": \"%s\", \"complete\": %s, \"count\": %zu, \"results\": [",
-		       v1 ? "QUERY" : "QUERY2", truncated ? "false" : "true", res.n);
-		for (i = 0; i < res.n; i++) {
-			printf("%s\n  {\"ino\": %" PRIu64 ", \"path\": ", i ? "," : "",
-			       (uint64_t)res.v[i].ino);
-			json_str(res.v[i].path);
-			printf(", \"path_unknown\": %s, \"path_truncated\": %s}",
-			       (res.v[i].flags & MOOB_RES_PATH_UNKNOWN) ? "true" : "false",
-			       (res.v[i].flags & MOOB_RES_PATH_TRUNCATED) ? "true" : "false");
-		}
-		printf("%s]}\n", res.n ? "\n" : "");
-	} else {
-		for (i = 0; i < res.n; i++) {
-			if (ino)
-				printf("%" PRIu64 "\t", (uint64_t)res.v[i].ino);
-			printf("%s%s\n", res.v[i].path,
-			       (res.v[i].flags & MOOB_RES_PATH_UNKNOWN) ? "?" : "");
-		}
+		       op, truncated ? "false" : "true", res.n);
 	}
+	for (i = 0; i < res.n; i++) {
+		const struct moob_query_result *r = &res.v[idx[i]];
+		int j;
+
+		if (json) {
+			printf("%s\n  {\"ino\": %" PRIu64 ", \"path\": ", i ? "," : "",
+			       (uint64_t)r->ino);
+			json_str(r->path);
+			printf(", \"path_unknown\": %s, \"path_truncated\": %s",
+			       (r->flags & MOOB_RES_PATH_UNKNOWN) ? "true" : "false",
+			       (r->flags & MOOB_RES_PATH_TRUNCATED) ? "true" : "false");
+		} else {
+			if (ino)
+				printf("%" PRIu64 "\t", (uint64_t)r->ino);
+			printf("%s%s", r->path, (r->flags & MOOB_RES_PATH_UNKNOWN) ? "?" : "");
+		}
+		if (nproj && json)
+			fputs(", \"values\": {", stdout);
+		for (j = 0; j < nproj; j++) {
+			struct moob_value_head h;
+			const unsigned char *p = value_at(vs.v + vs.off[idx[i]], j, &h);
+
+			if (json) {
+				printf("%s", j ? ", " : "");
+				json_str(proj[j]);
+				fputs(": ", stdout);
+			} else {
+				putchar('\t');
+			}
+			print_value(p, &h, json);
+		}
+		if (json)
+			fputs(nproj ? "}}" : "}", stdout);
+		else
+			putchar('\n');
+	}
+	if (json)
+		printf("%s]}\n", res.n ? "\n" : "");
+	free(idx);
+	free(vs.v);
+	free(vs.off);
 	if (truncated) {
 		fprintf(stderr, "moobfs: more than %u results; the mount-wide query cannot return "
 			"the rest (use domains)\n", MOOB_QUERY_MAX_LIMIT);

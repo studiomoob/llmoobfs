@@ -18,6 +18,9 @@ TERM_MISSING_OK = 0x1
 RES_PATH_UNKNOWN, RES_PATH_TRUNCATED = 0x1, 0x2
 ORDER_ASC, ORDER_DESC = 1, 2
 QUERY2_VERSION = 2
+QUERY3_VERSION, PROJ_MAX, QUERY3_VALUES_MAX, VALUE_ABSENT = 3, 4, 1 << 20, 0
+PROJ_RESULT_MAX = PROJ_MAX * (4 + VALUE_MAX)
+RES_VALUES_INCOMPLETE = 0x4
 
 CAP_REFLINK, CAP_DATA_CHECKSUMS, CAP_SNAPSHOTS, CAP_XATTR = 0x1, 0x2, 0x4, 0x8
 FLAG_NOLINKS, FLAG_INDEX_OFF, FLAG_PATHS_STALE, FLAG_INDEX_INCOMPLETE = 0x1, 0x2, 0x4, 0x8
@@ -50,6 +53,24 @@ class Query2Batch(ctypes.Structure):
                 ("queries", ctypes.c_uint64), ("reserved", ctypes.c_uint64 * 2)]
 
 
+class ValueHead(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_uint8), ("flags", ctypes.c_uint8), ("len", ctypes.c_uint16)]
+
+
+class Result3(ctypes.Structure):
+    _fields_ = [("ino", ctypes.c_uint64), ("flags", ctypes.c_uint32),
+                ("path_len", ctypes.c_uint32), ("values_off", ctypes.c_uint32),
+                ("values_len", ctypes.c_uint32), ("path", ctypes.c_char * PATH_MAX)]
+
+
+class Query3(ctypes.Structure):
+    _fields_ = [("base", Query2), ("values", ctypes.c_uint64),
+                ("values_size", ctypes.c_uint32), ("values_used", ctypes.c_uint32),
+                ("nproj", ctypes.c_uint32), ("pad", ctypes.c_uint32),
+                ("proj", (ctypes.c_char * (NAME_MAX + 1)) * PROJ_MAX),
+                ("pad2", ctypes.c_uint8 * 4), ("reserved", ctypes.c_uint64 * 4)]
+
+
 class Info(ctypes.Structure):
     _fields_ = [("uapi_version", ctypes.c_uint32), ("format_version", ctypes.c_uint32),
                 ("attr_name_max", ctypes.c_uint32), ("attr_string_max", ctypes.c_uint32),
@@ -71,3 +92,4 @@ _READ, _READ_WRITE = 2, 3
 IOC_GET_INFO = _ioc(_READ, 2, ctypes.sizeof(Info))
 IOC_QUERY2 = _ioc(_READ_WRITE, 3, ctypes.sizeof(Query2))
 IOC_QUERY2_BATCH = _ioc(_READ_WRITE, 4, ctypes.sizeof(Query2Batch))
+IOC_QUERY3 = _ioc(_READ_WRITE, 5, ctypes.sizeof(Query3))

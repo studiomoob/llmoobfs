@@ -14,6 +14,7 @@ from . import _uapi as u
 from ._libc import libc
 from . import query as q
 from . import scan
+from .attrs import Value
 
 BACKENDS = ("auto", "kernel", "scan")
 
@@ -67,7 +68,8 @@ class Domain:
     """A domain directory. backend is "auto" (kernel when served, else scan), "kernel" (never
     scan) or "scan" (never ask the kernel). With on_refusal="scan", a QueryRefused from the
     kernel is answered by the scan instead of raised. last_backend says which one answered;
-    stats counts the QUERY2 and QUERY2_BATCH calls ("query2_calls") and the walks ("scans")."""
+    stats counts the QUERY2 and QUERY2_BATCH calls ("query2_calls"), the QUERY3 calls
+    ("query3_calls") and the walks ("scans")."""
 
     def __init__(self, path, backend="auto", on_refusal="raise"):
         if backend not in BACKENDS:
@@ -77,7 +79,8 @@ class Domain:
         self.path = os.path.abspath(path)
         self.backend, self.on_refusal = backend, on_refusal
         self.last_backend = None
-        self.stats = {"query2_calls": 0, "scans": 0}
+        self.stats = {"query2_calls": 0, "query3_calls": 0, "scans": 0}
+        self.query3 = None  # unknown until asked; False after the module refused it
         self.mounted = layer_mounted(self.path) if backend != "scan" else False
 
     def _kernel(self, call):
@@ -108,11 +111,57 @@ class Domain:
         self.last_backend = "kernel"
         return out
 
-    def query(self, *terms, order=None):
+    def query(self, *terms, order=None, values=None):
         """Every answer of the terms (all must hold), as a list of Match. Without order the
-        order is unspecified."""
-        return self._answer(lambda fd: q.kernel_query(fd, terms, order, stats=self.stats),
-                            lambda: scan.scan_query(self.path, terms, order))
+        order is unspecified.
+
+        With values, up to 4 attribute names, each answer is a Valued that also carries those
+        attributes' values (None when absent), from QUERY3 (spec-query-v2 section 4.6). The
+        kernel's values are the index's; a value the kernel is not sure is absent
+        (MOOB_RES_VALUES_INCOMPLETE), every value on a module without QUERY3, and every value
+        of a scan are read from the file with getxattr, as the caller."""
+        if values is None:
+            return self._answer(lambda fd: q.kernel_query(fd, terms, order, stats=self.stats),
+                                lambda: scan.scan_query(self.path, terms, order))
+        names = q.check_projection(values)
+        return self._answer(lambda fd: self._kernel_valued(fd, terms, order, names),
+                            lambda: [self._read_values(m.path, m.ino, names)
+                                     for m in scan.scan_query(self.path, terms, order)])
+
+    def _kernel_valued(self, fd, terms, order, names):
+        if self.query3 is not False:
+            try:
+                out = q.kernel_query3(fd, terms, names, order, stats=self.stats)
+            except q.Query3Unsupported:
+                pass
+            else:
+                self.query3 = True
+                return [self._read_values(r.path, r.ino, names, r.values) if r.incomplete
+                        else r for r in out]
+        matches = q.kernel_query(fd, terms, order, stats=self.stats)
+        if self.query3 is None:
+            self.query3 = False  # QUERY2 answered what QUERY3 refused: a module without it
+        return [self._read_values(m.path, m.ino, names) for m in matches]
+
+    def _read_values(self, path, ino, names, known=None):
+        """A Valued whose missing values are read from the file: absent when it has no such
+        attribute, when the attribute is raw or not validly encoded (the index's rules), or
+        when the path is unknown or the file is gone."""
+        got = dict(known or {})
+        for n in names:
+            if got.get(n) is not None:
+                continue
+            got[n] = None
+            if path is None:
+                continue
+            try:
+                raw = os.getxattr(os.path.join(self.path, path), u.PREFIX + n,
+                                  follow_symlinks=False)
+            except OSError:
+                continue
+            v = Value.decode(raw)
+            got[n] = v if v is not None and v.type != u.T_RAW else None
+        return q.Valued(path, ino, got, False)
 
     def batch(self, requests):
         """Answers of up to 8 (terms, order) requests, one list each: "in a set" is one request
