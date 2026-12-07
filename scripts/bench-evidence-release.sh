@@ -213,6 +213,17 @@ while [ $# -gt 0 ]; do
     shift
 done
 : "${MODE:=migrate}"
+# GitHub takes a branch or a full commit SHA as the target and refuses an abbreviated one
+# ("target_commitish is invalid", journal 0322), so an abbreviation is resolved locally.
+case $TARGET in
+    *[!0-9a-fA-F]*) ;;
+    *)
+        if [ ${#TARGET} -lt 40 ]; then
+            full=$(git rev-parse --verify --quiet "$TARGET^{commit}") ||
+                die "--target $TARGET is not a commit known to this clone (git fetch, or pass the full SHA)"
+            TARGET=$full
+        fi ;;
+esac
 command -v gh >/dev/null 2>&1 || die "gh is required"
 command -v curl >/dev/null 2>&1 || die "curl is required"
 [ -f "$NOTES" ] || die "$NOTES is missing"

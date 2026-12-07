@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `scripts/bench-evidence-release.sh --target` resolves an abbreviated commit to its full SHA,
+  which GitHub requires (journal 0322).
 - Index lock under mixed load (ADR-0048, journal 0321): a query chunk now ends early, every 64
   entries visited, when a writer waits for the index lock or the CPU is wanted, and the query
   resumes from the last entry it handled, as btrfs does with `commit_root_sem`. Answers, order,
