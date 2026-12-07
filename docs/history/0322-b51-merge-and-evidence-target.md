@@ -83,3 +83,64 @@ description change; the S3 series is read per snapshot.
   of `moob_query3` matches `struct moob_query3` in `include/moobfs_ioctl.h` field by field, so
   ten minutes is not read as a defect; the next scheduled round (2026-12-13) is where
   `QUERY3` reaching the projection code is checked.
+
+## `QUERY3` in the `moobfs` CLI and the Python library
+
+Journal 0318 left the projection to the SQLite extension; the CLI and the library still asked
+`QUERY2` only (ROADMAP, ADR-0014 row). User space only: no kernel, UAPI or format change, so no
+ADR (ADR-0042 asks one for a kernel change). The behaviour follows the SQLite extension's,
+already reviewed in journal 0318.
+
+- **CLI.** `moobfs query --values NAME[,NAME...]`: up to four distinct names, checked with the
+  layer's name rules (`moob_attr_name_ok`, the reserved `format`) before any call, so an
+  invalid name is a usage error (64) and never reaches the kernel. With names, the CLI asks
+  `QUERY3` with a 1 MiB values buffer, which holds any one result's values
+  (`MOOB_PROJ_RESULT_MAX`), so `ERANGE` cannot occur; each page's records and packed values are
+  checked against the buffer and `nproj` before use (`EPROTO` otherwise). `ENOTTY` or `EINVAL`
+  from `QUERY3` falls back to `QUERY2`, then to the mount-wide `QUERY` as before, and those
+  values are read with `fgetxattr` through `openat(dirfd, path, O_NOFOLLOW)`, as the caller. A
+  result flagged `MOOB_RES_VALUES_INCOMPLETE` has its absent values read the same way. A raw or
+  invalid attribute is absent, as the index never holds one. Text output adds one
+  tab-separated field per name (empty when absent); `--json` adds `"values"`, a typed object
+  or `null` per name, and reports `"ioctl": "QUERY3"`. NaN and infinities, not JSON numbers,
+  are printed as strings. Unordered results are still sorted by inode, now through an index
+  array so each result keeps its values.
+- **Python.** `Domain.query(*terms, order=None, values=None)`; with values, answers are
+  `Valued(path, ino, values, incomplete)`. `query.kernel_query3()` parses the values and
+  checks their bounds; `Query3Unsupported` (`ENOTTY`/`EINVAL`) makes `Domain` ask `QUERY2`, and
+  only when `QUERY2` then answers is the module recorded as lacking `QUERY3`
+  (`Domain.query3 = False`), so a request invalid for both is still raised. The scan backend
+  and the fallback read the values with `os.getxattr(..., follow_symlinks=False)`.
+  `_uapi.py` mirrors `moob_value_head`, `moob_query3_result` and `moob_query3`; `stats` counts
+  `query3_calls`.
+
+### Tests
+
+- Local (macOS, Python 3.15): `tests.test_unit`, 27 tests, 1 skipped (the installed package),
+  among them five new ones (names, value parsing in order, out-of-bounds records, the fallback
+  of an old module, an uncertain absent value read from the file).
+- Test host, Debian 13: the CLI builds with gcc and clang under `-Werror -Wconversion
+  -Wshadow`; `tests.test_uapi` (layout and ioctl numbers against `include/moobfs_ioctl.h`,
+  now including the three `QUERY3` structures; `IOC_QUERY3` = 3547352325, the constant
+  syzkaller extracted) and `tests.test_unit` pass; `shellcheck vm/suite.sh` clean.
+- `MOOB_ONLY="ext4 btrfs xfs" make vm-test` (KVM, 14:4x–15:0x): every step passed, among them
+  `QUERY3_PROJ_PASS: <fs>, homogeneous and in fallback; moobfs query --values equal to
+  getxattr` on the three lowers and `CLI_PASS`. The new checks: `moobfs query --values` as uid
+  1001 for two queries and two sets of names (one with a raw attribute, one with a name no file
+  carries), paged one result per call and ordered by time, every field equal to `moobfs-attr
+  get` on the lower; the `--json` form; a name twice and five names refused with 64; on a
+  mount without domains, values read with `getxattr` after the mount-wide `QUERY`.
+- `MOOB_ONLY=pylib vm/kasan-local.sh` (6.12.116, KASAN, UBSAN, lockdep):
+  `MOOBFS_PYLIB_PASS: … values of 2684 QUERY3 calls equal getxattr` and
+  `MOOBFS_KASAN_ONLY_PASS` with no kernel diagnostics.
+
+### Limitations
+
+- No negative round: nothing in the kernel changed, and AGENTS.md asks one for a kernel
+  correction. The new comparisons fail on any differing field by construction (`cmp` of the
+  whole output; the library's `!=` on every value).
+- The fallback to `getxattr` on a module without `QUERY3` is tested with mocks in the library
+  and through the mount-wide `QUERY` in the CLI, not against an older module.
+- The CLI reads fallback values by opening the file, as the SQLite extension does, so a file
+  the caller may search but not open shows them as absent; the library reads by path and does
+  not have that limit.
