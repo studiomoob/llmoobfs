@@ -62,3 +62,24 @@ extracted on the host.
 Decision (maintainer, 2026-12-07): the scheduled round moves to a snapshot of `main`. Coverage
 figures from then on are not comparable with the rounds on `9dce137`, since the module and the
 description change; the S3 series is read per snapshot.
+
+### New snapshot `main-982bea0`
+
+- Source: `git archive` of `982bea0` (the merge of pull request #230), SHA-256 of the archive
+  `60fcd720…`, unpacked on the host as `~/b11night/main-982bea0/source`.
+- Prepared 2026-12-07 09:28–10:04 with the steps of the earlier snapshot
+  (`vm/syzkaller-local.sh 1 kernel module image descriptions`), exit 0. The syzkaller kernel is
+  now upstream 6.12.116 with `vm/kasan.config` and `vm/syzkaller/kernel.config`, the version of
+  the KASAN job; `9dce137` used 6.12.112. No source file changed during the preparation: the
+  constants syzkaller extracted on the host are byte for byte those of
+  `vm/syzkaller/moobfs.txt.const`, so the hand-written `MOOB_IOC_QUERY3 = amd64:3547352325`
+  (journal 0318) is confirmed. Hashes: module `1928c70b…`, kernel `506bbf75…`, image
+  `fde91556…`.
+- `nightly-host.sh` now points at it; the earlier script is kept beside it as
+  `nightly-host-9dce137.sh`.
+- A 600 s smoke run in a copy of the snapshot (two VMs) exited 0: corpus 371, coverage 10 355,
+  20 517 executions, `crash_dirs=0`. Its corpus has `QUERY`, `QUERY2`, `QUERY2_BATCH`,
+  `QUERY2` with cursors and `GET_INFO` programs but no `QUERY3` one. The description's layout
+  of `moob_query3` matches `struct moob_query3` in `include/moobfs_ioctl.h` field by field, so
+  ten minutes is not read as a defect; the next scheduled round (2026-12-13) is where
+  `QUERY3` reaching the projection code is checked.
