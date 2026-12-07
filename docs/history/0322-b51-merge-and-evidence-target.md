@@ -1,6 +1,6 @@
-# 0322 — Batch b51 merged, its evidence published, and a short `--target` resolved
+# 0322 — Batch b51 merged, the weekly fuzzing moved to `main`, and `QUERY3` in the CLI and Python
 
-Started: 2026-12-07, about 07:05 Brasília time. Status: **in progress** on branch
+Started: 2026-12-07, about 07:05 Brasília time; ended about 15:15. Status: **done** on branch
 `claudiofp/b52-next`. Written by Claude Code (an AI assistant) for the maintainer. Effort
 recorded: calendar time.
 
@@ -123,7 +123,8 @@ already reviewed in journal 0318.
   -Wshadow`; `tests.test_uapi` (layout and ioctl numbers against `include/moobfs_ioctl.h`,
   now including the three `QUERY3` structures; `IOC_QUERY3` = 3547352325, the constant
   syzkaller extracted) and `tests.test_unit` pass; `shellcheck vm/suite.sh` clean.
-- `MOOB_ONLY="ext4 btrfs xfs" make vm-test` (KVM, 14:4x–15:0x): every step passed, among them
+- `MOOB_ONLY="ext4 btrfs xfs" make vm-test` (KVM, started about 14:43; the KASAN run below
+  ended at 15:02): every step passed, among them
   `QUERY3_PROJ_PASS: <fs>, homogeneous and in fallback; moobfs query --values equal to
   getxattr` on the three lowers and `CLI_PASS`. The new checks: `moobfs query --values` as uid
   1001 for two queries and two sets of names (one with a raw attribute, one with a name no file
@@ -144,3 +145,21 @@ already reviewed in journal 0318.
 - The CLI reads fallback values by opening the file, as the SQLite extension does, so a file
   the caller may search but not open shows them as absent; the library reads by path and does
   not have that limit.
+
+### Preflight
+
+On a clean clone of the branch on the test host: `make lint`, `make test` with gcc, with clang
+and with clang under AddressSanitizer and UBSan, `make pylib-test` (the package installed in a
+fresh venv), `make static` and `scripts/check-retired-claims.sh` exited 0. `make man-lint` could
+not run there (no `mandoc`); `mandoc -Tlint -Wwarning man/*` on the maintainer's macOS
+reported nothing.
+
+## Effort and next step
+
+Calendar time about 8 hours, most of it waiting: the host was off, then the snapshot's
+preparation (36 minutes), the smoke run, the three-lower VM run and the KASAN run. The client
+work was estimated S to M in the ROADMAP row; it took part of one day.
+
+Next: the scheduled round of 2026-12-13 on `main-982bea0`, checking that `QUERY3` reaches the
+projection code; the cleanup of the test host; an ADR for alternative G of ADR-0048 only if the
+maintainer asks for it.
