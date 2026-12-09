@@ -238,7 +238,9 @@ the creation. That is non-promise 2 of ADR-0011. The protection of journal 0120 
 defence. The test parameter and the program were removed, not committed: a test that passes on
 the defect is worse than none (journal 0289).
 
-**Maintainer's decision needed**: accept the renewed reason for 0114 item 3.
+**Decision (2026-12-09)**: the maintainer accepted the renewed reason for 0114 item 3. Item 4 is
+closed: three exceptions have a test with its negative round or a replacing decision, and one has
+a renewed reason.
 
 Runs, on the dedicated host, 2026-12-09 BRT:
 
