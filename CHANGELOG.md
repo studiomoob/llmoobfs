@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Independent review of `QUERY3`, the fallback chunk and ADR-0048 (journal 0323), by a Claude
+  Code subagent started without the authors' notes; no high or medium finding. Fixed: the
+  equality plan's shortest-run walk and the v1 partition hop now yield the index lock (R1);
+  `ixyield` covers `QUERY2`, `QUERY3` and the equality plan (R4); `q3check` requires
+  `incomplete=0` (R3). This `layer/` change restarts the syzkaller count of ADR-0049.
 - Stage 3 audited (journal 0323): every precondition of `docs/distribution-strategy.md` §8
   checked against the evidence. ADR-0049 (accepted) defines what §8 left open: the syzkaller
   period, the matrix, the DKMS upgrade step, S11, the support window and the scale statement. It
