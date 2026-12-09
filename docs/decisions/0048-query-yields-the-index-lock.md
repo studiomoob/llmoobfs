@@ -149,3 +149,17 @@ stable interface of this module, and they are readable by root only (journal 010
 10 processes and 59.7 % at 100 (11.4 → 4.6 ms); uncontended v1 queries moved by less than 1 %.
 At 100 processes the selective queries took up to 5.3 times as long, the whole-mount ones 9 to
 14 % more. The remaining wait at 100 processes is the case for alternative G.
+
+### Note of 2026-12-09 (journal 0323)
+
+The independent review of journal 0323 (finding R1) found two walks that the implementation left
+without the check, although decision 1 names `leap_collect()`:
+- the lockstep walk that picks the shortest run of the equality plan, before any entry is
+  handled;
+- in v1, the hop to the next partition of the same name, when a partition has no entry in range.
+
+Both now check. In the lockstep walk, when a writer waits, the first run leads and the chunk ends
+with no candidate; the lead is kept for the next chunk, so the query still moves forward
+(decision 2), and the answer does not depend on which run leads. After a hop, the new partition
+is already saved in the resume state, so the chunk may end there. `ixyield` now also runs
+`QUERY2`, `QUERY3` and the equality plan.

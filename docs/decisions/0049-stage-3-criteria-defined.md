@@ -69,6 +69,12 @@ ADR-0042's own rule to work done since that rule was written.
    criterion (2), is a precondition of the stage-3 tag. The four exceptions that ADR-0042 item 4
    reopened (0114 item 3, M7, M8.2, M8.3) each get a regression test or a renewed reason in the
    same batch.
+
+   *Note of 2026-12-09 (journal 0323):* Codex, the different tool, stopped twice on its
+   provider's safety check before writing anything. The maintainer accepted instead a review by a
+   Claude Code subagent started without the authors' notes and without the author's session
+   context. It is the same tool as the author, which is a weaker independence than this item
+   asks; a review by a different tool stays welcome.
 8. **Scale.** README (both languages), `docs/when-not-to-use.md` and the status pages state that
    scale above the measured 60 000 files on one mount (eight domains) is not validated.
 9. **S10 on real hardware.** The module is loaded and the suite runs on the dedicated host, a

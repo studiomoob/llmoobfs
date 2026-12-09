@@ -780,6 +780,8 @@ run_lower() {
         tag=$1; shift
         "$BIN/proj" --uid 1001 "$LAYER/da" check "$@" > /tmp/p3.txt || { cat /tmp/p3.txt; fail "q3-$tag-$fs"; }
         grep -q '^PROJ_CHECK results=[1-9]' /tmp/p3.txt || { cat /tmp/p3.txt; fail "q3-$tag-empty-$fs"; }
+        # nothing refuses a value here: an absent value must be a true absence (journal 0323, R3)
+        grep -q ' incomplete=0$' /tmp/p3.txt || { cat /tmp/p3.txt; fail "q3-$tag-incomplete-$fs"; }
         sed "s/^/  q3 $tag: /" /tmp/p3.txt
     }
     q3proj() {   # tag: the four plans
@@ -1396,23 +1398,30 @@ umount "$LAYER" && rm -rf "$LOWER/fb" && umount "$LOWER" || fail fb-cleanup
 fi
 if want ixyield; then
 # ADR-0048 (journal 0321): a query's chunk ends early when a writer waits for the index lock.
-# 4000 notes under iy/q; four loops set an attribute on the files of iy/w, each set taking the
-# index lock for writing, while whole-mount v1 queries of the 4000 notes run with the
-# moobfs_query_chunk tracepoint on. At least one chunk must end with yielded=1, within 20
+# 4000 notes in domain q; four loops set an attribute on the files of domain w, each set taking
+# the index lock for writing, while queries of the 4000 notes run with the moobfs_query_chunk
+# tracepoint on. Each kind of query must see at least one chunk end with yielded=1, within 20
 # queries, and every answer must equal the user-space oracle (the writers touch no note). How
 # long a writer waits is not judged here: a VM's timings are not a measurement (journal 0321).
+# Journal 0323 (review findings R1, R4) adds the QUERY2 plain scan, QUERY3 and the equality plan
+# (two equality terms): there the walk that picks the shortest run must yield too, which shows
+# as a chunk that ends with no candidate (ncand=0) and yielded=1.
 mount -t ext4 "$DEV_EXT4" "$LOWER" || fail iy-lower-mount
 rm -rf "$LOWER/iy" && mkdir -m 755 "$LOWER/iy" || fail iy-mkdir
-mount -t moobfs_layer -o lower="$LOWER/iy" none "$LAYER" || fail iy-mount
+mount -t moobfs_layer -o lower="$LOWER/iy",domain_depth=1 none "$LAYER" || fail iy-mount
 mkdir -p "$LAYER/q" "$LAYER/w" || fail iy-dirs
 for i in $(seq 1 4000); do
-    echo "$i" > "$LAYER/q/n$i.md" && "$BIN/moobfs-attr" set "$LAYER/q/n$i.md" kind string note >/dev/null || fail iy-notes
+    echo "$i" > "$LAYER/q/n$i.md" && "$BIN/moobfs-attr" set "$LAYER/q/n$i.md" kind string note >/dev/null &&
+        "$BIN/moobfs-attr" set "$LAYER/q/n$i.md" tag string t >/dev/null || fail iy-notes
 done
 for i in $(seq 1 16); do
     : > "$LAYER/w/w$i" && "$BIN/moobfs-attr" set "$LAYER/w/w$i" tick int64 0 >/dev/null || fail iy-wfiles
 done
 "$BIN/moobfs-index" "$LOWER/iy" kind eq string note > /tmp/iy-o.txt || fail iy-oracle
 [ "$(wc -l < /tmp/iy-o.txt)" -eq 4000 ] || fail iy-oracle-count
+"$BIN/moobfs-index" --domain "$LOWER/iy/q" kind eq string note > /tmp/iy-o2.txt || fail iy-oracle2
+"$BIN/moobfs-index" --domain "$LOWER/iy/q" kind eq string note tag eq string t > /tmp/iy-ol.txt || fail iy-oracle-leap
+[ "$(wc -l < /tmp/iy-o2.txt)" -eq 4000 ] && [ "$(wc -l < /tmp/iy-ol.txt)" -eq 4000 ] || fail iy-oracle2-count
 rm -f /tmp/iy-stop
 for k in 1 2 3 4; do
     (
@@ -1424,23 +1433,34 @@ for k in 1 2 3 4; do
         echo "$n" > /tmp/iy-w$k
     ) &
 done
-iy_q=0; iy_y=0; iy_chunks=0
-while [ $iy_q -lt 20 ] && [ "$iy_y" -eq 0 ]; do
-    iy_q=$((iy_q + 1))
-    tr_on moobfs_query_chunk || { touch /tmp/iy-stop; wait; fail iy-trace-on; }
-    "$BIN/query" "$LAYER" kind eq string note > /tmp/iy-k.txt || { touch /tmp/iy-stop; wait; fail "iy-query-$iy_q"; }
-    tr_off moobfs_query_chunk
-    cmp -s /tmp/iy-k.txt /tmp/iy-o.txt || { touch /tmp/iy-stop; wait; diff /tmp/iy-k.txt /tmp/iy-o.txt | head; fail "iy-answer-$iy_q"; }
-    iy_chunks=$(tr_count moobfs_query_chunk)
-    iy_y=$(grep -c ' moobfs_query_chunk: .*yielded=1' $TR/trace)
-done
+iyrun() {   # tag, the pattern a yielded chunk must match, the oracle file ("-": none), the query
+    iy_tag=$1; iy_pat=$2; iy_or=$3; shift 3
+    iy_q=0; iy_y=0; iy_chunks=0
+    while [ $iy_q -lt 20 ] && [ "$iy_y" -eq 0 ]; do
+        iy_q=$((iy_q + 1))
+        tr_on moobfs_query_chunk || { touch /tmp/iy-stop; wait; fail "iy-trace-on-$iy_tag"; }
+        "$@" > /tmp/iy-k.txt || { touch /tmp/iy-stop; wait; cat /tmp/iy-k.txt; fail "iy-query-$iy_tag-$iy_q"; }
+        tr_off moobfs_query_chunk
+        if [ "$iy_or" != - ]; then
+            cmp -s /tmp/iy-k.txt "$iy_or" || { touch /tmp/iy-stop; wait; diff /tmp/iy-k.txt "$iy_or" | head; fail "iy-answer-$iy_tag-$iy_q"; }
+        fi
+        iy_chunks=$(tr_count moobfs_query_chunk)
+        iy_y=$(grep -c " moobfs_query_chunk: .*$iy_pat" $TR/trace)
+    done
+    grep ' moobfs_query_chunk: ' $TR/trace | sed "s/^.*moobfs_query_chunk: /  iy $iy_tag: /" | head -6
+    [ "$iy_y" -gt 0 ] || { touch /tmp/iy-stop; wait; fail "iy-no-yield-$iy_tag (20 queries, no chunk matched '$iy_pat'; last query $iy_chunks chunks)"; }
+    echo "  iy $iy_tag: query $iy_q had $iy_y of $iy_chunks chunks match '$iy_pat'"
+}
+iyrun v1 'yielded=1' /tmp/iy-o.txt "$BIN/query" "$LAYER" kind eq string note
+iyrun query2 'yielded=1' /tmp/iy-o2.txt "$BIN/query" "$LAYER/q" q2 kind eq string note
+iyrun leap 'ncand=0 .*yielded=1' /tmp/iy-ol.txt "$BIN/query" "$LAYER/q" q2 kind eq string note tag eq string t
+iyrun query3 'yielded=1' - "$BIN/proj" "$LAYER/q" check --proj kind tag -- kind eq string note
+grep -q '^PROJ_CHECK results=4000 .* incomplete=0$' /tmp/iy-k.txt || { touch /tmp/iy-stop; wait; cat /tmp/iy-k.txt; fail iy-query3-check; }
 touch /tmp/iy-stop; wait
-grep ' moobfs_query_chunk: ' $TR/trace | sed 's/^.*moobfs_query_chunk: /  iy: /' | head -12
 for k in 1 2 3 4; do grep -qE '^[0-9]+$' /tmp/iy-w$k || fail "iy-writer-$k"; done
 iy_sets=$(cat /tmp/iy-w1 /tmp/iy-w2 /tmp/iy-w3 /tmp/iy-w4 | awk '{ s += $1 } END { print s + 0 }')
 [ "$iy_sets" -gt 0 ] || fail "iy-no-writes (the writers set nothing: the test proved nothing)"
-[ "$iy_y" -gt 0 ] || fail "iy-no-yield (20 queries beside $iy_sets sets, no chunk yielded; last query $iy_chunks chunks)"
-echo "IXYIELD_PASS: query $iy_q of 4000 notes beside $iy_sets attribute sets had $iy_y of $iy_chunks chunks yield the index lock; every answer equal to the oracle"
+echo "IXYIELD_PASS: v1, QUERY2, the equality plan's shortest-run walk and QUERY3 over 4000 notes each yielded the index lock beside $iy_sets attribute sets; every answer equal to the oracle"
 rm -f /tmp/iy-stop /tmp/iy-w1 /tmp/iy-w2 /tmp/iy-w3 /tmp/iy-w4
 umount "$LAYER" && rm -rf "$LOWER/iy" && umount "$LOWER" || fail iy-cleanup
 fi

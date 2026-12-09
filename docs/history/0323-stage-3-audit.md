@@ -138,12 +138,85 @@ notes.
 
 Its first turn stopped on Codex's own safety check ("Codex stopped this response after a safety
 check"), before it wrote anything. The task was sent again as a defensive correctness review,
-with no exploit code; the scope did not change.
+with no exploit code; the scope did not change. It stopped again on the same check.
+
+A further attempt to restart Codex with the task reworded was not made: rewording a request to
+get past another tool's safety filter is not a sound way to obtain a review. The maintainer
+chose instead a Claude Code subagent, started without the authors' notes and without the
+author's session context, under the same independence rule and checklist. ADR-0049 item 7 has
+a dated note recording that this is the same tool as the author. Its report goes to the local
+folder, outside the repository; this journal will record its findings and their triage.
+
+### Findings (Claude Code subagent, read-only, code reading only, at `0aa51ab`)
+
+The review read the code and built nothing. It reported no high or medium finding. It found no
+defect in the `QUERY3` size and offset arithmetic, copy-out initialization, per-result
+authorization (raw-typed values and reserved names included), state carried across the yield,
+chunk growth (`grow` stays at 8 or below), error-path memory release, or UAPI layout on 32 and
+64 bits.
+
+| # | Finding | Severity | Triage |
+| --- | --- | --- | --- |
+| R1 | `leap_collect()` picks the shortest run in a lockstep walk with no yield check (`layer/index.c:3941-3960`), although ADR-0048 decision 1 names `leap_collect()`; the v1 hop between partitions (`index.c:4229-4242`) is also unchecked | low | Confirmed by hand. **Fixed** in this batch, by the maintainer's decision, knowing that a `layer/` change restarts the syzkaller count |
+| R2 | Projected values do not fit the arena's 128-byte-per-candidate budget, so long values become separate allocations under the index lock | low, performance | No wrong answer. Recorded as a limit; a measurement decides whether the budget changes |
+| R3 | `tests/proj.c:204-206` accepts any absent value when `MOOB_RES_VALUES_INCOMPLETE` is set, and `q3check` never requires `incomplete=0` | low, test gap | Test change only: require complete values where nothing refuses them, and add a partial-record case |
+| R4 | `ixyield` runs only v1 queries; the yield in unchecked `QUERY2`/`QUERY3` scans and leap scans is untested | low, test gap | Test change only: extend `ixyield` to `QUERY2`, `QUERY3` and a leap query |
+| R5 | The yield widens the window in which an unchecked query ignores a concurrent permission change | info | Within spec §4.2 ("takes effect from the next call"). Recorded |
+| R6 | More chunks release `query_sem`, so v1 queries see `EAGAIN` more often when a domain is taken down | info | Documented behaviour. Recorded |
+| R7 | The per-descriptor query buffer can reach about 2.1 MiB with `QUERY3` until close; memcg-accounted | info | Recorded as a limit |
+| R8 | `ENOTTY` does not separate "no `QUERY3`" from "not a domain directory"; `GET_INFO` has no `QUERY3` bit | info | The client falls back on `getxattr` either way (journal 0322). A capability bit is a UAPI change and waits for its own ADR |
+
+### Fixes for R1, R3 and R4
+
+- **R1** (`layer/index.c`):
+  - The lockstep walk of `leap_collect()` checks `query_should_yield()` once per round. When a
+    writer waits, the first equality run leads and the chunk ends with no candidate. The lead is
+    kept in the resume state, so the next chunk scans and the query moves forward. The answer is
+    the same whichever run leads: every term is tested on each inode, in inode order.
+  - In `query_run()`, a hop to the next partition counts as progress for the check, since the
+    new partition is already saved in the resume state.
+  - ADR-0048 has a dated note.
+- **R4** (`vm/suite.sh`, step `ixyield`): the mount now has one domain for the notes and one for
+  the writers. Beside the v1 query, the step runs a `QUERY2` plain scan, the equality plan (two
+  equality terms) and `QUERY3` under the same writers. Each must show a yielded chunk within 20
+  queries, and each answer must equal the oracle (`QUERY3` checks itself against `QUERY2` and
+  `getxattr`). For the equality plan, the yielded chunk must have `ncand=0`: only the lockstep
+  walk ends a chunk with no candidate, since every entry of that run matches.
+- **R3** (`vm/suite.sh`, `q3check`): where nothing refuses a value, `proj check` must report
+  `incomplete=0`. An absent value must then be a true absence. The partial-record and
+  LSM-refused paths are still not exercised; that is recorded as a gap.
+
+R2 and R5 to R8 are recorded above, with no change.
 
 ## Tests
 
-`scripts/check-retired-claims.sh` reports `RETIRED_CLAIMS_OK`. No code changed in this batch so
-far.
+- `scripts/check-retired-claims.sh` reports `RETIRED_CLAIMS_OK`.
+- `make checkpatch` on the dedicated host: `checkpatch.pl: OK`.
+- VM runs on the dedicated host, started 2026-12-09 14:09 BRT, in series:
+  - `MOOB_ONLY="ext4 ixyield"`;
+  - `ixyield` under KASAN and lockdep;
+  - the negative round: `ixyield` without the `layer/` change.
+
+| Run | Time (BRT) | Result |
+| --- | --- | --- |
+| `MOOB_VM_KVM=1 MOOB_ONLY="ext4 ixyield" make vm-test` | 14:09–14:13 | `MOOBFS_ONLY_PASS: steps ext4 ixyield`; every `q3check` line `incomplete=0` |
+| the same `ixyield`, per query | | v1 9 of 22 chunks yielded; `QUERY2` 1 of 16; equality plan, one chunk `ncand=0 yielded=1` of 59; `QUERY3` 50 of 69; 1 195 attribute sets beside them; every answer equal to the oracle |
+| negative: `ixyield` without the `layer/` change | 14:13–14:14 | fails as expected: `iy-no-yield-leap (20 queries, no chunk matched 'ncand=0 .*yielded=1')`; v1 and `QUERY2` yielded there too |
+| `MOOB_ONLY=ixyield sh vm/kasan-local.sh` (6.12.116) | 14:16–14:30 | `MOOBFS_KASAN_ONLY_PASS: steps ixyield under KASAN, UBSAN and lockdep with no kernel diagnostics` |
+
+The first KASAN attempt stopped at once on the host, `vng (virtme-ng) not in PATH`. It was run
+again with the virtme-ng environment of `~/.cache/moobfs-kasan/venv` in `PATH`, and passed.
+
+The full `make vm-test` and the full KASAN suite run once for the batch, before publication.
+
+### Effect on the syzkaller count
+
+This batch changes `layer/`. By ADR-0049 item 1, the rounds on `main-982bea0` no longer count
+for the tag. The count starts with the first weekly round on a snapshot of the `main` that holds
+this batch, once it is merged. If the batch is merged and the snapshot prepared before
+2026-12-20, that round is the first, and the round of 2027-01-10 the fourth. Item 4 (the four
+exceptions) may change `layer/` again; it should then land in the same batch, before the
+snapshot is made.
 
 ## Next step
 
