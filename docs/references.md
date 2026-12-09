@@ -1775,3 +1775,16 @@ hand and carries the same code paths:
   packages so that a tag rebuilds to the same bytes later: <https://snapshot.debian.org/>.
 - GnuPG `gpgv` (`--keyring`, `--output`) and `gpg --clearsign`, the signature apt verifies in
   `InRelease`: <https://www.gnupg.org/documentation/manuals/gnupg/>.
+
+## 71. S11: the surfaces of M3 and M4 (journal 0324)
+
+- Linux 6.12.116, read on the test host: `security/selinux/hooks.c` `selinux_inode_getxattr()`
+  (checks `FILE__GETATTR` on the file, whatever the attribute name) and
+  `security/smack/smack_lsm.c` `smack_inode_getxattr()` (checks `MAY_READ` on the inode, whatever
+  the name); `security/apparmor/` and `security/landlock/` define no `inode_getxattr` hook. Used
+  to decide that no shipped LSM reaches the per-name refusal of a `QUERY3` projection.
+- Linux 6.12.116, `fs/tracefs/inode.c`: `TRACEFS_DEFAULT_MODE` (0700), the access to the
+  layer's tracepoints.
+- SipHash, the MAC of the `QUERY2` cursor: J.-P. Aumasson and D. J. Bernstein, "SipHash: a fast
+  short-input PRF", INDOCRYPT 2012, <https://www.aumasson.jp/siphash/siphash.pdf>; the kernel's
+  `include/linux/siphash.h`.

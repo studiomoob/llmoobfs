@@ -2,10 +2,16 @@
 
 ## Unreleased
 
+- Security roadmap S11 done (journal 0324): one entry per surface M3 and M4 added (`QUERY2` and
+  its cursor, `QUERY2_BATCH`, `QUERY3`, the tracepoints, the yield of ADR-0048, the client
+  library and the MCP adapter), each with its tests or the reason for none. New test:
+  `SELINUX_QUERY3_PASS`, `QUERY3` as a confined client under SELinux, with a negative round. The
+  surfaces S11 planned in advance (handles, revisions, LLM content policy) did not arrive. No
+  change to `layer/`.
 - The four reopened exceptions to criterion (2) (journal 0323): M7 (`SELINUX_ADMIN_NOAUDIT_PASS`
   in the SELinux harness) and M8.3 (step `fuseflush`, a FUSE lower that logs the flush uid) have
   regression tests with negative rounds; M8.2 is closed by ADR-0040; 0114 item 3 has a renewed
-  reason, pending the maintainer's acceptance.
+  reason, which the maintainer accepted on 2026-12-09.
 - Independent review of `QUERY3`, the fallback chunk and ADR-0048 (journal 0323), by a Claude
   Code subagent started without the authors' notes; no high or medium finding. Fixed: the
   equality plan's shortest-run walk and the v1 partition hop now yield the index lock (R1);

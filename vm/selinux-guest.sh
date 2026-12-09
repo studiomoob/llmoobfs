@@ -168,6 +168,15 @@ if [ "$TAG" = fsuse ]; then
         fail "QUERY2 names a file whose attributes the client may not read (stage-3 review #2 C1)"
     echo "$q" | grep -q '[[:space:]]rw$' && echo "$q" | grep -q '[[:space:]]ro$' ||
         fail "QUERY2 left out a file the client may read"
+    # S11 (journal 0324): QUERY3 returns values only with the results the client gets. proj
+    # check compares its results with QUERY2's and each value with the client's own getxattr,
+    # so a value of noxattr or none would fail it; exactly rw and ro, complete, are expected.
+    cp "$B/proj" $S/bin/proj && chcon -t bin_t $S/bin/proj || fail "proj copy"
+    p3=$(runcon -t moobtest_client_t -- $S/bin/proj $S/layer/t check --proj kind -- kind eq string secret 2>&1 < /dev/null; echo "exit=$?")
+    echo "$p3" | sed "s/^/  $TAG query3: /"
+    echo "$p3" | grep -q '^PROJ_CHECK results=2 .* present=2 absent=0 incomplete=0$' && echo "$p3" | grep -q '^exit=0$' ||
+        fail "QUERY3 under the policy: values beyond the two results the client may read, or a result left out"
+    echo "SELINUX_QUERY3_PASS: QUERY3 as a confined client returns the values of the two files it may read and nothing of the two the policy hides"
 fi
 # Review item M7 (journal 0222; test in journal 0323): the layer asks whether the caller is the
 # index's administrator (CAP_SYS_ADMIN in the initial namespace) without an audit record, since

@@ -261,4 +261,8 @@ exceptions) changed nothing in `layer/`.
 
 ## Next step
 
-Codex's report, then every finding triaged under criterion (2). Item 3 (S11) follows.
+Item 3 (S11) is done in [journal 0324](0324-s11-m3-m4-surfaces.md). Item 5, the DKMS kernel-upgrade
+step, follows.
+
+*Note, 2026-12-09:* the next step written here before ("Codex's report, then every finding
+triaged") was overtaken by item 2, done with a Claude Code subagent.

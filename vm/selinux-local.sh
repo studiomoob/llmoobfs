@@ -13,6 +13,7 @@ mkdir -p "$B"
 # static, so that a confined process can run them from a labelled tmpfs
 gcc -static -O2 -Iinclude tests/query.c common/attr.c -o "$B/query"
 gcc -static -O2 -Iinclude tools/moobfs-attr.c common/attr.c -o "$B/moobfs-attr"
+gcc -static -O2 -Iinclude tests/proj.c common/attr.c -o "$B/proj"   # QUERY3 under the policy (journal 0324)
 gcc -static -O2 -Wall -Wextra -Werror tests/listdir.c -o "$B/listdir"   # confined mounter (journal 0286)
 gcc -static -O2 -Wall -Wextra -Werror tests/mmapfile.c -o "$B/mmapfile"   # mappings (journal 0298)
 make -C vm/selinux -f /usr/share/selinux/devel/Makefile moobtest.pp > "$B/build.log" 2>&1

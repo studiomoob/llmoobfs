@@ -600,6 +600,8 @@ activated on the host. Markers: `SELINUX_MAPCHANGE_PASS`, `SELINUX_EFFECT_PASS`,
 `SELINUX_MOUNTER_PASS`, `SELINUX_DIRREAD_PASS`, `SELINUX_ADMIN_NOAUDIT_PASS` (review item M7,
 journal 0323: a confined root refused `sys_admin` leaves no audit record through `GET_INFO`, a
 v1 query or `QUERY2`; control: `sethostname` is logged),
+`SELINUX_QUERY3_PASS` (S11, journal 0324: `QUERY3` as the confined client returns exactly the
+two files it may read, with complete values, and nothing of `none` or `noxattr`),
 `MOOBFS_SELINUX_RESULT: <run> differ=<n> denied_directly=<n>` per run, `MOOBFS_SELINUX_FAIL`
 on any failed check. Not part of `make vm-test` nor of CI.
 

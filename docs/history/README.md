@@ -339,3 +339,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0321 — The index lock under long queries mixed with writes](0321-index-lock-under-mixed-load.md)
 - [0322 — Batch b51 merged, the weekly fuzzing moved to `main`, and `QUERY3` in the CLI and Python](0322-b51-merge-and-evidence-target.md)
 - [0323 — Batch b52 merged, and what stage 3 still needs](0323-stage-3-audit.md)
+- [0324 — S11: the surfaces M3 and M4 added](0324-s11-m3-m4-surfaces.md)
