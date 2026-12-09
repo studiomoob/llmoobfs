@@ -515,6 +515,12 @@ V8 and 0114 item 6 have regression tests with negative rounds (`swapflag` in
 `tests/passthrough.c`; the opt-in step `walklatency`) and leave the exceptions; four remain
 (0114 item 3, M7, M8.2, M8.3), confirmed by the maintainer on 2026-11-13.
 
+*Amended, 2026-12-09 ([journal 0323](history/0323-stage-3-audit.md), ADR-0049 item 7):* M7 and
+M8.3 have regression tests with negative rounds (`SELINUX_ADMIN_NOAUDIT_PASS`,
+`FUSEFLUSH_PASS`), and M8.2's code was replaced by ADR-0040, whose check has its negative round.
+One exception remains, 0114 item 3, with a renewed reason (the path is not reached), pending the
+maintainer's acceptance.
+
 *Amended, 2026-11-15 ([ADR-0039](decisions/0039-stage-2-declared-reproduction-pending.md),
 [journal 0297](history/0297-stage-2-declared-v0-6-0.md)):* the text above is kept. **Stage 2 is
 declared on 2026-11-15.** "A third party reproduces everything" is no longer a condition of the

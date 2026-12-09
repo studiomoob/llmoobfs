@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The four reopened exceptions to criterion (2) (journal 0323): M7 (`SELINUX_ADMIN_NOAUDIT_PASS`
+  in the SELinux harness) and M8.3 (step `fuseflush`, a FUSE lower that logs the flush uid) have
+  regression tests with negative rounds; M8.2 is closed by ADR-0040; 0114 item 3 has a renewed
+  reason, pending the maintainer's acceptance.
 - Independent review of `QUERY3`, the fallback chunk and ADR-0048 (journal 0323), by a Claude
   Code subagent started without the authors' notes; no high or medium finding. Fixed: the
   equality plan's shortest-run walk and the v1 partition hop now yield the index lock (R1);
