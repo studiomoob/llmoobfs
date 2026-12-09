@@ -163,3 +163,24 @@ work was estimated S to M in the ROADMAP row; it took part of one day.
 Next: the scheduled round of 2026-12-13 on `main-982bea0`, checking that `QUERY3` reaches the
 projection code; the cleanup of the test host; an ADR for alternative G of ADR-0048 only if the
 maintainer asks for it.
+
+## Note of 2026-12-09: a build failure in CI on gcc 16
+
+Pull request #231 failed three `Native Linux VM` jobs (Debian 7.3.3, Debian 7.3.4, Ubuntu 7.0.0-43).
+Their containers build the tools with Debian sid's gcc 16.2, which the local preflight (gcc 14 and
+clang) does not use. gcc 16 reported `-Wformat-truncation` on the `snprintf` that joins
+`user.moob.` and the attribute name in `read_value()` (`tools/moobfs.c`). It cannot see that the
+name is at most `MOOB_QUERY_NAME_MAX` bytes, and `-Werror` turns the warning into an error. The
+other jobs passed: compiler warnings on gcc 12 and 14 and clang 16 and 18, tools and sanitizers,
+lint, static analysis, CodeQL, the KASAN/lockdep suite on three kernels and three VM jobs.
+
+Fix: `read_value()` now measures the name with `strnlen`, treats a name longer than the limit as
+absent (`parse_values` already refuses such a name), and joins the two strings with `memcpy`.
+Checked in a `debian:sid` container on the Mac mini with gcc 16.2.0:
+- the old `tools/moobfs.c` reproduces the error at line 786;
+- the fixed file compiles;
+- every Linux target the VM job builds also compiles: `make tools`, `vm/build-tests.sh`,
+  `make attr-tools` and `make bench-tools`, all with `-Werror`.
+
+The behaviour does not change, so the VM suite was not rerun locally. The CI's VM jobs run it
+again on the next push.

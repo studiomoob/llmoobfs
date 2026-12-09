@@ -777,13 +777,18 @@ static void read_value(int dirfd, const struct moob_query_result *r, const char 
 {
 	char full[MOOB_ATTR_PREFIX_LEN + MOOB_QUERY_NAME_MAX + 1];
 	unsigned char raw[1 + MOOB_QUERY_VALUE_MAX];
+	size_t nl = strnlen(name, MOOB_QUERY_NAME_MAX + 1);
 	ssize_t n = -1;
 	int fd;
 
 	memset(h, 0, sizeof *h);
-	if (r->flags & (MOOB_RES_PATH_UNKNOWN | MOOB_RES_PATH_TRUNCATED))
+	if (r->flags & (MOOB_RES_PATH_UNKNOWN | MOOB_RES_PATH_TRUNCATED) ||
+	    nl > MOOB_QUERY_NAME_MAX)
 		return;
-	snprintf(full, sizeof full, "%s%s", MOOB_ATTR_PREFIX, name);
+	/* A bounded copy, not snprintf: newer gcc cannot see that name fits (-Wformat-truncation). */
+	memcpy(full, MOOB_ATTR_PREFIX, MOOB_ATTR_PREFIX_LEN);
+	memcpy(full + MOOB_ATTR_PREFIX_LEN, name, nl);
+	full[MOOB_ATTR_PREFIX_LEN + nl] = '\0';
 	fd = openat(dirfd, r->path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
 	if (fd >= 0) {
 		n = fgetxattr(fd, full, raw, sizeof raw);
