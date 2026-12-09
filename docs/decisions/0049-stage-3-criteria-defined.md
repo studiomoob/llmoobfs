@@ -1,6 +1,6 @@
 # ADR-0049 — The open criteria of stage 3, defined
 
-Date: 2026-12-09. Status: **proposed** (journal 0323). Estimated effort: S (hours) for the
+Date: 2026-12-09. Status: **accepted** by the maintainer on 2026-12-09 (journal 0323). Estimated effort: S (hours) for the
 decision and its amendments. The work it defines is estimated item by item in journal 0323.
 These are estimates, not labor time.
 
@@ -70,7 +70,7 @@ ADR-0042's own rule to work done since that rule was written.
    reopened (0114 item 3, M7, M8.2, M8.3) each get a regression test or a renewed reason in the
    same batch.
 8. **Scale.** README (both languages), `docs/when-not-to-use.md` and the status pages state that
-   scale above the measured 60 000 files in one domain is not validated.
+   scale above the measured 60 000 files on one mount (eight domains) is not validated.
 9. **S10 on real hardware.** The module is loaded and the suite runs on the dedicated host, a
    physical machine. This counts for "real hardware". Secure Boot enrolment on real firmware, and
    a rebuild by someone outside the project, stay welcome and gate nothing, as the human review

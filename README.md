@@ -588,12 +588,13 @@ KASAN harness runs the layer suite), and no benchmark exists.
   mounts are refused, and so is an idmapped mount as `lower=`. A rootless container cannot mount
   the layer; it can use one the host mounted (Podman `--userns=keep-id`,
   [container-integration.md](docs/container-integration.md)).
-- UAPI v1 and v2 may change, with no compatibility promise ([compatibility.md](docs/compatibility.md)); the `-experimental` tags are source snapshots, with no binaries, packaging or support.
+- UAPI v1, v2 and v3 (`QUERY3`) may change, with no compatibility promise ([compatibility.md](docs/compatibility.md)). The `-experimental` tags are source snapshots; the packages in the signed apt repository are built from `v0.6.2-experimental` for Debian 13 (ADR-0041), and support is `main` only, with no backports ([SECURITY.md](SECURITY.md)).
 - The M4 final report (journal 0317) has 30 repetitions with intervals, three lowers and three
   data profiles, on one host and synthetic data; the early SQLite/client figures are pilots
   (journals 0025 to 0088). No speed or efficiency claim beyond the conditions stated in
   [What was measured](#what-was-measured) may be made from them, and no comparison with FUSE
-  exists.
+  exists. Scale above what was measured, 60 000 files on one mount in eight domains, is not
+  validated.
 - No independent human review of the kernel code. Two source reviews by AI assistants (journals
   [0111](docs/history/0111-review-5582e06.md) and [0114](docs/history/0114-second-inspection-of-5582e06.md)),
   AI-assisted private reports from an external reviewer, who triaged and reproduced them (journals 0215, 0216, 0218; the reviewer wrote the fix of F16) and the project's own tests found and fixed kernel-side defects, security ones among them; the

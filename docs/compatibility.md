@@ -135,8 +135,11 @@ that declares a version it does not know.
 
 ## 3. Ioctl interface (UAPI)
 
-**Today.** `MOOB_UAPI_VERSION` 1 (`GET_INFO`, `QUERY`) and `MOOB_QUERY2_VERSION` 2 (`QUERY2`,
-`QUERY2_BATCH`), both experimental: the README says they may change with no promise. Every
+**Today.** `MOOB_UAPI_VERSION` 1 (`GET_INFO`, `QUERY`), `MOOB_QUERY2_VERSION` 2 (`QUERY2`,
+`QUERY2_BATCH`) and, since 2026-12-03, `MOOB_QUERY3_VERSION` 3 (`QUERY3`, projection; ADR-0047,
+`docs/spec-query-v2.md` §4.6), all experimental: the README says they may change with no promise.
+A module without `QUERY3` refuses it with `ENOTTY`, and a request with a version it does not know
+with `EINVAL`. Every
 request carries its version; an unknown version or a reserved field that is not zero returns
 `EINVAL`; an unknown command returns `ENOTTY`. `GET_INFO` reports the versions and a capability
 mask.
@@ -195,6 +198,11 @@ their exit statuses and the tab-separated output that scripts read; human-readab
 Versions are `MAJOR.MINOR.PATCH`, with `-experimental` while §3 rule 4 applies. A fix for a
 defect that affects security or durability gets a patch release of the latest version, and an
 advisory when it is a vulnerability under `SECURITY.md`; older versions are not patched.
+
+**From the first stage-3 tag ([ADR-0049](decisions/0049-stage-3-criteria-defined.md) item 6).**
+The latest stage-3 tag and `main` are supported. A security fix lands on `main` and comes out as
+a new tag, with no backports and no maintenance branches; an older tag is not supported once a
+newer one exists.
 
 ## Open points
 

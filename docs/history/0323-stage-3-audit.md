@@ -77,7 +77,7 @@ Two findings concern process rather than the text of §8:
 
 ## Proposal
 
-[ADR-0049](../decisions/0049-stage-3-criteria-defined.md), proposed, defines the criteria that §8
+[ADR-0049](../decisions/0049-stage-3-criteria-defined.md), **accepted by the maintainer on 2026-12-09**, defines the criteria that §8
 left open:
 - the syzkaller period: four consecutive weekly rounds on the tagged `layer/`;
 - the matrix and the rows where stage 2 is repeated;
@@ -89,7 +89,7 @@ left open:
 
 It also makes the missing per-feature review and the four exceptions preconditions of the tag.
 
-## Order of work, if ADR-0049 is accepted
+## Order of work
 
 | # | Work | Effort |
 | --- | --- | --- |
@@ -104,11 +104,41 @@ It also makes the missing per-feature review and the four exceptions preconditio
 Items 1 to 6 can run while item 7 accumulates. A change to `layer/` from items 2 or 4 restarts
 item 7's count. The earliest tag is after the round of 2027-01-03, if `layer/` does not change.
 
-## Changes so far
+## Item 1: contradictions, scale, UAPI and support (done)
 
-- `ROADMAP.md` item 1: the stage-3 cell follows ADR-0042.
-- `docs/retired-claims.txt`: the old wording.
-- `docs/decisions/0049-stage-3-criteria-defined.md`: proposed.
+- `ROADMAP.md` item 1: the stage-3 cell follows ADR-0042. The "Public release" row points to
+  ADR-0049 and this journal.
+- `docs/decisions/0039-…`: a dated note that ADR-0042 removed the human review from stage 3.
+- `docs/security-roadmap.md` S1 row: no human review gates stage 3.
+- `README.md` and `README.pt-BR.md` limits:
+  - UAPI v1, v2 and v3;
+  - the packages of the signed apt repository and the support (`main` only), instead of "no
+    binaries, packaging or support";
+  - scale above 60 000 files on one mount, in eight domains, is not validated.
+- `docs/when-not-to-use.md` §5: the same scale sentence.
+- `docs/distribution-strategy.md`:
+  - §8 amended by ADR-0049;
+  - M4's evidence recorded as published;
+  - the statuses of packages, matrix and risks brought up to date.
+- `docs/compatibility.md`:
+  - §3 lists `QUERY3` (version 3) and how an older module refuses it;
+  - §5 states the support of the first stage-3 tag.
+- `SECURITY.md`: the same support rule, ahead of the table.
+- `docs/retired-claims.txt`: every old wording above.
+
+While writing the scale sentence, the measured scale turned out to be 60 000 files on one mount
+in eight domains, not in one domain. ADR-0049 and §8 were corrected before commit.
+
+## Item 2: AI-assisted review of `QUERY3`, the fallback chunk and ADR-0048 (in progress)
+
+Codex, started as an Orca worker in its own worktree at `0aa51ab`. Its scope is the kernel diff
+`8cea6afd..0aa51abf -- layer/ include/moobfs_ioctl.h`. It was told not to read journals 0318 to
+0323, `docs/review-findings.md`, `CHANGELOG.md` or the pull requests, which hold the authors'
+notes.
+
+Its first turn stopped on Codex's own safety check ("Codex stopped this response after a safety
+check"), before it wrote anything. The task was sent again as a defensive correctness review,
+with no exploit code; the scope did not change.
 
 ## Tests
 
@@ -117,5 +147,4 @@ far.
 
 ## Next step
 
-The maintainer's decision on ADR-0049. Item 1 of the order, which is documentation only, goes
-ahead in this batch either way.
+Codex's report, then every finding triaged under criterion (2). Item 3 (S11) follows.

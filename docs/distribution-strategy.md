@@ -362,8 +362,8 @@ with `EPERM`. Pending: KASAN on the branch and `chmod`/`rename`/`unlink` concurr
 | Topic | Proposal | Status |
 | --- | --- | --- |
 | DKMS | `dkms.conf` with name `moobfs`, repository version, `PRE_BUILD` that refuses a kernel outside the matrix, `POST_INSTALL` that runs `depmod`; source tree: `layer/*.c`, `layer/moobl.h`, `include/*.h`, `common/attr.c` | EXISTS in a VM: `BUILD_EXCLUSIVE_KERNEL` instead of `PRE_BUILD`; DKMS runs `depmod` itself (ADR-0028) |
-| Packages | `moobfs-dkms` (sources + `dkms.conf`), `moobfs-tools` (`moobfs-attr`, `moobfs-check`, `moobfs-index`, future `moobfs`). Do not package `mkfs.moobfs`/`fsck.moobfs` (M1 frozen) by default | EXISTS in a VM, not published (ADR-0028) |
-| Kernel matrix | see table below | EXISTS (two rows) |
+| Packages | `moobfs-dkms` (sources + `dkms.conf`), `moobfs-tools` (`moobfs-attr`, `moobfs-check`, `moobfs-index`, future `moobfs`). Do not package `mkfs.moobfs`/`fsck.moobfs` (M1 frozen) by default | EXISTS in a VM (ADR-0028); published since 2026-11-17 in a signed apt repository for Debian 13 (ADR-0041, journal 0302) |
+| Kernel matrix | see table below | EXISTS: the current rows are in [compatibility.md](compatibility.md) §1 (status updated 2026-12-09, journal 0323) |
 | Signing | generate a project key for release builds; users with Secure Boot sign the DKMS `.ko` with their own MOK; `CONFIG_MODULE_SIG_FORCE` rejects unsigned modules | EXISTS in a VM with the host's own DKMS key, no project key (ADR-0028, decision 3; S10) |
 | Reproducible build | the same commit and kernel headers give the same unsigned `.ko`, whose hash is recorded; signing is applied afterwards | EXISTS in containers: `make repro-test`, two builds per listed kernel byte-identical, DKMS's `MAKE` line gives the same module, and the two `.deb` packages reproducible (journal 0236, S10) |
 
@@ -388,9 +388,9 @@ Kernel matrix (what was actually run):
 
 | Risk | Effect | Mitigation | Status |
 | --- | --- | --- | --- |
-| The module is ring 0 code | a bug becomes a failure of the whole kernel, including DoS by an ordinary user | disposable VM for development; S1 to S9; do not install on critical production hosts before the technical preview and stages S1 to S4 | EXISTS (VM); S1-S9 FUTURE |
+| The module is ring 0 code | a bug becomes a failure of the whole kernel, including DoS by an ordinary user | disposable VM for development; S1 to S9; do not install on critical production hosts before the technical preview and stages S1 to S4 | EXISTS (VM); S1 to S9 done ([security-roadmap](security-roadmap.md)) |
 | No KASAN/lockdep on distro kernels | memory corruption can go undiagnosed | suite under KASAN before each release; debug kernel in staging | EXISTS (workflow); no continuous coverage of the current branch |
-| Secure Boot/lockdown, production hosts, absence of syzkaller and fstests | module does not load without a signature; ioctl and xattr surface not fuzzed in the kernel | MOK signing; S2, S3, S10; do not use in production before the preview | MOK signing by the host's DKMS key EXISTS in a VM (ADR-0028); the rest FUTURE |
+| Secure Boot/lockdown, production hosts, absence of syzkaller and fstests | module does not load without a signature; ioctl and xattr surface not fuzzed in the kernel | MOK signing; S2, S3, S10; do not use in production before the preview | MOK signing by the host's DKMS key EXISTS in a VM (ADR-0028); S2 fstests and S3 syzkaller done; Secure Boot on real firmware open (ADR-0049 item 9) |
 | Root bypasses the layer | unrestricted read and write on the lower | document; dm-crypt/fscrypt; auditing | structural limit |
 | Lower modified with the layer mounted | stale index and paths; undefined behavior (overlayfs rule) | 0700 permissions; do not back up by writing; `moobfs-check` afterwards | EXISTS (rule); real-time detection does not exist |
 | Index memory | `index_budget` of up to 4 GiB per mount; several mounts add up; index and query buffers are charged to the caller's memory cgroup (ADR-0018) | per-mount budget and per-uid shares (ADR-0027); `GET_INFO` monitored; `memory.max` on the users' cgroups as the per-user ceiling, tested when hit (journal 0235) | EXISTS; S9 done with ADR-0029 (accepted 2026-10-29) |
@@ -539,7 +539,7 @@ Preconditions: **M4 completed and published** (W3 with per-candidate authorizati
 and rebuild time, index memory, p50/p95/p99, write amplification) and decisions
 on `QUERY_BATCH`, `READ_BATCH` and persistence recorded (DEPENDS ON M4). *Met on 2026-12-02
 (journal 0317): M4's final report is accepted, `QUERY2_BATCH` is kept, projection resumes
-(ADR-0046) and persistence is not opened; publication of the evidence follows the report.
+(ADR-0046) and persistence is not opened; the evidence was published on 2026-12-03 (`bench/evidence-release.md`).
 Projection was implemented on 2026-12-03 as `MOOB_IOC_QUERY3` (journal 0318).*
 **security roadmap** with S1 to S6 and S8 to S10 completed (S2 fstests, S3 syzkaller with
 defined coverage, S9 limits, S10 signing/DKMS), S7 scheduled and S11 reviewed; KASAN,
@@ -567,6 +567,23 @@ welcome and gates nothing.
 *Status, 2026-11-19 (journal 0312):* the two reviews are done (Claude Code and Codex); their
 findings are fixed with regression tests or recorded as exceptions (`docs/review-findings.md`
 Part A7). The other preconditions of stage 3 are unchanged.
+
+*Amended, 2026-12-09 ([ADR-0049](decisions/0049-stage-3-criteria-defined.md), journal 0323):* the
+criteria this section left open are defined:
+- syzkaller: four consecutive complete weekly rounds, with no open report, on a snapshot whose
+  `layer/` and UAPI header equal the tagged commit's;
+- the matrix: the kernel table of `compatibility.md` §1, with upstream KASAN builds per series;
+- stage 2 repeated per distribution (Debian 13, Debian 14, Ubuntu 26.04), with a DKMS kernel
+  upgrade step;
+- S11 reviewed: one journal entry per M3 and M4 surface;
+- support: the latest stage-3 tag and `main`, no backports;
+- scale above 60 000 files on one mount (eight domains): stated as not validated;
+- S10: the dedicated host counts as real hardware, while Secure Boot on real firmware and an
+  outside rebuild gate nothing;
+- `.rpm` leaves the deliverables until an RPM distribution enters the matrix.
+
+The AI-assisted review that `QUERY3` and ADR-0048 lacked (ADR-0042 item 3.4) and the four
+exceptions ADR-0042 reopened are preconditions of the tag.
 
 ## 9. Repository files that would need to change
 
