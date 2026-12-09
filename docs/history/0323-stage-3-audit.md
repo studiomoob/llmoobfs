@@ -1,0 +1,121 @@
+# 0323 — Batch b52 merged, and what stage 3 still needs
+
+Started: 2026-12-09, about 07:20 Brasília time. Status: **in progress** on branch
+`claudiofp/b53-stage3`. Written by Claude Code (an AI assistant) for the maintainer. The
+audit below was made by a Claude Code subagent, read-only, and its main claims were checked
+by hand before this journal used them. Effort recorded: calendar time.
+
+## Batch b52 merged
+
+Pull request #231 (`QUERY3` in `moobfs query --values` and the Python library, the evidence
+`--target` fix; journal 0322) failed three `Native Linux VM` jobs at first. Journal 0322's note of
+2026-12-09 has the cause: gcc 16.2 in Debian sid and `-Wformat-truncation`. The fix `f3638d9`
+followed. All 19 checks then passed, and the maintainer approved the merge. It entered `main` on
+2026-12-09 at 11:03 BRT as merge commit `0aa51ab`.
+
+The weekly fuzzing stays on snapshot `main-982bea0`, because b52 changed no kernel code.
+
+## Decision: a human review is not a milestone
+
+The maintainer confirmed that an independent human review is not a milestone of the project. It
+would be welcome, but in free software, and more so with AI assistance, it cannot be planned
+for.
+
+This was already the rule: [ADR-0042](../decisions/0042-no-human-review-gate-and-kernel-features-one-at-a-time.md)
+removed the human review from stage 3 on 2026-11-18. Two places still said otherwise:
+- `ROADMAP.md` item 1 named a hand-read human review as a stage-3 precondition;
+- a project map given to the maintainer on 2026-12-09, outside the repository, repeated it.
+
+Both are corrected, and the old wording is in `docs/retired-claims.txt`. The audit found more
+places that disagree with ADR-0042 (below).
+
+## Audit of stage 3
+
+Every precondition, deliverable and acceptance criterion of
+[`docs/distribution-strategy.md`](../distribution-strategy.md) §8 was checked against the evidence
+at `0aa51ab`.
+
+| Criterion | State | Evidence or gap |
+| --- | --- | --- |
+| M4 completed and published | met | journal 0317 and its note of 2026-12-03; `bench/evidence-release.md` |
+| Decisions on batch, read batch and persistence | met | ADR-0046; `ROADMAP.md` "Depends on validation" |
+| Two AI-assisted reviews of credentials and `QUERY2` authorization (ADR-0042) | met at `d9ee667` | `docs/review-findings.md` Part A7, journal 0312 |
+| Surfaces say there is no human review | met | README (both), `when-not-to-use.md`, `status.md` |
+| S1, S3, S4, S5, S6, S8, S9; S7 scheduled | met | `docs/security-roadmap.md` table |
+| S2 fstests | met as worded | `auto` ran once, on Debian 6.12.113 |
+| S10 signing and distribution | partial | met in VMs; real firmware and hardware, and an outside rebuild, open |
+| S11 M3 and M4 surfaces reviewed | not met | "Nothing recorded yet"; no done criterion |
+| KASAN, lockdep, KFENCE on the full matrix | partial | four upstream legs in `kasan.yml`; "full matrix" undefined |
+| Packages for the matrix's distributions | partial | `.deb` for Debian 13 only; Debian 14 and Ubuntu untested as installs |
+| Support policy | partial | `main` only, no backports (`SECURITY.md`); no window stated |
+| Disclosure policy | met | `SECURITY.md` |
+| UAPI compatibility policy | partial | `docs/compatibility.md` §3 omits `QUERY3` |
+| Stage 2 repeated on each distribution and kernel | not met | only Debian 13 on 6.12.113 |
+| Syzkaller with no open report for a defined period | undefined | no period stated; the weekly round fuzzed `9dce137` until 2026-12-06 |
+| Kernel upgrade with DKMS | not met | the package test turns kernel upgrades off |
+| Scale above the measured stated as not validated | not met | 60 000 files measured; no such sentence |
+
+Two findings concern process rather than the text of §8:
+- **Per-feature AI-assisted review missing.** ADR-0042 item 3.4 requires one before the pull
+  request of each kernel feature. Journals 0318 (`QUERY3`) and 0321 (ADR-0048) record none:
+  Claude Code wrote both changes, and no review by another tool, without the authors' notes, was
+  made. This was checked by hand in both journals.
+- **The four reopened exceptions are still open.** ADR-0042 item 4 reopened 0114 item 3, M7, M8.2
+  and M8.3. They are still listed in `docs/review-findings.md`, and no journal from 0300 to 0322
+  reviews them.
+
+## Contradictions found
+
+| Place | What it says | Against |
+| --- | --- | --- |
+| `ROADMAP.md` item 1 | hand-read human review is a stage-3 precondition | ADR-0042. **Fixed in this batch** |
+| `docs/decisions/0039-…` consequences | stage 3 "still requires … a hand-read human review" | ADR-0042 (needs a dated note) |
+| `docs/security-roadmap.md` S1 row | the hand-read review is a stage-3 gate | ADR-0042 and the note in the same file |
+| `README.md` limits | tags have "no binaries, packaging or support"; "UAPI v1 and v2" | the signed apt repository (journal 0302); `QUERY3` is version 3 |
+| `docs/distribution-strategy.md` §8 | M4 "publication follows the report" | the note of 2026-12-03 |
+| `ROADMAP.md` "Public release" row | lists stage-3 needs without S7, S11, the matrix or the deliverables | §8 |
+
+## Proposal
+
+[ADR-0049](../decisions/0049-stage-3-criteria-defined.md), proposed, defines the criteria that §8
+left open:
+- the syzkaller period: four consecutive weekly rounds on the tagged `layer/`;
+- the matrix and the rows where stage 2 is repeated;
+- the DKMS upgrade step;
+- what "S11 reviewed" means;
+- the support policy and the scale statement;
+- S10 on real hardware: the dedicated host counts, while Secure Boot on real firmware and an
+  outside rebuild are welcome and gate nothing.
+
+It also makes the missing per-feature review and the four exceptions preconditions of the tag.
+
+## Order of work, if ADR-0049 is accepted
+
+| # | Work | Effort |
+| --- | --- | --- |
+| 1 | The contradictions above; the scale sentence; `QUERY3` in `docs/compatibility.md` §3; the support window | S |
+| 2 | An AI-assisted review of `QUERY3` and ADR-0048 with another tool, findings under criterion (2) | M |
+| 3 | S11: one entry per M3 and M4 surface | S–M |
+| 4 | The four reopened exceptions: a test or a renewed reason each | M (0114 item 3 may be L) |
+| 5 | DKMS kernel upgrade, VM step | M |
+| 6 | Stage 2 repeated on Debian 14 (7.3) and Ubuntu 26.04 (7.0) | L |
+| 7 | Four counting weekly rounds of syzkaller, from 2026-12-13 | L, calendar time |
+
+Items 1 to 6 can run while item 7 accumulates. A change to `layer/` from items 2 or 4 restarts
+item 7's count. The earliest tag is after the round of 2027-01-03, if `layer/` does not change.
+
+## Changes so far
+
+- `ROADMAP.md` item 1: the stage-3 cell follows ADR-0042.
+- `docs/retired-claims.txt`: the old wording.
+- `docs/decisions/0049-stage-3-criteria-defined.md`: proposed.
+
+## Tests
+
+`scripts/check-retired-claims.sh` reports `RETIRED_CLAIMS_OK`. No code changed in this batch so
+far.
+
+## Next step
+
+The maintainer's decision on ADR-0049. Item 1 of the order, which is documentation only, goes
+ahead in this batch either way.

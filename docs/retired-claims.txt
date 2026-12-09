@@ -664,3 +664,7 @@ the Python library do not use `QUERY3` yet
 the Python library do not use it yet
 Python ainda não usam o `QUERY3`
 use by the `moobfs` CLI and the Python library
+
+# Journal 0323, 2026-12-09: ROADMAP item 1 still named a hand-read human review as a stage-3
+# precondition, which ADR-0042 (2026-11-18) had removed.
+authorization is a stage-3 precondition

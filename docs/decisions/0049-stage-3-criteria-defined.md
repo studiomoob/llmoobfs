@@ -1,0 +1,98 @@
+# ADR-0049 — The open criteria of stage 3, defined
+
+Date: 2026-12-09. Status: **proposed** (journal 0323). Estimated effort: S (hours) for the
+decision and its amendments. The work it defines is estimated item by item in journal 0323.
+These are estimates, not labor time.
+
+Amends: [`docs/distribution-strategy.md`](../distribution-strategy.md) §8, stage 3. Builds on
+[ADR-0030](0030-stage-2-review-criterion.md) and
+[ADR-0042](0042-no-human-review-gate-and-kernel-features-one-at-a-time.md), which it does not
+replace.
+
+## Context
+
+Stage 3 is the public release (`docs/distribution-strategy.md` §8). Since ADR-0042 it needs no
+human review. On 2026-12-09 the maintainer confirmed that a human review is not a milestone of
+the project: it stays welcome and gates nothing.
+
+Journal 0323 audits every stage-3 precondition, deliverable and acceptance criterion against the
+evidence. Most are met. Several cannot be met because §8 never defined them:
+- "syzkaller with no open reports for a defined period" names no period;
+- "the full matrix" does not list its cells, and distribution kernels have no KASAN build;
+- S11 "reviewed" has no done criterion, and its section lists only surfaces that never arrived;
+- the support policy has no window;
+- "scale above what was measured" is not stated as not validated anywhere;
+- the packages are `.deb` for Debian 13. §8's deliverables list `.rpm`, but no RPM
+  distribution is in the matrix.
+
+## Decision
+
+Each item below defines a criterion of §8. It does not add one, except item 7, which applies
+ADR-0042's own rule to work done since that rule was written.
+
+1. **Syzkaller period.** Four consecutive complete weekly rounds on the host's schedule. They run
+   on a snapshot whose `layer/` and UAPI header equal those of the commit to be tagged, and they
+   leave no open report. A change to `layer/` restarts the count. The first round that can count
+   is that of 2026-12-13, on `main-982bea0`.
+2. **The full matrix** is the kernel table of `docs/compatibility.md` §1, the distribution and
+   kernel rows in force when the tag is made. KASAN, lockdep and KFENCE are green on the upstream
+   build of each series in the `kasan.yml` legs: 6.12, 7.0 and 7.3. This stands in for
+   each distribution kernel, as it already does for stage 2. Each distribution row passes the
+   native VM suite in CI. KCSAN and KMSAN stay on 6.12, as recorded in S8.
+3. **Stage 2 repeated per row.** Each distribution in the matrix gets the install test of its
+   packages, or of the DKMS build where no package is published for that distribution, in a VM of
+   that distribution:
+   - Debian 13 on 6.12;
+   - Debian 14 on 7.3;
+   - Ubuntu 26.04 on 7.0.
+   `.rpm` leaves stage 3's deliverables until an RPM distribution enters the matrix.
+4. **Kernel upgrade with DKMS** is one VM step for each packaged distribution: install, upgrade
+   to a newer kernel of the same series, reboot, and check that the module rebuilds, loads and
+   mounts.
+5. **S11 reviewed** means one journal with one entry per surface that M3 and M4 added, each
+   followed by its test or by its absence with the reason:
+   - `QUERY2` and its cursor;
+   - `QUERY2_BATCH`;
+   - `QUERY3`;
+   - the tracepoints;
+   - the yield of ADR-0048;
+   - the client library and the MCP adapter.
+
+   The surfaces S11 listed in advance are recorded as absent: `open_by_handle_at` handles,
+   revisions and snapshots, and content policy for LLM clients.
+6. **Support policy.** The latest stage-3 tag and `main` are supported, with no backports. A
+   security fix comes as a new tag. `SECURITY.md` and `docs/compatibility.md` §5 say so.
+7. **Per-feature AI-assisted review, made up.** ADR-0042 item 3.4 requires an AI-assisted review
+   of each kernel feature before its pull request. Neither `QUERY3` (journal 0318) nor ADR-0048
+   (journal 0321) had one: both were written by Claude Code, and no independent review was
+   recorded. A review of both, with a different tool started without the authors' notes, under
+   criterion (2), is a precondition of the stage-3 tag. The four exceptions that ADR-0042 item 4
+   reopened (0114 item 3, M7, M8.2, M8.3) each get a regression test or a renewed reason in the
+   same batch.
+8. **Scale.** README (both languages), `docs/when-not-to-use.md` and the status pages state that
+   scale above the measured 60 000 files in one domain is not validated.
+9. **S10 on real hardware.** The module is loaded and the suite runs on the dedicated host, a
+   physical machine. This counts for "real hardware". Secure Boot enrolment on real firmware, and
+   a rebuild by someone outside the project, stay welcome and gate nothing, as the human review
+   does under ADR-0042: the project cannot produce either by itself.
+
+## Alternatives
+
+- **Leave the criteria undefined and judge at tag time.** Rejected: stage 3 could never be shown
+  met, and the judgment would be made after the fact.
+- **A longer syzkaller period, such as twelve weeks.** Not proposed: seven complete campaigns
+  already passed for S18 (journal 0248), and the weekly round adds to them. Four weeks is about
+  one month of calendar time.
+- **KASAN builds of each distribution kernel.** Not proposed: the distributions ship no KASAN
+  kernel, and a rebuild with their configuration is the upstream build already in CI, for the
+  same series.
+- **Keep Secure Boot on real firmware as a gate.** Not proposed: the dedicated host's 2011
+  firmware has no Secure Boot, and no hardware that does is available to the project.
+
+## Consequences
+
+- Stage 3 has a finite list. Journal 0323 orders it, with effort.
+- The earliest stage-3 tag is after the fourth counting weekly round. If `layer/` does not
+  change, the round of 2027-01-03 is the fourth.
+- Any `layer/` change before the tag restarts the count. Kernel features wait for the tag, or
+  are accepted knowing that.

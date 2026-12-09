@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Stage 3 audited (journal 0323): every precondition of `docs/distribution-strategy.md` §8
+  checked against the evidence. ADR-0049 (proposed) defines what §8 left open: the syzkaller
+  period, the matrix, the DKMS upgrade step, S11, the support window and the scale statement. It
+  also makes up the per-feature AI-assisted review that `QUERY3` and ADR-0048 lacked. `ROADMAP.md`
+  item 1 no longer names a human review as a stage-3 precondition, which ADR-0042 had removed.
 - `QUERY3` in the user-space clients (journal 0322): `moobfs query --values NAME[,NAME...]`
   prints up to four attributes' values with each result (tab-separated, or a typed object per
   name with `--json`), and the Python library's `Domain.query(..., values=[...])` returns
