@@ -110,7 +110,7 @@ want() {
     return 1
 }
 for step in ${MOOB_ONLY:-}; do
-    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
+    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
 done
 LOWER=${LOWER:-/lower}
 LAYER=${LAYER:-/mnt/layer}
@@ -2344,6 +2344,32 @@ done
 st_cleanup
 umount "$LAYER" && rm -rf "$LOWER/stx" && umount "$LOWER" || fail "st-cleanup"
 echo "STALL_PASS: a FUSE mount that never answers holds neither the checked domain nor the other users"
+fi
+if want fuseflush && [ ! -c /dev/fuse ]; then
+    echo "FUSEFLUSH_SKIPPED: this kernel has no /dev/fuse"
+elif want fuseflush; then
+# Review item M8.3 (journals 0221 and 0323): moobl_flush() calls the lower's ->flush with the
+# mounter's credentials, as overlayfs's ovl_flush(). ext4, btrfs and XFS have no ->flush, so
+# the lower here is tests/fuseflush.c, a FUSE file system that logs the uid FUSE stamps on each
+# FUSE_FLUSH (the fsuid of the task that sends it). A FUSE lower is not supported
+# (docs/compatibility.md §1.4); it stands in only to observe the call. uid 1001 opens and
+# closes the file through the layer: every flush must carry uid 0, the mounter's.
+mkdir -p /tmp/ff && rm -f /tmp/ff.ready /tmp/ff.log
+"$BIN/fuseflush" /tmp/ff /tmp/ff.ready /tmp/ff.log & ff_pid=$!
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -e /tmp/ff.ready ] && break; sleep 1; done
+[ -e /tmp/ff.ready ] || { kill $ff_pid; fail "ff-fuse-not-ready"; }
+mount -t moobfs_layer -o lower=/tmp/ff none "$LAYER" || { umount /tmp/ff; wait; fail ff-mount; }
+: > /tmp/ff.log
+# the file is closed when the program exits, by the task of uid 1001 (busybox has no cat path
+# for asuid, journal 0222)
+"$BIN/query" --uid 1001 "$LAYER" open f | grep -q '^open f: ok$' || { umount "$LAYER"; umount /tmp/ff; wait; fail ff-cat; }
+umount "$LAYER" || fail ff-umount
+umount /tmp/ff; wait $ff_pid
+sed 's/^/  ff: /' /tmp/ff.log
+[ "$(grep -c '^flush uid=' /tmp/ff.log)" -ge 1 ] || fail "ff-no-flush (the lower's ->flush was not called: the test proved nothing)"
+grep -v '^flush uid=0$' /tmp/ff.log && fail "ff-caller-creds (a flush reached the lower with the caller's uid, not the mounter's)"
+echo "FUSEFLUSH_PASS: $(grep -c '^flush uid=0$' /tmp/ff.log) flushes of a file closed by uid 1001 reached the lower as uid 0, the mounter"
+rm -rf /tmp/ff /tmp/ff.ready /tmp/ff.log
 fi
 if want dirstall; then
     ds_rc=0

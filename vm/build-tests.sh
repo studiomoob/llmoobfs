@@ -47,6 +47,7 @@ t hookrace   -Iinclude tests/hookrace.c
 t review-deep-tree -Iinclude tests/review-deep-tree.c
 t review-samedir-rename -Iinclude tests/review-samedir-rename.c
 t fusestall  tests/fusestall.c
+t fuseflush  tests/fuseflush.c
 t dirstall   tests/dirstall.c -lpthread
 t sqlq       -Iinclude -DSQLITE_CORE tests/sqlq.c sqlite/moobfs_vtab.c common/attr.c -lsqlite3 -lm -ldl -lpthread
 t idmap      tests/idmap.c

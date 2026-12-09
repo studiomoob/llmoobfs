@@ -209,14 +209,53 @@ again with the virtme-ng environment of `~/.cache/moobfs-kasan/venv` in `PATH`, 
 
 The full `make vm-test` and the full KASAN suite run once for the batch, before publication.
 
+## Item 4: the four reopened exceptions
+
+ADR-0042 reopened four recorded exceptions to criterion (2); ADR-0049 item 7 asks for a
+regression test or a renewed reason for each, and "it would need a kernel change" is no longer
+a reason by itself.
+
+| Item | Outcome | Evidence |
+| --- | --- | --- |
+| M8.3, `moobl_flush()` under the mounter's credentials | **test**: step `fuseflush`, `tests/fuseflush.c`, a FUSE lower that logs the uid FUSE stamps on each `FUSE_FLUSH` (`fuse_force_creds()`). uid 1001 opens and closes a file through the layer | `FUSEFLUSH_PASS`, `flush uid=0`; negative (no `override_creds()`): `flush uid=1001`, fails at `ff-caller-creds`. Also passed under KASAN |
+| M7, `moobl_index_admin()` without audit | **test** in the SELinux harness: a client running as root in a domain without `sys_admin` calls `GET_INFO`, a v1 query and `QUERY2`; no `sys_admin` denial may be logged. Control: `sethostname` by the same client is logged | `SELINUX_ADMIN_NOAUDIT_PASS`, `sys_admin_denials_logged=0`, control `logged=1`; negative (`capable()`): `2 records`, `MOOBFS_SELINUX_FAIL` |
+| M8.2, `getattr` and `AT_GETATTR_NOSEC` | **closed without a new test**: the code of M8.2 was replaced by ADR-0040 (journal 0299), which always asks the lower's security hook as the caller | the Smack check `stat hid … expected=refused`, with its negative round (journal 0299) |
+| 0114 item 3, ref-walk revalidation and `moobl_instantiate()` | **renewed reason**: the replacement of a lower dentry is not reached | see below |
+
+**0114 item 3.** A test was tried first. A module parameter, for tests only, sent every
+revalidation through ref-walk and held it 20 ms between reading the lower dentry and holding it.
+A program created and unlinked a name while two threads called `stat` on it. Under KASAN it ran
+220 creates and passed both with the fix and without it. A throwaway probe build then logged
+every replacement of a lower dentry in `moobl_instantiate()` (`pr_warn`, which the console
+shows). It logged none in the steps `ext4`, `btrfs`, `xfs`, `sqlext` (SQLite's `-wal` and
+`-shm`), `clients` and that race.
+
+The reason, from the code: since journal 0156 (V4, M5), every revalidation refuses a dentry
+whose lower dentry is unhashed. Creation, linking and renaming revalidate under the parent's
+lock, which unlink also takes. A negative dentry whose lower dentry differs from the one a new
+lookup finds therefore needs the lower to change behind the layer, between a revalidation and
+the creation. That is non-promise 2 of ADR-0011. The protection of journal 0120 stays as a
+defence. The test parameter and the program were removed, not committed: a test that passes on
+the defect is worse than none (journal 0289).
+
+**Maintainer's decision needed**: accept the renewed reason for 0114 item 3.
+
+Runs, on the dedicated host, 2026-12-09 BRT:
+
+| Run | Time | Result |
+| --- | --- | --- |
+| `MOOB_ONLY=fuseflush make vm-test`, fix and negative | 15:47–15:49 | as in the table above; a first attempt failed on both sides at `ff-cat`, because busybox gives `asuid` no path for `cat` (journal 0222); it now uses `query --uid 1001 <mount> open f` |
+| `MOOB_ONLY="revalrace fuseflush" vm/kasan-local.sh`, and the negative of item 3 | 15:50–15:52 | both `MOOBFS_KASAN_ONLY_PASS`: the item 3 test did not tell them apart |
+| probe build, `MOOB_ONLY="ext4 btrfs xfs sqlext revalrace clients"` | 15:54–16:10 | `MOOBFS_ONLY_PASS`; 0 replacements (once with `pr_info`, again with `pr_warn`) |
+| `vm/selinux-local.sh`, fix and negative | 16:11–16:13 | as in the table above; every other `SELINUX_*_PASS` unchanged |
+
 ### Effect on the syzkaller count
 
 This batch changes `layer/`. By ADR-0049 item 1, the rounds on `main-982bea0` no longer count
 for the tag. The count starts with the first weekly round on a snapshot of the `main` that holds
 this batch, once it is merged. If the batch is merged and the snapshot prepared before
 2026-12-20, that round is the first, and the round of 2027-01-10 the fourth. Item 4 (the four
-exceptions) may change `layer/` again; it should then land in the same batch, before the
-snapshot is made.
+exceptions) changed nothing in `layer/`.
 
 ## Next step
 

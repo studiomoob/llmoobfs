@@ -14,6 +14,9 @@ and 0284 are written and compiled; their VM runs are pending (journal 0284, "Pen
 ADR-0037, 0114 item 8 has its test and leaves the exceptions, six remain (journal 0286).
 *Night of 2026-11-12 (journal 0289):* V8 and 0114 item 6 have tests with negative rounds and
 leave the exceptions; four remain: 0114 item 3, M7, M8.2 and M8.3.
+*2026-12-09 (journal 0323, ADR-0049 item 7):* M7 and M8.3 have tests with negative rounds and
+M8.2's code was replaced by ADR-0040, whose test has its negative round: all three leave the
+exceptions. One remains, 0114 item 3, with a renewed reason: the path is not reached.
 
 ## What this is
 
@@ -86,7 +89,7 @@ at the end of journal 0114). Items 1, 2 and the frozen lower were private adviso
 | --- | --- | --- | --- | --- | --- |
 | 1 (F9) | Homogeneity rule answers group/owner members a file only "others" can read | fixed | journal 0116; PR 80 | step `permmatrix`, `tests/permmatrix.c`, `PERMMATRIX_STEP_PASS` [suite]; mutants M06, M07, M08 | The step requires cases the old rule got wrong (journal 0116); since journal 0233 it runs on ext4, btrfs and XFS |
 | 2 (F10) | Per-result checks under `query_sem` wait on a FUSE mount, stalling every query | fixed | journal 0116; PR 80 | step `stall`, `tests/fusestall.c`, `STALL_PASS` [KASAN] | Prints `STALL_SKIPPED` where `/dev/fuse` is missing (Debian `make vm-test` guest) |
-| 3 | Ref-walk `d_revalidate` reads a lower dentry `moobl_instantiate` may free | fixed | journal 0120 (PR 82, git) | none | No reproducer: needs a preemptible kernel and a full grace period (journal 0120). Recorded exception to criterion (2), maintainer 2026-11-11 (ADR-0030 amendment, journal 0284) |
+| 3 | Ref-walk `d_revalidate` reads a lower dentry `moobl_instantiate` may free | fixed | journal 0120 (PR 82, git) | none | No reproducer: needs a preemptible kernel and a full grace period (journal 0120). Recorded exception to criterion (2), maintainer 2026-11-11 (ADR-0030 amendment, journal 0284). *Renewed 2026-12-09 (journal 0323):* no replacement of a lower dentry was reached in six suite steps with a probe, a forced ref-walk race among them; the code stays as a defence |
 | 4 (F11) | Name operations ignore a read-only lower mount | fixed | journal 0117; PR 80 | step `lowerro`, `LOWERRO_PASS`, tags `lr-ro-accepted`, `lr-fz-kernel-warning` [suite] | Negative round in journal 0117. Only ext4 is frozen in the step |
 | 5 | A build holds a whole directory listing in unaccounted memory | fixed | journal 0120 (PR 82, git) | step `bigdir`, `BIGDIR_PASS`, tag `bd-differs-from-oracle` [suite] | Negative round in journal 0131 (batch boundary broken). Checks answers, not memory |
 | 6 | `domain_drop`/`moobl_index_destroy` long walks without `cond_resched` | fixed | journal 0120 | step `walklatency`, `tests/walklatency.c`, `WALKLATENCY_PASS`, tags `wl-drop-latency`, `wl-destroy-latency` [opt-in] (journal 0289) | Journal 0120: "no test, the cost is a scheduling point". Was a recorded exception to criterion (2) (ADR-0030 amendment of 2026-11-11, journal 0284); left it on 2026-11-12 (journal 0289). Measures scheduling latency with a real-time probe; meaningful only on kernels without forced preemption (the KASAN kernel, Debian's 6.12). Negative rounds under KASAN: without the `cond_resched()` of `domain_drop()` the probe waited 1651 ms; without that of `moobl_index_destroy()`, 1226 ms (limit 50 ms) |
@@ -176,8 +179,8 @@ for the deferred items.
 | M4 | `->lookup` returns `EXDEV`/`EOPNOTSUPP` for listed names and warns from a user path | fixed | journal 0221 (issue 119); PR 170 (git) | `tests/layer.c` `cfcheck`, `LAYER_CASEFOLD_PASS`, `CASEFOLD_REFUSED_PASS`, `LAYER_SUBVOLUME_PASS` [suite] | Negative round (tag `cf-check`, journal 0221) |
 | M5 | Two halves of `d_revalidate` disagree | duplicate of V4 | journal 0156, `d7f244d` | see V4 | |
 | M6 | Ioctl magic `'M'` shared in-tree; implicit tail padding | fixed (ADR-0026: magic kept, padding named and checked) | journal 0222; PR 170 (git) | `tests/query.c` refuses `pad[3]` (in `LAYER_LOWER_PASS`) [suite] | Negative round `term_check()` without `pad[3]` (journal 0222) |
-| M7 | `capable()` and `ns_capable_noaudit()` gate related things | fixed (one privilege test) | journal 0222; PR 170 (git) | steps `demo` (`DEMO_PASS`) [suite] and `buildlimit` [opt-in] | No negative round: no allowed/denied outcome changes (journal 0222). Recorded exception to criterion (2), maintainer 2026-11-11 (ADR-0030 amendment, journal 0284) |
-| M8 | Seven one-line items (build guard, `getattr`, `flush`, `fileattr_set`, `SB_I_NOEXEC` doc, `scan_delay_us`, `pr_warn_ratelimited`) | fixed or answered item by item | journal 0221; PR 170 (git) | M8.1: `static_assert` in `layer/main.c` (build-time); M8.7: tag `lm-build-failure-logged-repeatedly` in `LIMITS_BUDGET_PASS`, step `limits` [suite] (journal 0276); M8.5: `tests/passthrough.c` noexec, `PT_NOEXEC_PASS` [suite] (journal 0284); others none | M8.2 and M8.3: Recorded exception to criterion (2), maintainer 2026-11-11 (ADR-0030 amendment, journal 0284); M8.4 and M8.6 have no behaviour to test. See Gaps |
+| M7 | `capable()` and `ns_capable_noaudit()` gate related things | fixed (one privilege test) | journal 0222; PR 170 (git) | steps `demo` (`DEMO_PASS`) [suite] and `buildlimit` [opt-in] | `SELINUX_ADMIN_NOAUDIT_PASS` in `vm/selinux-local.sh`, with its negative round (`capable()`: 2 audit records), journal 0323. Was a recorded exception (journal 0284) |
+| M8 | Seven one-line items (build guard, `getattr`, `flush`, `fileattr_set`, `SB_I_NOEXEC` doc, `scan_delay_us`, `pr_warn_ratelimited`) | fixed or answered item by item | journal 0221; PR 170 (git) | M8.1: `static_assert` in `layer/main.c` (build-time); M8.7: tag `lm-build-failure-logged-repeatedly` in `LIMITS_BUDGET_PASS`, step `limits` [suite] (journal 0276); M8.5: `tests/passthrough.c` noexec, `PT_NOEXEC_PASS` [suite] (journal 0284); others none | M8.3: `FUSEFLUSH_PASS`, step `fuseflush` [suite], with its negative round (journal 0323); M8.2: replaced by ADR-0040, tested by the Smack harness with its negative round (journal 0299); both were recorded exceptions (journal 0284); M8.4 and M8.6 have no behaviour to test. See Gaps |
 
 **Design opinions D1 to D4**
 
@@ -419,6 +422,14 @@ scheduling latency is measured from user space by a real-time probe pinned to th
 in journal 0289: a test that fails without the fix still needs the reader held inside the
 window for a grace period; a KCSAN run would check only the `READ_ONCE()` marking), M7, M8.2
 and M8.3.
+*Update, 2026-12-09 (journal 0323, ADR-0049 item 7):* M7 and M8.3 have tests with negative
+rounds (`SELINUX_ADMIN_NOAUDIT_PASS`, `FUSEFLUSH_PASS`); M8.2's code was replaced by ADR-0040
+(journal 0299), whose Smack check has its negative round. 0114 item 3 keeps a renewed reason: a
+probe that logged every replacement of a lower dentry in `moobl_instantiate()` saw none in the
+steps `ext4`, `btrfs`, `xfs`, `sqlext`, `clients` and a forced ref-walk race of 220 creates.
+Since journal 0156 every revalidation refuses a dentry whose lower is unhashed, and creation
+revalidates under the parent's lock, so the replacement needs the lower to change behind the
+layer. One exception remains.
 13. **D4**: closed on 2026-11-09 as a design objection answered by ADR-0012 (journal 0276); no
     test, as for D1 to D3.
 
