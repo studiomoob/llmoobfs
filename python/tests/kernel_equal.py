@@ -12,7 +12,9 @@ attributes, raw values, heterogeneous files, hard links, subdirectories, a direc
 attributes, written on the lower since the layer refuses them), then for random requests compares the kernel's answer (QUERY2 with small pages,
 and QUERY2_BATCH) with the scan of the same directory through the mount and the scan of the
 lower directory without the module. Unordered answers are compared as sets, ordered ones in
-order. Repeats a part as the domain's owner, checks that another uid gets PermissionError
+order. For a quarter of the requests, also asks up to four attributes' values (QUERY3, raw and
+through Domain) and compares them with getxattr of the lower's files. Repeats a part as the
+domain's owner, checks that another uid gets PermissionError
 from both backends, and mounts a second layer over LOWER-refusal with index_build_work=1024 to
 check a refused query. Prints MOOBFS_PYLIB_PASS, or MOOBFS_PYLIB_FAIL and the first difference.
 """
@@ -136,6 +138,41 @@ def compare(dom, lower_dom, requests, page):
     return None
 
 
+def norm_values(answers, order):
+    rows = [(m.path, m.ino, tuple(sorted(m.values.items()))) for m in answers]
+    return rows if order is not None else sorted(rows)
+
+
+def compare_values(dom, lower_dom, requests, page, rng):
+    """QUERY3 (spec-query-v2 section 4.6): the kernel's values, raw and through Domain, equal
+    getxattr of the same files read by the scan of the lower directory. Returns the difference,
+    or None, and the number of QUERY3 calls."""
+    calls = 0
+    fd = os.open(dom, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for i, (terms, order) in enumerate(requests):
+            if i % 4:
+                continue
+            names = rng.sample(NAMES + ["nobody"], rng.randint(1, 4))
+            stats = {}
+            raw = q.kernel_query3(fd, terms, names, order, page=page, stats=stats)
+            calls += stats.get("query3_calls", 0)
+            d = moobfs.Domain(dom, backend="kernel")
+            k = norm_values(d.query(*terms, order=order, values=names), order)
+            lo = norm_values(moobfs.Domain(lower_dom, backend="scan").query(
+                *terms, order=order, values=names), order)
+            plain = norm(q.kernel_query(fd, terms, order, page=page), order)
+            if [(p, n) for p, n, _ in norm_values(raw, order)] != plain:
+                return f"{dom}: {q.describe(terms, order)}: QUERY3 answers differ from QUERY2", calls
+            if d.query3 is not True or k != lo:
+                diff = next((a, b) for a, b in zip(k + [None], lo + [None]) if a != b)
+                return (f"{dom}: {q.describe(terms, order)} values {names}: kernel {diff[0]} "
+                        f"getxattr {diff[1]}"), calls
+    finally:
+        os.close(fd)
+    return None, calls
+
+
 def compare_batches(dom, lower_dom, batches):
     for reqs in batches:
         k = moobfs.Domain(dom, backend="kernel").batch(reqs)
@@ -212,11 +249,18 @@ def main():
     requests = [random_request(rng, seen) for _ in range(REQUESTS)]
     batches = [[random_request(rng, seen) for _ in range(rng.randint(1, 8))]
                for _ in range(BATCHES)]
+    projected = 0
     for dom, low in zip(doms, lows):
         for page in (7, 4096):
             diff = compare(dom, low, requests, page)
             if diff:
                 print(f"MOOBFS_PYLIB_FAIL: page {page}: {diff}")
+                return 1
+        for page in (7, 4096):
+            diff, calls = compare_values(dom, low, requests, page, random.Random(SEED + page))
+            projected += calls
+            if diff:
+                print(f"MOOBFS_PYLIB_FAIL: values, page {page}: {diff}")
                 return 1
         diff = compare_batches(dom, low, batches)
         if diff:
@@ -258,10 +302,14 @@ def main():
     if auto.last_backend != "kernel":
         print("MOOBFS_PYLIB_FAIL: auto did not use the kernel on the mount")
         return 1
+    if projected < REQUESTS // 4:
+        print(f"MOOBFS_PYLIB_FAIL: only {projected} QUERY3 calls: the values were not asked")
+        return 1
     print(f"MOOBFS_PYLIB_PASS: {REQUESTS} requests ({nonempty} with answers in alice) x 2 domains"
           f" x pages 7 and 4096, {BATCHES} batches: kernel = scan through the mount = scan of the"
           " lower; owner and team member agree; another uid refused by both; a refused query"
-          " raises QueryRefused or is answered by the scan")
+          f" raises QueryRefused or is answered by the scan; values of {projected} QUERY3 calls"
+          " equal getxattr")
     return 0
 
 

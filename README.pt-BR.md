@@ -418,8 +418,9 @@ Onde perde ou custa:
   30 repetições, três sistemas de baixo) a consulta com quatro valores levou de 1,57 a 1,75 vez
   o tempo da consulta sozinha, e a consulta seguida de `getxattr` dos mesmos quatro valores
   levou de 16,8 a 21,5 vezes o tempo da consulta com valores. Os valores são os do índice: uma
-  mudança feita por trás da camada chega a eles no próximo build. A CLI `moobfs` e a biblioteca
-  Python ainda não usam o `QUERY3`; a extensão SQLite usa.
+  mudança feita por trás da camada chega a eles no próximo build. A extensão SQLite, o
+  `moobfs query --values` e o `Domain.query(values=...)` da biblioteca Python o usam (diário
+  0322).
 - **Reflink e dedupe** não foram medidos de novo: funcionam pela camada, mas a economia é do
   sistema de arquivos de baixo e é pequena para arquivos pequenos: 6,7 % no btrfs e 13,6 % no
   XFS num conjunto em que 15 % dos arquivos são cópias, nenhuma no ext4

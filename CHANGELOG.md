@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `QUERY3` in the user-space clients (journal 0322): `moobfs query --values NAME[,NAME...]`
+  prints up to four attributes' values with each result (tab-separated, or a typed object per
+  name with `--json`), and the Python library's `Domain.query(..., values=[...])` returns
+  `Valued` answers. The values are the index's; on a module without `QUERY3`, after the
+  mount-wide `QUERY`, in the library's directory walk and for a value the kernel flags as
+  uncertain they are read with `getxattr`. No kernel or UAPI change.
+- `scripts/bench-evidence-release.sh --target` resolves an abbreviated commit to its full SHA,
+  which GitHub requires (journal 0322).
 - Index lock under mixed load (ADR-0048, journal 0321): a query chunk now ends early, every 64
   entries visited, when a writer waits for the index lock or the CPU is wanted, and the query
   resumes from the last entry it handled, as btrfs does with `commit_root_sem`. Answers, order,

@@ -8,10 +8,10 @@ Experimental, 0.x: the API may change between minor versions. Not in the layer o
 from .attrs import Value, get_attrs, name_ok, remove_attr, set_attr, validate
 from .domain import Domain, get_info, layer_mounted, usable_info
 from .publish import file_mode_for, publish
-from .query import KernelUnavailable, Match, Order, QueryRefused, Term
+from .query import KernelUnavailable, Match, Order, QueryRefused, Term, Valued
 
 __version__ = "0.1.0"
 
-__all__ = ["Domain", "KernelUnavailable", "Match", "Order", "QueryRefused", "Term", "Value",
+__all__ = ["Domain", "KernelUnavailable", "Match", "Order", "QueryRefused", "Term", "Value", "Valued",
            "file_mode_for", "get_attrs", "get_info", "layer_mounted", "name_ok", "publish",
            "remove_attr", "set_attr", "usable_info", "validate"]

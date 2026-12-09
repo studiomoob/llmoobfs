@@ -391,8 +391,9 @@ Where it loses or costs:
   results. On the test host (profile 8, S6, 253 results, 30 repetitions, three lowers) the query
   with four values took 1.57 to 1.75 times the query alone, and the query plus `getxattr` of the
   same four values took 16.8 to 21.5 times as long as the query with values. The values are the
-  index's: a change made behind the layer reaches them at the next build. The `moobfs` CLI and
-  the Python library do not use `QUERY3` yet; the SQLite extension does.
+  index's: a change made behind the layer reaches them at the next build. The SQLite
+  extension, `moobfs query --values` and the Python library's `Domain.query(values=...)` use
+  it (journal 0322).
 - **Reflink and dedupe** were not measured again: they work through the layer, but the saving is
   the lower filesystem's and small for small files: 6.7 % on btrfs and 13.6 % on XFS on a set
   where 15 % of the files are copies, none on ext4

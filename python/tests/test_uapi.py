@@ -18,9 +18,12 @@ if not os.environ.get("MOOBFS_TEST_INSTALLED"):   # else test the installed pack
 from moobfs import _uapi as u  # noqa: E402
 
 STRUCTS = {"Term": "moob_query_term", "Result": "moob_query_result", "Query2": "moob_query2",
-           "Query2Batch": "moob_query2_batch", "Info": "moob_info"}
+           "Query2Batch": "moob_query2_batch", "Info": "moob_info",
+           "ValueHead": "moob_value_head", "Result3": "moob_query3_result",
+           "Query3": "moob_query3"}
 IOCTLS = {"IOC_GET_INFO": "MOOB_IOC_GET_INFO", "IOC_QUERY2": "MOOB_IOC_QUERY2",
-          "IOC_QUERY2_BATCH": "MOOB_IOC_QUERY2_BATCH"}
+          "IOC_QUERY2_BATCH": "MOOB_IOC_QUERY2_BATCH",
+          "IOC_QUERY3": "MOOB_IOC_QUERY3"}
 
 
 def c_program():
