@@ -259,6 +259,28 @@ this batch, once it is merged. If the batch is merged and the snapshot prepared 
 2026-12-20, that round is the first, and the round of 2027-01-10 the fourth. Item 4 (the four
 exceptions) changed nothing in `layer/`.
 
+## Batch validation before publication (2026-12-10)
+
+On the dedicated host, at commit `70cf7b8`, one job at a time:
+
+| Run | Time (BRT) | Result |
+| --- | --- | --- |
+| full `vm/kasan-local.sh` (upstream 6.12.116, KASAN, UBSAN, lockdep) | 08:35–10:12 | `MOOBFS_KASAN_PASS`, no kernel diagnostic |
+| full `MOOB_VM_KVM=1 make vm-test` (Debian 6.12.111) | 11:16–11:36 | rc 0 in 1186 s, 334 `_PASS` markers, `MOOBFS_LAYER_PASS` and `MOOBFS_ACCEPTANCE_PASS` |
+| preflight on a clone of the branch | 11:40–12:00 | `make lint`, `check-pins`, `check-retired-claims`, `site-faq --check`, `check-matrix-page`, `make checkpatch`, `make test`, `make test` with clang under ASan and UBSan, `make tools attr-tools bench-tools` with gcc and clang, and the same with gcc 16.2.0 in `debian:sid` plus `vm/build-tests.sh` (which builds `fuseflush` and `proj`): all rc 0 |
+
+Three attempts before the full `make vm-test` above did not count:
+- The first ran without `MOOB_VM_KVM=1`. Under TCG the guest was killed by the 3600 s limit of
+  `vm/in-container.sh` after `DIRSTALL_PASS`, with no step failed. The next step, `bigdir`, then
+  passed alone in 215 s.
+- A second run, also under TCG, was stopped by hand.
+- A third ran under KVM and the suite passed. The host's final `chown` then failed on two staging
+  directories left by the stopped containers, so `make` returned 2. Those directories were
+  removed and the suite was run again.
+
+`make man-lint` was not run, because `mandoc` is not installed on the host. The batch does not
+change `man/`, and CI runs that step.
+
 ## Next step
 
 Item 3 (S11) is done in [journal 0324](0324-s11-m3-m4-surfaces.md). Item 5, the DKMS kernel-upgrade
