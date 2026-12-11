@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Kernel upgrade with DKMS in a VM (ADR-0049 item 4, journal 0325): `make package-test` has a
+  phase 2. With the package and the layer's data in place, apt installs a listed kernel
+  (6.12.113 to 6.12.115) and Debian's newest; DKMS builds and signs the module for the listed
+  one by itself and skips the unlisted one without failing apt. After a reboot under Secure Boot
+  the module loads and the data equals the oracle. A negative round with DKMS's `AUTOINSTALL`
+  off fails the step. `docs/operations.md` says how to upgrade the kernel. Debian 13 only.
+- The weekly syzkaller round moved to a snapshot of `main` at `32057c0`, which holds R1
+  (journal 0325).
 - Security roadmap S11 done (journal 0324): one entry per surface M3 and M4 added (`QUERY2` and
   its cursor, `QUERY2_BATCH`, `QUERY3`, the tracepoints, the yield of ADR-0048, the client
   library and the MCP adapter), each with its tests or the reason for none. New test:

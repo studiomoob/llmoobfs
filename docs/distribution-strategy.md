@@ -556,6 +556,9 @@ Acceptance: stage 2 repeated on each distribution/kernel in the matrix; syzkalle
 reports for a defined period; kernel upgrade with DKMS; scale above what was measured documented
 as not validated.
 Done when: everything is green and the journals carry the numbers.
+*Status, 2026-12-11 (journal 0325):* the kernel upgrade with DKMS passes in a VM on Debian 13,
+the one distribution packaged so far (ADR-0049 item 4). Debian 14 and Ubuntu 26.04 follow with
+their packages (journal 0323 item 6).
 
 *Amended, 2026-10-29 ([ADR-0030](decisions/0030-stage-2-review-criterion.md), journal 0240):* a
 further precondition of stage 3: at least one independent human review, read by hand by a

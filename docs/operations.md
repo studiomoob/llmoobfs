@@ -124,6 +124,19 @@ Ubuntu that is any `7.0.0-N-generic` (ADR-0036).
 On any other kernel it prints a warning that the module is excluded by `BUILD_EXCLUSIVE` and
 builds nothing; the package still installs.
 
+**Kernel upgrades.** With the packages installed, a new kernel comes with `apt upgrade` like any
+other package. Install the headers with it (`linux-headers-amd64` next to `linux-image-amd64`,
+or `linux-headers-<release>` for one release): DKMS's kernel hook then builds and signs the
+module for the new release, if it is listed, before the reboot. Check with
+`dkms status moobfs`, which shows one `installed` line per kernel. A release that is not listed
+installs normally, without the module; keep a listed one as the default boot entry until the
+list names the new release.
+*Tested on 2026-12-11 ([journal 0325](history/0325-b53-merge-and-dkms-upgrade.md)):* `make
+package-test`, under Secure Boot, upgraded Debian 13 from 6.12.113 to 6.12.115 with apt. DKMS
+built and signed the module for 6.12.115, skipped the newest Debian kernel of that day,
+6.12.121, which is not listed, and after the reboot the layer loaded with its data intact. Only
+on Debian 13, in a VM.
+
 **Secure Boot.** DKMS signs the module with a key it creates once on this host,
 `/var/lib/dkms/mok.key`; the key never leaves the host and the project has none. Until the
 firmware trusts it, `modprobe` fails with `Key was rejected by service`. Enrol the certificate

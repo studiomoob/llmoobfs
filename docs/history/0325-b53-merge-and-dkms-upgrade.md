@@ -36,3 +36,65 @@ Items 5 and 6 of journal 0323, with no change to `layer/`, so the count above is
 
 - item 5: the DKMS kernel-upgrade step in a VM;
 - item 6: stage 2 repeated on Debian 14 (7.3) and Ubuntu 26.04 (7.0).
+
+## Item 5: kernel upgrade with DKMS
+
+ADR-0049 item 4 asks for one VM step for each packaged distribution: install, upgrade to a newer
+kernel of the same series, reboot, and check that the module rebuilds, loads and mounts. Only
+Debian 13 has packages today, so the step is Debian 13's; Debian 14 and Ubuntu 26.04 get theirs
+with item 6.
+
+### Design
+
+`make package-test` already installed the packages under Secure Boot and turned the guest's
+automatic kernel upgrades off, so that the image's 6.12.113 stayed booted (journal 0273). The
+new step is a phase 2 of the same test rather than a new test, because it needs what phases 0
+and 1 set up: the DKMS key enrolled in the MokList, the two users and the data whose oracle is
+known.
+
+- End of phase 1, after the purge and the `make install` check: the package installed again,
+  the layer mounted and checked against the oracle, then `apt-get install` of
+  `linux-image-6.12.115+deb13.1-amd64` and its headers, version `6.12.115-2`, the build that
+  `vm/Dockerfile` already uses. That release is listed in `scripts/supported-kernels`, so DKMS's
+  hook must build and sign the module for it; the test checks `dkms status`, the module file
+  under `/lib/modules/<release>/updates/dkms/`, that it equals DKMS's build, its signer and its
+  `vermagic`.
+- Then `linux-image-amd64` and `linux-headers-amd64`, Debian's newest kernel at the time of the
+  run. If its release is not listed, apt must still succeed and DKMS must build nothing for it
+  (`KERNEL_UNLISTED_SKIPPED`); if a later list names it, the test requires a signed build
+  instead (`KERNEL_NEWEST_LISTED`). The release is read from the regular expression in the
+  installed `dkms.conf`, so the test follows the list without a copy of it.
+- GRUB's default is set to 6.12.115, and the host reboots the guest; the MOK is not enrolled a
+  second time (`vm/install-test/in-container.sh` enrols only before phase 1).
+- Phase 2: booted into 6.12.115 under Secure Boot with lockdown, the DKMS build loads, and the
+  layer's data gives the oracle's query, bob's refusal and the same `moobfs-check` report.
+
+Alternative not taken: a pinned snapshot of the Debian archive for the newest kernel. The point
+of that half of the step is what an administrator meets on the day, so the test takes the
+archive as it is and accepts either outcome, each with its own check.
+
+### Runs
+
+On the dedicated host, 2026-12-11 BRT, branch `claudiofp/b54-dkms-matrix` at `bae2b77`:
+
+| Run | Time | Result |
+| --- | --- | --- |
+| `make package-test` | ends 15:03, 705 s under KVM | `MOOBFS_PACKAGE_PASS`; `KERNEL_UPGRADE_BUILT: 6.12.115+deb13.1-amd64 ... moobfs_layer.ko.xz`; `KERNEL_UNLISTED_SKIPPED: 6.12.121+deb13-amd64 installed by apt, exit 0`; `SIGNED_LOADED: 6.12.115+deb13.1-amd64`; `VERIFIED: kernel-upgraded; 20 decisions equal to the oracle` |
+| the same, negative (`AUTOINSTALL="no"` in `packaging/debian/moobfs-dkms.dkms.in`) | ends 15:16 | phases 0 and 1 as before up to `VERIFIED: reinstalled`, then `MOOBFS_PACKAGE_FAIL: dkms status: moobfs/0.5.0~c6test1, 6.12.113+deb13-amd64, x86_64: installed`: no build for 6.12.115 |
+
+### Changes
+
+- `vm/package-test/guest.sh`: `built_for()`, `kernel_upgrade()` at the end of phase 1, and
+  `phase2()`.
+- `vm/install-test/in-container.sh`: the package test has phases 0, 1 and 2; the MOK is enrolled
+  only before phase 1.
+- `docs/operations.md`, "Kernel upgrades"; `docs/testing.md`; `CHANGELOG.md`;
+  `docs/distribution-strategy.md` §8 status line; `docs/references.md` §72.
+
+### Limits
+
+- Debian 13 only, in a VM, on one upgrade (6.12.113 to 6.12.115). Real hardware and the other
+  distributions are not covered.
+- The newest kernel half depends on the Debian archive of the day; on 2026-12-11 it was
+  6.12.121, unlisted.
+- An upgrade across series (6.12 to 7.3) is not tested: Debian 13 does not ship one.
