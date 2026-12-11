@@ -9,10 +9,17 @@
 #   phase 1: key enrolled; an unsigned build is refused, the signed module loads; two users;
 #            upgrade and roll back against the oracle; backup and restore with rsync onto ext4,
 #            XFS and btrfs, each restored copy mounted and checked; purge; make install copy
-#            refused
+#            refused; then the package and the layer's data again, and a kernel upgrade by apt:
+#            DKMS builds and signs for the new listed kernel by itself and skips an unlisted one
+#   phase 2: rebooted into the new kernel under Secure Boot; the module DKMS built loads, and the
+#            data equals the oracle (stage 3, journal 0323 item 5; journal 0325)
 set -eu
 cd /home/tester
 KVER=6.12.113+deb13-amd64   # the kernel of the 2026-10-21 cloud image (journal 0206)
+# the kernel apt upgrades to: listed in scripts/supported-kernels, built by vm/Dockerfile from
+# the same package
+KVER2=6.12.115+deb13.1-amd64
+KPKG2=6.12.115-2
 V1=0.5.0~c6test1
 V2=0.5.0~c6test2
 mark() { echo "$*"; }
@@ -42,6 +49,19 @@ installed() {   # installed <version>
 	cmp -s "$ko" "/var/lib/dkms/moobfs/$1/$KVER/x86_64/module/$(basename "$ko")" ||
 		fail "$ko is not the $1 build"
 	[ "$(modinfo -F signer "$ko")" = "DKMS module signing key" ] || fail "$ko is not signed by the DKMS key"
+}
+
+# The DKMS build of <version> for <kernel>, installed and signed, besides the one for $KVER.
+built_for() {   # built_for <version> <kernel>
+	dkms status moobfs | grep -q "^moobfs/$1, $2, x86_64: installed" || fail "dkms status: $(dkms status moobfs)"
+	ko=$(modinfo -k "$2" -F filename moobfs_layer) || fail "no moobfs_layer for $2"
+	case $ko in
+	"/lib/modules/$2/updates/dkms/moobfs_layer.ko"*) ;;
+	*) fail "modinfo -k $2 finds $ko, not the DKMS module" ;;
+	esac
+	cmp -s "$ko" "/var/lib/dkms/moobfs/$1/$2/x86_64/module/$(basename "$ko")" || fail "$ko is not the $1 build"
+	[ "$(modinfo -F signer "$ko")" = "DKMS module signing key" ] || fail "$ko is not signed by the DKMS key"
+	[ "$(modinfo -F vermagic "$ko" | cut -d ' ' -f 1)" = "$2" ] || fail "$ko was built for $(modinfo -F vermagic "$ko")"
 }
 
 mount_layer() {   # mount_layer [lower]
@@ -235,11 +255,61 @@ phase1() {
 	grep -q 'was installed by make install' conflict.log || fail "conflict: unexpected message"
 	rm -r "/lib/modules/$KVER/updates/moobfs"
 	mark "MAKE_INSTALL_COPY_REFUSED"
+	kernel_upgrade
 	mark "PHASE_DONE: 1"
+}
+
+# docs/operations.md, "Kernel upgrades": the package installed and the layer's data in place, a
+# kernel upgrade is an ordinary apt upgrade; DKMS's kernel hook builds and signs the module for
+# a listed kernel, and skips any other without failing the upgrade.
+kernel_upgrade() {
+	apt-get install -y -q ./debs/v1/moobfs-dkms_${V1}_all.deb ./debs/v1/moobfs-tools_${V1}_amd64.deb \
+		>reinstall.log 2>&1 || { tail -n 30 reinstall.log; fail "install $V1 again"; }
+	installed "$V1"
+	mount_layer
+	verify reinstalled
+	unmount_layer
+	apt-get install -y -q "linux-image-$KVER2=$KPKG2" "linux-headers-$KVER2=$KPKG2" \
+		>kernel-upgrade.log 2>&1 || { tail -n 30 kernel-upgrade.log; fail "apt-get install kernel $KVER2"; }
+	built_for "$V1" "$KVER2"
+	mark "KERNEL_UPGRADE_BUILT: $KVER2 installed by apt; dkms built and signed $(modinfo -k "$KVER2" -F filename moobfs_layer)"
+	# Debian's newest kernel at the time of the run: listed or not, the upgrade must succeed
+	apt-get install -y -q linux-image-amd64 linux-headers-amd64 >kernel-newest.log 2>&1 ||
+		{ tail -n 30 kernel-newest.log; fail "apt-get install linux-image-amd64"; }
+	newest=$(dpkg-query -W -f '${Depends}' linux-image-amd64 | sed -n 's/^linux-image-\([^ ,]*\).*/\1/p')
+	[ -d "/lib/modules/$newest" ] || fail "linux-image-amd64 installed no kernel ($newest)"
+	listed=$(sed -n 's/^BUILD_EXCLUSIVE_KERNEL="\(.*\)"$/\1/p' "/usr/src/moobfs-$V1/dkms.conf")
+	[ -n "$listed" ] || fail "no BUILD_EXCLUSIVE_KERNEL in dkms.conf"
+	if echo "$newest" | grep -Eq "$listed"; then
+		built_for "$V1" "$newest"
+		mark "KERNEL_NEWEST_LISTED: $newest; dkms built and signed it too, nothing unlisted to skip on this run"
+	else
+		if dkms status moobfs | grep -q ", $newest, "; then fail "dkms built for the unlisted $newest"; fi
+		if modinfo -k "$newest" moobfs_layer >/dev/null 2>&1; then fail "moobfs_layer installed for the unlisted $newest"; fi
+		mark "KERNEL_UNLISTED_SKIPPED: $newest installed by apt, exit 0; no module built for it"
+	fi
+	grub-set-default "Advanced options for Debian GNU/Linux>Debian GNU/Linux, with Linux $KVER2" ||
+		fail "grub-set-default $KVER2"
+	grep -q "with Linux $KVER2'" /boot/grub/grub.cfg || fail "no GRUB entry for $KVER2"
+}
+
+phase2() {
+	[ "$(uname -r)" = "$KVER2" ] || fail "booted $(uname -r), not $KVER2"
+	secure_boot
+	built_for "$V1" "$KVER2"
+	installed_v=$(dpkg-query -W -f '${Version}' moobfs-dkms)
+	[ "$installed_v" = "$V1" ] || fail "moobfs-dkms is $installed_v, not $V1"
+	mount_layer
+	mark "SIGNED_LOADED: $(uname -r); $(grep '^moobfs_layer ' /proc/modules | cut -d ' ' -f 1,6)"
+	verify kernel-upgraded
+	unmount_layer
+	mark "KERNEL_UPGRADED: $KVER to $KVER2 by apt; the module DKMS built loaded under Secure Boot, data equal to the oracle"
+	mark "PHASE_DONE: 2"
 }
 
 case ${1:-} in
 0) phase0 ;;
 1) phase1 ;;
-*) fail "usage: guest.sh 0|1" ;;
+2) phase2 ;;
+*) fail "usage: guest.sh 0|1|2" ;;
 esac

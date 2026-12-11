@@ -5,9 +5,10 @@
 # NoCloud over HTTP, and drives a guest script over SSH, rebooting between its phases.
 #   MOOB_TEST=install (default)  vm/install-test/guest.sh, phases 0 1 2 (roadmap C2)
 #   MOOB_TEST=container          vm/container-test/guest.sh, phases 0 1 (roadmap C3)
-#   MOOB_TEST=package            vm/package-test/guest.sh, phases 0 1 (roadmap C6, ADR-0028):
-#     builds the .deb packages first, boots with UEFI Secure Boot, and between the phases
-#     powers the guest off and enrols the guest's DKMS key in the firmware's MokList
+#   MOOB_TEST=package            vm/package-test/guest.sh, phases 0 1 2 (roadmap C6, ADR-0028):
+#     builds the .deb packages first, boots with UEFI Secure Boot, between phases 0 and 1
+#     powers the guest off and enrols the guest's DKMS key in the firmware's MokList, and
+#     reboots into the upgraded kernel for phase 2 (journal 0325)
 #   MOOB_TEST=apt                vm/apt-test/guest.sh, phase 0 (ADR-0041): two versions of the
 #     packages in a local apt repository signed with throwaway keys, served to the guest over
 #     HTTP; install, upgrade and roll back with apt, and three copies apt must refuse
@@ -31,7 +32,7 @@ fi
 case ${MOOB_TEST:-install} in
 install) OUT=build/install-test GUEST=vm/install-test/guest.sh PHASES="0 1 2" NAME=INSTALL ;;
 container) OUT=build/container-test GUEST=vm/container-test/guest.sh PHASES="0 1" NAME=CONTAINER ;;
-package) OUT=build/package-test GUEST=vm/package-test/guest.sh PHASES="0 1" NAME=PACKAGE ;;
+package) OUT=build/package-test GUEST=vm/package-test/guest.sh PHASES="0 1 2" NAME=PACKAGE ;;
 apt) OUT=build/apt-test GUEST=vm/apt-test/guest.sh PHASES=0 NAME=APT ;;
 apt-live) OUT=build/apt-live-test GUEST=vm/apt-test/live.sh PHASES=0 NAME=APTLIVE ;;
 bench) OUT=build/bench-test GUEST=vm/bench-test/guest.sh PHASES=0 NAME=BENCH ;;
@@ -222,7 +223,7 @@ scp -q -i "$KEY" -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/
 	$FILES "$SEED/guest.sh" tester@127.0.0.1:
 n=1
 for p in $PHASES; do
-	if [ "$n" -gt 1 ] && [ "$NAME" = PACKAGE ]; then
+	if [ "$n" -eq 2 ] && [ "$NAME" = PACKAGE ]; then
 		enrol_mok "$n"
 	elif [ "$n" -gt 1 ]; then
 		reboot_guest "$n"
@@ -238,7 +239,7 @@ case $NAME in
 INSTALL) log "MOOBFS_INSTALL_PASS: docs/operations.md followed on Debian 13; refused an unlisted kernel release, installed on the image's 6.12.113, mounted by hand, by fstab at boot and by a mount unit, two users isolated, MemoryMax= set on their slices by the drop-in and read by moobfs diagnose, uninstalled with the lower readable" ;;
 APTLIVE) log "MOOBFS_APTLIVE_PASS: docs/operations.md followed on Debian 13 against the published apt repository; the key's fingerprint is SECURITY.md's, both packages installed by apt, DKMS built the module for 6.12.113, a layer mounted and passed a typed attribute to the lower, purged" ;;
 APT) log "MOOBFS_APT_PASS: moobfs-dkms and moobfs-tools from a signed apt repository on Debian 13 (ADR-0041); installed from a deb822 source with Signed-By, upgraded and rolled back by apt; an index signed by another key, a package changed after signing and a source without Signed-By refused; purged" ;;
-PACKAGE) log "MOOBFS_PACKAGE_PASS: moobfs-dkms and moobfs-tools on Debian 13 under Secure Boot; DKMS refused an unlisted kernel, the module was refused before its key was enrolled and loaded after, an unsigned build was refused, two users isolated, upgrade and roll back with the query and moobfs-check equal to the oracle, purge left the lower readable" ;;
+PACKAGE) log "MOOBFS_PACKAGE_PASS: moobfs-dkms and moobfs-tools on Debian 13 under Secure Boot; DKMS refused an unlisted kernel, the module was refused before its key was enrolled and loaded after, an unsigned build was refused, two users isolated, upgrade and roll back with the query and moobfs-check equal to the oracle, purge left the lower readable; after a kernel upgrade by apt, DKMS had built and signed the module for the new listed kernel, skipped an unlisted one, and the layer loaded on the new kernel with the data equal to the oracle" ;;
 BENCH) log "MOOBFS_BENCH_PASS: bench/ondemand.sh on a $BENCH_FS lower, Debian 13, kernel 6.12.113, under KVM; results in $OUT/results" ;;
 WORKSPACE) log "MOOBFS_WORKSPACE_PASS: moobfs mount, workspace and status on Debian 13, kernel 6.12.113, after make install; an open lower, an unlisted kernel, a layer as lower and a depth-1 mount refused; create with --create-users made the ADR-0035 layout and default ACL; agents isolated, shared files written through the group; ro and rw grants given and revoked; list counted per area as the caller; status matched /sys/module" ;;
 CONTAINER) log "MOOBFS_CONTAINER_PASS: docs/container-integration.md followed on Debian 13 with Docker and Podman" ;;
