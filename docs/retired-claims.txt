@@ -664,3 +664,17 @@ the Python library do not use `QUERY3` yet
 the Python library do not use it yet
 Python ainda não usam o `QUERY3`
 use by the `moobfs` CLI and the Python library
+
+# Journal 0323, 2026-12-09: ROADMAP item 1 still named a hand-read human review as a stage-3
+# precondition, which ADR-0042 (2026-11-18) had removed.
+authorization is a stage-3 precondition
+# Journal 0323, 2026-12-09: the README limits predated the signed apt repository (journal 0302) and
+# QUERY3 (UAPI version 3); distribution-strategy statuses predated S1 to S9 and the matrix.
+with no binaries, packaging or support
+sem binários, empacotamento nem suporte
+UAPI v1 and v2 may change
+As UAPIs v1 e v2 podem mudar
+S1-S9 FUTURE
+EXISTS (two rows)
+is a stage-3 gate, not a stage-2 one
+S11 M3 and M4 surfaces | Nothing recorded yet

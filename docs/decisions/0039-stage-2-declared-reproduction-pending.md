@@ -64,3 +64,6 @@ package takes its version, as the tag `v0.5.0-experimental` did (journal 0226).
 - A failed reproduction reported in #195 is a finding against the tag, handled like any other.
 - Stage 3 (public release) is unchanged. It still requires M4 published, the security roadmap
   items and a hand-read human review.
+  *Note, 2026-12-09 (journal 0323):* [ADR-0042](0042-no-human-review-gate-and-kernel-features-one-at-a-time.md)
+  (2026-11-18) removed the human review from stage 3, and [ADR-0049](0049-stage-3-criteria-defined.md)
+  defines the criteria §8 had left open.

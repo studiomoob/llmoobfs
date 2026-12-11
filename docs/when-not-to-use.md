@@ -211,7 +211,8 @@ The [M4 final report](history/0317-m4-final-report.md) (journal 0317, accepted 2
 measured the current module with 30 repetitions and 95 % intervals on ext4, btrfs and XFS,
 three synthetic data profiles and one host, including the losses; the pilot report,
 [journal 0088](history/0088-m4-report.md), stays as history. See the
-[measurement plan](benchmark-plan.md) for the method.
+[measurement plan](benchmark-plan.md) for the method. Scale above what was measured, 60 000
+files on one mount in eight domains, is not validated (ADR-0049).
 
 | Measurement | Evidence and remaining gap |
 | --- | --- |

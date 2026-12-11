@@ -3956,6 +3956,18 @@ static int leap_collect(struct moobl_index *ix, const struct moobl_qscope *sc,
 				}
 				it[k] = n;
 			}
+			/*
+			 * The lockstep walk holds the lock too, for as long as the shortest run
+			 * (journal 0323, R1). When a writer waits, the first run leads: any run gives
+			 * the same answer, and the chunk ends with the lead chosen, so the next chunk
+			 * starts the scan and the query still moves forward (ADR-0048 decision 2).
+			 */
+			if (resume->lead < 0 && query_should_yield(ix, ++visited)) {
+				resume->lead = 0;
+				*more = true;
+				*yielded = true;
+				return 0;
+			}
 		}
 	}
 	lt = &terms[sc->leap_idx[resume->lead]];
@@ -4176,7 +4188,7 @@ static long query_run(struct super_block *sb, struct file *file,
 		struct moobl_ix_entry *seen = NULL;
 		struct rb_node *n;
 		u32 ncand = 0, nres = count, visited = 0;
-		bool more = false, yielded = false;
+		bool more = false, yielded = false, hopped = false;
 		/*
 		 * A chunk needs at most the results still missing plus one (that one only sets
 		 * truncated): without per-result checks every candidate is a result, and gathering a
@@ -4218,8 +4230,11 @@ static long query_run(struct super_block *sb, struct file *file,
 			struct moobl_ix_entry *e;
 			bool end, match;
 
-			/* seen is handled and is the resume key: the chunk may end here (ADR-0048) */
-			if (seen && query_should_yield(ix, ++visited)) {
+			/*
+			 * seen is handled and is the resume key, or a hop to the next partition was
+			 * saved in resume: the chunk may end here (ADR-0048; hops: journal 0323, R1)
+			 */
+			if ((seen || hopped) && query_should_yield(ix, ++visited)) {
 				more = true;
 				yielded = true;
 				break;
@@ -4238,6 +4253,7 @@ static long query_run(struct super_block *sb, struct file *file,
 				resume->phetero = nm->hetero;
 				resume->valid = false;
 				seen = NULL;
+				hopped = true;
 				n = seek_first(nm, &terms[0]);
 				continue;
 			}

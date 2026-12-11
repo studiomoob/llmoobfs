@@ -623,12 +623,13 @@ sob KASAN (o arnês KASAN roda a suíte da camada), e não existe benchmark dele
   e idmapped são recusadas, assim como uma montagem idmapped como `lower=`. Um contêiner sem root não
   monta o layer; pode usar um que o host montou (Podman `--userns=keep-id`,
   [container-integration.md](docs/container-integration.md)).
-- As UAPIs v1 e v2 podem mudar, sem promessa de compatibilidade ([compatibility.md](docs/compatibility.md)); as tags `-experimental` são instantâneos do código-fonte, sem binários, empacotamento nem suporte.
+- As UAPIs v1, v2 e v3 (`QUERY3`) podem mudar, sem promessa de compatibilidade ([compatibility.md](docs/compatibility.md)). As tags `-experimental` são instantâneos do código-fonte; os pacotes do repositório apt assinado são gerados de `v0.6.2-experimental` para o Debian 13 (ADR-0041), e o suporte é só da `main`, sem backports ([SECURITY.md](SECURITY.md)).
 - O relatório final do M4 (diário 0317) tem 30 repetições com intervalos, três sistemas de
   baixo e três perfis de dados, numa só máquina e com dados sintéticos; os números iniciais
   contra SQLite e com o cliente são pilotos (diários 0025 a 0088). Nenhuma afirmação de
   velocidade ou eficiência além das condições descritas em [O que foi medido](#o-que-foi-medido)
-  pode ser feita a partir deles, e não existe comparação com FUSE.
+  pode ser feita a partir deles, e não existe comparação com FUSE. Escala acima da medida,
+  60 000 arquivos numa montagem em oito domínios, não está validada.
 - Sem revisão humana independente do código do kernel. Duas revisões do código, feitas por assistentes de IA
   (diários [0111](docs/history/0111-review-5582e06.md) e [0114](docs/history/0114-second-inspection-of-5582e06.md)),
   relatos privados de um revisor externo, assistidos por IA e triados e reproduzidos por ele (diários 0215, 0216, 0218; a correção do F16 é dele) e os testes do próprio projeto acharam e corrigiram defeitos do lado do kernel, alguns de

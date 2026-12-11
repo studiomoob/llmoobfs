@@ -8,6 +8,10 @@ a problem and what to expect; the longer-term plan is in
 
 ## Supported versions
 
+From the first stage-3 tag ([ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md)), the
+latest stage-3 tag is supported together with `main`; a security fix comes out as a new tag, with
+no backports. Until then, only `main` is supported:
+
 | Version | Supported |
 | --- | --- |
 | `main` | Use this. Fixes land here only; there are no backports and no maintenance branches. |

@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- Security roadmap S11 done (journal 0324): one entry per surface M3 and M4 added (`QUERY2` and
+  its cursor, `QUERY2_BATCH`, `QUERY3`, the tracepoints, the yield of ADR-0048, the client
+  library and the MCP adapter), each with its tests or the reason for none. New test:
+  `SELINUX_QUERY3_PASS`, `QUERY3` as a confined client under SELinux, with a negative round. The
+  surfaces S11 planned in advance (handles, revisions, LLM content policy) did not arrive. No
+  change to `layer/`.
+- The four reopened exceptions to criterion (2) (journal 0323): M7 (`SELINUX_ADMIN_NOAUDIT_PASS`
+  in the SELinux harness) and M8.3 (step `fuseflush`, a FUSE lower that logs the flush uid) have
+  regression tests with negative rounds; M8.2 is closed by ADR-0040; 0114 item 3 has a renewed
+  reason, which the maintainer accepted on 2026-12-09.
+- Independent review of `QUERY3`, the fallback chunk and ADR-0048 (journal 0323), by a Claude
+  Code subagent started without the authors' notes; no high or medium finding. Fixed: the
+  equality plan's shortest-run walk and the v1 partition hop now yield the index lock (R1);
+  `ixyield` covers `QUERY2`, `QUERY3` and the equality plan (R4); `q3check` requires
+  `incomplete=0` (R3). This `layer/` change restarts the syzkaller count of ADR-0049.
+- Stage 3 audited (journal 0323): every precondition of `docs/distribution-strategy.md` §8
+  checked against the evidence. ADR-0049 (accepted) defines what §8 left open: the syzkaller
+  period, the matrix, the DKMS upgrade step, S11, the support window and the scale statement. It
+  also makes up the per-feature AI-assisted review that `QUERY3` and ADR-0048 lacked. `ROADMAP.md`
+  item 1 no longer names a human review as a stage-3 precondition, which ADR-0042 had removed.
 - `QUERY3` in the user-space clients (journal 0322): `moobfs query --values NAME[,NAME...]`
   prints up to four attributes' values with each result (tab-separated, or a typed object per
   name with `--json`), and the Python library's `Domain.query(..., values=[...])` returns

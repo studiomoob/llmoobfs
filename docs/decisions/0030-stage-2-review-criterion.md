@@ -167,3 +167,9 @@ of that scope, made with different tools, under criterion (2). The kernel freeze
 ADR, so, by the rule of the amendment of 2026-11-11, the four exceptions left (0114 item 3, M7,
 M8.2 and M8.3) are reopened: each gets a regression test or a renewed reason in a later batch, and
 "it would need a kernel change" is no longer a reason by itself.
+
+*Note, 2026-12-09 ([journal 0323](../history/0323-stage-3-audit.md)):* of the four reopened
+exceptions, M7 and M8.3 have regression tests with negative rounds, and M8.2 is closed by
+ADR-0040. 0114 item 3 has a renewed reason, not a kernel change: a probe saw no replacement of a
+lower dentry in `moobl_instantiate()` in six suite steps, and the code shows it needs the lower
+to change behind the layer. Pending the maintainer's acceptance.
