@@ -35,10 +35,11 @@ Facts the decision rests on, from the host's log of 2026-12-06: the round fuzzed
 - Outside the repository: a post for the community in English and Portuguese, for the maintainer
   to publish; the project map and the lesson page.
 
-## Not yet done
+## Host schedule
 
-- The host's schedule: the cron line `0 23 * * 0` becomes `0 23 * * *` with the maintainer's
-  go-ahead, after the documents. Until then the round stays weekly and no nightly round counts.
+The cron line `0 23 * * 0` became `0 23 * * *` on 2026-12-12 at 10:56 Brasília time, with the
+maintainer's go-ahead; the previous crontab is kept on the host. The first round that can count
+under ADR-0051 is that of 2026-12-12 at 23:00, on `main-32057c0`.
 
 ## Tests
 
