@@ -559,6 +559,9 @@ Done when: everything is green and the journals carry the numbers.
 *Status, 2026-12-11 (journal 0325):* the kernel upgrade with DKMS passes in a VM on Debian 13,
 the one distribution packaged so far (ADR-0049 item 4). Debian 14 and Ubuntu 26.04 follow with
 their packages (journal 0323 item 6).
+*Status, 2026-12-12 (journal 0325):* the package test, with Secure Boot and the kernel upgrade,
+passes on sid (Debian 14's row, 7.3.3 to 7.3.4) and Ubuntu 26.04 (7.0.0-43 to 7.0.0-44), with the
+same packages (ADR-0049 items 3 and 4). In VMs only.
 
 *Amended, 2026-10-29 ([ADR-0030](decisions/0030-stage-2-review-criterion.md), journal 0240):* a
 further precondition of stage 3: at least one independent human review, read by hand by a

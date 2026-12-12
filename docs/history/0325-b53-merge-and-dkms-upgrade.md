@@ -124,6 +124,73 @@ None of this touches `layer/`. Alternatives not taken: the whole of stage 2 (wor
 container tests too) on each distribution, which ADR-0049 does not ask for; a build per
 distribution; a forky image, which would install 7.3 from sid anyway.
 
+## Item 6: implementation and runs
+
+### Design
+
+- `MOOB_DISTRO` (`debian13`, the default, `sid` or `ubuntu2604`) chooses the cloud image in
+  `vm/install-test/in-container.sh`, pinned by checksum. The sid image is the daily
+  `20261212-2690` (SHA-512); Ubuntu's is `release-20261129` (SHA-256). Images other than Debian
+  13 are accepted only with `MOOB_TEST=package`.
+- A phase `p` runs first on those images. It installs the listed start kernel and makes it GRUB's
+  default: `7.3.3-1` from snapshot.debian.org on sid (the archive of 2026-11-10 and 2026-11-12),
+  `7.0.0-43.43` on Ubuntu. Then the host reboots the guest. Phase 0 then removes the image's
+  other kernels (sid's 7.3.8, Ubuntu's 7.0.0-44), so the kernel upgrade later installs a kernel
+  that was not there before.
+- The test no longer assumes Debian's details. It finds the GRUB entry in `grub.cfg` (the
+  submenu and "with Linux <release>") and the DKMS signing certificate. On Ubuntu, DKMS signs with
+  shim-signed's key, `/var/lib/shim-signed/mok/MOK.der`, not `/var/lib/dkms/mok.pub`, and that
+  certificate is the one enrolled in the MokList. The signer is compared by its common name
+  (`openssl x509`).
+- `moobfs-dkms` recommends `linux-headers-amd64 | linux-headers-generic`. On Ubuntu that pulls
+  the newest headers when the package is installed, and DKMS builds for every installed listed
+  kernel with headers. So `dkms status` may show other listed kernels. The test accepts them only
+  if each is the same version and passes the same checks (file, cmp with DKMS's build, signer,
+  `vermagic`).
+
+### Runs
+
+On the dedicated host, 2026-12-12 BRT, same `.deb` pair on all three images:
+
+| Run | Commit | Ends | Result |
+| --- | --- | --- | --- |
+| sid | `9dbceac` | 06:24, 949 s under KVM | `MOOBFS_PACKAGE_PASS`; 7.3.3 to 7.3.4, `KERNEL_UNLISTED_SKIPPED: 7.3.8+deb14-amd64` |
+| Ubuntu, first try | `9dbceac` | 06:37 | `MOOBFS_PACKAGE_FAIL`: `dkms status` also showed 7.0.0-44, already in the image, with headers pulled by the new Recommends |
+| Ubuntu, second try | `4a82daf` | 06:50 | `MOOBFS_PACKAGE_FAIL`: the module was signed by "moobfs-test Secure Boot Module Signature key" (shim-signed's) and the test looked for `/var/lib/dkms/mok.pub` |
+| Ubuntu | `21cf83e` | 07:12, 1289 s | `MOOBFS_PACKAGE_PASS`; shim-signed's MOK enrolled; unsigned build refused; 7.0.0-43 to 7.0.0-44; `KERNEL_NEWEST_LISTED: 7.0.0-48-generic` built and signed |
+| Debian 13, again | `21cf83e` | 07:25, 739 s | `MOOBFS_PACKAGE_PASS`; 6.12.113 to 6.12.115; 6.12.121 skipped |
+| sid, again | `21cf83e` | 07:39, 837 s | `MOOBFS_PACKAGE_PASS`; `OTHER_KERNELS_REMOVED: linux-image-7.3.8+deb14-amd64`; 7.3.3 to 7.3.4; 7.3.8 skipped |
+| sid, negative (`AUTOINSTALL="no"`) | `21cf83e` + the change | 07:53 | after `VERIFIED: reinstalled`, `MOOBFS_PACKAGE_FAIL: dkms status: moobfs/0.5.0~c6test1, 7.3.3+deb14-amd64, x86_64: installed`: no build for 7.3.4 |
+| Ubuntu, negative | `21cf83e` + the change | 08:12 | after `VERIFIED: reinstalled`, `MOOBFS_PACKAGE_FAIL`: builds for 7.0.0-43 and 7.0.0-48 only, none for 7.0.0-44 |
+
+The Ubuntu negative still shows a build for 7.0.0-48. The log does not say which step made it;
+the likely one is the package's own install, which builds for every listed kernel with headers
+(the Recommends had pulled 7.0.0-48's) whatever `AUTOINSTALL` says. The step under test is the
+kernel hook, and it built nothing for 7.0.0-44.
+
+### Changes
+
+- `vm/install-test/in-container.sh`, `vm/install-test/run.sh`: `MOOB_DISTRO`, the images and
+  phase `p`.
+- `vm/package-test/guest.sh`: per-distribution kernels, `phasep()`, `mok_cert()`,
+  `signer_cn()`, `boot_default()`, the removal of the image's other kernels, and `installed()`
+  accepting checked builds for other listed kernels.
+- `packaging/debian/control`: the headers Recommends.
+- `docs/operations.md`, `docs/matrix-and-limits.md`, `docs/testing.md`, `CHANGELOG.md`,
+  `docs/distribution-strategy.md` §8.
+
+### Limits
+
+- In VMs only, one upgrade per distribution, within one series.
+- The sid daily image is removed from cloud.debian.org after some days. The run is reproducible
+  from the dedicated host's cache, or with a newer image and its checksum.
+- Ubuntu's archive moves. On 2026-12-12 its newest kernel was 7.0.0-48, listed by the
+  `7.0.0-*-generic` pattern, so the newest-kernel check took the listed branch. A run on another
+  day may build for another N.
+- On Ubuntu the build for 7.0.0-44 was made by the upgrade (`built before the image, from its
+  headers: no`), as on the other two.
+- Ubuntu 24.04 with the HWE kernel, also named in `docs/operations.md`, was not run.
+
 ## Public surfaces brought up to date (2026-12-12)
 
 The README's boxes, in both languages, still said "tested on one kernel series (6.12)", true
