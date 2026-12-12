@@ -20,6 +20,20 @@
 # vm/suite.sh.
 e5_field() { sed -n "s/.*$1=\([0-9-]*\).*/\1/p" | head -1; }
 
+# rm of busybox stats the full path, which V3's tree makes longer than PATH_MAX: descend by
+# relative names, then remove each level from its parent
+e5_rmdeep() {
+    (
+        cd "$1" || exit 1
+        names=
+        while sub=$(find . -mindepth 1 -maxdepth 1 -type d | head -1) && [ -n "$sub" ]; do
+            cd "$sub" || exit 1
+            names="${sub#./} $names"
+        done
+        for n in $names; do cd .. && rm -rf "./$n" || exit 1; done
+    ) && rm -rf "$1"
+}
+
 # V1: the control and the layer each exit 0 (no EBADF), 1 (EBADF) or 2 (setup error)
 e5_v1() {
     mkdir "$LOWER/e5/v1-lower" "$LOWER/e5/v1-layer" || fail "e5-v1-mkdir-$e5fs"
@@ -119,7 +133,7 @@ e5_v3() {
     else
         echo "E5_V3_NOT_REPRODUCED: $e5fs $v3v (differ, not as predicted)"
     fi
-    rm -rf "$LOWER/e5v3" || fail "e5-v3-cleanup-$e5fs"
+    e5_rmdeep "$LOWER/e5v3" || fail "e5-v3-cleanup-$e5fs"
 }
 
 e5_lower() {
