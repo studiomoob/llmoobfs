@@ -2083,3 +2083,40 @@ reviews, the other files from the stable tree's `v6.12.112` tag on git.kernel.or
   path of unknown length, a buffer doubled from one page until the name fits.
 - `kvmalloc()` and `__kvmalloc_node_noprof()` (`mm/util.c`): `kmalloc()` first, `vmalloc()` for
   a larger buffer when the slab allocator cannot give it, as the buffers past two pages may need.
+
+## 84. Upstream's fix for the class of P2: backing files and append-only inodes (journal 0334)
+
+Read on 2026-12-12 from the mainline tree's GitHub mirror (git.kernel.org was behind a bot check)
+and the stable ChangeLogs on cdn.kernel.org; `fs/backing-file.c` and `include/linux/fs.h` of the
+v7.3 and v7.4-rc6 tags.
+
+- Linux commit 19b18e01d036, "backing-file: enforce append-only and immutable backing inodes"
+  (2026-10-29; Fixes 4a90451bbc7f, the FUSE passthrough open; Cc stable): `backing_file_open()`
+  refuses an open for writing of an immutable backing inode, or of an append-only one without
+  `O_APPEND` (`EPERM`); `backing_file_write_iter()` refuses a write on a backing file open with
+  `O_APPEND` whose kiocb lost `IOCB_APPEND` when the backing inode is append-only (`EPERM`);
+  `backing_file_splice_write()` refuses an `O_APPEND` output on an append-only backing inode
+  (`EPERM`); `backing_file_mmap()` refuses a shared mapping of one (`EACCES`). Backported to
+  6.12.119, 6.18.63 and 7.3.4.
+  [Commit](https://github.com/torvalds/linux/commit/19b18e01d0361ce495be153ecce80b581086ab3f).
+  The layer's `moobl_write_iter()` and `moobl_splice_write()` repeat its write and splice checks
+  (expression for expression), as `moobl_open()` and `moobl_mmap()` already repeated the open and
+  mmap ones, so the layer behaves the same on kernels without the backport.
+- Linux commit afa735786a89, "backing-file: pass RWF_NOAPPEND to synchronous writes"
+  (2026-11-01; Fixes 73fa7547c70b, which added `RWF_NOAPPEND`; Cc stable): adds `RWF_NOAPPEND`
+  to `BACKING_IOCB_MASK`, so that `vfs_iter_write()` on the backing file applies it and the
+  backing inode's append-only flag refuses it; before it, a synchronous `pwritev2()` with
+  `RWF_NOAPPEND` on an `O_APPEND` file silently appended. Backported to 6.12.120, 6.18.66 and
+  7.3.7. [Commit](https://github.com/torvalds/linux/commit/afa735786a89bde4959db52f20e3579de54ec740).
+- `do_backing_file_write_iter()` (`fs/backing-file.c`, v7.3, line 217): a synchronous kiocb goes
+  to `vfs_iter_write()` with the flags turned back into `RWF_*`, where `RWF_NOAPPEND` has no
+  `IOCB_*` bit and is lost; an asynchronous one (Linux AIO, io_uring) is cloned with
+  `aio->iocb.ki_flags = flags` and sent to `vfs_iocb_iter_write()`, which does not run
+  `kiocb_set_rw_flags()` again, so the write lands at its offset.
+- `kiocb_set_rw_flags()` (`include/linux/fs.h`, v7.3, line 3450): `RWF_NOAPPEND` clears
+  `IOCB_APPEND` after checking `IS_APPEND()` on the inode of the kiocb's file, the layer's,
+  whose flags can be stale.
+- `do_splice()` and `do_splice_direct_actor()` (`fs/splice.c`, v6.12): refuse an output file
+  open with `O_APPEND` (`EINVAL`), on the layer file's flags; the layer's splice check is
+  reached only when an `F_SETFL` races with the call.
+  [Source](https://github.com/torvalds/linux/blob/v6.12/fs/splice.c).

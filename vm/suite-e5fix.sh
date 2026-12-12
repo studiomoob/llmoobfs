@@ -8,7 +8,11 @@
 #         from refused with ETXTBSY, as on the lower (tests/e5-private.c)
 #   e5p2  a file made append-only on the lower behind a cached layer inode: open(O_WRONLY)
 #         without O_APPEND, a shared writable mapping of an O_RDWR | O_APPEND open, truncate(2)
-#         and open(O_RDONLY | O_TRUNC) refused as on the lower (tests/e5-private.c)
+#         and open(O_RDONLY | O_TRUNC) refused as on the lower; on an O_RDWR | O_APPEND
+#         open, a Linux AIO write and a pwritev2() with RWF_NOAPPEND at offset 0 and
+#         ftruncate(2) refused as on the lower, the content unchanged; a file made immutable
+#         on the lower behind a cached layer inode: open(O_WRONLY) refused as on the lower
+#         (tests/e5-private.c)
 # Uses the suite's BIN, LOWER, LAYER, DEV_EXT4, DEV_BTRFS, DEV_XFS, fail and want.
 e5f_field() { sed -n "s/.*$1=\([0-9-]*\).*/\1/p" | head -1; }
 
@@ -75,9 +79,11 @@ for fs in ext4 btrfs xfs; do
     p2y=$("$BIN/asuid" 1001 "$BIN/e5-private" appendcheck "$LAYER/p2/f") || fail "e5p2-layer-$fs"
     p2yt=$("$BIN/asuid" 1001 "$BIN/e5-private" truncate "$LAYER/p2/f" | e5f_field truncate)
     p2yo=$("$BIN/asuid" 1001 "$BIN/e5-private" otrunc "$LAYER/p2/f" | e5f_field otrunc)
+    p2yi=$("$BIN/asuid" 1001 "$BIN/e5-private" appendio "$LAYER/p2/f") || fail "e5p2-appendio-layer-$fs"
     p2l=$("$BIN/asuid" 1001 "$BIN/e5-private" appendcheck "$LOWER/e5f/p2/f") || fail "e5p2-lower-$fs"
     p2lt=$("$BIN/asuid" 1001 "$BIN/e5-private" truncate "$LOWER/e5f/p2/f" | e5f_field truncate)
     p2lo=$("$BIN/asuid" 1001 "$BIN/e5-private" otrunc "$LOWER/e5f/p2/f" | e5f_field otrunc)
+    p2li=$("$BIN/asuid" 1001 "$BIN/e5-private" appendio "$LOWER/e5f/p2/f") || fail "e5p2-appendio-lower-$fs"
     p2size=$(stat -c %s "$LOWER/e5f/p2/f")
     "$BIN/e5-private" setappend "$LOWER/e5f/p2/f" 0 || fail "e5p2-unchattr-$fs"
     p2lw=$(echo "$p2l" | e5f_field wronly); p2lm=$(echo "$p2l" | e5f_field mmap)
@@ -90,6 +96,20 @@ for fs in ext4 btrfs xfs; do
     [ "$p2yt" = "$p2lt" ] || fail "e5p2-truncate-$fs (the layer answered $p2yt, the lower $p2lt)"
     [ "$p2yo" = "$p2lo" ] || fail "e5p2-otrunc-$fs (the layer answered $p2yo, the lower $p2lo)"
     [ "$p2size" = 4096 ] || fail "e5p2-size-$fs (the append-only file changed size: $p2size)"
+    # RWF_NOAPPEND (asynchronous first: nothing has refreshed the layer inode's flags yet),
+    # then ftruncate(2) of an O_APPEND open; the lower refuses all three with EPERM
+    echo "e5p2 $fs: O_RDWR|O_APPEND lower: $p2li; layer: $p2yi"
+    p2la=$(echo "$p2li" | e5f_field aio); p2ls=$(echo "$p2li" | e5f_field sync)
+    p2lf=$(echo "$p2li" | e5f_field ftruncate)
+    p2ya=$(echo "$p2yi" | e5f_field aio); p2ys=$(echo "$p2yi" | e5f_field sync)
+    p2yf=$(echo "$p2yi" | e5f_field ftruncate)
+    [ "$p2la" = 1 ] && [ "$p2ls" = 1 ] && [ "$p2lf" = 1 ] ||
+        fail "e5p2-control-io-$fs (the lower did not refuse with EPERM=1: $p2li)"
+    [ "$p2ya" = "$p2la" ] || fail "e5p2-noappend-aio-$fs (the layer answered $p2ya, the lower $p2la)"
+    [ "$p2ys" = "$p2ls" ] || fail "e5p2-noappend-sync-$fs (the layer answered $p2ys, the lower $p2ls)"
+    [ "$p2yf" = "$p2lf" ] || fail "e5p2-ftruncate-$fs (the layer answered $p2yf, the lower $p2lf)"
+    [ "$(echo "$p2yi" | e5f_field intact)" = 1 ] && [ "$(echo "$p2li" | e5f_field intact)" = 1 ] ||
+        fail "e5p2-content-$fs (the append-only file no longer holds its 4096 zero bytes)"
     # append-only cleared on the lower: the same calls through the layer are accepted again,
     # after a stat that refreshes the layer inode's flags (a stale S_APPEND left on it would
     # refuse more than the lower, the other direction, known since journal 0079)
@@ -97,7 +117,20 @@ for fs in ext4 btrfs xfs; do
     p2y=$("$BIN/asuid" 1001 "$BIN/e5-private" appendcheck "$LAYER/p2/f") || fail "e5p2-after-$fs"
     [ "$(echo "$p2y" | e5f_field wronly)" = 0 ] && [ "$(echo "$p2y" | e5f_field mmap)" = 0 ] ||
         fail "e5p2-after-$fs (refused once append-only was cleared: $p2y)"
+    # immutable on the lower behind a cached layer inode: the open for writing is decided on
+    # the lower inode (moobl_permission()), as backing_file_open() decides it upstream
+    head -c 4096 /dev/zero > "$LOWER/e5f/p2/g" && chown 1001:1001 "$LOWER/e5f/p2/g" &&
+        chmod 0644 "$LOWER/e5f/p2/g" || fail "e5p2-setup-immutable-$fs"
+    stat "$LAYER/p2/g" > /dev/null && [ "$("$BIN/asuid" 1001 "$BIN/e5-private" wopen "$LAYER/p2/g" |
+        e5f_field wopen)" = 0 ] || fail "e5p2-cache-immutable-$fs"
+    "$BIN/e5-private" setimmutable "$LOWER/e5f/p2/g" 1 || fail "e5p2-chattr-immutable-$fs"
+    p2yv=$("$BIN/asuid" 1001 "$BIN/e5-private" wopen "$LAYER/p2/g" | e5f_field wopen)
+    p2lv=$("$BIN/asuid" 1001 "$BIN/e5-private" wopen "$LOWER/e5f/p2/g" | e5f_field wopen)
+    "$BIN/e5-private" setimmutable "$LOWER/e5f/p2/g" 0 || fail "e5p2-unchattr-immutable-$fs"
+    echo "e5p2 $fs: immutable, O_WRONLY lower=$p2lv layer=$p2yv"
+    [ "$p2lv" = 1 ] || fail "e5p2-control-immutable-$fs (the lower answered $p2lv, not EPERM=1)"
+    [ "$p2yv" = "$p2lv" ] || fail "e5p2-immutable-$fs (the layer answered $p2yv, the lower $p2lv)"
     e5f_done "$fs"
 done
-echo "E5FIX_P2_PASS: a file made append-only on the lower behind a cached layer inode: O_WRONLY, a shared writable mapping, truncate(2) and O_TRUNC refused through the layer as on the lower, accepted again once cleared (ext4, btrfs, XFS)"
+echo "E5FIX_P2_PASS: a file made append-only on the lower behind a cached layer inode: O_WRONLY, a shared writable mapping, truncate(2) and O_TRUNC, an RWF_NOAPPEND write (Linux AIO and pwritev2) and ftruncate(2) of an O_APPEND open refused through the layer as on the lower, the content unchanged, accepted again once cleared; a file made immutable behind a cached layer inode: O_WRONLY refused as on the lower (ext4, btrfs, XFS)"
 fi

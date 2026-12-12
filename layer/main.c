@@ -1688,6 +1688,7 @@ static ssize_t moobl_read_iter(struct kiocb *iocb, struct iov_iter *iter)
 static ssize_t moobl_write_iter(struct kiocb *iocb, struct iov_iter *iter)
 {
 	struct file *file = iocb->ki_filp;
+	struct file *real = moobl_real(file);
 	struct backing_file_ctx ctx = MOOBL_CTX(file);
 	struct inode *inode = file_inode(file);
 	ssize_t ret;
@@ -1697,14 +1698,23 @@ static ssize_t moobl_write_iter(struct kiocb *iocb, struct iov_iter *iter)
 	ret = moobl_sync_flags(file);
 	if (ret)
 		return ret;
+	/*
+	 * RWF_NOAPPEND clears IOCB_APPEND once kiocb_set_rw_flags() found this inode not
+	 * append-only, but its flags can be stale. The lower decides, as upstream 19b18e01d036
+	 * checks the backing file in backing_file_write_iter(): without it, an asynchronous write
+	 * (Linux AIO, io_uring) lands at its offset in an append-only lower, and a synchronous one
+	 * appends where the lower refuses (kernels without the backport, docs/references.md).
+	 */
+	if ((real->f_flags & O_APPEND) && !(iocb->ki_flags & IOCB_APPEND) &&
+	    IS_APPEND(file_inode(real)))
+		return -EPERM;
 	ctx.cred = moobl_wcred_get(file);
 	if (IS_ERR(ctx.cred))
 		return PTR_ERR(ctx.cred);
 	inode_lock(inode);
 	ret = file_remove_privs(file);
 	if (!ret)
-		ret = backing_file_write_iter(moobl_real(file), iter, iocb,
-					      iocb->ki_flags, &ctx);
+		ret = backing_file_write_iter(real, iter, iocb, iocb->ki_flags, &ctx);
 	inode_unlock(inode);
 	put_cred(ctx.cred);
 	return ret;
@@ -1747,6 +1757,13 @@ static ssize_t moobl_splice_write(struct pipe_inode_info *pipe, struct file *out
 	ret = moobl_sync_flags(out);
 	if (ret)
 		return ret;
+	/*
+	 * splice() and do_splice_direct() refuse an O_APPEND output, but on the layer file's
+	 * flags; with an F_SETFL racing with this call, the lower file can hold O_APPEND when that
+	 * check passed. Upstream 19b18e01d036 makes the same check in backing_file_splice_write().
+	 */
+	if ((moobl_real(out)->f_flags & O_APPEND) && IS_APPEND(file_inode(moobl_real(out))))
+		return -EPERM;
 	ctx.cred = moobl_wcred_get(out);
 	if (IS_ERR(ctx.cred))
 		return PTR_ERR(ctx.cred);

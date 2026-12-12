@@ -16,6 +16,9 @@
   file, as reads and writes do; new step `setflcopy` (journal 0334; VM run pending).
 - Open, truncation and shared mappings through the layer follow the lower inode's current
   append-only flag (journal 0334; VM run pending).
+- A write with `RWF_NOAPPEND` (`pwritev2(2)`, Linux AIO, io_uring) through an `O_APPEND` open
+  follows the lower inode's current append-only flag, as Linux 19b18e01d036 does for backing
+  files, on kernels without its backport too (journal 0334; VM run pending).
 - A size change through the layer takes write access to the lower inode, as overlayfs does, so
   the lower's write denial applies (journal 0334; VM run pending).
 - The layer leaves the removal of file capabilities to the lower inode as it is now: a removal
