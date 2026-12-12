@@ -48,6 +48,11 @@ On 7.0 and 7.3 only the layer module (`layer/`) builds and is tested; the M1 rea
    (`.github/workflows/ubuntu-drift.yml`) builds the layer against the newest Ubuntu 26.04
    kernel, and moving the native job to a newer ABI reruns rule 3's evidence. Debian entries stay
    exact releases.
+   *Note, 2026-12-12 (journal 0326):* a second weekly job (`.github/workflows/mainline-canary.yml`,
+   `vm/mainline-canary.sh`) builds the layer against the newest mainline tag, a release or an
+   -rc. It is a warning, not support: `layer/moobl_compat.h` takes any release from 7.3 on through
+   the 7.3 branch, so the job tells whether the next release still builds before a distribution
+   ships it.
 2. The module refuses to build against a kernel outside the list instead of building with
    warnings. (Not implemented: today the build does not check the version.)
    *Note, 2026-10-25 (journal 0197):* `make install` now refuses a kernel that is not in

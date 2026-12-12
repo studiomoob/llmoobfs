@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A weekly build canary against the newest mainline tag, release or -rc (`mainline-canary.yml`,
+  `vm/mainline-canary.sh`, journal 0326). It builds and runs nothing; building is not support.
 - kmemleak in the KASAN kernel (journal 0326): the guest clears what boot left and, after the
   suite, fails on any unreferenced object the layer allocated (`KMEMLEAK_PASS`).
 - `CONTRIBUTING.md`: the rules for AI tools follow the kernel's `coding-assistants.rst` and

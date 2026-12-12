@@ -775,7 +775,7 @@ on demand, in four legs: `Layer suite under KASAN/lockdep` (6.12.116, the requir
 `Layer suite under KASAN/lockdep (7.3.3)`, `Layer suite under KASAN/lockdep (7.0.14)` (journal 0281)
 and `Layer suite under KASAN/lockdep (7.3.4)` (journal 0287).
 `Native Linux VM (Ubuntu 7.0.0-43)` runs with the native jobs, and `Ubuntu 26.04 kernel drift`
-(`ubuntu-drift.yml`) builds the layer weekly against the newest Ubuntu 26.04 kernel (ADR-0036). `Long fuzzing` (`fuzz.yml`) runs the three libFuzzer targets 45 minutes each, twice a
+(`ubuntu-drift.yml`) builds the layer weekly against the newest Ubuntu 26.04 kernel (ADR-0036). `Mainline build canary` (`mainline-canary.yml`, journal 0326) builds it weekly against the newest mainline tag of torvalds/linux, release or -rc, and runs nothing. `Long fuzzing` (`fuzz.yml`) runs the three libFuzzer targets 45 minutes each, twice a
 week and on demand, with the corpus kept in the Actions cache (journal 0237);
 `Weekly benchmark` (`bench.yml`, journal 0238) runs the on-demand index benchmark
 weekly, on demand and on pull requests touching its harness, as a trend monitor.

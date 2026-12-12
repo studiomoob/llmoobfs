@@ -52,6 +52,14 @@ KUnit, LKMM litmus tests, a known-failures list for fstests, an AI review pass p
   submits, disclosure in the pull request description, credit for tools that find bugs, a
   reproducer for bug reports, short commit messages. No `Assisted-by:` trailer: the kernel's
   documentation no longer has it.
+- **A mainline build canary** (`.github/workflows/mainline-canary.yml`, `vm/mainline-canary.sh`):
+  weekly, the layer is built against the newest mainline tag (release or -rc) of torvalds/linux,
+  from a shallow clone with `x86_64_defconfig` and `modules_prepare`. `layer/moobl_compat.h`
+  takes any release from 7.3 on through its 7.3 branch, so 7.4 (rc6 at the time) builds or
+  fails there; a failure is a warning that the next release needs a port, not a statement of
+  support. Prior art: bcachefs, removed from the tree in 6.18 and shipped through DKMS, broke
+  for users when distribution kernels moved ahead of it (research notes of this journal).
+  `docs/compatibility.md` and `docs/testing.md` say so.
 - `docs/references.md` §73.
 
 ## Tests
