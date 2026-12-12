@@ -2,7 +2,7 @@
 
 Started: 2026-12-12, about 13:12 Brasília time. Ended: 2026-12-12, about 13:25 Brasília time.
 Effort recorded: calendar time, about 15 minutes of one AI agent's session; estimate S.
-Status: **in progress: fixes and regression tests written, no VM run yet**. Branch
+Status: **in progress: fixes and regression tests pass in a VM and their negative rounds fail as required (2026-12-12); the batch's full KASAN/lockdep run and full `make vm-test` are running**. Branch
 `claudiofp/private-fix-a` (private: not pushed; it holds the private reproducers of journal 0332
 and must not be published before the disclosure decision of `SECURITY.md`). Written by Claude
 Code (an AI assistant), as an AI agent launched by the coordinating session.
@@ -103,9 +103,26 @@ lower's `security_inode_setattr()` now sees `ATTR_KILL_PRIV` on a write and asks
 of the caller on the lower file, as a write on the lower directly does; the SELinux steps should
 be part of the batch's full run.
 
+### VM runs (2026-12-12, Brasília time)
+
+Dedicated host (Mac mini, Debian 13, KVM), guest kernel `6.12.111+deb13-amd64`, combined branch
+`claudiofp/private-fixes`.
+
+- 13:25-13:34, `MOOB_ONLY="stackcverm e5p1 e5p2 setflcopy ext4 btrfs xfs"`: rc 0;
+  `STACKCVE_CAPRM_PASS`, `E5FIX_P1_PASS`, `E5FIX_P2_PASS`, `SETFL_COPY_PASS` and the usual markers
+  of the three lower steps.
+- Negative rounds, 14:09-14:15, each on a branch that reverts only that fix's `layer/` hunk; every
+  run failed with the expected tag: caprm `scrm-caprm` (14:09-14:11), P1 `e5p1-truncate-ext4`
+  ("the layer answered 0 where the lower refuses with ETXTBSY=26", 14:11-14:12), P2
+  `e5p2-wronly-ext4` (14:12-14:14), V1 `sfc-layer-ext4` ("EBADF from the backing file's stale
+  O_APPEND", 14:14-14:15).
+- Full KASAN/lockdep run started 14:20; full `make vm-test` follows. The SELinux steps are still
+  to be run for this batch.
+
 ## Limitations
 
 - Nothing was run in a VM; every behavior above is the proposal, not the tested behavior.
+  (Note, 2026-12-12: superseded by the VM runs above.)
 - Not compiled against 6.12, 7.0 or 7.3 here.
 - `e5p2`'s refusal of `truncate` and `O_TRUNC` checks the layer against the lower, but only the
   open and mmap halves were reproduced as defects in journal 0332's run; the setattr check is a

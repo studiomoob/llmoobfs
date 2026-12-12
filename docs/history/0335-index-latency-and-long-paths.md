@@ -1,7 +1,7 @@
 # 0335 — The index: a scheduling point inside one name, and names longer than a page
 
 Started: 2026-12-12, 13:13 Brasília time. Ended: 2026-12-12, 13:24 Brasília time.
-Status: **V2 and V3 fixed, their tests written; VM runs pending**. Branch `claudiofp/private-fix-b`
+Status: **V2 and V3 fixed; their steps pass in a VM and their negative rounds fail as required (2026-12-12); the batch's full KASAN/lockdep run and full `make vm-test` are running**. Branch `claudiofp/private-fix-b`
 (private for now, not pushed). Written by Claude Code (an AI agent) for the maintainer. Effort
 recorded: calendar time of one AI agent's session; estimate S for each fix.
 
@@ -189,6 +189,19 @@ call it replaced (`buf = kvmalloc(PAGE_SIZE, GFP_KERNEL_ACCOUNT)` and
   lockdep round of its own; the batch's full KASAN/lockdep run covers it (`cond_resched()` under
   a held `rw_semaphore` is the pattern the outer loop already exercises there).
 - The existing `walklatency` step, which covers the outer loop.
+
+## VM runs (2026-12-12, Brasília time)
+
+Dedicated host (Mac mini, Debian 13, KVM), guest kernel `6.12.111+deb13-amd64`, combined branch
+`claudiofp/private-fixes`.
+
+- 13:35-13:40, `MOOB_ONLY="longpath walkname hookrace samedir buildmoved faults"` (native, not
+  KASAN): rc 0; `LONG_PATH_NAME_PASS`, `WALKNAME_PASS`, `HOOK_RACE_PASS`,
+  `HOOK_RACE_RENAMEOVER_PASS`, `SAMEDIR_RENAME_PASS`, `BUILD_MOVED_PASS`.
+- Negative rounds, each reverting only that fix's `layer/` hunk: V2 failed with `wn-drop-latency`
+  (14:15-14:18), V3 with `lp-write-dropped-the-name-ext4` (14:18-14:20), as required.
+- The full KASAN/lockdep run (which holds the fault-injection block and `RENAMEPATH_FAULT`)
+  started 14:20; full `make vm-test` follows.
 
 ## Limitations
 
