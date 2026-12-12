@@ -216,3 +216,25 @@ and what is done and left, in both languages. The site's journey has the milesto
 After item 6 the same surfaces say that the package test with the kernel upgrade passes on all
 three distributions, and the site's journey has the milestone of 2026-12-12. The wordings that
 listed it as left are in `docs/retired-claims.txt`.
+
+## AI review of the batch and its fixes (2026-12-12)
+
+Reviewer: Claude Code (an AI assistant, model Claude Opus 5.5), following the procedure that
+batch b55 proposes (`docs/ai-review.md`, journal 0329): a review run over `main...` this branch,
+then a verifier in a separate session. No human review. The diff holds no kernel code; four
+findings, all real and low, none dismissed by the verifier:
+
+- **V1** (the verifier's): `kernel_upgrade` only printed `prebuilt=yes`. Had the archive's newest
+  headers been `$KVER2`'s, the package install would have built the module for it before the
+  upgrade, and `KERNEL_UPGRADE_BUILT` would have passed with DKMS's kernel hook off, so the
+  `AUTOINSTALL="no"` negative round would have passed. It did not happen on the recorded runs
+  (each printed `prebuilt: no`). Fixed: that build is removed with `dkms remove` before the
+  upgrade, and the step fails if it stays listed.
+- **F1**: `MOOBFS_PACKAGE_PASS` said "skipped an unlisted one" also on runs where Debian's newest
+  kernel was listed (Ubuntu's), which print `KERNEL_NEWEST_LISTED` instead. Fixed: the line names
+  both outcomes.
+- **F2**: the header of `vm/install-test/in-container.sh` named only the Debian 13 image. Fixed.
+- **F3**: "built before the image" in `KERNEL_UPGRADE_BUILT` was ambiguous. Reworded.
+
+The package test is run again on the three distributions after the fix, with the negative round
+on one; results below when they end.

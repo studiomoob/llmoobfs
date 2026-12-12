@@ -331,12 +331,19 @@ kernel_upgrade() {
 	mount_layer
 	verify reinstalled
 	unmount_layer
+	# If the archive's newest headers are $KVER2's, the install above already built for it; remove
+	# that build, so that only DKMS's kernel hook can make the one checked below (journal 0325).
 	prebuilt=no
-	if dkms status moobfs | grep -q "^moobfs/$V1, $KVER2, "; then prebuilt=yes; fi
+	if dkms status moobfs | grep -q "^moobfs/$V1, $KVER2, "; then
+		prebuilt=yes
+		dkms remove "moobfs/$V1" -k "$KVER2" >prebuilt-remove.log 2>&1 ||
+			{ tail -n 30 prebuilt-remove.log; fail "dkms remove the build for $KVER2 made at install"; }
+		if dkms status moobfs | grep -q "^moobfs/$V1, $KVER2, "; then fail "the build for $KVER2 is still listed"; fi
+	fi
 	apt-get install -y -q "linux-image-$KVER2=$KPKG2" "linux-headers-$KVER2=$KPKG2" \
 		>kernel-upgrade.log 2>&1 || { tail -n 30 kernel-upgrade.log; fail "apt-get install kernel $KVER2"; }
 	built_for "$V1" "$KVER2"
-	mark "KERNEL_UPGRADE_BUILT: $KVER2 installed by apt; dkms built and signed $(modinfo -k "$KVER2" -F filename moobfs_layer) (built before the image, from its headers: $prebuilt)"
+	mark "KERNEL_UPGRADE_BUILT: $KVER2 installed by apt; dkms built and signed $(modinfo -k "$KVER2" -F filename moobfs_layer) (an earlier build for it, made at install from its headers, removed first: $prebuilt)"
 	# Debian's newest kernel at the time of the run: listed or not, the upgrade must succeed
 	# shellcheck disable=SC2086   # $NEWEST is two package names
 	apt-get install -y -q $NEWEST >kernel-newest.log 2>&1 ||
