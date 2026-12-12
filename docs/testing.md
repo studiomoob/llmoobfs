@@ -297,6 +297,7 @@ Markers come from three places: `vm/init` and `tests/mounted.c` (M1),
 | `IO_ERROR_INJECTION_PASS` | `vm/suite.sh` | With `dm-flakey error_writes` under the lower ext4, write errors reach the caller, nothing crashes, and after the device heals `e2fsck` and `moobfs-check` are clean and the earlier memory is intact | Read-error paths; errors on btrfs or XFS |
 | `FUSEFLUSH_PASS` | `vm/suite.sh` step `fuseflush` with `tests/fuseflush.c`, both harnesses (journal 0323) | Review item M8.3: a file of a FUSE lower that logs the uid of each `FUSE_FLUSH`, opened and closed through the layer by uid 1001; every flush must carry uid 0, the mounter's (`moobl_flush()` under `override_creds()`). Without the override (negative round, never committed) the flush carries uid 1001 and the step fails at `ff-caller-creds` | A FUSE lower is unsupported (`docs/compatibility.md` §1.4); it stands in only to observe the call. `FUSEFLUSH_SKIPPED` on a kernel without `/dev/fuse` |
 | `DIRSTALL_PASS` | `vm/suite.sh` step `dirstall` with `tests/dirstall.c`, on ext4, btrfs and XFS, both harnesses (journal 0278) | Finding V-c of journal 0114: in a domain checked per result, root's `getdents64` of `D/a` stalls on a userfaultfd fault in its buffer while it holds the directory's lock, a creation in `D/a` queues behind it, and `a/f`'s dentry is dropped; a query of `D` by uid 1001 then waits on that lock (checked: still waiting), a query after a directory rename in `D` rebuilds it, and a query of `E` by uid 1002 answers within 3 s. After the release the reader, the creation and both queries of `D` finish, both with `top` and `a/f`. With `query_sem` held across the checks, as before journal 0116 (negative round, never committed), the step fails at `ds-other-user-held-up-by-a-check-waiting-on-a-directory-lock-ext4` | An unprivileged stall: the test runs as root, whose userfaultfd traps kernel faults; an ordinary user under `vm.unprivileged_userfaultfd=0` would need another blocking buffer (a FUSE-backed mapping), not exercised. That the waiting query itself is bounded: it waits as long as the reader, by design (journal 0116, Limitations) |
+| `MULTIMODE_PASS: ...` | step `multimode`, `vm/suite-multimode.sh` with `tests/multimode.c`, ext4, btrfs and XFS (roadmap E4, journal 0331) | One fixed script of 87 operations (create, write, append, rename and `renameat2`, link, unlink, rmdir, chmod, chown, typed and plain attributes, readdir, shared `mmap` write, truncate, `fallocate`, `mkfifo`, `O_TMPFILE`), as root, gives the same results, errno values and final tree (names, types, modes, owners, link counts, sizes, content hashes, `user.*` and `trusted.*` values) on the plain lower and through the layer, and on a read-only bind mount and through the layer over it, apart from the differences `tests/multimode.c` lists with their source (each printed as `MULTIMODE_EXPECTED`); the layer's view equals the lower's after unmount; the read-only fixtures are unchanged | Other uids; timestamps, block counts, inode numbers, `security.*`; the layer stacked on itself (refused at mount, so no mode) |
 | `MOOBFS_ACCEPTANCE_PASS: ...` | `vm/suite.sh` | The whole acceptance block plus module unload and a clean `dmesg` scan | See the rows above |
 | `MOOBFS_LAYER_PASS: ...` | `vm/suite.sh` | The three `LAYER_LOWER_PASS` lines, acceptance, unload, clean `dmesg` | KASAN/lockdep when printed by the Debian harness |
 
@@ -584,6 +585,25 @@ kind,agent,created,score`. Marker: `SQLEXT_PASS`. It is part of the complete run
 idmapped bind mount (refused at mount when one can be created; otherwise the
 marker explicitly says `idmapped lower: not tested`). Marker: `LOWERRO_PASS`.
 It is part of the complete run; inspect the idmap suffix independently.
+
+### Multi-mode comparison
+
+`MOOB_ONLY=multimode make vm-test` (roadmap E4, journal 0331) runs the operation script of
+`tests/multimode.c` on ext4, btrfs and XFS in four modes, as unionmount-testsuite runs its tests
+on a plain filesystem (`--no`), an overlay (`--ov`) and a read-only lower (`--squashfs`): on the
+lower directory itself, through the layer with its default options, on a read-only bind mount of
+a lower directory built by the script's first phase, and through the layer over that bind mount.
+Plain is compared with layer and read-only plain with read-only layer, line by line; a difference
+passes only when the table in `tests/multimode.c` lists it for that pair, with the document that
+states it, and is printed as `MULTIMODE_EXPECTED`. Any other is printed as `MULTIMODE_DIFF` and
+fails the step. The listed differences: typed attribute names and values refused through the
+layer (REQ-ATTR-001, REQ-ATTR-002), a directory renamed into another domain (REQ-DOMAIN-001), no
+`mkfifo` and no `O_TMPFILE` through the layer (journals 0075 and 0155), the operation after each
+of these that finds what the refused one did not make, and, over a read-only lower, those
+refusals and the VFS's own lookups on the layer's writable mount coming before the lower's `EROFS`
+(R-LOWER-4 of `research-stacked-fs-kernel-rules.md`). The layer stacked on itself
+(unionmount-testsuite's `--ovov`) is refused at mount (R-LOWER-3), so it is no mode. Marker:
+`MULTIMODE_PASS`. It is part of the complete run.
 
 ### SELinux
 

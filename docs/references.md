@@ -1889,6 +1889,22 @@ project's own; no text is copied from the sources below.
   <https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/> (not
   re-read for this entry): why no workflow runs an agent holding a secret on a fork's code.
 
+## 78. Multi-mode harness (roadmap E4, journal 0331)
+
+- unionmount-testsuite, originally by David Howells, maintained by Amir Goldstein,
+  <https://github.com/amir73il/unionmount-testsuite>: the same tests run with no union (`--no`,
+  a baseline on a plain filesystem), over an overlay (`--ov`), a nested overlay (`--ovov`) and a
+  read-only lower (`--squashfs`). The model of `tests/multimode.c` and `vm/suite-multimode.sh`:
+  plain, layer, read-only plain and layer over read-only; nested is refused by the layer.
+- The overlayfs documentation, <https://docs.kernel.org/filesystems/overlayfs.html>, which names
+  the testsuite and its `./run --ov --verify` invocation.
+- `fs/namei.c` of Linux v6.12: `vfs_mknod()` returns `EPERM` for a directory without `->mknod`
+  and `vfs_tmpfile()` returns `EOPNOTSUPP` without `->tmpfile` (the layer's `mkfifo` and
+  `O_TMPFILE` answers); `filename_create()` reports `EEXIST` for a positive name before the
+  `mnt_want_write()` error, and `do_unlinkat()` takes `mnt_want_write()` before the lookup of the
+  last name, so a read-only mount answers `EROFS` where the layer, whose own mount is writable,
+  first answers `ENOENT` (the read-only pair's expected differences).
+
 ## 80. Can a commit show that an AI agent signed it off? (roadmap E6, journal 0333)
 
 Read on 2026-12-12 by AI research subagents (Claude Code), through a fetch tool that summarizes

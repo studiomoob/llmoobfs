@@ -754,3 +754,20 @@ requirements:
       - LAYER_RESERVE_PASS
     not_covered:
       - quota enforcement itself (only the reserved blocks are filled)
+
+  - id: REQ-PASS-001
+    title: Operations through the layer give the lower's answers
+    statement: Creates, writes, renames, links, unlinks, chmod, chown, truncation, shared mmap writes, readdir and the extended attributes of every namespace other than user.moob. pass through to the lower filesystem, so that the same operations give the same results, errno values and final tree through the layer as on the lower directly, over ext4, btrfs and XFS. The differences are the ones other requirements and documents state - user.moob. validation (REQ-ATTR-001, REQ-ATTR-002), directory renames across domains (REQ-DOMAIN-001) and no mknod or O_TMPFILE (journals 0075 and 0155) - and, over a read-only lower, those refusals coming before the lower's EROFS.
+    rationale: The layer adds an index; it is not meant to change what a program sees of the files.
+    source:
+      - docs/spec-m2.md section 2
+      - docs/spec-m2.md section 4
+      - docs/research-stacked-fs-kernel-rules.md R-LOWER-4
+    stability: testing
+    verified_by:
+      - MULTIMODE_PASS
+      - LAYER_PASSTHROUGH_TESTS_PASS
+    not_covered:
+      - callers other than root (credentials are other steps' subject)
+      - timestamps, block counts, inode and device numbers, security.* attributes
+      - lowers other than ext4, btrfs and XFS
