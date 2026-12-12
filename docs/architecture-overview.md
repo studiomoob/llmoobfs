@@ -117,9 +117,12 @@ to disk. Structures:
 - an rbtree of attribute names (`struct moobl_ix_name`), one node per distinct name;
 - under each name, an rbtree of entries (`struct moobl_ix_entry`) ordered by
   `(type, value, ino)`, so a range or prefix predicate is a tree walk;
-- an xarray from inode number to `struct moobl_ix_inode`, which holds the inode's list of
-  entries, the mount-relative path recorded at scan or write time and a pointer to the cached
-  layer inode when one exists.
+- an xarray from inode number to `struct moobl_ix_inode`, which holds the inode's number and
+  generation, its list of entries and the mount-relative path recorded at scan or write time. It
+  holds no pointer to a layer inode: to name a result, `QUERY` finds the cached layer inode, if
+  any, by number and generation (`moobl_find_cached_inode()`), so eviction of a layer inode never takes the index
+  lock and instantiation takes it only to drop the record of a removed file
+  ([ADR-0038](decisions/0038-index-keeps-no-inode-pointer.md)).
 
 Memory is accounted against `index_budget` (`charge()` returns `ENOMEM` when `used + bytes >
 budget`). If the budget is exceeded while building a domain, domains last built by the

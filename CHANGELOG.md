@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Documentation fixes (journal 0326): `docs/architecture-overview.md` §4 no longer says an index
+  record holds a pointer to the cached layer inode (removed by ADR-0038); `vm/fstests/README.md`
+  counts the 17 tests of `exclude-quick.txt` (`generic/798` was added on 2026-11-11).
 - ADR-0052: the technical grounds for a kernel module rather than FUSE (the caller's full
   credentials in permission decisions, no privileged daemon acting for others, a metadata workload
   that FUSE passthrough does not cover), and what would make them wrong: a measured comparison,

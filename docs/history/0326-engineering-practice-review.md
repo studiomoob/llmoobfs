@@ -129,3 +129,20 @@ campaign of journal 0327):*
 
 - The second research round (requirements and specification practice, peer modules, AI
   workflows) and the items it leads to.
+
+## Documentation fixes (2026-12-12, 16:28-16:31 Brasília time, calendar time)
+
+Two statements found stale during this review, corrected by Claude Code (an AI assistant):
+
+- `docs/architecture-overview.md` §4 said the index's per-inode record holds "a pointer to the
+  cached layer inode when one exists". Since ADR-0038 (2026-11-14) a record holds the inode's
+  number and generation and no pointer; a result's name comes from `moobl_find_cached_inode()`
+  (`ilookup5()` by number and generation). Checked against `struct moobl_ix_inode` in
+  `layer/index.c` and `moobl_evict_inode()` in `layer/main.c`. The section now says so and
+  links ADR-0038.
+- `vm/fstests/README.md` said `exclude-quick.txt` lists 16 tests; it lists 17 since `generic/798`
+  was added on 2026-11-11 (journal 0281). The count is corrected; the `auto` run of 2026-10-29/30
+  is reworded to say its 16 were the tests then in the list. The per-test files of that run
+  (`results-*-auto-6.12.113.txt`) are records of that run and are left as they are.
+- Both old wordings are in `docs/retired-claims.txt`. `docs/architecture-overview.md` has no
+  pt-BR twin, and no README or site page states the count.
