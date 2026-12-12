@@ -1854,6 +1854,41 @@ report of journal 0326 summarized them, not re-read for this entry.
   <https://raw.githubusercontent.com/kubernetes/enhancements/master/keps/NNNN-kep-template/README.md>;
   the source of `docs/proposals/TEMPLATE.md`.
 
+## 76. The AI review pass on each pull request (roadmap E2; journal 0329)
+
+Read on 2026-12-12 unless marked otherwise. The prompts in `tools/ai-review/` are this
+project's own; no text is copied from the sources below.
+
+- C. Mason, review-prompts, <https://github.com/masoncl/review-prompts>, MIT licence
+  ("Copyright (c) 2025 Chris Mason", `LICENSE`). Read: the README, `kernel/review-core.md`
+  (regression analysis that assumes the patch has bugs, a verification task, a report) and
+  `kernel/false-positive-guide.md` ("If you cannot prove an issue exists with concrete evidence
+  in at least one execution path, do not report it."). The source of the review prompt's shape
+  and of the "prove or drop" rule.
+- netdev's "NIPA AIR: Running AI Reviews Locally", the classic and Orc modes of review-prompts,
+  <https://netdev-ai.bots.linux.dev/ai-local.html> (as summarized by the research notes of
+  journal 0326, not re-read).
+- Sashiko, <https://github.com/sashiko-dev/sashiko>, Apache-2.0: parallel specialist stages
+  followed by verification stages that validate or disprove contested concerns. The source of
+  the single-focus passes and the separate verifier.
+- Google Cloud, "Lessons from building Sashiko, an agentic code review system", 2026-11-18,
+  <https://cloud.google.com/blog/products/application-development/lessons-from-building-sashiko-an-agentic-code-review-system>:
+  "Neither a bug claim nor a dismissal is accepted without concrete code proof across all call
+  sites"; per-tree notes. The source of `verify.md`'s symmetric rule and of `notes.md`.
+- BPF CI's AI review, `kernel-patches/vmtest`, `ci/claude/README.md`,
+  <https://github.com/kernel-patches/vmtest/blob/master/ci/claude/README.md> ("a LLM must never
+  make an Ack/Nack decision"; reviews posted as pull request comments), and a review's closing
+  line "Please fix the bug or email reply why it's not a bug.", LKML, June 2026,
+  <https://lkml.iu.edu/2606.3/01541.html> (as quoted by the research notes of journal 0326). The
+  source of "fix or explain" and of "never blocking".
+- S. Heelan, "How I used o3 to find CVE-2025-37899", 2025-05-22,
+  <https://sean.heelan.io/2025/05/22/how-i-used-o3-to-find-cve-2025-37899/> (8 of 100 runs found
+  the known bug on the small input; as summarized by the research notes of journal 0326). The
+  reason a kernel change gets two review runs.
+- GitHub, "Keeping your GitHub Actions and workflows secure: preventing pwn requests",
+  <https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/> (not
+  re-read for this entry): why no workflow runs an agent holding a secret on a fork's code.
+
 ## 80. Can a commit show that an AI agent signed it off? (roadmap E6, journal 0333)
 
 Read on 2026-12-12 by AI research subagents (Claude Code), through a fetch tool that summarizes

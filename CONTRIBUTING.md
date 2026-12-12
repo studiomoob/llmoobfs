@@ -234,3 +234,6 @@ December 2026 (journal 0326):
 - **Keep commit messages short and your own.** Long generated explanations are
   hard to review and often wrong; the journal holds the detail.
 - **Do not invent test results, references or approvals.**
+- **The maintainer's AI review pass** on a batch follows
+  [docs/ai-review.md](docs/ai-review.md): it never blocks a merge, and each finding is fixed or
+  answered with a reason that cites the code.

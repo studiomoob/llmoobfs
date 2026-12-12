@@ -96,6 +96,7 @@ over a mature filesystem) and [ADR-0009](decisions/0009-query-role-and-user-spac
 | [seo-geo-plan.md](seo-geo-plan.md) | EN | Discoverability audit and plan for the README, site and docs |
 | [dx-plan.md](dx-plan.md) | EN | Contributor-experience plan for GitHub, in three batches |
 | [ai-workflow.md](ai-workflow.md) | EN | How AI-assisted development is governed (`AGENTS.md`, `CLAUDE.md`, Cursor rules) |
+| [ai-review.md](ai-review.md) | EN | The AI review pass on each batch's pull request: bundle, prompts, verifier, "fix or explain", never blocking (roadmap E2) |
 
 ## Assets
 
