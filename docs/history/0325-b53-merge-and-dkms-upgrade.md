@@ -238,3 +238,17 @@ findings, all real and low, none dismissed by the verifier:
 
 The package test is run again on the three distributions after the fix, with the negative round
 on one; results below when they end.
+
+*Results, 2026-12-12, on the dedicated host (CPUs 0-3, beside the syzkaller campaign of journal
+0327).* The tree was `23a626c2f` with `vm/package-test/guest.sh` and
+`vm/install-test/in-container.sh` as in `c63df373` (checked byte for byte), one run at a time:
+
+| Run | Time | Result |
+| --- | --- | --- |
+| Debian 13 | 12:42-13:00 | `MOOBFS_PACKAGE_PASS`; `KERNEL_UPGRADE_BUILT: 6.12.115+deb13.1-amd64 ... removed first: no`; `KERNEL_UNLISTED_SKIPPED: 6.12.121+deb13-amd64` |
+| Debian sid | 13:00-13:21 | `MOOBFS_PACKAGE_PASS`; `KERNEL_UPGRADE_BUILT: 7.3.4+deb14-amd64 ... removed first: no`; `KERNEL_UNLISTED_SKIPPED: 7.3.8+deb14-amd64` |
+| Ubuntu 26.04 | 13:21-13:51 | `MOOBFS_PACKAGE_PASS`; `KERNEL_UPGRADE_BUILT: 7.0.0-44-generic ... removed first: no`; `KERNEL_NEWEST_LISTED: 7.0.0-48-generic` |
+| sid, negative (`AUTOINSTALL="no"`) | 13:51-14:08 | fails as required, after `VERIFIED: reinstalled`: `MOOBFS_PACKAGE_FAIL: dkms status: moobfs/0.5.0~c6test1, 7.3.3+deb14-amd64, x86_64: installed` (no build for 7.3.4) |
+
+No run had a build made at install for the target kernel, so the new removal did not act; the
+check that it would is the code path itself, not exercised here.
