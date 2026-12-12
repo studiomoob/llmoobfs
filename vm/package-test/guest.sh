@@ -67,8 +67,13 @@ secure_boot() {
 # The one installed version, and the module file DKMS put in place for it.
 installed() {   # installed <version>
 	st=$(dkms status moobfs)
-	[ "$(echo "$st" | grep -c .)" -eq 1 ] || fail "dkms status: $st"
 	echo "$st" | grep -q "^moobfs/$1, $KVER, x86_64: installed" || fail "dkms status: $st"
+	# DKMS also builds for any other listed kernel whose headers are installed (on Ubuntu the
+	# package's Recommends bring linux-headers-generic): each such build must be $1's, signed
+	for k in $(echo "$st" | grep -v "^moobfs/$1, $KVER, " | sed -n 's/^moobfs\/[^,]*, \([^,]*\),.*/\1/p'); do
+		built_for "$1" "$k"
+	done
+	[ "$(echo "$st" | grep -vc "^moobfs/$1, ")" -eq 0 ] || fail "dkms status: $st"
 	[ "$(dpkg-query -W -f '${Version}' moobfs-dkms)" = "$1" ] || fail "moobfs-dkms is not $1"
 	[ "$(dpkg-query -W -f '${Version}' moobfs-tools)" = "$1" ] || fail "moobfs-tools is not $1"
 	# DKMS may compress the module as the kernel's own are (moobfs_layer.ko.xz)
@@ -208,6 +213,16 @@ phase0() {
 	# GRUB told to boot $KVER whatever else gets installed
 	no_auto_upgrades
 	boot_default "$KVER"
+	# A host on $KVER alone: the image's other kernels go (sid's and Ubuntu's images ship a newer
+	# one), so that phase 1's kernel upgrade installs a kernel the host did not have.
+	others=$(dpkg-query -W -f '${Package} ${db:Status-Status}\n' 'linux-image-[0-9]*' 2>/dev/null |
+		awk -v k="linux-image-$KVER" '$2 == "installed" && $1 != k { print $1 }')
+	if [ -n "$others" ]; then
+		# shellcheck disable=SC2086   # one package name per word
+		apt-get purge -y -q $others >purge-kernels.log 2>&1 || { tail -n 30 purge-kernels.log; fail "purge $others"; }
+		apt-get autoremove --purge -y -q >>purge-kernels.log 2>&1 || { tail -n 30 purge-kernels.log; fail "autoremove"; }
+		mark "OTHER_KERNELS_REMOVED: $(echo "$others" | tr "\n" " ")"
+	fi
 	apt-get update -q >/dev/null
 	apt-get install -y -q mokutil openssl attr acl rsync xfsprogs btrfs-progs "linux-headers-$KVER" >/dev/null
 	secure_boot
@@ -312,10 +327,12 @@ kernel_upgrade() {
 	mount_layer
 	verify reinstalled
 	unmount_layer
+	prebuilt=no
+	if dkms status moobfs | grep -q "^moobfs/$V1, $KVER2, "; then prebuilt=yes; fi
 	apt-get install -y -q "linux-image-$KVER2=$KPKG2" "linux-headers-$KVER2=$KPKG2" \
 		>kernel-upgrade.log 2>&1 || { tail -n 30 kernel-upgrade.log; fail "apt-get install kernel $KVER2"; }
 	built_for "$V1" "$KVER2"
-	mark "KERNEL_UPGRADE_BUILT: $KVER2 installed by apt; dkms built and signed $(modinfo -k "$KVER2" -F filename moobfs_layer)"
+	mark "KERNEL_UPGRADE_BUILT: $KVER2 installed by apt; dkms built and signed $(modinfo -k "$KVER2" -F filename moobfs_layer) (built before the image, from its headers: $prebuilt)"
 	# Debian's newest kernel at the time of the run: listed or not, the upgrade must succeed
 	# shellcheck disable=SC2086   # $NEWEST is two package names
 	apt-get install -y -q $NEWEST >kernel-newest.log 2>&1 ||
