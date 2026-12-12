@@ -51,8 +51,8 @@ under ADR-0051 is that of 2026-12-12 at 23:00, on `main-32057c0`.
 The campaign driver `stage3-72h.sh` (outside the repository, on the host, like `nightly-host.sh`)
 holds the nightly slots, runs `vm/syzkaller-nightly.sh` from `main-32057c0` with
 `NIGHT_FUZZ_S=259200`, `NIGHT_REPLAY_S=10800`, `NIGHT_CPUS=4-7`, two VMs and an explicit deadline,
-and resumes after a reboot through a second `@reboot` cron entry. Started on 2026-12-12 at about
-11:40 Brasília time; results go to this journal when it ends.
+and resumes after a reboot through a second `@reboot` cron entry. Started on 2026-12-12 at 10:58 Brasília time,
+with its deadline (end of the replay) at 2026-12-15 15:28; results go to this journal when it ends.
 
 ## Tests
 
