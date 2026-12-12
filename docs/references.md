@@ -1800,7 +1800,7 @@ hand and carries the same code paths:
   `linux-headers-*` maintainer scripts: Debian Linux Kernel Handbook, "Packaging the kernel",
   hook scripts, <https://kernel-team.pages.debian.net/kernel-handbook/ch-packaging.html>.
 
-## 73. kmemleak in the KASAN kernel, and the kernel's rules for AI tools (journal 0326)
+## 73. kmemleak, the kernel's rules for AI tools, and the mainline build canary (journal 0326)
 
 - kmemleak, the kernel's memory-leak detector: `CONFIG_DEBUG_KMEMLEAK`, the
   `/sys/kernel/debug/kmemleak` file and its `scan` and `clear` commands (`clear` marks the
@@ -1820,3 +1820,8 @@ hand and carries the same code paths:
   7.4-rc6 `coding-assistants.rst` no longer mentions the tag (read on 2026-12-12).
 - The Linux Foundation's policy on generative AI in contributions:
   <https://www.linuxfoundation.org/legal/generative-ai>.
+- bcachefs, the out-of-tree precedent for the mainline build canary: marked externally
+  maintained in 6.17 and removed in 6.18, "It's now a DKMS module, making the in-kernel code
+  stale" (Torvalds), LWN, 2025-09-30, <https://lwn.net/Articles/1040120/>.
+- The kernel's mainline tags, read by `vm/mainline-canary.sh` with `git ls-remote`:
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git>.
