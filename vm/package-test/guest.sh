@@ -43,12 +43,16 @@ esac
 V1=0.5.0~c6test1
 V2=0.5.0~c6test2
 mark() { echo "$*"; }
-# DKMS's signing certificate: Debian's dkms makes /var/lib/dkms/mok.pub; Ubuntu's points
-# framework.conf at shim-signed's MOK. The signer modinfo shows is its common name.
+# DKMS's signing certificate: the one framework.conf names, if any; else Ubuntu's, made by
+# shim-signed's update-secureboot-policy (/var/lib/shim-signed/mok/MOK.der); else the one
+# Debian's dkms makes, /var/lib/dkms/mok.pub. The signer modinfo shows is its common name.
 mok_cert() {
 	c=$(sed -n 's/^[[:space:]]*mok_certificate=["]*\([^"]*\)["]*[[:space:]]*$/\1/p' \
 		/etc/dkms/framework.conf /etc/dkms/framework.conf.d/*.conf 2>/dev/null | tail -n 1)
-	echo "${c:-/var/lib/dkms/mok.pub}"
+	if [ -n "$c" ]; then echo "$c"
+	elif [ -f /var/lib/shim-signed/mok/MOK.der ]; then echo /var/lib/shim-signed/mok/MOK.der
+	else echo /var/lib/dkms/mok.pub
+	fi
 }
 signer_cn() {
 	openssl x509 -inform DER -in "$(mok_cert)" -noout -subject -nameopt multiline |
