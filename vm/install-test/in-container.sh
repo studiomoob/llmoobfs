@@ -41,15 +41,47 @@ workspace) OUT=build/workspace-test GUEST=vm/workspace-test/guest.sh PHASES=0 NA
 esac
 CACHE=build/install-test	# the base image is shared by both tests
 mkdir -p "$OUT" "$CACHE"
-IMG_DATE=20261021-2638
-IMG=debian-13-generic-amd64-$IMG_DATE.qcow2
-URL=https://cloud.debian.org/images/cloud/trixie/$IMG_DATE/$IMG
-# SHA-512 from that directory's SHA512SUMS, read on 2026-10-25
-SUM=70ef6adc1c16155f8d575731b37d0f976d1c60b6144ac3f57914a3f4b30b202b69584d5d143aa39da0f0fe81df9e5b698909c0d94c7d91c6f6c4bb6581ead5f0
+# MOOB_DISTRO picks the guest's cloud image (journal 0325, item 6 of journal 0323); only the
+# package test runs on the others. Their kernel is not the image's: phase p installs the listed
+# one and the host reboots into it before phase 0.
+DISTRO=${MOOB_DISTRO:-debian13}
+case $DISTRO in
+debian13)
+	DISTRO_NAME="Debian 13"
+	IMG_DATE=20261021-2638
+	IMG=debian-13-generic-amd64-$IMG_DATE.qcow2
+	URL=https://cloud.debian.org/images/cloud/trixie/$IMG_DATE/$IMG
+	# SHA-512 from that directory's SHA512SUMS, read on 2026-10-25
+	SUM=70ef6adc1c16155f8d575731b37d0f976d1c60b6144ac3f57914a3f4b30b202b69584d5d143aa39da0f0fe81df9e5b698909c0d94c7d91c6f6c4bb6581ead5f0
+	SUMCMD=sha512sum
+	;;
+sid)
+	# Debian 14's row: sid, whose 7.3.3 and 7.3.4 the matrix lists; a daily image, removed from
+	# cloud.debian.org after some days, so the cache keeps it. SHA512SUMS read on 2026-12-12.
+	DISTRO_NAME="Debian sid (Debian 14's row)"
+	IMG=debian-sid-generic-amd64-daily-20261212-2690.qcow2
+	URL=https://cloud.debian.org/images/cloud/sid/daily/20261212-2690/$IMG
+	SUM=207d67d54bd2a1fff6c59e2b64fe90e608b0ed9e6fb9ebc899146582e068a88fc9abca6f188d93992e7e55e2f6deb6ca46b24424c048245f33f8a37c4cb2e8e1
+	SUMCMD=sha512sum
+	;;
+ubuntu2604)
+	DISTRO_NAME="Ubuntu 26.04"
+	IMG=ubuntu-26.04-server-cloudimg-amd64-release-20261129.img
+	URL=https://cloud-images.ubuntu.com/releases/26.04/release-20261129/ubuntu-26.04-server-cloudimg-amd64.img
+	# SHA-256 from that directory's SHA256SUMS, read on 2026-12-12
+	SUM=28e6cfe70a195c262710462f8047639f7948b48adcb4a3f1417fe1a53850ab6d
+	SUMCMD=sha256sum
+	;;
+*) echo "unknown MOOB_DISTRO $DISTRO" >&2; exit 64 ;;
+esac
+if [ "$DISTRO" != debian13 ]; then
+	[ "$NAME" = PACKAGE ] || { echo "MOOB_DISTRO=$DISTRO: only MOOB_TEST=package" >&2; exit 64; }
+	PHASES="p $PHASES"
+fi
 LOG=$OUT/log.txt
 : >"$LOG"
 log() { echo "$*" | tee -a "$LOG"; }
-GUEST_ENV=
+GUEST_ENV="MOOB_DISTRO=$DISTRO"
 DISKS=
 if [ "$NAME" = BENCH ]; then
 	BENCH_FS=${MOOB_BENCH_FS:-ext4}
@@ -76,7 +108,7 @@ if [ ! -f "$CACHE/$IMG" ]; then
 	curl -fsSL -o "$CACHE/$IMG.part" "$URL"
 	mv "$CACHE/$IMG.part" "$CACHE/$IMG"
 fi
-echo "$SUM  $CACHE/$IMG" | sha512sum -c - >/dev/null || { log "MOOBFS_${NAME}_FAIL: image checksum"; exit 1; }
+echo "$SUM  $CACHE/$IMG" | $SUMCMD -c - >/dev/null || { log "MOOBFS_${NAME}_FAIL: image checksum"; exit 1; }
 
 # A fresh overlay every run: the base image is never written.
 rm -f "$OUT/disk.qcow2" "$OUT"/console-*.log
@@ -223,7 +255,7 @@ scp -q -i "$KEY" -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/
 	$FILES "$SEED/guest.sh" tester@127.0.0.1:
 n=1
 for p in $PHASES; do
-	if [ "$n" -eq 2 ] && [ "$NAME" = PACKAGE ]; then
+	if [ "$p" = 1 ] && [ "$NAME" = PACKAGE ]; then
 		enrol_mok "$n"
 	elif [ "$n" -gt 1 ]; then
 		reboot_guest "$n"
@@ -239,7 +271,7 @@ case $NAME in
 INSTALL) log "MOOBFS_INSTALL_PASS: docs/operations.md followed on Debian 13; refused an unlisted kernel release, installed on the image's 6.12.113, mounted by hand, by fstab at boot and by a mount unit, two users isolated, MemoryMax= set on their slices by the drop-in and read by moobfs diagnose, uninstalled with the lower readable" ;;
 APTLIVE) log "MOOBFS_APTLIVE_PASS: docs/operations.md followed on Debian 13 against the published apt repository; the key's fingerprint is SECURITY.md's, both packages installed by apt, DKMS built the module for 6.12.113, a layer mounted and passed a typed attribute to the lower, purged" ;;
 APT) log "MOOBFS_APT_PASS: moobfs-dkms and moobfs-tools from a signed apt repository on Debian 13 (ADR-0041); installed from a deb822 source with Signed-By, upgraded and rolled back by apt; an index signed by another key, a package changed after signing and a source without Signed-By refused; purged" ;;
-PACKAGE) log "MOOBFS_PACKAGE_PASS: moobfs-dkms and moobfs-tools on Debian 13 under Secure Boot; DKMS refused an unlisted kernel, the module was refused before its key was enrolled and loaded after, an unsigned build was refused, two users isolated, upgrade and roll back with the query and moobfs-check equal to the oracle, purge left the lower readable; after a kernel upgrade by apt, DKMS had built and signed the module for the new listed kernel, skipped an unlisted one, and the layer loaded on the new kernel with the data equal to the oracle" ;;
+PACKAGE) log "MOOBFS_PACKAGE_PASS: moobfs-dkms and moobfs-tools on $DISTRO_NAME under Secure Boot; DKMS refused an unlisted kernel, the module was refused before its key was enrolled and loaded after, an unsigned build was refused, two users isolated, upgrade and roll back with the query and moobfs-check equal to the oracle, purge left the lower readable; after a kernel upgrade by apt, DKMS had built and signed the module for the new listed kernel, skipped an unlisted one, and the layer loaded on the new kernel with the data equal to the oracle" ;;
 BENCH) log "MOOBFS_BENCH_PASS: bench/ondemand.sh on a $BENCH_FS lower, Debian 13, kernel 6.12.113, under KVM; results in $OUT/results" ;;
 WORKSPACE) log "MOOBFS_WORKSPACE_PASS: moobfs mount, workspace and status on Debian 13, kernel 6.12.113, after make install; an open lower, an unlisted kernel, a layer as lower and a depth-1 mount refused; create with --create-users made the ADR-0035 layout and default ACL; agents isolated, shared files written through the group; ro and rw grants given and revoked; list counted per area as the caller; status matched /sys/module" ;;
 CONTAINER) log "MOOBFS_CONTAINER_PASS: docs/container-integration.md followed on Debian 13 with Docker and Podman" ;;

@@ -5,7 +5,7 @@
 # markers.
 #   phase 0: packages installed; DKMS builds and signs the module for the listed kernel, refuses
 #            an unlisted one; the module is refused while its key is not enrolled
-#   (the host then powers the guest off and enrols /var/lib/dkms/mok.pub in the MokList)
+#   (the host then powers the guest off and enrols DKMS's certificate in the MokList)
 #   phase 1: key enrolled; an unsigned build is refused, the signed module loads; two users;
 #            upgrade and roll back against the oracle; backup and restore with rsync onto ext4,
 #            XFS and btrfs, each restored copy mounted and checked; purge; make install copy
@@ -13,16 +13,47 @@
 #            DKMS builds and signs for the new listed kernel by itself and skips an unlisted one
 #   phase 2: rebooted into the new kernel under Secure Boot; the module DKMS built loads, and the
 #            data equals the oracle (stage 3, journal 0323 item 5; journal 0325)
+#   phase p: on an image other than Debian 13's (MOOB_DISTRO), installs the listed kernel the test
+#            starts from; the host reboots into it before phase 0 (journal 0323 item 6)
 set -eu
 cd /home/tester
-KVER=6.12.113+deb13-amd64   # the kernel of the 2026-10-21 cloud image (journal 0206)
-# the kernel apt upgrades to: listed in scripts/supported-kernels, built by vm/Dockerfile from
-# the same package
-KVER2=6.12.115+deb13.1-amd64
-KPKG2=6.12.115-2
+# KVER is the listed kernel the test starts from, KVER2 the listed one apt upgrades to (both in
+# scripts/supported-kernels, the packages vm/Dockerfile installs), NEWEST the metapackages of the
+# distribution's newest kernel.
+DISTRO=${MOOB_DISTRO:-debian13}
+case $DISTRO in
+debian13)
+	KVER=6.12.113+deb13-amd64   # the kernel of the 2026-10-21 cloud image (journal 0206)
+	KPKG=
+	KVER2=6.12.115+deb13.1-amd64 KPKG2=6.12.115-2
+	NEWEST="linux-image-amd64 linux-headers-amd64"
+	;;
+sid)
+	KVER=7.3.3+deb14-amd64 KPKG=7.3.3-1
+	KVER2=7.3.4+deb14-amd64 KPKG2=7.3.4-1
+	NEWEST="linux-image-amd64 linux-headers-amd64"
+	;;
+ubuntu2604)
+	KVER=7.0.0-43-generic KPKG=7.0.0-43.43   # the build of the CI job (journal 0281)
+	KVER2=7.0.0-44-generic KPKG2=7.0.0-44.44  # the image's own, release 20261129
+	NEWEST="linux-image-generic linux-headers-generic"
+	;;
+*) echo "MOOBFS_PACKAGE_FAIL: MOOB_DISTRO=$DISTRO"; exit 1 ;;
+esac
 V1=0.5.0~c6test1
 V2=0.5.0~c6test2
 mark() { echo "$*"; }
+# DKMS's signing certificate: Debian's dkms makes /var/lib/dkms/mok.pub; Ubuntu's points
+# framework.conf at shim-signed's MOK. The signer modinfo shows is its common name.
+mok_cert() {
+	c=$(sed -n 's/^[[:space:]]*mok_certificate=["]*\([^"]*\)["]*[[:space:]]*$/\1/p' \
+		/etc/dkms/framework.conf /etc/dkms/framework.conf.d/*.conf 2>/dev/null | tail -n 1)
+	echo "${c:-/var/lib/dkms/mok.pub}"
+}
+signer_cn() {
+	openssl x509 -inform DER -in "$(mok_cert)" -noout -subject -nameopt multiline |
+		sed -n 's/^[[:space:]]*commonName[[:space:]]*= //p'
+}
 fail() { echo "MOOBFS_PACKAGE_FAIL: $*"; exit 1; }
 as() { u=$1; shift; runuser -u "$u" -- "$@"; }
 export DEBIAN_FRONTEND=noninteractive
@@ -48,7 +79,7 @@ installed() {   # installed <version>
 	esac
 	cmp -s "$ko" "/var/lib/dkms/moobfs/$1/$KVER/x86_64/module/$(basename "$ko")" ||
 		fail "$ko is not the $1 build"
-	[ "$(modinfo -F signer "$ko")" = "DKMS module signing key" ] || fail "$ko is not signed by the DKMS key"
+	[ "$(modinfo -F signer "$ko")" = "$(signer_cn)" ] || fail "$ko is signed by '$(modinfo -F signer "$ko")', not DKMS's key '$(signer_cn)'"
 }
 
 # The DKMS build of <version> for <kernel>, installed and signed, besides the one for $KVER.
@@ -60,8 +91,28 @@ built_for() {   # built_for <version> <kernel>
 	*) fail "modinfo -k $2 finds $ko, not the DKMS module" ;;
 	esac
 	cmp -s "$ko" "/var/lib/dkms/moobfs/$1/$2/x86_64/module/$(basename "$ko")" || fail "$ko is not the $1 build"
-	[ "$(modinfo -F signer "$ko")" = "DKMS module signing key" ] || fail "$ko is not signed by the DKMS key"
+	[ "$(modinfo -F signer "$ko")" = "$(signer_cn)" ] || fail "$ko is signed by '$(modinfo -F signer "$ko")', not DKMS's key '$(signer_cn)'"
 	[ "$(modinfo -F vermagic "$ko" | cut -d ' ' -f 1)" = "$2" ] || fail "$ko was built for $(modinfo -F vermagic "$ko")"
+}
+
+# GRUB's saved default set to <kernel>'s entry, whatever the distribution names its menu.
+boot_default() {   # boot_default <kernel>
+	mkdir -p /etc/default/grub.d
+	echo GRUB_DEFAULT=saved >/etc/default/grub.d/99-moobfs-test.cfg
+	sed -i 's/^GRUB_DEFAULT=.*/GRUB_DEFAULT=saved/' /etc/default/grub
+	update-grub >update-grub.log 2>&1 || { tail -n 20 update-grub.log; fail "update-grub"; }
+	sub=$(sed -n "s/^submenu '\([^']*\)'.*/\1/p" /boot/grub/grub.cfg | head -n 1)
+	ent=$(sed -n "s/^[[:space:]]*menuentry '\([^']*with Linux $1\)'.*/\1/p" /boot/grub/grub.cfg | head -n 1)
+	[ -n "$ent" ] || fail "no GRUB entry for $1"
+	grub-set-default "${sub:+$sub>}$ent" || fail "grub-set-default $1"
+}
+
+# The cloud images install the distribution's new kernels by themselves (unattended-upgrades): on
+# 2026-11-08 the Debian 13 guest booted 6.12.115+deb13.1, which the matrix did not list then, at
+# the next reboot (journal 0273). The test chooses its kernels: automatic upgrades off.
+no_auto_upgrades() {
+	systemctl disable --now unattended-upgrades.service apt-daily.timer apt-daily-upgrade.timer \
+		>/dev/null 2>&1 || true
 }
 
 mount_layer() {   # mount_layer [lower]
@@ -154,19 +205,11 @@ backup_restore() {
 
 phase0() {
 	[ "$(uname -r)" = "$KVER" ] || fail "the image booted $(uname -r), not $KVER"
-	# The cloud image installs Debian's security kernels by itself (unattended-upgrades): on
-	# 2026-11-08 the guest booted 6.12.115+deb13.1, which the matrix does not list, at the next
-	# reboot (journal 0273). The test keeps the image's kernel: automatic upgrades off, and GRUB
-	# told to boot $KVER whatever else gets installed.
-	systemctl disable --now unattended-upgrades.service apt-daily.timer apt-daily-upgrade.timer \
-		>/dev/null 2>&1 || true
-	sed -i 's/^GRUB_DEFAULT=.*/GRUB_DEFAULT=saved/' /etc/default/grub
-	update-grub >update-grub.log 2>&1 || { tail -n 20 update-grub.log; fail "update-grub"; }
-	grub-set-default "Advanced options for Debian GNU/Linux>Debian GNU/Linux, with Linux $KVER" ||
-		fail "grub-set-default $KVER"
-	grep -q "with Linux $KVER'" /boot/grub/grub.cfg || fail "no GRUB entry for $KVER"
+	# GRUB told to boot $KVER whatever else gets installed
+	no_auto_upgrades
+	boot_default "$KVER"
 	apt-get update -q >/dev/null
-	apt-get install -y -q mokutil attr acl rsync xfsprogs btrfs-progs "linux-headers-$KVER" >/dev/null
+	apt-get install -y -q mokutil openssl attr acl rsync xfsprogs btrfs-progs "linux-headers-$KVER" >/dev/null
 	secure_boot
 	tar -xf debs.tar
 	# section "Packages": apt resolves dkms and the compiler
@@ -179,20 +222,20 @@ phase0() {
 	[ "$rc" -eq 77 ] || fail "dkms build for an unlisted kernel exited $rc, not 77"
 	grep -q BUILD_EXCLUSIVE unlisted.log || fail "unlisted kernel: unexpected message"
 	mark "UNLISTED_KERNEL_REFUSED: dkms exit 77 for 6.12.999+deb13-amd64"
-	mokutil --test-key /var/lib/dkms/mok.pub 2>&1 | grep -q 'is not enrolled' || fail "the DKMS key is already enrolled"
+	mokutil --test-key "$(mok_cert)" 2>&1 | grep -q 'is not enrolled' || fail "the DKMS key is already enrolled"
 	if modprobe moobfs_layer 2>modprobe.err; then fail "the module loaded with its key not enrolled"; fi
 	grep -q 'Key was rejected by service' modprobe.err || fail "refusal: $(cat modprobe.err)"
 	mark "NOT_ENROLLED_REFUSED: $(cat modprobe.err)"
 	# what `mokutil --import` would be given; the host enrols it while the guest is off
-	install -m 0644 /var/lib/dkms/mok.pub /home/tester/mok.der
+	install -m 0644 "$(mok_cert)" /home/tester/mok.der
 	mark "PHASE_DONE: 0"
 }
 
 phase1() {
 	[ "$(uname -r)" = "$KVER" ] || fail "booted $(uname -r), not $KVER"
 	secure_boot
-	mokutil --test-key /var/lib/dkms/mok.pub 2>&1 | grep -q 'is already enrolled' || fail "the DKMS key is not enrolled"
-	mark "ENROLLED: $(mokutil --test-key /var/lib/dkms/mok.pub 2>&1)"
+	mokutil --test-key "$(mok_cert)" 2>&1 | grep -q 'is already enrolled' || fail "the DKMS key is not enrolled"
+	mark "ENROLLED: $(mokutil --test-key "$(mok_cert)" 2>&1)"
 	# an unsigned build of the same sources is refused under lockdown
 	rm -rf unsigned && cp -R "/usr/src/moobfs-$V1" unsigned
 	make -C "/lib/modules/$KVER/build" M="$PWD/unsigned/layer" modules >unsigned.log 2>&1 ||
@@ -274,10 +317,11 @@ kernel_upgrade() {
 	built_for "$V1" "$KVER2"
 	mark "KERNEL_UPGRADE_BUILT: $KVER2 installed by apt; dkms built and signed $(modinfo -k "$KVER2" -F filename moobfs_layer)"
 	# Debian's newest kernel at the time of the run: listed or not, the upgrade must succeed
-	apt-get install -y -q linux-image-amd64 linux-headers-amd64 >kernel-newest.log 2>&1 ||
-		{ tail -n 30 kernel-newest.log; fail "apt-get install linux-image-amd64"; }
-	newest=$(dpkg-query -W -f '${Depends}' linux-image-amd64 | sed -n 's/^linux-image-\([^ ,]*\).*/\1/p')
-	[ -d "/lib/modules/$newest" ] || fail "linux-image-amd64 installed no kernel ($newest)"
+	# shellcheck disable=SC2086   # $NEWEST is two package names
+	apt-get install -y -q $NEWEST >kernel-newest.log 2>&1 ||
+		{ tail -n 30 kernel-newest.log; fail "apt-get install $NEWEST"; }
+	newest=$(find /lib/modules -mindepth 1 -maxdepth 1 -type d -printf "%f\n" | sort -V | tail -n 1)
+	[ -f "/boot/vmlinuz-$newest" ] || fail "the newest kernel, $newest, has no /boot/vmlinuz"
 	listed=$(sed -n 's/^BUILD_EXCLUSIVE_KERNEL="\(.*\)"$/\1/p' "/usr/src/moobfs-$V1/dkms.conf")
 	[ -n "$listed" ] || fail "no BUILD_EXCLUSIVE_KERNEL in dkms.conf"
 	if echo "$newest" | grep -Eq "$listed"; then
@@ -288,9 +332,24 @@ kernel_upgrade() {
 		if modinfo -k "$newest" moobfs_layer >/dev/null 2>&1; then fail "moobfs_layer installed for the unlisted $newest"; fi
 		mark "KERNEL_UNLISTED_SKIPPED: $newest installed by apt, exit 0; no module built for it"
 	fi
-	grub-set-default "Advanced options for Debian GNU/Linux>Debian GNU/Linux, with Linux $KVER2" ||
-		fail "grub-set-default $KVER2"
-	grep -q "with Linux $KVER2'" /boot/grub/grub.cfg || fail "no GRUB entry for $KVER2"
+	boot_default "$KVER2"
+}
+
+# The listed kernel the test starts from, on an image that ships another (sid's 7.3 packages
+# come from snapshot.debian.org at the times vm/Dockerfile uses).
+phasep() {
+	no_auto_upgrades
+	if [ "$DISTRO" = sid ]; then
+		for t in 20261110T000000Z 20261112T000000Z; do
+			echo "deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/$t/ sid main"
+		done >/etc/apt/sources.list.d/moob-snapshot.list
+	fi
+	apt-get update -q >/dev/null
+	apt-get install -y -q "linux-image-$KVER=$KPKG" "linux-headers-$KVER=$KPKG" >kernel-start.log 2>&1 ||
+		{ tail -n 30 kernel-start.log; fail "apt-get install kernel $KVER"; }
+	boot_default "$KVER"
+	mark "KERNEL_START: $KVER installed; the image shipped $(uname -r)"
+	mark "PHASE_DONE: p"
 }
 
 phase2() {
@@ -311,5 +370,6 @@ case ${1:-} in
 0) phase0 ;;
 1) phase1 ;;
 2) phase2 ;;
-*) fail "usage: guest.sh 0|1|2" ;;
+p) phasep ;;
+*) fail "usage: guest.sh 0|1|2|p" ;;
 esac
