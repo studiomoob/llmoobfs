@@ -1853,3 +1853,46 @@ report of journal 0326 summarized them, not re-read for this entry.
 - The Kubernetes KEP template,
   <https://raw.githubusercontent.com/kubernetes/enhancements/master/keps/NNNN-kep-template/README.md>;
   the source of `docs/proposals/TEMPLATE.md`.
+
+## 80. Can a commit show that an AI agent signed it off? (roadmap E6, journal 0333)
+
+Read on 2026-12-12 by AI research subagents (Claude Code), through a fetch tool that summarizes
+pages; items marked "search" were seen only in search results.
+
+- The kernel's `Documentation/process/coding-assistants.rst` (sidebar 7.4.0-rc6): "AI agents MUST
+  NOT add Signed-off-by tags", <https://docs.kernel.org/process/coding-assistants.html>; its git
+  history, including commit 1e035297ffda "docs: remove Assisted-by references" (2026-10-14: the
+  tag's "absence says nothing about how a patch was made"),
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/log/Documentation/process/coding-assistants.rst>.
+- S. Levin, "docs: add AGENTS.md as a symlink to README", posted 2026-09-24, mainline commit
+  90d9f76ccb72,
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=90d9f76ccb72ec024ef476b4229f3dd1957d7b26>;
+  its test of two agents, one of which added a Signed-off-by for the user without guidance.
+- The DCO GitHub App: sign-off regex, author/committer match, bot accounts skipped,
+  `Co-authored-by` ignored, <https://github.com/dcoapp/app> and `lib/dco.js` in it.
+- LFX EasyCLA co-author compliance (unknown co-authors fail when the check is on),
+  <https://docs.linuxfoundation.org/lfx/easycla/v2-current/easycla-and-co-author-compliance-guide>.
+- Tool attribution settings and markers: Claude Code `attribution` settings and child-shell
+  environment, <https://code.claude.com/docs/en/settings-reference#attribution>,
+  <https://code.claude.com/docs/en/env-vars>, and its self-hosted runner's git identity and
+  signing, <https://code.claude.com/docs/en/self-hosted-environments-deploy>; OpenAI Codex
+  attribution in source (`codex-rs/ext/git-attribution`), <https://github.com/openai/codex>;
+  GitHub Copilot cloud agent, <https://docs.github.com/en/copilot/responsible-use/copilot-coding-agent>,
+  <https://blog.github.com/changelog/2026-04-03-copilot-cloud-agent-signs-its-commits/>,
+  <https://blog.github.com/changelog/2026-03-20-trace-any-copilot-coding-agent-commit-to-its-session-logs/>;
+  Cursor's co-author trailer and opt-out (forum, no official page found),
+  <https://forum.cursor.com/t/disable-auto-co-authored-by-cursor-on-agent-commits-or-make-it-opt-in/168258>;
+  Aider, <https://aider.chat/docs/git.html>; Amp, <https://ampcode.com/docs/markdown/cli/settings>;
+  Gemini CLI's shell environment,
+  <https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/shell.md>.
+- Checks other projects run: ComfyUI's `check-ai-co-authors.sh`,
+  <https://raw.githubusercontent.com/Comfy-Org/ComfyUI/master/.github/scripts/check-ai-co-authors.sh>;
+  the NixOS discussion and pull request,
+  <https://discourse.nixos.org/t/should-we-add-ai-tool-co-authored-by-linting-to-ci/80177>,
+  <https://github.com/NixOS/nixpkgs/pull/566358>; commit-check's `--ai-attribution`,
+  <https://github.com/commit-check/commit-check>. Policy without a check: QEMU,
+  <https://patchew.org/QEMU/20250616092241.212898-1-armbru@redhat.com/20250616092241.212898-4-armbru@redhat.com>;
+  Gentoo, <https://lwn.net/Articles/970072/>.
+- Measurements of disclosure: A. Nesbitt, "A year of AI disclosure in critical packages",
+  2026-08-06, <https://nesbitt.io/2026/08/06/a-year-of-ai-disclosure-in-critical-packages.html>;
+  "The AI Attribution Paradox", <https://arxiv.org/html/2512.00867v1>.
