@@ -98,3 +98,28 @@ On the dedicated host, 2026-12-11 BRT, branch `claudiofp/b54-dkms-matrix` at `ba
 - The newest kernel half depends on the Debian archive of the day; on 2026-12-11 it was
   6.12.121, unlisted.
 - An upgrade across series (6.12 to 7.3) is not tested: Debian 13 does not ship one.
+
+## Item 6: stage 2 on Debian 14 and Ubuntu 26.04 (decisions)
+
+Today only `make vm-test`, KASAN and fstests run on 7.3 and Ubuntu's 7.0, and `make vm-test`
+boots the distribution's kernel under a busybox initramfs, not the distribution itself. Every VM
+test that installs something is tied to the Debian 13 cloud image (`vm/install-test/`). Decided
+by the maintainer on 2026-12-12:
+
+- **Scope per distribution:** `make package-test` in full on that distribution's own cloud image
+  (install, two users, package upgrade and roll back, backup and restore, Secure Boot and DKMS)
+  plus its kernel-upgrade phase. This is ADR-0049 item 3 as written. The workspace and
+  container tests stay Debian 13's.
+- **Packages:** the same pair built on Debian 13 (`moobfs-dkms` is `Architecture: all` and its
+  kernel list already names 7.3.3, 7.3.4 and `7.0.0-*-generic`), installed and tested on each
+  distribution. No per-distribution build or apt suite; ADR-0041 is unchanged.
+- **Debian 14:** a sid cloud image of a fixed date, with 7.3.3 and 7.3.4 from snapshot.debian.org
+  as `vm/Dockerfile` uses them; the kernel upgrade is 7.3.3 to 7.3.4. Debian 14 ("forky") has no
+  7.3 of its own yet.
+- **Ubuntu 26.04:** the resolute cloud image with 7.0.0-43-generic; the kernel upgrade goes to a
+  newer `7.0.0-N-generic`. Every such N is listed (ADR-0036), so on Ubuntu the newest-kernel
+  check always takes the listed branch.
+
+None of this touches `layer/`. Alternatives not taken: the whole of stage 2 (workspace and
+container tests too) on each distribution, which ADR-0049 does not ask for; a build per
+distribution; a forky image, which would install 7.3 from sid anyway.
