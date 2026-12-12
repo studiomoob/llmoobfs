@@ -19,6 +19,15 @@ Roadmap item E11, accepted by the maintainer on 2026-12-12 (P2 / M, no `layer/`)
    key, built over `QUERY2_BATCH`, with the kernel still authorizing every result;
 3. a wider UAPI only if the counts ask for it, with its own ADR (ADR-0042).
 
+Added the same day at the maintainer's request: the attribute types (string, int64, double,
+bool, time, raw) are measured in the same pass. There is no list type: a name holds one value per
+file, so tags are one attribute per tag (`tag.<name>`, queried with EXISTS), counted against the 64
+typed attributes per file, with names limited to `[a-z0-9_.]` and "any of these tags" spread over
+`QUERY2_BATCH` (8 queries). The count says how many tags a memory carries, whether 64 suffices,
+and how often a value needs nesting, more than 1024 bytes of string or a vector (vectors stay in
+the client, `docs/client-contract.md` §8). A list type in the kernel only with its own ADR and a
+measured cost.
+
 ## Reasons
 
 - The limits are by design: work in the kernel runs under the index lock and is bounded
