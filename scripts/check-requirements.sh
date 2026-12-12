@@ -6,9 +6,11 @@
 # statement, unknown stability, empty source or verified_by), when a verified_by marker is
 # printed by no file under vm/ or tests/, or when a source names a file that does not exist.
 # Warns, without failing, about *_PASS markers printed under vm/ or tests/ that no requirement
-# claims. "Printed" means a line holding the marker and echo, printf, puts or print(; a
-# marker built from a variable is not seen. The check proves that a marker exists, not that
-# it passed. Usage: scripts/check-requirements.sh [repository root]
+# claims. "Printed" means a line holding the marker and echo, printf, puts or print(, or a
+# call, at the start of a command, of the printing helpers mark or log that the package,
+# install and apt tests define (mark "...", log "..."); a marker built from a variable is not
+# seen. The check proves that a marker exists, not that it passed.
+# Usage: scripts/check-requirements.sh [repository root]
 set -eu
 
 root=${1:-$(cd "$(dirname "$0")/.." && pwd)}
@@ -19,7 +21,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 # Lines printing a marker, from the suite and the tests.
-grep -rhE '(echo|printf|puts|print\()' "$root/vm/" "$root/tests/" > "$tmp/printing" 2>/dev/null || :
+grep -rhE '(echo|printf|puts|print\()|(^|[;&|()])[[:space:]]*(mark|log) "' "$root/vm/" "$root/tests/" \
+	> "$tmp/printing" 2>/dev/null || :
 
 # Parse the restricted YAML shape into "kind<TAB>id<TAB>value" records.
 awk -v out="$tmp/records" '
