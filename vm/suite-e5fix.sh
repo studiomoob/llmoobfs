@@ -6,6 +6,9 @@
 # control) and the same operation through the layer, and passes when they agree.
 #   e5p1  truncate(2) and open(O_RDONLY | O_TRUNC) of a file a running program was executed
 #         from refused with ETXTBSY, as on the lower (tests/e5-private.c)
+#   e5p2  a file made append-only on the lower behind a cached layer inode: open(O_WRONLY)
+#         without O_APPEND, a shared writable mapping of an O_RDWR | O_APPEND open, truncate(2)
+#         and open(O_RDONLY | O_TRUNC) refused as on the lower (tests/e5-private.c)
 # Uses the suite's BIN, LOWER, LAYER, DEV_EXT4, DEV_BTRFS, DEV_XFS, fail and want.
 e5f_field() { sed -n "s/.*$1=\([0-9-]*\).*/\1/p" | head -1; }
 
@@ -58,4 +61,43 @@ for fs in ext4 btrfs xfs; do
     e5f_done "$fs"
 done
 echo "E5FIX_P1_PASS: truncate(2) and open(O_RDONLY|O_TRUNC) through the layer of a file a running program was executed from refused with ETXTBSY as on the lower, and accepted once it exited (ext4, btrfs, XFS)"
+fi
+
+if want e5p2; then
+for fs in ext4 btrfs xfs; do
+    e5f_lower "$fs"
+    mkdir "$LOWER/e5f/p2" && head -c 4096 /dev/zero > "$LOWER/e5f/p2/f" &&
+        chown 1001:1001 "$LOWER/e5f/p2/f" && chmod 0644 "$LOWER/e5f/p2/f" || fail "e5p2-setup-$fs"
+    # the layer inode is cached (and its flags copied) before the lower changes behind it
+    stat "$LAYER/p2/f" > /dev/null && "$BIN/asuid" 1001 "$BIN/e5-private" appendcheck "$LAYER/p2/f" > /dev/null ||
+        fail "e5p2-cache-$fs"
+    "$BIN/e5-private" setappend "$LOWER/e5f/p2/f" 1 || fail "e5p2-chattr-$fs"
+    p2y=$("$BIN/asuid" 1001 "$BIN/e5-private" appendcheck "$LAYER/p2/f") || fail "e5p2-layer-$fs"
+    p2yt=$("$BIN/asuid" 1001 "$BIN/e5-private" truncate "$LAYER/p2/f" | e5f_field truncate)
+    p2yo=$("$BIN/asuid" 1001 "$BIN/e5-private" otrunc "$LAYER/p2/f" | e5f_field otrunc)
+    p2l=$("$BIN/asuid" 1001 "$BIN/e5-private" appendcheck "$LOWER/e5f/p2/f") || fail "e5p2-lower-$fs"
+    p2lt=$("$BIN/asuid" 1001 "$BIN/e5-private" truncate "$LOWER/e5f/p2/f" | e5f_field truncate)
+    p2lo=$("$BIN/asuid" 1001 "$BIN/e5-private" otrunc "$LOWER/e5f/p2/f" | e5f_field otrunc)
+    p2size=$(stat -c %s "$LOWER/e5f/p2/f")
+    "$BIN/e5-private" setappend "$LOWER/e5f/p2/f" 0 || fail "e5p2-unchattr-$fs"
+    p2lw=$(echo "$p2l" | e5f_field wronly); p2lm=$(echo "$p2l" | e5f_field mmap)
+    p2yw=$(echo "$p2y" | e5f_field wronly); p2ym=$(echo "$p2y" | e5f_field mmap)
+    echo "e5p2 $fs: O_WRONLY lower=$p2lw layer=$p2yw; shared writable mmap lower=$p2lm layer=$p2ym; truncate lower=$p2lt layer=$p2yt; O_RDONLY|O_TRUNC lower=$p2lo layer=$p2yo; size after: $p2size"
+    [ "$p2lw" = 1 ] && [ "$p2lm" = 13 ] && [ "$p2lt" = 1 ] && [ "$p2lo" = 1 ] ||
+        fail "e5p2-control-$fs (the lower did not refuse as expected: EPERM=1, EACCES=13)"
+    [ "$p2yw" = "$p2lw" ] || fail "e5p2-wronly-$fs (the layer answered $p2yw, the lower $p2lw)"
+    [ "$p2ym" = "$p2lm" ] || fail "e5p2-mmap-$fs (the layer answered $p2ym, the lower $p2lm)"
+    [ "$p2yt" = "$p2lt" ] || fail "e5p2-truncate-$fs (the layer answered $p2yt, the lower $p2lt)"
+    [ "$p2yo" = "$p2lo" ] || fail "e5p2-otrunc-$fs (the layer answered $p2yo, the lower $p2lo)"
+    [ "$p2size" = 4096 ] || fail "e5p2-size-$fs (the append-only file changed size: $p2size)"
+    # append-only cleared on the lower: the same calls through the layer are accepted again,
+    # after a stat that refreshes the layer inode's flags (a stale S_APPEND left on it would
+    # refuse more than the lower, the other direction, known since journal 0079)
+    stat "$LAYER/p2/f" > /dev/null || fail "e5p2-restat-$fs"
+    p2y=$("$BIN/asuid" 1001 "$BIN/e5-private" appendcheck "$LAYER/p2/f") || fail "e5p2-after-$fs"
+    [ "$(echo "$p2y" | e5f_field wronly)" = 0 ] && [ "$(echo "$p2y" | e5f_field mmap)" = 0 ] ||
+        fail "e5p2-after-$fs (refused once append-only was cleared: $p2y)"
+    e5f_done "$fs"
+done
+echo "E5FIX_P2_PASS: a file made append-only on the lower behind a cached layer inode: O_WRONLY, a shared writable mapping, truncate(2) and O_TRUNC refused through the layer as on the lower, accepted again once cleared (ext4, btrfs, XFS)"
 fi

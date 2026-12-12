@@ -2053,3 +2053,10 @@ fetched on 2026-12-12 for the functions below; they have the same form in the th
   `fs/namei.c`) take it on the inode of the path they were given, the layer's;
   `get_write_access()`, `put_write_access()` and `exe_file_deny_write_access()`
   (`include/linux/fs.h`), the same inline helpers in the three series.
+- `may_open()` (`fs/namei.c`) and `do_mmap()` (`mm/mmap.c`), 6.12.112, v7.0, v7.3: the
+  append-only checks of an open for writing without `O_APPEND`, of `O_TRUNC` and of a shared
+  mapping of a writable file, all made on the inode of the file opened (the layer's);
+  `ovl_copyflags()` (`fs/overlayfs/overlayfs.h`) copies `S_APPEND` and `S_IMMUTABLE` from the
+  real inode, which the layer does in `moobl_copy_attr()` but not on an RCU-walk revalidation,
+  so the layer repeats the checks on the lower inode. `vma->vm_flags` keeps its read-only form
+  in the three series (`include/linux/mm_types.h`).

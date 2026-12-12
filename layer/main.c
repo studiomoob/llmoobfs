@@ -18,6 +18,7 @@
 #include <linux/namei.h>
 #include <linux/mount.h>
 #include <linux/file.h>
+#include <linux/mm.h>
 #include <linux/slab.h>
 #include <linux/statfs.h>
 #include <linux/cred.h>
@@ -1359,6 +1360,9 @@ static int moobl_setattr(struct mnt_idmap *idmap, struct dentry *dentry,
 	 * is unaffected.
 	 */
 	if (size) {
+		/* vfs_truncate() and do_ftruncate() refuse it; they asked this inode's flags */
+		if (IS_APPEND(lower_inode))
+			return -EPERM;
 		err = get_write_access(lower_inode);
 		if (err)
 			return err;
@@ -1632,6 +1636,15 @@ static int moobl_open(struct inode *inode, struct file *file)
 	struct file *realfile;
 	int err;
 
+	/*
+	 * may_open() checked append-only on this inode, whose flags can be stale when the lower
+	 * file was made append-only behind it (an RCU-walk revalidation does not refresh them);
+	 * the same check on the lower inode, as the VFS makes it there (fs/namei.c, may_open()).
+	 */
+	if (IS_APPEND(d_inode(lower->dentry)) &&
+	    (((file->f_mode & FMODE_WRITE) && !(file->f_flags & O_APPEND)) ||
+	     (file->f_flags & O_TRUNC)))
+		return -EPERM;
 	/* Creation and truncation were handled by the VFS before open. */
 	file->f_flags &= ~(O_CREAT | O_EXCL | O_NOCTTY | O_TRUNC);
 	old = override_creds(MOOBL_SB(inode->i_sb)->creds);
@@ -1766,6 +1779,13 @@ static int moobl_mmap(struct file *file, struct vm_area_struct *vma)
 
 	if (err)
 		return err;
+	/*
+	 * do_mmap() refuses a shared mapping of a writable file on an append-only inode, but it
+	 * asked this inode's flags; the lower's are the current ones. VM_SHARED is set only for a
+	 * shared mapping of a file open for writing, the case do_mmap() refuses.
+	 */
+	if ((vma->vm_flags & VM_SHARED) && IS_APPEND(file_inode(moobl_real(file))))
+		return -EACCES;
 
 	return backing_file_mmap(moobl_real(file), vma, &ctx);
 }
