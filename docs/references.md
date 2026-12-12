@@ -1889,6 +1889,36 @@ project's own; no text is copied from the sources below.
   <https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/> (not
   re-read for this entry): why no workflow runs an agent holding a secret on a fork's code.
 
+## 77. Regression tests for the CVE classes of stacked filesystems (roadmap E3, journal 0330)
+
+Kernel sources read on 2026-12-12 from the stable tree at tag `v6.12.116`
+(<https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/?h=v6.12.116>), the
+upstream kernel of the KASAN harness, to state what `tests/stackcve.c` expects:
+
+- `fs/xattr.c`: `xattr_permission()` (no VFS restriction for `security.*`; `trusted.*` needs
+  `CAP_SYS_ADMIN`) and `vfs_setxattr()`, which converts `security.capability` with
+  `cap_convert_nscap()` before calling the filesystem, so the layer's handler receives a value
+  already converted for the caller.
+- `security/commoncap.c`: `cap_convert_nscap()` (`capable_wrt_inode_uidgid(CAP_SETFCAP)`, the v2
+  shortcut for a caller privileged over the superblock's namespace, the v3 root id from the
+  caller's namespace), `cap_inode_setxattr()` and `cap_inode_removexattr()`.
+- `fs/posix_acl.c`: `vfs_set_acl()` and `set_posix_acl()` (the owner check);
+  `fs/ioctl.c`: `vfs_fileattr_set()` (the owner check).
+- `fs/proc/root.c`: `proc_fill_super()` sets `s_stack_depth = FILESYSTEM_MAX_STACK_DEPTH`, which
+  refuses any stacking filesystem that honours the cap; `fs/overlayfs/super.c` (`ovl_lower_dir()`
+  and the depth check of `ovl_get_lowerstack()`) and `fs/overlayfs/params.c`
+  (`ovl_mount_dir_check()`) for the overlay cases of the step.
+
+The CVEs are cited as the research of journal 0326 summarized them, not re-read for this entry:
+overlayfs CVE-2015-1328, CVE-2020-16120, CVE-2021-3493 (fix: `cap_convert_nscap()` moved into
+`vfs_setxattr()`, commit 7c03e2cda4a5), CVE-2023-0386, CVE-2023-2640 and CVE-2023-32629
+("GameOver(lay)"); eCryptfs CVE-2016-1583 (stacking on procfs). Their pages:
+<https://nvd.nist.gov/vuln/detail/CVE-2015-1328>, <https://nvd.nist.gov/vuln/detail/CVE-2020-16120>,
+<https://ubuntu.com/security/CVE-2021-3493>, <https://nvd.nist.gov/vuln/detail/CVE-2023-0386>,
+<https://www.wiz.io/blog/ubuntu-overlayfs-vulnerability>,
+<https://nvd.nist.gov/vuln/detail/CVE-2016-1583>. The model of one regression test per CVE class
+is LTP's `cve-*` tests (<https://github.com/linux-test-project/ltp>), also from that research.
+
 ## 78. Multi-mode harness (roadmap E4, journal 0331)
 
 - unionmount-testsuite, originally by David Howells, maintained by Amir Goldstein,

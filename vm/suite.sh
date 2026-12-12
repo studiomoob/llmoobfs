@@ -64,6 +64,10 @@
 #   lowerro             a read-only, frozen or idmapped lower mount (journal 0117)
 #   multimode           the operation script of tests/multimode.c on the plain lower, through
 #                       the layer and over a read-only lower, compared (E4, vm/suite-multimode.sh)
+#   stackcve            the CVE classes of stacked filesystems: privileged attributes, changes
+#                       behind the layer, a user-namespace root, stacking depth (roadmap E3,
+#                       journal 0330; vm/suite-stackcve.sh)
+#   stackcverm          only when named: a predicted finding of journal 0330 (vm/suite-stackcve.sh)
 #   bigdir              a domain built from a directory larger than one read batch (journal 0120)
 #   xattrread           a listed typed value that fails getxattr must fail a build or invalidate
 #                       a built domain; an attribute removed between list/get is skipped
@@ -112,7 +116,7 @@ want() {
     return 1
 }
 for step in ${MOOB_ONLY:-}; do
-    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
+    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
 done
 LOWER=${LOWER:-/lower}
 LAYER=${LAYER:-/mnt/layer}
@@ -1905,6 +1909,9 @@ if want multimode; then
     # shellcheck source=vm/suite-multimode.sh
     . "${REPO:+$REPO/vm}/suite-multimode.sh"
 fi
+# Roadmap E3 (journal 0330): steps stackcve and stackcverm live in their own file.
+# shellcheck source=vm/suite-stackcve.sh
+. "$BIN/suite-stackcve.sh"
 if want sqlext; then
 # The moobfs SQLite virtual table (ADR-0013, journal 0108): every statement is run on the virtual
 # table over a domain and on an ordinary table filled from the lower filesystem; the rows must be

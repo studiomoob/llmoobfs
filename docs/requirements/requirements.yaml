@@ -771,3 +771,33 @@ requirements:
       - callers other than root (credentials are other steps' subject)
       - timestamps, block counts, inode and device numbers, security.* attributes
       - lowers other than ext4, btrfs and XFS
+
+  - id: REQ-CRED-001
+    title: The layer gives a caller no change of the lower that the lower refuses to it
+    statement: An operation through the layer that changes the lower's metadata or extended attributes (security.*, trusted.*, file capabilities, mode, POSIX ACLs, file flags, creation) or opens a lower file is refused when the lower refuses the same caller directly, also after the mode or owner was changed on the lower behind the layer, and also for the root of a user namespace; the lower is then left unchanged.
+    rationale: Promise 2 of the threat model; the overlayfs CVEs of this class wrote to the lower on behalf of a user with the wrong credentials, namespace or check.
+    source:
+      - docs/decisions/0011-threat-and-credential-model.md promises 2 and "Credentials (as implemented)"
+      - docs/research-stacked-fs-kernel-rules.md R-CRED-4 and R-CRED-5
+    stability: testing
+    verified_by:
+      - STACKCVE_PRIVX_PASS
+      - STACKCVE_STALE_PASS
+      - STACKCVE_USERNS_PASS
+    not_covered:
+      - removal of security.capability by a namespace root after an owner change behind the layer (STACKCVE_CAPRM_PASS, step stackcverm, predicted to fail; journal 0330)
+      - changes of ACLs or LSM labels behind the layer
+      - LSM policies
+
+  - id: REQ-STACK-001
+    title: The stacking depth is capped
+    statement: A lower whose filesystem would put the layer above FILESYSTEM_MAX_STACK_DEPTH (procfs, which declares that depth, or an overlay stacked over another stacked filesystem) refuses the mount with "maximum filesystem stacking depth exceeded"; a lower of depth 1 is accepted.
+    rationale: Unbounded stacking and stacking on procfs led to kernel stack overflows (CVE-2016-1583); the cap is the one overlayfs and ecryptfs enforce.
+    source:
+      - docs/research-stacked-fs-kernel-rules.md R-LOWER-3
+    stability: testing
+    verified_by:
+      - STACKCVE_DEPTH_PASS
+    not_covered:
+      - sysfs and other pseudo filesystems of depth 0 as the lower (unspecified; journal 0330)
+      - the overlay cases on a kernel without overlayfs (the Debian guest)

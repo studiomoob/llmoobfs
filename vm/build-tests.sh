@@ -51,6 +51,8 @@ t fuseflush  tests/fuseflush.c
 t dirstall   tests/dirstall.c -lpthread
 t sqlq       -Iinclude -DSQLITE_CORE tests/sqlq.c sqlite/moobfs_vtab.c common/attr.c -lsqlite3 -lm -ldl -lpthread
 t idmap      tests/idmap.c
+t stackcve   tests/stackcve.c
+cp vm/suite-stackcve.sh "$out/suite-stackcve.sh"   # sourced by vm/suite.sh from $BIN (journal 0330)
 t landlock_run tests/landlock_run.c
 t multimode -Iinclude tests/multimode.c
 # third-party programs keep their own warnings, so they are built without -Wall -Werror
