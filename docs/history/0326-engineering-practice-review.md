@@ -132,6 +132,14 @@ campaign of journal 0327):*
   `vfs_create()` and `vfs_mkdir()` keep their 7.3 arguments; the assertions fail only on the
   missing `const`. The port is roadmap item E9.)
 
+- rootpath under kmemleak (2026-12-12, 17:40 Brasília time): a later full KASAN run failed at
+  `rootpath-race-btrfs` with no kernel report: B's mount-wide QUERY exited with ETIMEDOUT (status
+  5120, `10 + errno % 100`), the layer's 10 s CPU budget for one build (`MOOBL_BUILD_CPU_NS`,
+  `scan_check()` in `layer/index.c`) used up by a build of 10 000 btrfs files with every allocation
+  tracked. The step alone under the same kernel passed twice (17:18-17:28: B took 7.6, 19.1 and
+  9.4 s on ext4, btrfs and XFS). Same remedy as `overbudget-race`: under kmemleak the step starts
+  from 5 000 files (`vm/suite.sh`). Not a layer change: the budget is what the step meets.
+
 ## Next
 
 - The second research round (requirements and specification practice, peer modules, AI

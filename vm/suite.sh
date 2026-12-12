@@ -2264,6 +2264,12 @@ if want rootpath; then
 # name. The files are planted on the lower and the caches dropped, so that the build is slow
 # and the layer has no inode of them: the answer comes from the names the build recorded.
 rp_files0=${ROOTPATH_FILES:-10000}; rp_every=200
+# kmemleak (journal 0326) tracks every allocation: in the full KASAN run of 2026-12-12 B's build of
+# 10 000 btrfs files used up the layer's 10 s CPU budget (MOOBL_BUILD_CPU_NS) and the mount-wide
+# QUERY failed with ETIMEDOUT, while the step alone passed under the same kernel (btrfs 18-19 s
+# wall). Under kmemleak the step starts from 5 000 files; the build is still slow enough there to
+# reach the interleaving, and an attempt that does not reach it doubles the files as before.
+if [ -z "${ROOTPATH_FILES:-}" ] && [ -e /sys/kernel/debug/kmemleak ]; then rp_files0=5000; fi
 # Journal 0233 (issue #168): a fast guest (KVM) could finish B's build before the interleaving
 # was reached in all three attempts. tests/rootpath-race.c now starts A when the outside part is
 # built rather than after a fixed wait, and each attempt that does not reach the interleaving
