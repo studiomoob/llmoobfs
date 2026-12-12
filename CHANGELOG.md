@@ -12,6 +12,9 @@
 - Roadmap item E11: measure how expressive real clients' queries need to be, and meet OR across
   attributes, more terms and a second sort key in the Python library over `QUERY2_BATCH` before any
   UAPI change, and count how many values one field needs (tags) before any list type (journal 0337).
+- The layer leaves the removal of file capabilities to the lower inode as it is now: a removal
+  asked through the layer runs with the caller's credentials, and the removal the kernel makes
+  when a file changes is made by the lower's own setattr (journal 0334; VM run pending).
 - Stage 3's syzkaller criterion is one continuous 72-hour campaign with no open report and a
   coverage plateau, replacing four weekly rounds (ADR-0051, journal 0327); it runs on the
   dedicated host since 2026-12-12, and between campaigns the round runs every night at 23:00.

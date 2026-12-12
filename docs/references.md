@@ -2031,3 +2031,20 @@ docs.kernel.org.
   kernel used by the build.
 - The kernel's `Documentation/filesystems/adding-new-filesystems.rst` ("why FUSE is not
   sufficient"), already cited in §74.
+
+## 82. The lower decides: four checks the layer now leaves to the lower inode (journal 0334)
+
+Kernel sources read: Linux 6.12.112 (the partial tree kept outside the repository for reviews)
+and the v7.0 and v7.3 tags of the mainline tree (`raw.githubusercontent.com/torvalds/linux`),
+fetched on 2026-12-12 for the functions below; they have the same form in the three series.
+
+- `setattr_prepare()` and `notify_change()` (`fs/attr.c`): `ATTR_KILL_PRIV` ends in
+  `security_inode_killpriv()`, called by the filesystem's own setattr on its own inode, with no
+  permission check of its own; `__remove_privs()` (`fs/inode.c`) sends it with `ATTR_FORCE`.
+- `cap_inode_killpriv()` and `cap_inode_removexattr()` (`security/commoncap.c`): the kernel's
+  removal of file capabilities, and the `CAP_SETFCAP` check over the inode's owner that a
+  caller's removal must pass (`capable_wrt_inode_uidgid()`).
+- `ovl_xattr_set()` and `ovl_setattr()` (`fs/overlayfs/xattrs.c`, `fs/overlayfs/inode.c`):
+  overlayfs removes attributes with the mounter's credentials after the VFS checked its own
+  inode, whose attributes `ovl_copyattr()` keeps from the upper; the layer's inode can be stale
+  (the lower may change behind it), so the layer asks the lower with the caller's credentials.

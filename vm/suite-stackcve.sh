@@ -18,9 +18,10 @@
 # CVE-2016-1583), and where the kernel has overlayfs, an overlay over a layer as the lower of
 # another layer (depth 3) is refused while an overlay over ext4 (depth 2) is accepted.
 #
-# stackcverm, only when named: tests/stackcve.c caprm, a predicted finding of journal 0330 (the
-# removal of security.capability with the mounter's credentials after a check against a stale
-# owner). It joins stackcve once a VM run has shown what it does.
+# stackcverm, only when named: tests/stackcve.c caprm, the finding predicted by journal 0330 and
+# confirmed in a VM (the removal of security.capability with the mounter's credentials after a
+# check against a stale owner), now the regression test of its fix (journal 0334). It joins
+# stackcve once a VM run has shown it passing on the fix and failing without it.
 if want stackcve; then
 for fs in ext4 btrfs xfs; do
     case $fs in ext4) dev=$DEV_EXT4 ;; btrfs) dev=$DEV_BTRFS ;; xfs) dev=$DEV_XFS ;; esac
@@ -74,6 +75,6 @@ if [ -n "${MOOB_ONLY:-}" ] && want stackcverm; then
 mount -t ext4 "$DEV_EXT4" "$LOWER" || fail scrm-lower-mount
 rm -rf "$LOWER/sc" && mkdir -m 755 "$LOWER/sc" || fail scrm-mkdir
 mount -t moobfs_layer -o lower="$LOWER/sc" none "$LAYER" || fail scrm-mount
-"$BIN/stackcve" caprm "$LAYER" "$LOWER/sc" || fail "scrm-caprm (predicted finding, journal 0330)"
+"$BIN/stackcve" caprm "$LAYER" "$LOWER/sc" || fail "scrm-caprm (journals 0330, 0334)"
 umount "$LAYER" && rm -rf "$LOWER/sc" && umount "$LOWER" || fail scrm-cleanup
 fi

@@ -1207,22 +1207,17 @@ static int moobl_xattr_set(const struct xattr_handler *handler, struct mnt_idmap
 	err = moobl_want_write(dentry->d_sb);
 	if (err)
 		return err;
-	if (value) {
+	/*
+	 * Both with the caller's credentials, so that the lower decides on its inode as it is now
+	 * (cap_inode_removexattr() asks for CAP_SETFCAP over the lower's current owner, which may
+	 * have changed behind this inode). The kernel's own removal of file capabilities when an
+	 * ordinary user changes the file (ATTR_KILL_PRIV) does not come here: moobl_setattr()
+	 * leaves it to the lower's setattr.
+	 */
+	if (value)
 		err = vfs_setxattr(&nop_mnt_idmap, lower, full, value, size, flags);
-	} else if (!strcmp(full, XATTR_NAME_CAPS)) {
-		/*
-		 * File capabilities are removed by the kernel when an ordinary user changes
-		 * the file (cap_inode_killpriv), a caller the lower would refuse. A removal
-		 * asked by a user was authorized on this inode before the handler ran
-		 * (cap_inode_removexattr), so the mounter's credentials are safe here.
-		 */
-		const struct cred *old = override_creds(MOOBL_SB(inode->i_sb)->creds);
-
+	else
 		err = vfs_removexattr(&nop_mnt_idmap, lower, full);
-		revert_creds(old);
-	} else {
-		err = vfs_removexattr(&nop_mnt_idmap, lower, full);
-	}
 	moobl_drop_write(dentry->d_sb);
 	if (err)
 		return err;
@@ -1333,6 +1328,15 @@ static int moobl_setattr(struct mnt_idmap *idmap, struct dentry *dentry,
 	struct iattr lower_ia = *ia;
 	int err;
 
+	/*
+	 * File capabilities and other security markings are cleared by the lower's setattr, which
+	 * gets ATTR_KILL_PRIV in lower_ia and removes them from its own inode
+	 * (setattr_prepare(), cap_inode_killpriv()), after its own checks of the change. Cleared
+	 * here, setattr_prepare() would remove them through moobl_xattr_set(), which a removal
+	 * the kernel makes on behalf of an ordinary user cannot pass with the caller's
+	 * credentials, and before the lower had checked the change at all.
+	 */
+	ia->ia_valid &= ~ATTR_KILL_PRIV;
 	err = setattr_prepare(&nop_mnt_idmap, dentry, ia);
 	if (err)
 		return err;
