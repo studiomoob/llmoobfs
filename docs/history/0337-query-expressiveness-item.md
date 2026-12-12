@@ -1,6 +1,6 @@
 # 0337 — Query expressiveness: measure first, then the client library (roadmap E11)
 
-Started and ended 2026-12-12, 13:40-13:50 (Brasília time); effort about 10 minutes for this record.
+Started and ended 2026-12-12, 13:28-13:35 (Brasília time); effort about 10 minutes for this record.
 
 ## Goal
 
