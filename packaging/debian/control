@@ -10,7 +10,7 @@ Rules-Requires-Root: no
 Package: moobfs-dkms
 Architecture: all
 Depends: ${misc:Depends}
-Recommends: linux-headers-amd64
+Recommends: linux-headers-amd64 | linux-headers-generic
 Description: MoobFS layer module as DKMS sources (experimental)
  Sources of moobfs_layer, a stacking Linux filesystem that keeps an index of
  the typed user.moob.* attributes of each directory domain and answers

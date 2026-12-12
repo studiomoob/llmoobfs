@@ -161,3 +161,15 @@ module version.
 maintainer's offline key (fingerprint in `SECURITY.md`); the site builds them again from the tag
 at each deploy and serves them only if they equal the signed hashes. apt is tested as a client on
 Debian 13 amd64 only.
+
+*Update, 2026-12-12 (journals [0317](history/0317-m4-final-report.md) to
+[0325](history/0325-b53-merge-and-dkms-upgrade.md)), on `main`, after `v0.6.2-experimental`:* M4's
+final report is accepted (journal 0317) and the projection `MOOB_IOC_QUERY3` is implemented
+(journal 0318, ADR-0047) and used by `moobfs query --values` and the Python library (journal
+0322); the fallback chunk (journal 0319) and the index lock under long queries (ADR-0048) were
+corrected. Stage 3's criteria are fixed by
+[ADR-0049](decisions/0049-stage-3-criteria-defined.md). Done for it: an independent AI-assisted
+review of `QUERY3` and ADR-0048, whose one finding is fixed (journal 0323), the four reopened
+exceptions, security roadmap item S11 (journal 0324), and the package test with the kernel upgrade by DKMS, under Secure Boot, on Debian 13, sid
+(Debian 14's row) and Ubuntu 26.04 (journal 0325). Left: four consecutive weekly syzkaller rounds with no open report, the first on 2026-12-13. None of
+this is in a tag yet.

@@ -1788,3 +1788,14 @@ hand and carries the same code paths:
 - SipHash, the MAC of the `QUERY2` cursor: J.-P. Aumasson and D. J. Bernstein, "SipHash: a fast
   short-input PRF", INDOCRYPT 2012, <https://www.aumasson.jp/siphash/siphash.pdf>; the kernel's
   `include/linux/siphash.h`.
+
+## 72. Kernel upgrade with DKMS (journal 0325)
+
+- DKMS, `dkms(8)`: `AUTOINSTALL` and `BUILD_EXCLUSIVE_KERNEL` in `dkms.conf`, and `dkms
+  autoinstall`, which the kernel hook runs for a newly installed kernel:
+  <https://manpages.debian.org/trixie/dkms/dkms.8.en.html>; the project:
+  <https://github.com/dkms-project/dkms>.
+- Debian's kernel hook directories, `/etc/kernel/postinst.d/` (where the `dkms` package installs
+  its hook) and `/etc/kernel/header_postinst.d/`, run by the `linux-image-*` and
+  `linux-headers-*` maintainer scripts: Debian Linux Kernel Handbook, "Packaging the kernel",
+  hook scripts, <https://kernel-team.pages.debian.net/kernel-handbook/ch-packaging.html>.
