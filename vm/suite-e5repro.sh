@@ -20,18 +20,14 @@
 # vm/suite.sh.
 e5_field() { sed -n "s/.*$1=\([0-9-]*\).*/\1/p" | head -1; }
 
-# rm of busybox stats the full path, which V3's tree makes longer than PATH_MAX: descend by
-# relative names, then remove each level from its parent
+# rm of busybox, and cd of its shell, use the full path, which V3's tree makes longer than
+# PATH_MAX: peel the tree one level at a time, moving each level's subdirectory up to the top
 e5_rmdeep() {
-    (
-        cd "$1" || exit 1
-        names=
-        while sub=$(find . -mindepth 1 -maxdepth 1 -type d | head -1) && [ -n "$sub" ]; do
-            cd "$sub" || exit 1
-            names="${sub#./} $names"
-        done
-        for n in $names; do cd .. && rm -rf "./$n" || exit 1; done
-    ) && rm -rf "$1"
+    mkdir "$1.peel" && mv "$1" "$1.peel/x" || return 1
+    while sub=$(find "$1.peel/x" -mindepth 1 -maxdepth 1 -type d | head -1) && [ -n "$sub" ]; do
+        mv "$sub" "$1.peel/y" && rm -rf "$1.peel/x" && mv "$1.peel/y" "$1.peel/x" || return 1
+    done
+    rm -rf "$1.peel"
 }
 
 # V1: the control and the layer each exit 0 (no EBADF), 1 (EBADF) or 2 (setup error)
