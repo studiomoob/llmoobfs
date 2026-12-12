@@ -1851,6 +1851,19 @@ static long moobl_fallocate(struct file *file, int mode, loff_t offset, loff_t l
 	return ret;
 }
 
+/*
+ * A clone or a copy checks the backing files' flags again (generic_file_rw_checks() refuses an
+ * output file open with O_APPEND), so both follow F_SETFL first, as for a read or a write, and
+ * as ovl_real_fdget() does for each file in ovl_copyfile(). Clearing O_APPEND on an append-only
+ * lower inode stays refused (moobl_sync_flags()).
+ */
+static int moobl_sync_files(struct file *in, struct file *out)
+{
+	int err = moobl_sync_flags(in);
+
+	return err ? err : moobl_sync_flags(out);
+}
+
 static loff_t moobl_remap_file_range(struct file *in, loff_t pos_in, struct file *out,
 				     loff_t pos_out, loff_t len, unsigned int flags)
 {
@@ -1860,6 +1873,9 @@ static loff_t moobl_remap_file_range(struct file *in, loff_t pos_in, struct file
 
 	if (file_inode(in)->i_sb != inode_out->i_sb)
 		return -EXDEV;
+	ret = moobl_sync_files(in, out);
+	if (ret)
+		return ret;
 	wc = moobl_wcred_get(out);
 	if (IS_ERR(wc))
 		return PTR_ERR(wc);
@@ -1900,6 +1916,9 @@ static ssize_t moobl_copy_file_range(struct file *in, loff_t pos_in, struct file
 
 	if (file_inode(in)->i_sb != file_inode(out)->i_sb)
 		return -EXDEV;
+	ret = moobl_sync_files(in, out);
+	if (ret)
+		return ret;
 	wc = moobl_wcred_get(out);
 	if (IS_ERR(wc))
 		return PTR_ERR(wc);

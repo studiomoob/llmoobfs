@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * setfl-copy: copy_file_range(2) and FICLONE into a file whose O_APPEND was cleared with F_SETFL.
- * A variant of finding R1 (journal 0149), found by the E5 pilot of journal 0332; not yet run.
+ * A variant of finding R1 (journal 0149), found by the E5 pilot of journal 0332 and fixed in
+ * journal 0334; the regression test of step setflcopy of vm/suite.sh.
  *
  *   setfl-copy <dir>
  *
@@ -11,9 +12,9 @@
  * with copy_file_range(2) and clones the source with FICLONE. Both calls check the output file
  * for O_APPEND (generic_file_rw_checks(), fs/read_write.c), on the layer's file and again, in
  * the layer's copy_file_range and remap_file_range, on the backing file, whose flags were not
- * synchronized. Run on the lower directory and on the same directory through the layer: on the
- * lower, copy_file_range succeeds and FICLONE succeeds or fails with EOPNOTSUPP (ext4) or
- * EINVAL; through the layer, as the code stands, both fail with EBADF.
+ * synchronized until journal 0334. Run on the lower directory and on the same directory
+ * through the layer: on the lower, copy_file_range succeeds and FICLONE succeeds or fails with
+ * EOPNOTSUPP (ext4) or EINVAL; through the layer, without the fix, both failed with EBADF.
  *
  * Prints one SETFL_COPY line (errno values, 0 for success). Exits 1 if either call failed with
  * EBADF, 0 otherwise, 2 on a setup error.

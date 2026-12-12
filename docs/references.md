@@ -2060,3 +2060,7 @@ fetched on 2026-12-12 for the functions below; they have the same form in the th
   real inode, which the layer does in `moobl_copy_attr()` but not on an RCU-walk revalidation,
   so the layer repeats the checks on the lower inode. `vma->vm_flags` keeps its read-only form
   in the three series (`include/linux/mm_types.h`).
+- `ovl_copyfile()` and `ovl_real_fdget_meta()` (`fs/overlayfs/file.c`, 6.12.112): overlayfs
+  brings each real file's flags up to date (`ovl_change_flags()`) before a copy, a clone or a
+  dedupe; `generic_file_rw_checks()` (`fs/read_write.c`, v7.0, v7.3) still refuses an output
+  file open with `O_APPEND`.

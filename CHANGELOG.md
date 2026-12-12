@@ -12,6 +12,8 @@
 - Roadmap item E11: measure how expressive real clients' queries need to be, and meet OR across
   attributes, more terms and a second sort key in the Python library over `QUERY2_BATCH` before any
   UAPI change, and count how many values one field needs (tags) before any list type (journal 0337).
+- `copy_file_range(2)` and `FICLONE` through the layer follow an earlier `F_SETFL` on either
+  file, as reads and writes do; new step `setflcopy` (journal 0334; VM run pending).
 - Open, truncation and shared mappings through the layer follow the lower inode's current
   append-only flag (journal 0334; VM run pending).
 - A size change through the layer takes write access to the lower inode, as overlayfs does, so
