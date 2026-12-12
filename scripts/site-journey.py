@@ -113,6 +113,8 @@ MILESTONES = [
   f'Os critérios da etapa 3 são fixados ({adr("0049")}): quatro rodadas semanais seguidas de syzkaller sem relato aberto, o teste de pacotes em cada distribuição da matriz, uma atualização de kernel com DKMS, as superfícies que o M3 e o M4 trouxeram revisadas, uma janela de suporte e os limites de escala declarados. Uma revisão independente assistida por IA do QUERY3 e da trava do índice achou uma falha, corrigida no mesmo dia.', ['0323', '0324']),
  ('2026-12-11', 'A kernel upgrade is an ordinary apt upgrade: on Debian 13 under Secure Boot, apt installs a newer listed kernel, DKMS builds and signs the module for it by itself and skips an unlisted one, and after the reboot the layer loads with its data intact.',
   'Atualizar o kernel é um apt upgrade comum: no Debian 13 com Secure Boot, o apt instala um kernel mais novo da lista, o DKMS compila e assina o módulo para ele sozinho e pula um que não está na lista, e depois do reboot a camada carrega com os dados intactos.', ['0325']),
+ ('2026-12-12', 'The same packages pass the package test on Debian 14\'s row (sid, kernel 7.3) and Ubuntu 26.04 (kernel 7.0), each on its own cloud image under Secure Boot, with a kernel upgrade by apt that DKMS follows by itself.',
+  'Os mesmos pacotes passam no teste de pacotes na linha do Debian 14 (sid, kernel 7.3) e no Ubuntu 26.04 (kernel 7.0), cada um na sua imagem de nuvem com Secure Boot, com uma atualização de kernel pelo apt que o DKMS acompanha sozinho.', ['0325']),
 ]
 
 T = {

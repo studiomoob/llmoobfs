@@ -680,3 +680,5 @@ is a stage-3 gate, not a stage-2 one
 S11 M3 and M4 surfaces | Nothing recorded yet
 one kernel series (6.12) in VMs
 testado em uma série de kernel (6.12), em VMs
+Left: the package test on Debian 14
+Falta: o teste de pacotes no Debian 14

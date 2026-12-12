@@ -178,7 +178,6 @@ relatório final do M4 foi aceito (diário 0317) e a projeção `MOOB_IOC_QUERY3
 foram corrigidos. Os critérios da etapa 3 estão fixados pelo
 [ADR-0049](decisions/0049-stage-3-criteria-defined.md). Feito para ela: uma revisão independente
 assistida por IA do `QUERY3` e do ADR-0048, cujo único achado está corrigido (diário 0323), as
-quatro exceções reabertas, o item S11 do roadmap de segurança (diário 0324) e a atualização de
-kernel com DKMS no Debian 13 (diário 0325). Falta: o teste de pacotes no Debian 14 (o 7.3 do sid)
-e no Ubuntu 26.04 (7.0), e quatro rodadas semanais seguidas de syzkaller sem relato aberto, a
+quatro exceções reabertas, o item S11 do roadmap de segurança (diário 0324) e o teste de pacotes com a atualização de kernel pelo DKMS, sob Secure Boot, no Debian 13, no sid
+(a linha do Debian 14) e no Ubuntu 26.04 (diário 0325). Falta: quatro rodadas semanais seguidas de syzkaller sem relato aberto, a
 primeira em 2026-12-13. Nada disso está numa tag ainda.

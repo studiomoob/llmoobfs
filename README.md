@@ -160,9 +160,9 @@ Facts as of 2026-11-12:
   [ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md) (journal
   [0323](docs/history/0323-stage-3-audit.md)). Done: an independent AI-assisted review of
   `QUERY3` and ADR-0048 (one finding fixed), the four reopened exceptions, security roadmap item
-  S11 ([0324](docs/history/0324-s11-m3-m4-surfaces.md)), and the kernel upgrade with DKMS on
-  Debian 13 ([0325](docs/history/0325-b53-merge-and-dkms-upgrade.md)). Left: the package test
-  on Debian 14 (sid's 7.3) and Ubuntu 26.04 (7.0), and four consecutive weekly syzkaller rounds
+  S11 ([0324](docs/history/0324-s11-m3-m4-surfaces.md)), and the package test with the kernel upgrade by DKMS, under Secure Boot, on Debian 13, sid
+  (Debian 14's row, 7.3) and Ubuntu 26.04 (7.0)
+  ([0325](docs/history/0325-b53-merge-and-dkms-upgrade.md)). Left: four consecutive weekly syzkaller rounds
   with no open report, from 2026-12-13 to 2027-01-03 at the earliest.
 - **Kernels**, in VMs, on every pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 and 7.3.4
   and Ubuntu 26.04's 7.0.0-43 in QEMU, and upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 under

@@ -170,7 +170,6 @@ final report is accepted (journal 0317) and the projection `MOOB_IOC_QUERY3` is 
 corrected. Stage 3's criteria are fixed by
 [ADR-0049](decisions/0049-stage-3-criteria-defined.md). Done for it: an independent AI-assisted
 review of `QUERY3` and ADR-0048, whose one finding is fixed (journal 0323), the four reopened
-exceptions, security roadmap item S11 (journal 0324), and the kernel upgrade with DKMS on Debian
-13 (journal 0325). Left: the package test on Debian 14 (sid's 7.3) and Ubuntu 26.04 (7.0), and
-four consecutive weekly syzkaller rounds with no open report, the first on 2026-12-13. None of
+exceptions, security roadmap item S11 (journal 0324), and the package test with the kernel upgrade by DKMS, under Secure Boot, on Debian 13, sid
+(Debian 14's row) and Ubuntu 26.04 (journal 0325). Left: four consecutive weekly syzkaller rounds with no open report, the first on 2026-12-13. None of
 this is in a tag yet.
