@@ -191,6 +191,18 @@ kernel hook, and it built nothing for 7.0.0-44.
   headers: no`), as on the other two.
 - Ubuntu 24.04 with the HWE kernel, also named in `docs/operations.md`, was not run.
 
+## Batch validation before publication (2026-12-12)
+
+On the dedicated host, at commit `23a626c`, one job at a time (the later commits change only
+documentation and the site):
+
+| Run | Time (BRT) | Result |
+| --- | --- | --- |
+| full `MOOB_VM_KVM=1 make vm-test` (Debian 6.12.111) | 08:14–08:37 | rc 0, 334 `_PASS` markers, `MOOBFS_LAYER_PASS` and `MOOBFS_ACCEPTANCE_PASS` |
+| full `vm/kasan-local.sh` (upstream 6.12.116, KASAN, UBSAN, lockdep) | 08:37–10:13 | `MOOBFS_KASAN_PASS`, no kernel diagnostic |
+| preflight on a clone of the branch | 10:13–10:20 | `make lint`, `check-pins`, `check-retired-claims`, `site-faq --check`, `check-matrix-page`, `make checkpatch`, `make test`, `make test` with clang under ASan and UBSan, `make tools attr-tools bench-tools` with gcc and clang, and the same with gcc 16.2.0 in `debian:sid` plus `vm/build-tests.sh`: all rc 0 |
+| `make man-lint` | 10:21 | rc 0 in a `debian:trixie` container with mandoc; the host has no mandoc, so the preflight's own run failed with "mandoc: not found" (rc 2) |
+
 ## Public surfaces brought up to date (2026-12-12)
 
 The README's boxes, in both languages, still said "tested on one kernel series (6.12)", true
