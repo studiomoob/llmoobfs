@@ -171,8 +171,10 @@ Fatos em 2026-11-12:
   do `QUERY3` e do ADR-0048 (um achado corrigido), as quatro exceções reabertas, o item S11 do
   roadmap de segurança ([0324](docs/history/0324-s11-m3-m4-surfaces.md)) e o teste de pacotes com a atualização de kernel pelo DKMS, sob Secure Boot, no Debian 13, no
   sid (a linha do Debian 14, 7.3) e no Ubuntu 26.04 (7.0)
-  ([0325](docs/history/0325-b53-merge-and-dkms-upgrade.md)). Falta: quatro rodadas
-  semanais seguidas de syzkaller sem relato aberto, de 2026-12-13 a 2027-01-03 no mínimo.
+  ([0325](docs/history/0325-b53-merge-and-dkms-upgrade.md)). Falta: sete rodadas
+  de syzkaller em noites seguidas sem relato aberto
+  ([ADR-0051](docs/decisions/0051-daily-syzkaller-rounds.md)), com fim por volta de 2026-12-19
+  no mínimo.
 - **Kernels**, em VM, a cada pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 e 7.3.4 e o
   7.0.0-43 do Ubuntu 26.04 no QEMU, e os upstream 6.12.116, 7.0.14, 7.3.3 e 7.3.4 sob
   KASAN/UBSAN/lockdep; no 7.0 e no 7.3 só o módulo da camada; x86-64; sistemas de arquivos de

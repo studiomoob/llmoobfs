@@ -1,6 +1,6 @@
 # ADR-0049 — The open criteria of stage 3, defined
 
-Date: 2026-12-09. Status: **accepted** by the maintainer on 2026-12-09 (journal 0323). Estimated effort: S (hours) for the
+Date: 2026-12-09. Status: **accepted** by the maintainer on 2026-12-09 (journal 0323); item 1 replaced by ADR-0051 on 2026-12-12. Estimated effort: S (hours) for the
 decision and its amendments. The work it defines is estimated item by item in journal 0323.
 These are estimates, not labor time.
 
@@ -38,6 +38,9 @@ ADR-0042's own rule to work done since that rule was written.
    *Note, 2026-12-11:* the fix R1 of journal 0323 changed `layer/`, so the rounds on
    `main-982bea0` no longer count. The snapshot moved to `main-32057c0` before the round of
    2026-12-13 (journal 0325), so that round can still be the first.
+
+   *Note, 2026-12-12:* replaced by [ADR-0051](0051-daily-syzkaller-rounds.md): seven complete
+   rounds on consecutive nights, the round now running every night (journal 0327).
 2. **The full matrix** is the kernel table of `docs/compatibility.md` §1, the distribution and
    kernel rows in force when the tag is made. KASAN, lockdep and KFENCE are green on the upstream
    build of each series in the `kasan.yml` legs: 6.12, 7.0 and 7.3. This stands in for

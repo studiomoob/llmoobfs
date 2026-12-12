@@ -46,7 +46,7 @@ Verdicts: **met** (evidence cited), **partly** (evidence and the gap), **gap**, 
 | --- | --- | --- |
 | Adapt to VFS infrastructure changes (folios, iomap, mount API) | partly | The layer uses the mount API (`fs_context` in `layer/main.c`); ports per kernel series (`docs/compatibility.md`), the mainline canary |
 | Keep test results current as suites evolve | partly | The VM suite runs on every PR; fstests results are from 6.12.111/6.12.113 runs and are not rerun per release |
-| Handle security issues and regressions promptly, including reports from bots and fuzzers | met | `SECURITY.md`; weekly syzkaller rounds (ADR-0049 item 1); regression test and negative round per kernel correction (AGENTS.md) |
+| Handle security issues and regressions promptly, including reports from bots and fuzzers | met | `SECURITY.md`; nightly syzkaller rounds (ADR-0051); regression test and negative round per kernel correction (AGENTS.md) |
 | Handle corrupted input without corrupting memory, hanging or crashing | partly | For the layer the corrupted input is the lower's xattrs: `HOSTILE_LOWER_PASS` (REQ-LOWER-001). A crafted disk image of the lower is the lower filesystem's own concern and is not tested (`docs/testing.md`); M1 images have `fuzz_image` |
 | Engage with the wider filesystem community; do not develop in isolation | gap | No linux-fsdevel participation; `docs/seo-geo-plan.md` limits it to concrete technical questions |
 

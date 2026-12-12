@@ -328,7 +328,8 @@ client-neutral, and each needs the maintainer's go-ahead. They start after the c
 Added on 2026-12-12 ([journal 0326](docs/history/0326-engineering-practice-review.md)). What the
 research on how robust kernel modules are engineered left for MoobFS. Items marked *no layer/*
 change no code in `layer/`, no UAPI and no format, so they do not restart the syzkaller count of
-ADR-0049 item 1; a defect they find is fixed after 2027-01-03 unless it is a security fix.
+ADR-0049 item 1; a defect they find is fixed after the seventh nightly round of ADR-0051 (about 2026-12-19)
+unless it is a security fix.
 
 | Item | Priority / effort | Scope | Validation required before completion |
 | --- | --- | --- | --- |
@@ -338,8 +339,8 @@ ADR-0049 item 1; a defect they find is fixed after 2027-01-03 unless it is a sec
 | **E4 — Multi-mode harness** | P2 / M, no layer/ | The same operations on the plain lower, through the layer, and over a read-only lower, results compared, as unionmount-testsuite does. | Equal answers in every mode, or each difference explained. |
 | **E5 — Execution-validated bug hunting with an LLM** | P3 / M pilot, no layer/ | Variant analysis from the fixes already made; a candidate counts only with a reproducer under KASAN in a VM. | Candidates, reproduced findings and cost recorded. |
 | **E6 — A check against agent sign-offs** | P3 / S, study | Whether anything in a commit can tell an agent session apart; until then the rule is CONTRIBUTING's. | A journal with the answer. |
-| **E7 — Compile-time probes for kernel functions** | P2 / L, touches layer/, after 2027-01-03 | Feature probes in the manner of OpenZFS and Lustre instead of version numbers. | The suite on every supported kernel. |
-| **E8 — TLA+ model checked against execution traces** | P3 / L, touches layer/ (tracepoints), after 2027-01-03 | Trace validation of the index model. | Traces of the suite accepted by the model; a planted divergence rejected. |
+| **E7 — Compile-time probes for kernel functions** | P2 / L, touches layer/, after the stage-3 rounds | Feature probes in the manner of OpenZFS and Lustre instead of version numbers. | The suite on every supported kernel. |
+| **E8 — TLA+ model checked against execution traces** | P3 / L, touches layer/ (tracepoints), after the stage-3 rounds | Trace validation of the index model. | Traces of the suite accepted by the model; a planted divergence rejected. |
 
 ## Depends on validation
 

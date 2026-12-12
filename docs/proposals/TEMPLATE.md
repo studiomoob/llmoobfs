@@ -74,7 +74,7 @@ Mapped to the stages of `docs/distribution-strategy.md` §8:
   green in a dedicated VM; negative round recorded; requirements in the registry with
   stability `testing`; ABI entry in `docs/abi/testing/`.
 - **Beta, stage 2 (technical preview).** Full `make vm-test` and the KASAN/lockdep suite green on
-  every row of the matrix; syzkaller description updated and a weekly round with no open report;
+  every row of the matrix; syzkaller description updated and a nightly round with no open report;
   AI-assisted review under ADR-0030 criterion (2) (ADR-0042 item 3.4); documentation and
   changelog updated.
 - **GA, stage 3 (public release).** The criteria of ADR-0049 hold with the feature in the tagged

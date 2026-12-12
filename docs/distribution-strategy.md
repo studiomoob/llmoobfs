@@ -582,7 +582,9 @@ Part A7). The other preconditions of stage 3 are unchanged.
 
 *Amended, 2026-12-09 ([ADR-0049](decisions/0049-stage-3-criteria-defined.md), journal 0323):* the
 criteria this section left open are defined:
-- syzkaller: four consecutive complete weekly rounds, with no open report, on a snapshot whose
+- syzkaller: four consecutive complete weekly rounds (replaced on 2026-12-12 by seven complete
+  rounds on consecutive nights, [ADR-0051](decisions/0051-daily-syzkaller-rounds.md)), with no
+  open report, on a snapshot whose
   `layer/` and UAPI header equal the tagged commit's;
 - the matrix: the kernel table of `compatibility.md` §1, with upstream KASAN builds per series;
 - stage 2 repeated per distribution (Debian 13, Debian 14, Ubuntu 26.04), with a DKMS kernel

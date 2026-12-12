@@ -342,3 +342,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0324 — S11: the surfaces M3 and M4 added](0324-s11-m3-m4-surfaces.md)
 - [0325 — Batch b53 merged, the fuzzing snapshot moved, and the DKMS kernel-upgrade step](0325-b53-merge-and-dkms-upgrade.md)
 - [0326 — Engineering practice of kernel modules: research, and the first gaps closed](0326-engineering-practice-review.md)
+- [0327 — Daily syzkaller rounds for stage 3](0327-daily-syzkaller-rounds.md)
