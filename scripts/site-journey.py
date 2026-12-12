@@ -115,8 +115,8 @@ MILESTONES = [
   'Atualizar o kernel é um apt upgrade comum: no Debian 13 com Secure Boot, o apt instala um kernel mais novo da lista, o DKMS compila e assina o módulo para ele sozinho e pula um que não está na lista, e depois do reboot a camada carrega com os dados intactos.', ['0325']),
  ('2026-12-12', 'The same packages pass the package test on Debian 14\'s row (sid, kernel 7.3) and Ubuntu 26.04 (kernel 7.0), each on its own cloud image under Secure Boot, with a kernel upgrade by apt that DKMS follows by itself.',
   'Os mesmos pacotes passam no teste de pacotes na linha do Debian 14 (sid, kernel 7.3) e no Ubuntu 26.04 (kernel 7.0), cada um na sua imagem de nuvem com Secure Boot, com uma atualização de kernel pelo apt que o DKMS acompanha sozinho.', ['0325']),
- ('2026-12-12', f'The syzkaller round runs every night instead of every Sunday ({adr("0051")}): stage 3 now asks for seven rounds on consecutive nights with no open report, about 31 hours of fuzzing instead of 18, in one week instead of four. A change to the layer costs a week of rounds, not a month.',
-  f'A rodada do syzkaller passa a rodar toda noite em vez de todo domingo ({adr("0051")}): a etapa 3 agora pede sete rodadas em noites seguidas sem relato aberto, cerca de 31 horas de fuzzing em vez de 18, em uma semana em vez de quatro. Uma mudança na camada custa uma semana de rodadas, não um mês.', ['0327']),
+ ('2026-12-12', f'Stage 3\'s syzkaller criterion becomes one continuous 72-hour campaign ({adr("0051")}), with no open report and coverage no longer growing: four times the 18 hours of fuzzing of four weekly rounds, in three days instead of four weeks. The dedicated host was idle most hours; a change to the layer now costs three days, not a month.',
+  f'O critério de syzkaller da etapa 3 passa a ser uma campanha contínua de 72 horas ({adr("0051")}), sem relato aberto e com a cobertura estabilizada: quatro vezes as 18 horas de fuzzing de quatro rodadas semanais, em três dias em vez de quatro semanas. O host dedicado ficava parado a maior parte do tempo; uma mudança na camada agora custa três dias, não um mês.', ['0327']),
 ]
 
 T = {

@@ -179,5 +179,6 @@ foram corrigidos. Os critérios da etapa 3 estão fixados pelo
 [ADR-0049](decisions/0049-stage-3-criteria-defined.md). Feito para ela: uma revisão independente
 assistida por IA do `QUERY3` e do ADR-0048, cujo único achado está corrigido (diário 0323), as
 quatro exceções reabertas, o item S11 do roadmap de segurança (diário 0324) e o teste de pacotes com a atualização de kernel pelo DKMS, sob Secure Boot, no Debian 13, no sid
-(a linha do Debian 14) e no Ubuntu 26.04 (diário 0325). Falta: sete rodadas de syzkaller em noites seguidas sem relato aberto (ADR-0051, que trocou as
-quatro rodadas semanais em 2026-12-12), com fim por volta de 2026-12-19 no mínimo. Nada disso está numa tag ainda.
+(a linha do Debian 14) e no Ubuntu 26.04 (diário 0325). Falta: uma campanha contínua de 72 horas de syzkaller sem relato aberto e com a cobertura
+estabilizada (ADR-0051, que trocou as quatro rodadas semanais em 2026-12-12), rodando desde
+2026-12-12, com fim por volta de 2026-12-15. Nada disso está numa tag ainda.

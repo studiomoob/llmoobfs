@@ -39,8 +39,9 @@ ADR-0042's own rule to work done since that rule was written.
    `main-982bea0` no longer count. The snapshot moved to `main-32057c0` before the round of
    2026-12-13 (journal 0325), so that round can still be the first.
 
-   *Note, 2026-12-12:* replaced by [ADR-0051](0051-daily-syzkaller-rounds.md): seven complete
-   rounds on consecutive nights, the round now running every night (journal 0327).
+   *Note, 2026-12-12:* replaced by [ADR-0051](0051-continuous-syzkaller-campaign.md): one
+   continuous campaign of 72 hours of fuzzing with no open report and a coverage plateau
+   (journal 0327).
 2. **The full matrix** is the kernel table of `docs/compatibility.md` §1, the distribution and
    kernel rows in force when the tag is made. KASAN, lockdep and KFENCE are green on the upstream
    build of each series in the `kasan.yml` legs: 6.12, 7.0 and 7.3. This stands in for

@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- Stage 3's syzkaller criterion is seven complete rounds on consecutive nights, replacing four
-  weekly rounds (ADR-0051, journal 0327); the round runs every night at 23:00 on the dedicated
-  host once its schedule changes.
+- Stage 3's syzkaller criterion is one continuous 72-hour campaign with no open report and a
+  coverage plateau, replacing four weekly rounds (ADR-0051, journal 0327); it runs on the
+  dedicated host since 2026-12-12, and between campaigns the round runs every night at 23:00.
 - ADR-0050 accepted (journal 0326): a requirements registry tied to the suite markers
   (`docs/requirements/requirements.yaml`, `scripts/check-requirements.sh`), entries in the form of
   the kernel's `Documentation/ABI` for the ioctls and `user.moob.*` (`docs/abi/`), a proposal

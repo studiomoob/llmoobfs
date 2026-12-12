@@ -171,6 +171,7 @@ corrected. Stage 3's criteria are fixed by
 [ADR-0049](decisions/0049-stage-3-criteria-defined.md). Done for it: an independent AI-assisted
 review of `QUERY3` and ADR-0048, whose one finding is fixed (journal 0323), the four reopened
 exceptions, security roadmap item S11 (journal 0324), and the package test with the kernel upgrade by DKMS, under Secure Boot, on Debian 13, sid
-(Debian 14's row) and Ubuntu 26.04 (journal 0325). Left: seven syzkaller rounds on consecutive nights with no open report (ADR-0051, which replaced
-four weekly rounds on 2026-12-12), ending about 2026-12-19 at the earliest. None of
+(Debian 14's row) and Ubuntu 26.04 (journal 0325). Left: one continuous 72-hour syzkaller campaign with no open report and a coverage plateau
+(ADR-0051, which replaced four weekly rounds on 2026-12-12), running since 2026-12-12 and ending
+about 2026-12-15. None of
 this is in a tag yet.
