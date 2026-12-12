@@ -6,8 +6,8 @@
  *   e5-private hold <ready file>     creates <ready file>, then sleeps until killed; run from a
  *                                    copy of this binary on the lower, so that the lower inode
  *                                    is denied writes while it runs (exec)
- *   e5-private truncate <path>       truncate(2) to 0; prints "truncate <errno>"
- *   e5-private otrunc <path>         open(O_RDONLY | O_TRUNC); prints "otrunc <errno>"
+ *   e5-private truncate <path>       truncate(2) to 0; prints "truncate=<errno>"
+ *   e5-private otrunc <path>         open(O_RDONLY | O_TRUNC); prints "otrunc=<errno>"
  *   e5-private setappend <path> 0|1  clears or sets FS_APPEND_FL with FS_IOC_SETFLAGS
  *   e5-private appendcheck <path>    open(O_WRONLY) without O_APPEND, then open(O_RDWR |
  *                                    O_APPEND) and mmap(PROT_WRITE, MAP_SHARED) of one page;
@@ -83,12 +83,12 @@ int main(int argc, char **argv)
 	if (argc == 3 && !strcmp(argv[1], "hold"))
 		return hold(argv[2]);
 	if (argc == 3 && !strcmp(argv[1], "truncate")) {
-		printf("truncate %d\n", truncate(argv[2], 0) ? errno : 0);
+		printf("truncate=%d\n", truncate(argv[2], 0) ? errno : 0);
 		return 0;
 	}
 	if (argc == 3 && !strcmp(argv[1], "otrunc")) {
 		fd = open(argv[2], O_RDONLY | O_TRUNC);
-		printf("otrunc %d\n", fd < 0 ? errno : 0);
+		printf("otrunc=%d\n", fd < 0 ? errno : 0);
 		if (fd >= 0)
 			close(fd);
 		return 0;
