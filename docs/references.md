@@ -1904,6 +1904,19 @@ project's own; no text is copied from the sources below.
   `mnt_want_write()` error, and `do_unlinkat()` takes `mnt_want_write()` before the lookup of the
   last name, so a read-only mount answers `EROFS` where the layer, whose own mount is writable,
   first answers `ENOENT` (the read-only pair's expected differences).
+- Read on 2026-12-12 for the XFS directory-size finding of the first run (journal 0331), from the
+  stable tree at tag `v6.12.116`
+  (<https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/?h=v6.12.116>):
+  `fs/xfs/xfs_iops.c` (`xfs_vn_getattr()` reports `XFS_ISIZE()`; `xfs_setup_inode()` writes the
+  VFS `i_size` once), `fs/xfs/xfs_inode.h` (`XFS_ISIZE()`: `i_disk_size` for anything but a
+  regular file), `fs/xfs/xfs_inode.c` (`xfs_icreate()`), `fs/xfs/xfs_icache.c`,
+  `fs/xfs/libxfs/xfs_inode_util.c`, `fs/xfs/libxfs/xfs_dir2.c` and `fs/xfs/libxfs/xfs_dir2_sf.c`
+  (directory changes update `i_disk_size` only), `fs/xfs/xfs_symlink.c` (a symlink's `i_size` is
+  written); `fs/ext4/namei.c` (`ext4_append()`) and `fs/ext4/inode.c` (`ext4_getattr()`);
+  `fs/btrfs/inode.c` (`btrfs_i_size_write()` on directory changes, `btrfs_getattr()`); the prior
+  art `fs/overlayfs/inode.c` (`ovl_getattr()`, the whole answer from the real filesystem's
+  `getattr`) and `fs/ecryptfs/inode.c` (`ecryptfs_getattr()`, the size from its own inode, as
+  MoobFS does).
 
 ## 80. Can a commit show that an AI agent signed it off? (roadmap E6, journal 0333)
 
