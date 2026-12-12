@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Kernel upgrade with DKMS in a VM (ADR-0049 item 4, journal 0325): `make package-test` has a
+  phase 2. With the package and the layer's data in place, apt installs a listed kernel
+  (6.12.113 to 6.12.115) and Debian's newest; DKMS builds and signs the module for the listed
+  one by itself and skips the unlisted one without failing apt. After a reboot under Secure Boot
+  the module loads and the data equals the oracle. A negative round with DKMS's `AUTOINSTALL`
+  off fails the step. `docs/operations.md` says how to upgrade the kernel. Debian 13 only.
+- The package test on Debian 14's row and Ubuntu 26.04 (ADR-0049 item 3, journal 0325):
+  `MOOB_DISTRO=sid|ubuntu2604 make package-test` runs it on that distribution's cloud image, with
+  Secure Boot and the kernel upgrade (sid 7.3.3 to 7.3.4, Ubuntu 7.0.0-43 to 7.0.0-44); the same
+  `.deb` pair passes on both. The test finds the GRUB entry and DKMS's signing certificate
+  (Ubuntu signs with shim-signed's MOK) instead of assuming Debian's. `moobfs-dkms` recommends
+  `linux-headers-amd64 | linux-headers-generic`.
+- The weekly syzkaller round moved to a snapshot of `main` at `32057c0`, which holds R1
+  (journal 0325).
 - Security roadmap S11 done (journal 0324): one entry per surface M3 and M4 added (`QUERY2` and
   its cursor, `QUERY2_BATCH`, `QUERY3`, the tracepoints, the yield of ADR-0048, the client
   library and the MCP adapter), each with its tests or the reason for none. New test:

@@ -14,7 +14,7 @@
 > de diferença ([ADR-0010](docs/decisions/0010-english-everywhere.md)).
 
 > **Experimental. Não é para produção.** Código de kernel ainda não revisado por inteiro por um humano independente,
-> testado em uma série de kernel (6.12), em VMs. Use só numa VM descartável ou num host de teste
+> testado em VMs em três séries de kernel (6.12; a 7.3 do Debian e a 7.0 do Ubuntu só para o módulo da camada). Use só numa VM descartável ou num host de teste
 > dedicado. O estado atual, o que entrou desde a última tag e os defeitos que essa tag ainda tem
 > estão na [página de estado](docs/status.pt-BR.md); os limites, em [Limitações](#limitações).
 
@@ -165,6 +165,14 @@ os três relatos privados de 2026-10-27 listados abaixo e uma ACL mínima gravad
 que o índice julgava pelos bits de modo (F17, diário [0222](docs/history/0222-term-padding-admin-test-extended-acl.md)).
 Fatos em 2026-11-12:
 
+- **Etapa 3 (pública), em andamento** *(2026-12-12)*: os critérios estão fixados pelo
+  [ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md) (diário
+  [0323](docs/history/0323-stage-3-audit.md)). Feito: uma revisão independente assistida por IA
+  do `QUERY3` e do ADR-0048 (um achado corrigido), as quatro exceções reabertas, o item S11 do
+  roadmap de segurança ([0324](docs/history/0324-s11-m3-m4-surfaces.md)) e o teste de pacotes com a atualização de kernel pelo DKMS, sob Secure Boot, no Debian 13, no
+  sid (a linha do Debian 14, 7.3) e no Ubuntu 26.04 (7.0)
+  ([0325](docs/history/0325-b53-merge-and-dkms-upgrade.md)). Falta: quatro rodadas
+  semanais seguidas de syzkaller sem relato aberto, de 2026-12-13 a 2027-01-03 no mínimo.
 - **Kernels**, em VM, a cada pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 e 7.3.4 e o
   7.0.0-43 do Ubuntu 26.04 no QEMU, e os upstream 6.12.116, 7.0.14, 7.3.3 e 7.3.4 sob
   KASAN/UBSAN/lockdep; no 7.0 e no 7.3 só o módulo da camada; x86-64; sistemas de arquivos de

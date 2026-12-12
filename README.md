@@ -10,8 +10,8 @@
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/15408/badge)](https://www.bestpractices.dev/projects/15408)
 [![Zenodo DOI: experimental snapshot](https://zenodo.org/badge/DOI/10.5281/zenodo.23514721.svg)](https://doi.org/10.5281/zenodo.23514721)
 
-> **Experimental. Not for production.** Kernel code not yet reviewed as a whole by an independent human, tested on
-> one kernel series (6.12) in VMs. Use it only in a disposable VM or on a dedicated test host. The
+> **Experimental. Not for production.** Kernel code not yet reviewed as a whole by an independent human, tested in
+> VMs on three kernel series (6.12; Debian's 7.3 and Ubuntu's 7.0 for the layer module only). Use it only in a disposable VM or on a dedicated test host. The
 > current state, what was merged since the last tag and the defects that tag still has are on the
 > [status page](docs/status.md); the limits are under [Limitations](#limitations).
 
@@ -156,6 +156,14 @@ the three private reports of 2026-10-27 listed below, and a minimal ACL written 
 that the index judged by the mode bits (F17, journal [0222](docs/history/0222-term-padding-admin-test-extended-acl.md)).
 Facts as of 2026-11-12:
 
+- **Stage 3 (public), in progress** *(2026-12-12)*: its criteria are fixed by
+  [ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md) (journal
+  [0323](docs/history/0323-stage-3-audit.md)). Done: an independent AI-assisted review of
+  `QUERY3` and ADR-0048 (one finding fixed), the four reopened exceptions, security roadmap item
+  S11 ([0324](docs/history/0324-s11-m3-m4-surfaces.md)), and the package test with the kernel upgrade by DKMS, under Secure Boot, on Debian 13, sid
+  (Debian 14's row, 7.3) and Ubuntu 26.04 (7.0)
+  ([0325](docs/history/0325-b53-merge-and-dkms-upgrade.md)). Left: four consecutive weekly syzkaller rounds
+  with no open report, from 2026-12-13 to 2027-01-03 at the earliest.
 - **Kernels**, in VMs, on every pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 and 7.3.4
   and Ubuntu 26.04's 7.0.0-43 in QEMU, and upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 under
   KASAN/UBSAN/lockdep; on 7.0 and 7.3 the layer module only; x86-64; lower filesystems ext4,

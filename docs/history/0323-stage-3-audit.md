@@ -1,9 +1,10 @@
 # 0323 — Batch b52 merged, and what stage 3 still needs
 
-Started: 2026-12-09, about 07:20 Brasília time. Status: **in progress** on branch
-`claudiofp/b53-stage3`. Written by Claude Code (an AI assistant) for the maintainer. The
-audit below was made by a Claude Code subagent, read-only, and its main claims were checked
-by hand before this journal used them. Effort recorded: calendar time.
+Started: 2026-12-09, about 07:20 Brasília time. Status: **done**; merged with
+batch b53 (journal 0325). Branch `claudiofp/b53-stage3`. Written by Claude Code (an AI
+assistant) for the maintainer. The audit below was made by a Claude Code subagent, read-only,
+and its main claims were checked by hand before this journal used them. Effort recorded:
+calendar time.
 
 ## Batch b52 merged
 
@@ -129,7 +130,7 @@ item 7's count. The earliest tag is after the round of 2027-01-03, if `layer/` d
 While writing the scale sentence, the measured scale turned out to be 60 000 files on one mount
 in eight domains, not in one domain. ADR-0049 and §8 were corrected before commit.
 
-## Item 2: AI-assisted review of `QUERY3`, the fallback chunk and ADR-0048 (in progress)
+## Item 2: AI-assisted review of `QUERY3`, the fallback chunk and ADR-0048 (done)
 
 Codex, started as an Orca worker in its own worktree at `0aa51ab`. Its scope is the kernel diff
 `8cea6afd..0aa51abf -- layer/ include/moobfs_ioctl.h`. It was told not to read journals 0318 to
@@ -288,3 +289,7 @@ step, follows.
 
 *Note, 2026-12-09:* the next step written here before ("Codex's report, then every finding
 triaged") was overtaken by item 2, done with a Claude Code subagent.
+
+*Note, 2026-12-11:* b53 was merged as `32057c0` ([journal 0325](0325-b53-merge-and-dkms-upgrade.md)),
+and this journal's status changed from in progress to done. The heading of item 2 said "in
+progress" after the item was done; it now says done.

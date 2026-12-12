@@ -34,6 +34,10 @@ ADR-0042's own rule to work done since that rule was written.
    on a snapshot whose `layer/` and UAPI header equal those of the commit to be tagged, and they
    leave no open report. A change to `layer/` restarts the count. The first round that can count
    is that of 2026-12-13, on `main-982bea0`.
+
+   *Note, 2026-12-11:* the fix R1 of journal 0323 changed `layer/`, so the rounds on
+   `main-982bea0` no longer count. The snapshot moved to `main-32057c0` before the round of
+   2026-12-13 (journal 0325), so that round can still be the first.
 2. **The full matrix** is the kernel table of `docs/compatibility.md` §1, the distribution and
    kernel rows in force when the tag is made. KASAN, lockdep and KFENCE are green on the upstream
    build of each series in the `kasan.yml` legs: 6.12, 7.0 and 7.3. This stands in for

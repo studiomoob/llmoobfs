@@ -17,7 +17,7 @@ users their directories, and removes it again. To try MoobFS without installing 
 
 | Requirement | Why |
 | --- | --- |
-| x86-64, Debian 13 with kernel **`6.12.113+deb13-amd64`**, **`6.12.115+deb13.1-amd64`** or **`6.12.111+deb13-amd64`**, or Debian's **`7.3.4+deb14-amd64`** or **`7.3.3+deb14-amd64`** (sid), exactly; or Ubuntu 26.04 (or 24.04 HWE) on a **`7.0.0-*-generic`** kernel, of which **`7.0.0-43-generic`** was tested ([ADR-0036](decisions/0036-ubuntu-abi-series-policy.md)) | The distribution kernels the suite and fstests run on ([compatibility.md](compatibility.md)). `make install` and the DKMS package refuse any other kernel. On Ubuntu the build prints a frame-size warning for `query2_exec()` (1248 bytes against Ubuntu's 1024-byte threshold), accepted (journal 0281). This guide's VM tests ran on Debian 13 only. |
+| x86-64, Debian 13 with kernel **`6.12.113+deb13-amd64`**, **`6.12.115+deb13.1-amd64`** or **`6.12.111+deb13-amd64`**, or Debian's **`7.3.4+deb14-amd64`** or **`7.3.3+deb14-amd64`** (sid), exactly; or Ubuntu 26.04 (or 24.04 HWE) on a **`7.0.0-*-generic`** kernel, of which **`7.0.0-43-generic`** was tested ([ADR-0036](decisions/0036-ubuntu-abi-series-policy.md)) | The distribution kernels the suite and fstests run on ([compatibility.md](compatibility.md)). `make install` and the DKMS package refuse any other kernel. On Ubuntu the build prints a frame-size warning for `query2_exec()` (1248 bytes against Ubuntu's 1024-byte threshold), accepted (journal 0281). This guide's VM tests ran on Debian 13; the packages of "Packages" below, with Secure Boot and a kernel upgrade, also on sid (7.3.3 to 7.3.4) and Ubuntu 26.04 (7.0.0-43 to 7.0.0-44), journal 0325. |
 | Root (`sudo`) | Loading a module and mounting need `CAP_SYS_ADMIN` in the initial user namespace. |
 | A directory on ext4, btrfs or XFS, on a local disk | The lower tree that holds the files. Network and FUSE filesystems are unsupported. |
 | Secure Boot off, or your own MOK to sign the module | `make install` does not sign the module; with Secure Boot on, the kernel refuses to load it. The packages below sign it with a DKMS key you enrol once. |
@@ -123,6 +123,20 @@ DKMS builds only for the releases of `scripts/supported-kernels`, the list `make
 Ubuntu that is any `7.0.0-N-generic` (ADR-0036).
 On any other kernel it prints a warning that the module is excluded by `BUILD_EXCLUSIVE` and
 builds nothing; the package still installs.
+
+**Kernel upgrades.** With the packages installed, a new kernel comes with `apt upgrade` like any
+other package. Install the headers with it (on Debian `linux-headers-amd64` next to
+`linux-image-amd64`, on Ubuntu `linux-headers-generic` next to `linux-image-generic`, or
+`linux-headers-<release>` for one release): DKMS's kernel hook then builds and signs the
+module for the new release, if it is listed, before the reboot. Check with
+`dkms status moobfs`, which shows one `installed` line per kernel. A release that is not listed
+installs normally, without the module; keep a listed one as the default boot entry until the
+list names the new release.
+*Tested on 2026-12-11 ([journal 0325](history/0325-b53-merge-and-dkms-upgrade.md)):* `make
+package-test`, under Secure Boot, upgraded Debian 13 from 6.12.113 to 6.12.115 with apt. DKMS
+built and signed the module for 6.12.115, skipped the newest Debian kernel of that day,
+6.12.121, which is not listed, and after the reboot the layer loaded with its data intact. Only
+on Debian 13, in a VM.
 
 **Secure Boot.** DKMS signs the module with a key it creates once on this host,
 `/var/lib/dkms/mok.key`; the key never leaves the host and the project has none. Until the
