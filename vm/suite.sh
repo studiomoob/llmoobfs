@@ -2254,8 +2254,10 @@ for fs in ext4 btrfs xfs; do
     mount -t moobfs_layer -o lower="$LOWER/ob",domain_depth=1,index_budget=$ob_budget none "$LAYER" || fail "ob-budget-mount-$fs"
     tr_on moobfs_domain_build moobfs_domain_release || fail "ob-trace-$fs"
     # under KMSAN a build of x or y takes about 2.5 s, so 10 s (a 60 s cap) gave 24 queries, not
-    # the 30 the test needs (journal 0304); the pass condition is the same
-    ob_secs=10; [ "${SAN:-}" = KMSAN ] && ob_secs=30
+    # the 30 the test needs (journal 0304); kmemleak, which tracks every allocation, slows a build
+    # under KASAN as much (24 queries, journal 0326); the pass condition is the same
+    ob_secs=10
+    if [ "${SAN:-}" = KMSAN ] || [ -e /sys/kernel/debug/kmemleak ]; then ob_secs=30; fi
     run_logged /tmp/ob.txt "$BIN/overbudget-race" run "$LAYER" "$ob_secs" 4; rc=$?
     tr_off moobfs_domain_build moobfs_domain_release
     if [ $rc -ne 0 ]; then

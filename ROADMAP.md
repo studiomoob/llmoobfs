@@ -341,6 +341,7 @@ unless it is a security fix.
 | **E6 — A check against agent sign-offs** | P3 / S, study | Whether anything in a commit can tell an agent session apart; until then the rule is CONTRIBUTING's. | A journal with the answer. |
 | **E7 — Compile-time probes for kernel functions** | P2 / L, touches layer/, after the stage-3 rounds | Feature probes in the manner of OpenZFS and Lustre instead of version numbers. | The suite on every supported kernel. |
 | **E8 — TLA+ model checked against execution traces** | P3 / L, touches layer/ (tracepoints), after the stage-3 rounds | Trace validation of the index model. | Traces of the suite accepted by the model; a planted divergence rejected. |
+| **E9 — Port to Linux 7.4** | P1 / M, touches layer/, after the 72-hour campaign | The mainline canary of journal 0326 failed on 7.4-rc6: `const struct mnt_idmap *` in the inode operations and the xattr `set`, and the 7.3-or-later checks of `layer/moobl_compat.h`. A 7.4 branch there (or E7's probes), and 7.4 in `docs/compatibility.md` once tested. | `MAINLINE_CANARY_PASS` on 7.4; the suite and KASAN on 7.4; 6.12, 7.0 and 7.3 unchanged. |
 
 ## Depends on validation
 

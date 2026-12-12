@@ -100,6 +100,31 @@ KUnit, LKMM litmus tests, a known-failures list for fstests, an AI review pass p
   config, and a negative round (a deliberate leak in a clone of `layer/`, never committed) that
   must fail with the kmemleak message.
 
+*Results on the dedicated host, 2026-12-12, at `7061849ef`, CPUs 0-3 (4-7 held by the syzkaller
+campaign of journal 0327):*
+
+- Full KASAN suite with kmemleak, 10:22-12:29: stopped at `MOOBFS_VM_FAIL: overbudget-race-ext4`
+  after every step before it had passed. The step did not fail on what it checks:
+  `24 queries of x and y, 0 EAGAIN, 0 ENOMEM, 0 other`, then
+  `OVERBUDGET_RACE_FAIL: only 24 queries before the time cap`; releases of x and y by the budget
+  came about 2.5 s apart. This is journal 0304's KMSAN case again: kmemleak tracks every
+  allocation, and a build of x or y slows to KMSAN's pace, so 24 queries fit the 60-second cap.
+  Fix (`vm/suite.sh`): the step gives 30 seconds (a 180-second cap) when the guest has
+  `/sys/kernel/debug/kmemleak`, as it does under KMSAN; the pass condition is unchanged. No kernel
+  diagnostic was printed. The steps after it did not run; the full suite is to be rerun.
+- Negative round (a 64-byte `kmalloc` in `moobl_init` that nothing keeps, in a clone, never
+  committed), `MOOB_ONLY=memcg`, 12:29-12:37: failed as required with
+  `MOOBFS_VM_FAIL: kmemleak: 1 unreferenced objects allocated by the layer`.
+- Mainline canary, in a Debian 13 container, 12:37-12:42: `newest mainline tag: v7.4-rc6`, and
+  the layer does not build against it. 7.4 makes the `struct mnt_idmap *` argument of the inode
+  operations and of the xattr handler's `set` `const` (`-Wincompatible-pointer-types` errors for
+  `.mknod`, `.mkdir`, `.rename`, `.symlink` and the xattr `set` in `layer/main.c`), and the two
+  version checks of `layer/moobl_compat.h` that route any release from 7.3 on through the 7.3
+  branch fail their static assertions (`.create` without `excl`, journal 0281; the 7.0/7.3
+  `vfs_mkdir()`, journal 0275). This is the warning the canary exists for: 7.4 needs a port
+  before a distribution ships it. It is not done in this batch, since a change to `layer/`
+  restarts the campaign of ADR-0051; it is a roadmap item.
+
 ## Next
 
 - The second research round (requirements and specification practice, peer modules, AI

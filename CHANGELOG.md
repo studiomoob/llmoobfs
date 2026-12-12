@@ -12,8 +12,11 @@
   expectations mapped to MoobFS's evidence. `make lint` runs the registry's check.
 - A weekly build canary against the newest mainline tag, release or -rc (`mainline-canary.yml`,
   `vm/mainline-canary.sh`, journal 0326). It builds and runs nothing; building is not support.
+  Its first run, on 2026-12-12, failed on 7.4-rc6 (`const struct mnt_idmap *` in the inode
+  operations); the port is roadmap item E9, after the 72-hour campaign.
 - kmemleak in the KASAN kernel (journal 0326): the guest clears what boot left and, after the
-  suite, fails on any unreferenced object the layer allocated (`KMEMLEAK_PASS`).
+  suite, fails on any unreferenced object the layer allocated (`KMEMLEAK_PASS`). The overbudget
+  race step gives 30 seconds when kmemleak is on, as under KMSAN.
 - `CONTRIBUTING.md`: the rules for AI tools follow the kernel's `coding-assistants.rst` and
   `generated-content.rst` (only a person signs; an agent never submits; disclosure in the pull
   request; credit for tools that find bugs; a reproducer for bug reports) (journal 0326).
