@@ -28,6 +28,12 @@ and how often a value needs nesting, more than 1024 bytes of string or a vector 
 the client, `docs/client-contract.md` §8). A list type in the kernel only with its own ADR and a
 measured cost.
 
+Prior art comes first, before any library form or UAPI is proposed (the maintainer's rule,
+restated on 2026-12-12; `AGENTS.md`): another kernel module or native mechanism that already does
+it, a known algorithm or paper. For this item: the Be File System's queries (OR, several
+attributes, live queries; Haiku's `bfs/Query.cpp`, already in `docs/references.md`), the
+freedesktop `user.xdg.tags` convention, and desktop indexers (Baloo, Tracker, Spotlight).
+
 ## Reasons
 
 - The limits are by design: work in the kernel runs under the index lock and is bounded
