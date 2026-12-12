@@ -1,6 +1,6 @@
 # 0336 — Technical grounds for not using FUSE (ADR-0052)
 
-Started 2026-12-12 13:35, ended 13:55 (Brasília time); effort about 20 minutes, against an estimate
+Started 2026-12-12 13:10, ended 13:25 (Brasília time); effort about 15 minutes, against an estimate
 of S (hours).
 
 ## Goal
