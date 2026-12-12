@@ -11,6 +11,15 @@ Read `README.md`, `docs/history/README.md`, the most recent session journal and 
 - Preserve previous specifications. Clearly identify proposal, implementation and actually tested behavior.
 - Update `CHANGELOG.md` for relevant changes. Keep reproducible commands and summaries of results; never present an unexecuted test as passed.
 - Make small, readable local commits when a unit is complete. Do not rewrite shared history and do not delete records to hide attempts or limitations. Never force-push to `main`, to history already merged or to a contributor's branch. Single, recorded exception: on 2026-10-10 the history was rewritten, with the user's explicit authorization, to remove questions recorded by mistake and personal data (journal 0018).
+- Agents do not add `Signed-off-by:` (decided on 2026-12-12, journal 0333, after the kernel's
+  `Documentation/process/coding-assistants.rst`). An agent commits without `-s`; the maintainer
+  adds the sign-off once the branch is reviewed, before the push (`git rebase --signoff
+  origin/main`), which certifies the Developer Certificate of Origin. An agent never signs with its
+  own identity or anyone else's, never edits `user.name` or `user.email`, and adds no
+  `Assisted-by:`, `Co-authored-by:` or "Generated with" lines; the journal and the pull request
+  description say which tool did what. `scripts/check-signoff.sh` refuses agent and bot
+  identities in a sign-off; it cannot see an agent that signs with a person's identity, so this
+  rule rests on the agent following it and on review.
 - Pull requests enter `main` with a merge commit. Rebase a branch on `main` before pushing it, and do not merge `main` into a topic branch. When `main` moves while one of our own pull requests is open and unmerged, rebase it again and push with `--force-with-lease`; that is the only forced push allowed. For a contributor's pull request, ask the contributor to rebase; if they cannot, merging `main` into their branch is the exception, recorded in the journal of the merge (journal 0217).
 - Do not store credentials, tokens, environment dumps or unnecessary personal data. Histories record brief technical justifications, not the assistant's private internal reasoning.
 - Outreach stays outside the repository: drafts of messages, calls for reviewers or contributors, conversations, where something was posted, and research about people. When an outside answer changes the project, the journal records its technical content and the public link to it, with the person described by role, not by name, unless that person asked publicly to be credited by name; then the journal names them as they asked and links the request (decided on 2026-11-18, journal 0306).

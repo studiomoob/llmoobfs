@@ -177,3 +177,12 @@ adds a sign-off."
 - The maintainer decides: wire the script into CI or not; which of the two sign-off practices
   applies to this repository's own agent sessions, and the matching `AGENTS.md` and
   `CONTRIBUTING.md` text; then the roadmap row of E6 and `CHANGELOG.md` are updated.
+
+## Decision (2026-12-12)
+
+The maintainer chose option 1: agents commit without `-s`, and the maintainer signs off each
+batch before its push with `git rebase --signoff origin/main`. `AGENTS.md` carries the rule. It
+applies from this commit on; earlier commits of batches b54 and b55, and of the E-item branches,
+carry a sign-off an agent session wrote under the maintainer's identity, and the maintainer's
+rebase before the push leaves them as they are. `scripts/check-signoff.sh` stays unwired in CI
+for now.
