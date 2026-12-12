@@ -1799,3 +1799,24 @@ hand and carries the same code paths:
   its hook) and `/etc/kernel/header_postinst.d/`, run by the `linux-image-*` and
   `linux-headers-*` maintainer scripts: Debian Linux Kernel Handbook, "Packaging the kernel",
   hook scripts, <https://kernel-team.pages.debian.net/kernel-handbook/ch-packaging.html>.
+
+## 73. kmemleak in the KASAN kernel, and the kernel's rules for AI tools (journal 0326)
+
+- kmemleak, the kernel's memory-leak detector: `CONFIG_DEBUG_KMEMLEAK`, the
+  `/sys/kernel/debug/kmemleak` file and its `scan` and `clear` commands (`clear` marks the
+  current suspects as seen, so later scans report only new ones), and why an object is reported
+  only after it is found unreferenced in more than one scan:
+  <https://docs.kernel.org/dev-tools/kmemleak.html>; source `mm/kmemleak.c` of the kernel the
+  harness builds.
+- The kernel's policy on AI coding assistants: `Documentation/process/coding-assistants.rst`
+  (only a human adds `Signed-off-by:`; the human submitter is responsible),
+  <https://docs.kernel.org/process/coding-assistants.html>, and
+  `Documentation/process/generated-content.rst` (disclose tool-generated content; maintainers
+  may reject it), <https://docs.kernel.org/process/generated-content.html>.
+- The 2026 Maintainers Summit: the room agreed that the `Assisted-by:` requirement, in the
+  documentation since 7.0, could be dropped, and suggested putting the information in the cover
+  letter (LWN's summary, "not any sort of official communication from the Summit"), J. Corbet,
+  "The 2026 Maintainers Summit", LWN, 2026-10-12, <https://lwn.net/Articles/1099594/>. The
+  7.4-rc6 `coding-assistants.rst` no longer mentions the tag (read on 2026-12-12).
+- The Linux Foundation's policy on generative AI in contributions:
+  <https://www.linuxfoundation.org/legal/generative-ai>.

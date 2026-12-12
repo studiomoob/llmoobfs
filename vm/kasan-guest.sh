@@ -39,6 +39,11 @@ if ! kdiag "$OUT/dmesg-boot.txt" 'BUG: KASAN|KASAN: |BUG:|Oops:|^WARNING:|UBSAN:
     echo "MOOBFS_VM_ENV_FAIL: kernel diagnostic before the layer was loaded (boot of the debug kernel)"
     exit 2
 fi
+# kmemleak (vm/kasan.config, journal 0326): objects the boot left unreferenced are marked
+# "seen" by a scan and a clear, so the scan at the end reports only what the suite leaked.
+KML=/sys/kernel/debug/kmemleak
+mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug
+if [ -w "$KML" ]; then echo scan > "$KML"; echo clear > "$KML"; fi
 BIN=$OUT TOOLS=$OUT/tools MODS=$OUT/nomods LOWER=/tmp/moob-lower LAYER=/tmp/moob-layer   # the 9p root is read-only
 DEV_EXT4=/dev/vda DEV_BTRFS=/dev/vdb DEV_XFS=/dev/vdc DEV_SCRATCH=/dev/vdd DEV_LOG=/dev/vde
 export BIN TOOLS MODS LOWER LAYER DEV_EXT4 DEV_BTRFS DEV_XFS DEV_SCRATCH DEV_LOG
@@ -155,6 +160,24 @@ if [ -z "${MOOB_ONLY:-}" ] || case " ${MOOB_ONLY:-} " in *" fallbackfault "*) tr
     fi
     { rm -rf "$LOWER/ff" && umount "$LOWER" && rmmod moobfs_layer; } || fail ff-cleanup
     echo "FALLBACK_FAULT_PASS: a chmod whose domain note could not be stored still hides the file below it from uid 1001"
+fi
+# kmemleak's verdict: two scans (an object must be seen unreferenced twice), then every report
+# whose backtrace names the module (the comm line, a process name, is left out), or holds a
+# bare address in module space (a frame of the module after rmmod, no longer resolvable),
+# fails the run. Other reports are counted and kept in build/vng/kmemleak.txt.
+if [ -w "$KML" ]; then
+    echo scan > "$KML"; sleep 1; echo scan > "$KML"
+    cat "$KML" > "$OUT/kmemleak.txt"
+    ours=$(awk 'function judge() { if (b ~ /moob|[ >\]]0xffffffff[a-f]/) n++ }
+        /^unreferenced object/ { judge(); b = ""; next }
+        /^ *comm / { next }
+        { b = b " " $0 }
+        END { judge(); print n + 0 }' "$OUT/kmemleak.txt")
+    all=$(grep -c '^unreferenced object' "$OUT/kmemleak.txt")
+    [ "$ours" -eq 0 ] || { head -60 "$OUT/kmemleak.txt"; fail "kmemleak: $ours unreferenced objects allocated by the layer"; }
+    echo "KMEMLEAK_PASS: no unreferenced object from the layer ($all other reports, in build/vng/kmemleak.txt)"
+elif [ -z "${MOOB_ONLY:-}" ] && ! dmesg | grep -q -e 'kcsan: enabled' -e 'Starting KernelMemorySanitizer'; then
+    fail "kmemleak: $KML absent or not writable (kernel built without CONFIG_DEBUG_KMEMLEAK?)"
 fi
 if [ -n "${MOOB_ONLY:-}" ]; then
     echo "MOOBFS_KASAN_ONLY_PASS: steps $MOOB_ONLY under $SAN with no kernel diagnostics (not a complete run)"

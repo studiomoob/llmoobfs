@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- kmemleak in the KASAN kernel (journal 0326): the guest clears what boot left and, after the
+  suite, fails on any unreferenced object the layer allocated (`KMEMLEAK_PASS`).
+- `CONTRIBUTING.md`: the rules for AI tools follow the kernel's `coding-assistants.rst` and
+  `generated-content.rst` (only a person signs; an agent never submits; disclosure in the pull
+  request; credit for tools that find bugs; a reproducer for bug reports) (journal 0326).
 - Kernel upgrade with DKMS in a VM (ADR-0049 item 4, journal 0325): `make package-test` has a
   phase 2. With the package and the layer's data in place, apt installs a listed kernel
   (6.12.113 to 6.12.115) and Debian's newest; DKMS builds and signs the module for the listed
