@@ -1948,6 +1948,30 @@ is LTP's `cve-*` tests (<https://github.com/linux-test-project/ltp>), also from 
   `getattr`) and `fs/ecryptfs/inode.c` (`ecryptfs_getattr()`, the size from its own inode, as
   MoobFS does).
 
+## 79. E5: variant analysis of past fixes with an LLM (journal 0332)
+
+The method of the pilot, and the kernel code its candidates were argued from. The two Project
+Zero posts are cited from the assistant's knowledge, not re-read in this session; the kernel
+sources were read in Linux 6.12.112 (the partial tree kept outside the repository for reviews).
+
+- Project Zero, "Project Naptime: Evaluating Offensive Security Capabilities of Large Language
+  Models" (2024-06), <https://googleprojectzero.blogspot.com/2024/06/project-naptime.html>: a
+  model with tools whose findings count only when a reproducer runs.
+- Project Zero and Google DeepMind, "From Naptime to Big Sleep: Using Large Language Models To
+  Catch Vulnerabilities In Real-World Code" (2024-11),
+  <https://googleprojectzero.blogspot.com/2024/10/from-naptime-to-big-sleep.html>: variant
+  analysis, starting from fixed bugs and looking for the same pattern left elsewhere; the model
+  of ROADMAP item E5.
+- `generic_file_rw_checks()`, `vfs_copy_file_range()` and `do_clone_file_range()`
+  (`fs/read_write.c`, `fs/remap_range.c`): the `O_APPEND` test on the output file, made by the
+  VFS on the layer's file and again on the backing file (`tests/setfl-copy.c`).
+- `dentry_path_raw()` (`fs/d_path.c`), whose buffer bounds the name it can build
+  (`tests/longpath.c`).
+- The VFS's open, attribute and permission paths (`fs/open.c`, `fs/namei.c`, `fs/attr.c`,
+  `include/linux/fs.h`) and overlayfs (`fs/overlayfs/`), the stacked filesystem each candidate
+  was compared with: which checks the VFS makes on the layer's own inode and which ones a
+  stacked filesystem must make on the lower inode itself.
+
 ## 80. Can a commit show that an AI agent signed it off? (roadmap E6, journal 0333)
 
 Read on 2026-12-12 by AI research subagents (Claude Code), through a fetch tool that summarizes

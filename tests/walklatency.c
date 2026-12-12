@@ -6,6 +6,9 @@
  *       makes <files> empty files in <dir>, each with <attrs> typed string attributes whose
  *       names no other file uses (user.moob.w<file>a<k>): every index name then has one entry,
  *       so a walk that gives the CPU away between names gives it away between entries too
+ *   walklatency plantname <dir> <files> <name>
+ *       the opposite shape: every file carries user.moob.<name>, so one name has <files>
+ *       entries (journal 0332, proposed and not yet run)
  *   walklatency probe <max ms> <min ms> umount <target>
  *   walklatency probe <max ms> <min ms> write <file> <text>
  *       runs the action on CPU 0 while a SCHED_FIFO thread pinned to the same CPU sleeps for
@@ -61,6 +64,35 @@ static int plant(const char *dir, const char *files_s, const char *attrs_s)
 		close(fd);
 	}
 	printf("WALKLATENCY_PLANT files=%ld attrs=%ld names=%ld\n", files, attrs, files * attrs);
+	return 0;
+}
+
+/*
+ * plantname <dir> <files> <name>: <files> empty files in <dir>, each with the one typed string
+ * attribute user.moob.<name>, so that one index name of the domain holds <files> entries. Made
+ * through the layer after the domain is built, the entries come from the write path, which the
+ * build allowance (index_build_work) does not bound. Proposed by journal 0332 (E5) for the walk
+ * over the entries of one name in domain_drop(); not yet run.
+ */
+static int plant_name(const char *dir, const char *files_s, const char *attr)
+{
+	static const char value[] = "\001v";
+	long files = atol(files_s), i;
+	char path[4096], name[128];
+	int fd;
+
+	if (files < 1 || snprintf(name, sizeof(name), "user.moob.%s", attr) >= (int)sizeof(name))
+		return 2;
+	for (i = 0; i < files; i++) {
+		snprintf(path, sizeof(path), "%s/n%ld", dir, i);
+		fd = open(path, O_CREAT | O_EXCL | O_WRONLY, 0644);
+		if (fd < 0)
+			return perror(path), 2;
+		if (fsetxattr(fd, name, value, sizeof(value) - 1, XATTR_CREATE))
+			return perror(name), 2;
+		close(fd);
+	}
+	printf("WALKLATENCY_PLANTNAME files=%ld name=%s\n", files, name);
 	return 0;
 }
 
@@ -161,9 +193,11 @@ int main(int argc, char **argv)
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	if (argc == 5 && !strcmp(argv[1], "plant"))
 		return plant(argv[2], argv[3], argv[4]);
+	if (argc == 5 && !strcmp(argv[1], "plantname"))
+		return plant_name(argv[2], argv[3], argv[4]);
 	if (argc >= 6 && !strcmp(argv[1], "probe"))
 		return run_probe(argc, argv);
-	fputs("usage: walklatency plant <dir> <files> <attrs> | "
+	fputs("usage: walklatency plant <dir> <files> <attrs> | plantname <dir> <files> <name> | "
 	      "probe <max ms> <min ms> umount <target> | probe <max ms> <min ms> write <file> <text>\n",
 	      stderr);
 	return 2;
