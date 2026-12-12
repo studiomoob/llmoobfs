@@ -2765,11 +2765,39 @@ void moobl_index_destroy(struct super_block *sb)
 
 /* ---- updates from main.c ------------------------------------------------ */
 
+/* The largest buffer ix_dentry_path() tries: about 4,000 names of NAME_MAX bytes. */
+#define MOOBL_PATH_BUF_MAX (1U << 20)
+
+/*
+ * The name of dentry as dentry_path_raw() gives it, in *bufp, which the caller frees with
+ * kvfree() (also on an error). One page first; a longer name is tried again in a buffer twice as
+ * large, up to MOOBL_PATH_BUF_MAX, as tomoyo_realpath_from_path() does. The scan of a build
+ * names a record with kasprintf() and no bound (scan_child()), so with one page only a write
+ * through the layer dropped a name longer than a page that the build had recorded, and the same
+ * file was answered with and without its name (V3, journal 0335). May sleep.
+ */
+static char *ix_dentry_path(struct dentry *dentry, char **bufp)
+{
+	unsigned int len = PAGE_SIZE;
+	char *p;
+
+	for (;;) {
+		*bufp = kvmalloc(len, GFP_KERNEL_ACCOUNT);
+		if (!*bufp)
+			return ERR_PTR(-ENOMEM);
+		p = dentry_path_raw(dentry, *bufp, len);
+		if (p != ERR_PTR(-ENAMETOOLONG) || len >= MOOBL_PATH_BUF_MAX)
+			return p;
+		kvfree(*bufp);
+		len *= 2;
+	}
+}
+
 static void record_dentry_path(struct moobl_index *ix, struct moobl_ix_inode *rec,
 			       struct dentry *dentry)
 {
-	char *buf = (char *)__get_free_page(GFP_KERNEL_ACCOUNT);
-	char *p = buf ? dentry_path_raw(dentry, buf, PAGE_SIZE) : ERR_PTR(-ENOMEM);
+	char *buf;
+	char *p = ix_dentry_path(dentry, &buf);
 
 	lockdep_assert_held_write(&ix->lock);
 	if (IS_ERR(p) || index_set_path(ix, rec, *p == '/' ? p + 1 : p)) {
@@ -2779,8 +2807,7 @@ static void record_dentry_path(struct moobl_index *ix, struct moobl_ix_inode *re
 		kfree(rec->path);
 		rec->path = NULL;
 	}
-	if (buf)
-		free_page((unsigned long)buf);
+	kvfree(buf);
 }
 
 int moobl_index_set(struct super_block *sb, struct dentry *dentry, const char *name,
@@ -2896,8 +2923,7 @@ void moobl_index_unlinked(struct super_block *sb, struct dentry *dentry)
 
 	if (!ix->enabled || d_really_is_negative(dentry))
 		return;
-	buf = (char *)__get_free_page(GFP_KERNEL_ACCOUNT);
-	p = buf ? dentry_path_raw(dentry, buf, PAGE_SIZE) : ERR_PTR(-ENOMEM);
+	p = ix_dentry_path(dentry, &buf);
 	if (!IS_ERR(p) && *p == '/')
 		p++;
 	nofs = ix_write_lock(ix);
@@ -2913,8 +2939,7 @@ void moobl_index_unlinked(struct super_block *sb, struct dentry *dentry)
 			dom->paths_stale = true;	/* the next query builds it again */
 	}
 	ix_write_unlock(ix, nofs);
-	if (buf)
-		free_page((unsigned long)buf);
+	kvfree(buf);
 }
 
 /*
@@ -2997,7 +3022,7 @@ static struct moved_dir *dir_moved_prepare(struct moobl_index *ix, struct dentry
 	unsigned int n = ix->domain_depth, k;
 	struct moved_dir *md = NULL;
 	struct dentry *domd;
-	char *buf, *p;
+	char *buf = NULL, *p;
 	bool above;
 
 	*target = 0;
@@ -3005,11 +3030,10 @@ static struct moved_dir *dir_moved_prepare(struct moobl_index *ix, struct dentry
 		return NULL;
 	if (n && k > n)
 		*target = moobl_lower_inode(d_inode(domd))->i_ino;
-	buf = (char *)__get_free_page(GFP_KERNEL_ACCOUNT);
 	md = kzalloc(sizeof(*md), GFP_KERNEL_ACCOUNT);
-	if (!buf || !md)
+	if (!md)
 		goto fail;
-	p = dentry_path_raw(where, buf, PAGE_SIZE);
+	p = ix_dentry_path(where, &buf);
 	if (IS_ERR(p))
 		goto fail;
 	md->path = kstrdup(*p == '/' ? p + 1 : p, GFP_KERNEL_ACCOUNT);
@@ -3026,12 +3050,11 @@ static struct moved_dir *dir_moved_prepare(struct moobl_index *ix, struct dentry
 						 MOOBL_REACH_DIR, NULL);
 	}
 	md->lower = dget(moobl_lower_dentry(moved));
-	free_page((unsigned long)buf);
+	kvfree(buf);
 	dput(domd);
 	return md;
 fail:
-	if (buf)
-		free_page((unsigned long)buf);
+	kvfree(buf);
 	kfree(md);
 	dput(domd);
 	return NULL;

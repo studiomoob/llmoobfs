@@ -25,6 +25,8 @@
 #                       stale (finding R2-1, journals 0156 and 0276)
 #   samedir             a same-directory rename during the scan's reading of the file: the record
 #                       keeps the new name, not the listing's (finding R2-2, journal 0276)
+#   longpath            a name longer than a page and than PATH_MAX is answered the same after a
+#                       build and after a write through the layer (V3, journals 0332 and 0335)
 #   attrlist            a file whose attribute list exceeds 64 KiB, on btrfs and XFS: moobfs-check
 #                       reports it and the index leaves it out (finding R2-12, journal 0276)
 #   release             built domains released by the budget and by the shrinker (journal 0101)
@@ -131,7 +133,7 @@ want() {
     return 1
 }
 for step in ${MOOB_ONLY:-}; do
-    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro|e5p1|e5p2|setflcopy|walkname) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
+    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro|e5p1|e5p2|setflcopy|walkname|longpath) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
 done
 LOWER=${LOWER:-/lower}
 LAYER=${LAYER:-/mnt/layer}
@@ -1675,6 +1677,43 @@ for fs in ext4 btrfs xfs; do
     [ "$sd_retries" -gt 0 ] || fail "sd-not-in-the-window-$fs (the test proved nothing)"
     umount "$LAYER" && rm -rf "$LOWER/sd" && umount "$LOWER" || fail "sd-cleanup-$fs"
     echo "SAMEDIR_RENAME_PASS: $fs readings_repeated=$sd_retries"
+done
+fi
+if want longpath; then
+# V3 of journal 0332, fixed in journal 0335: the scan of a build names a record with kasprintf()
+# and no bound, while a write through the layer named it with dentry_path_raw() into one page and
+# dropped a longer name, so the same file was answered with its name after the build and with
+# none ("?") after a write. tests/longpath.c makes the file f 20 directories of 250 bytes below
+# the domain directory d (a name of about 5,000 bytes, longer than a page and than PATH_MAX) with
+# user.moob.kind=v; a privileged QUERY2 answers it after the build; longpath sets kind=w through
+# the layer and the same query for w must give the same line: inode, the name cut to 255 bytes
+# in the reply, "(truncated)".
+# rm of busybox, and cd of its shell, use the full path, which the tree makes longer than
+# PATH_MAX: peel it one level at a time, moving each level's subdirectory up to the top
+lp_rmdeep() {
+    mkdir "$1.peel" && mv "$1" "$1.peel/x" || return 1
+    while lp_sub=$(find "$1.peel/x" -mindepth 1 -maxdepth 1 -type d | head -1) && [ -n "$lp_sub" ]; do
+        mv "$lp_sub" "$1.peel/y" && rm -rf "$1.peel/x" && mv "$1.peel/y" "$1.peel/x" || return 1
+    done
+    rm -rf "$1.peel"
+}
+for fs in ext4 btrfs xfs; do
+    case $fs in ext4) dev=$DEV_EXT4 ;; btrfs) dev=$DEV_BTRFS ;; xfs) dev=$DEV_XFS ;; esac
+    mount -t $fs "$dev" "$LOWER" || fail "lp-lower-mount-$fs"
+    { [ ! -e "$LOWER/lp" ] || lp_rmdeep "$LOWER/lp"; } && mkdir -p "$LOWER/lp/d" || fail "lp-mkdir-$fs"
+    "$BIN/longpath" "$LOWER/lp/d" 20 250 || fail "lp-plant-$fs"
+    mount -t moobfs_layer -o lower="$LOWER/lp",domain_depth=1 none "$LAYER" || fail "lp-mount-$fs"
+    "$BIN/query" "$LAYER/d" q2 kind eq string v > /tmp/lp-build.txt || fail "lp-query-build-$fs"
+    "$BIN/longpath" "$LAYER/d" 20 250 w || fail "lp-write-$fs"
+    "$BIN/query" "$LAYER/d" q2 kind eq string w > /tmp/lp-write.txt || fail "lp-query-write-$fs"
+    umount "$LAYER" || fail "lp-umount-$fs"
+    cat /tmp/lp-build.txt /tmp/lp-write.txt
+    [ "$(wc -l < /tmp/lp-build.txt)" -eq 1 ] && [ "$(wc -l < /tmp/lp-write.txt)" -eq 1 ] || fail "lp-results-$fs"
+    lp_name=$(cut -f2 /tmp/lp-build.txt)
+    [ "${#lp_name}" -eq 255 ] && [ "${lp_name%\?}" = "$lp_name" ] || fail "lp-build-unnamed-$fs (${#lp_name} bytes)"
+    [ "$(cat /tmp/lp-build.txt)" = "$(cat /tmp/lp-write.txt)" ] || fail "lp-write-dropped-the-name-$fs"
+    lp_rmdeep "$LOWER/lp" && umount "$LOWER" || fail "lp-cleanup-$fs"
+    echo "LONG_PATH_NAME_PASS: $fs, a name over a page answered the same after the build and after a write through the layer"
 done
 fi
 if want attrlist; then

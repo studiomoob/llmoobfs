@@ -2076,3 +2076,10 @@ reviews, the other files from the stable tree's `v6.12.112` tag on git.kernel.or
   name in `domain_drop()`.
 - `evict_inodes()` and `invalidate_inodes()` (`fs/inode.c`): a walk under a spinlock drops it
   before `cond_resched()`; the alternative not needed under the index's semaphore.
+- `dentry_path_raw()`, `__dentry_path()` and `prepend_name()` (`fs/d_path.c`): the name is built
+  from the end of the caller's buffer and `-ENAMETOOLONG` returned when it does not fit; V3's
+  `ix_dentry_path()` tries again in a larger buffer.
+- `tomoyo_realpath_from_path()` (`security/tomoyo/realpath.c`): the kernel's precedent for a
+  path of unknown length, a buffer doubled from one page until the name fits.
+- `kvmalloc()` and `__kvmalloc_node_noprof()` (`mm/util.c`): `kmalloc()` first, `vmalloc()` for
+  a larger buffer when the slab allocator cannot give it, as the buffers past two pages may need.

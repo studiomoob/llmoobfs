@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * longpath: a file with a typed attribute whose mount-relative path is longer than a page.
- * Proposed by the E5 pilot of journal 0332; not yet run.
+ * Proposed by the E5 pilot of journal 0332; the longpath step of vm/suite.sh (journal 0335).
  *
  *   longpath <dir> <levels> <name length> [<value>]
  *
@@ -12,17 +12,18 @@
  * names and replaces the value. Prints one LONGPATH line with the length of the path below <dir>.
  *
  * The scan of a domain build names a record with kasprintf() and no length bound (scan_child()
- * in layer/index.c), so a build records the whole name. A write through the layer names it with
- * dentry_path_raw() into one page (record_dentry_path()), which fails for a name longer than a
- * page and then drops the recorded name; result_path() gets no name from the dentry cache either,
- * for the same reason. Proposed use (not yet run), <dir> a domain directory through the layer
- * with levels 20 and name length 250 (a path of about 5,000 bytes):
+ * in layer/index.c), so a build records the whole name. A write through the layer named it with
+ * dentry_path_raw() into one page (record_dentry_path()), which failed for a name longer than a
+ * page and then dropped the recorded name. Fixed in journal 0335 (ix_dentry_path()); result_path()
+ * still gets no such name from the dentry cache (one page), and answers from the record when the
+ * domain's names are fresh. Use, <dir> a domain directory through the layer with levels 20 and
+ * name length 250 (a path of about 5,000 bytes):
  *   1. run it on the lower directory, mount, build with a privileged QUERY2: the file is answered
  *      with a name (cut to MOOB_QUERY_PATH_MAX - 1 bytes in the reply);
  *   2. longpath <dir> 20 250 w through the layer (setfattr(1) cannot name a path over PATH_MAX),
- *      then the same QUERY2 for kind=w: as the code stands the result comes with an empty name, where a remount and a
- *      new build give the name again.
- * The two sources of the same record then disagree; a name over PATH_MAX cannot be checked by a
+ *      then the same QUERY2 for kind=w: before journal 0335 the result came with no name ("?"),
+ *      where a remount and a new build gave the name again; now it is the same line as in 1.
+ * The two sources of the same record then disagreed; a name over PATH_MAX cannot be checked by a
  * per-result lookup in either case, so an unprivileged caller is refused it both ways.
  * Exit 0 on success, 2 on an error.
  */

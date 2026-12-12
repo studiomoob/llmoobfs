@@ -25,6 +25,12 @@
   names: a domain whose files all carry the same name (300,000 entries) held a real-time probe
   off 262.5 ms during its release by the shrinker (V2 of journal 0332). New optional step
   `walkname` (`WALKNAME_PASS`); its VM run is pending (journal 0335).
+- A write through the layer keeps the name of a file whose path below the mount is longer than a
+  page: the write path built it in one page and dropped it, while a build records names of any
+  length, so the same file was answered with its name after a build and with none after a write
+  (V3 of journal 0332). The path is now tried again in a larger buffer, up to 1 MiB
+  (`ix_dentry_path()`). New step `longpath` (`LONG_PATH_NAME_PASS`) in the suite; its VM run is
+  pending (journal 0335).
 - Stage 3's syzkaller criterion is one continuous 72-hour campaign with no open report and a
   coverage plateau, replacing four weekly rounds (ADR-0051, journal 0327); it runs on the
   dedicated host since 2026-12-12, and between campaigns the round runs every night at 23:00.

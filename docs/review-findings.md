@@ -354,6 +354,7 @@ listed; the private one follows `SECURITY.md`.
 | ID | Finding | Triage | Fix | Regression test | Notes |
 | --- | --- | --- | --- | --- | --- |
 | E5-V2 | `domain_drop()` frees the entries of one name with no scheduling point | fixed | journal 0335 | step `walkname`, `tests/walklatency.c` `plantname`, `WALKNAME_PASS`, tags `wn-drop-latency`, `wn-forced-preemption` [opt-in] | Reproduced: 262.5 ms against 3.1 ms in the control (limit 50 ms). VM run and negative round pending (journal 0335) |
+| E5-V3 | A name longer than a page: recorded by the build, dropped by a write through the layer | fixed | journal 0335 | step `longpath`, `tests/longpath.c`, `LONG_PATH_NAME_PASS`, tag `lp-write-dropped-the-name-$fs` [suite] | Reproduced on ext4, btrfs and XFS: name length 255 in the reply after the build, unknown after a write. VM run and negative round pending (journal 0335) |
 
 ---
 
