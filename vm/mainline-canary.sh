@@ -19,7 +19,7 @@ git -c advice.detachedHead=false clone -q --depth 1 --branch "$tag" "$URL" "$W/l
 make -s -C "$W/linux" x86_64_defconfig
 make -s -C "$W/linux" -j"$(nproc)" modules_prepare
 mkdir "$W/src"
-git -C "$REPO" archive HEAD | tar -x -C "$W/src"   # the committed tree, without build/
+git -c safe.directory="$REPO" -C "$REPO" archive HEAD | tar -x -C "$W/src"   # the committed tree, without build/
 make -C "$W/src" layer KDIR="$W/linux" 2>&1 | tee "$W/build.log"
 [ -f "$W/src/layer/moobfs_layer.ko" ] || { echo "MAINLINE_CANARY_FAIL: no module for $tag"; exit 1; }
 if grep -q 'warning:' "$W/build.log"; then echo "mainline-canary: the build printed warnings (above)"; fi
