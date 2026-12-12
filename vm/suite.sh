@@ -96,6 +96,9 @@
 #                       0332), control on the lower and the same operation through the layer,
 #                       one E5_<ID>_(NOT_)REPRODUCED line each (vm/suite-e5repro.sh; private
 #                       branch); formats the scratch disk; MOOB_E5V2=FILES,LIMIT_MS,MIN_MS,IDLE_S
+#   e5p1                regression test of journal 0334 (vm/suite-e5fix.sh; private branch):
+#                       truncation of a file a running program was executed from, ETXTBSY
+#                       through the layer as on the lower
 #   crossmachine        only when named: lower trees and an M1 image written on another machine
 #                       (vm/cross-machine.sh, MOOB_CROSS in vm/run.sh) read the same here
 #                       (journal 0280); never part of the full suite
@@ -120,7 +123,7 @@ want() {
     return 1
 }
 for step in ${MOOB_ONLY:-}; do
-    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
+    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro|e5p1) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
 done
 LOWER=${LOWER:-/lower}
 LAYER=${LAYER:-/mnt/layer}
@@ -3115,6 +3118,9 @@ case $wl_rc in 0) ;; 3) fail "wl-destroy-too-short (MOOB_WALKLAT: more files)" ;
 umount "$LOWER" || fail wl-cleanup
 echo "WALKLATENCY_PASS: $wl_files files with $wl_attrs names each; the shrinker's domain release and the unmount kept a CPU-0 real-time probe under $wl_limit ms"
 fi
+# Regression tests of journal 0334 (private branch): in $BIN, as suite-stackcve.sh
+# shellcheck source=vm/suite-e5fix.sh
+. "$BIN/suite-e5fix.sh"
 # E5 pilot (journal 0332): in /suite-e5repro.sh in the initramfs, in vm/ under the KASAN harness
 if [ -n "${MOOB_ONLY:-}" ] && want e5repro; then
     # shellcheck source=vm/suite-e5repro.sh

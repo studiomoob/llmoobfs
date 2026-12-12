@@ -1326,6 +1326,7 @@ static int moobl_setattr(struct mnt_idmap *idmap, struct dentry *dentry,
 	struct dentry *lower_dentry = moobl_lower_dentry(dentry);
 	struct inode *lower_inode = d_inode(lower_dentry);
 	struct iattr lower_ia = *ia;
+	bool size = ia->ia_valid & ATTR_SIZE;
 	int err;
 
 	/*
@@ -1349,13 +1350,29 @@ static int moobl_setattr(struct mnt_idmap *idmap, struct dentry *dentry,
 	 */
 	if (lower_ia.ia_valid & (ATTR_KILL_SUID | ATTR_KILL_SGID))
 		lower_ia.ia_valid &= ~ATTR_MODE;
+	/*
+	 * A size change takes write access to the lower inode, as ovl_setattr() does to the
+	 * upper: the VFS took it on the layer's inode only (vfs_truncate(), handle_truncate()), and
+	 * the lower's notify_change() does not ask, so a file the lower denies writes to (a
+	 * running program, ETXTBSY) would be truncated through the layer. An open file for
+	 * writing already holds write access to the lower (backing_file_open()), so ftruncate()
+	 * is unaffected.
+	 */
+	if (size) {
+		err = get_write_access(lower_inode);
+		if (err)
+			return err;
+	}
 	err = moobl_want_write(dentry->d_sb);
 	if (err)
-		return err;
+		goto out_put_write;
 	inode_lock(lower_inode);
 	err = notify_change(&nop_mnt_idmap, lower_dentry, &lower_ia, NULL);
 	inode_unlock(lower_inode);
 	moobl_drop_write(dentry->d_sb);
+out_put_write:
+	if (size)
+		put_write_access(lower_inode);
 	if (!err) {
 		moobl_copy_attr(inode, lower_inode);
 		if (ia->ia_valid & (ATTR_MODE | ATTR_UID | ATTR_GID)) {

@@ -12,6 +12,8 @@
 - Roadmap item E11: measure how expressive real clients' queries need to be, and meet OR across
   attributes, more terms and a second sort key in the Python library over `QUERY2_BATCH` before any
   UAPI change, and count how many values one field needs (tags) before any list type (journal 0337).
+- A size change through the layer takes write access to the lower inode, as overlayfs does, so
+  the lower's write denial applies (journal 0334; VM run pending).
 - The layer leaves the removal of file capabilities to the lower inode as it is now: a removal
   asked through the layer runs with the caller's credentials, and the removal the kernel makes
   when a file changes is made by the lower's own setattr (journal 0334; VM run pending).

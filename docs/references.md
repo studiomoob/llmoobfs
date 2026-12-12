@@ -2048,3 +2048,8 @@ fetched on 2026-12-12 for the functions below; they have the same form in the th
   overlayfs removes attributes with the mounter's credentials after the VFS checked its own
   inode, whose attributes `ovl_copyattr()` keeps from the upper; the layer's inode can be stale
   (the lower may change behind it), so the layer asks the lower with the caller's credentials.
+- `ovl_setattr()` (`fs/overlayfs/inode.c`, 6.12.112, v7.0, v7.3): `get_write_access()` on the
+  upper inode around the size change; `vfs_truncate()` and `handle_truncate()` (`fs/open.c`,
+  `fs/namei.c`) take it on the inode of the path they were given, the layer's;
+  `get_write_access()`, `put_write_access()` and `exe_file_deny_write_access()`
+  (`include/linux/fs.h`), the same inline helpers in the three series.
