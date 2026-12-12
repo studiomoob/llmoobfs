@@ -1825,3 +1825,31 @@ hand and carries the same code paths:
   stale" (Torvalds), LWN, 2025-09-30, <https://lwn.net/Articles/1040120/>.
 - The kernel's mainline tags, read by `vm/mainline-canary.sh` with `git ls-remote`:
   <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git>.
+
+## 74. Requirements and contracts (ADR-0050, proposed; journal 0326)
+
+Read on 2026-12-12: the "Adding New Filesystems" page. The others are cited as the research
+report of journal 0326 summarized them, not re-read for this entry.
+
+- "Adding New Filesystems", `Documentation/filesystems/adding-new-filesystems.rst`, as served at
+  <https://docs.kernel.org/filesystems/adding-new-filesystems.html> (sidebar 7.4.0-rc6, read on
+  2026-12-12): the source of `docs/adding-new-filesystems-checklist.md`. Its origin in the
+  LSFMM+BPF 2026 session: LWN, 2026-05-28, <https://lwn.net/Articles/1074557/>.
+- The kernel's ABI documentation: the fields `What`, `Date`, `KernelVersion`, `Contact`,
+  `Description`, `Users` and the levels `stable`, `testing`, `obsolete`, `removed`,
+  <https://docs.kernel.org/admin-guide/abi.html>; the model of `docs/abi/`.
+- ELISA's RFC "Add testable code specifications" (G. Paoloni, 2025-09-10),
+  <https://patchew.org/linux/20250910170000.6475-1-gpaoloni@redhat.com>, and its reception on
+  LKML, <https://lkml.iu.edu/2510.2/08095.html>; the reason ADR-0050 keeps requirements out of
+  the source.
+- ELISA's out-of-tree requirements and SPDX-based model at LPC 2026,
+  <https://lpc.events/event/20/contributions/2319/> and
+  <https://elisa.tech/blog/2026/12/02/elisa-at-open-source-summit-europe-2026-recap-from-prague/>;
+  drift between requirement and code as the open gap,
+  <https://elisa.tech/blog/2025/11/18/elisa-project-at-linux-plumbers-conference-tokyo-japan-2025/>.
+- BASIL, requirement-to-test traceability and SPDX export,
+  <https://basil-the-fusa-spice.readthedocs.io/en/latest/traceability_export.html>; an
+  alternative not taken now.
+- The Kubernetes KEP template,
+  <https://raw.githubusercontent.com/kubernetes/enhancements/master/keps/NNNN-kep-template/README.md>;
+  the source of `docs/proposals/TEMPLATE.md`.

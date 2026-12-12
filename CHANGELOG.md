@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Proposed, ADR-0050 (journal 0326): a requirements registry tied to the suite markers
+  (`docs/requirements/requirements.yaml`, `scripts/check-requirements.sh`), entries in the form of
+  the kernel's `Documentation/ABI` for the ioctls and `user.moob.*` (`docs/abi/`), a proposal
+  template derived from the Kubernetes KEP, and the kernel's "Adding New Filesystems"
+  expectations mapped to MoobFS's evidence.
 - A weekly build canary against the newest mainline tag, release or -rc (`mainline-canary.yml`,
   `vm/mainline-canary.sh`, journal 0326). It builds and runs nothing; building is not support.
 - kmemleak in the KASAN kernel (journal 0326): the guest clears what boot left and, after the

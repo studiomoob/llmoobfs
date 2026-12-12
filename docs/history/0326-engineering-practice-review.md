@@ -62,9 +62,33 @@ KUnit, LKMM litmus tests, a known-failures list for fstests, an AI review pass p
   `docs/compatibility.md` and `docs/testing.md` say so.
 - `docs/references.md` §73.
 
+- **Requirements and contracts, proposed** (ADR-0050, Status: Proposed, waiting for the
+  maintainer). Drafted by an AI subagent (Claude Code) and checked here:
+  - `docs/requirements/requirements.yaml`: 15 requirements (REQ-ATTR, REQ-LOWER, REQ-QUERY,
+    REQ-DOMAIN, REQ-PERM, REQ-ISO, REQ-BATCH, REQ-PROJ, REQ-DUR), each from a statement the client
+    contract, a spec or an ADR already makes, with the suite markers that verify it and what they
+    do not cover. All are `testing`, since every interface is experimental until the first
+    release not marked experimental (`docs/compatibility.md` §3).
+  - `scripts/check-requirements.sh`: fails if a requirement names a marker no test prints, an
+    unknown stability, a duplicate ID or a missing source file; warns about markers no requirement
+    claims (142 of 156 today). It proves a marker exists, not that it passed.
+  - `docs/abi/`: entries in the form of the kernel's `Documentation/ABI` (What, Date,
+    KernelVersion, Contact, Description, Users) for QUERY, GET_INFO, QUERY2, QUERY2_BATCH, QUERY3
+    and `user.moob.*`, under `testing/`.
+  - `docs/proposals/TEMPLATE.md`, derived from the Kubernetes KEP template, for any new kernel
+    feature; graduation alpha/beta/GA maps to stages 1/2/3.
+  - `docs/adding-new-filesystems-checklist.md`: each expectation of the kernel's
+    `Documentation/filesystems/adding-new-filesystems.rst` (read on 2026-12-12, 7.4-rc6) with
+    MoobFS's evidence or the gap: one maintainer where two are preferred, no mailing list, no
+    measured case against FUSE, fstests results not rerun per kernel.
+  - `docs/references.md` §74.
+
 ## Tests
 
-- `shellcheck` on `vm/*.sh`: clean.
+- `shellcheck` on `vm/*.sh` and `scripts/check-requirements.sh`: clean.
+- `sh scripts/check-requirements.sh`: `15 requirements, 15 distinct markers claimed, all printed
+  under vm/ or tests/`, exit 0. Negative round on a scratch copy of the registry (a marker no test
+  prints, a bad stability, a duplicate ID, a missing source file): each reported, exit 1.
 - To run on the dedicated host after batch b54's validation: the full KASAN suite with the new
   config, and a negative round (a deliberate leak in a clone of `layer/`, never committed) that
   must fail with the kmemleak message.

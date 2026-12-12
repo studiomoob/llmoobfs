@@ -1,0 +1,226 @@
+# MoobFS requirements registry (ADR-0050, proposed 2026-12-12).
+#
+# Each entry records behavior that a specification, an ADR or the client contract already
+# states, and the suite markers that verify it. It never introduces behavior. Checked by
+# scripts/check-requirements.sh, which reads a restricted YAML shape with awk:
+#   - two-space "- id:" starts an entry; four-space scalar fields; list fields
+#     (source, verified_by, not_covered) as six-space "- item" lines;
+#   - stability is stable, testing or obsolete (the levels of Documentation/ABI);
+#   - a source item starts with a repository path, optionally followed by a section.
+# IDs are never reused; a dropped requirement becomes obsolete.
+# Every ioctl and the user.moob.* namespace are experimental until the first release not marked
+# experimental (docs/compatibility.md section 3), so every entry is "testing" for now.
+
+requirements:
+  - id: REQ-ATTR-001
+    title: Typed attribute names
+    statement: A typed attribute is the extended attribute user.moob.<name>, where <name> has 1 to 64 bytes from [a-z0-9_.] with no edge or doubled dot. A write or removal through the layer with any other name under user.moob. fails with EINVAL, and the reserved name user.moob.format fails with EPERM; the lower file is left unchanged.
+    rationale: The index and every client agree on one name alphabet; the format marker belongs to the layer.
+    source:
+      - docs/client-contract.md section 4
+      - docs/spec-m2.md section 8
+      - include/moobfs_attr.h
+    stability: testing
+    verified_by:
+      - TYPED_LIMITS_PASS
+    not_covered:
+      - ENOMEM paths
+
+  - id: REQ-ATTR-002
+    title: Typed attribute values are validated on every write
+    statement: A value written through the layer under user.moob.* is one type byte followed by the payload of that type (string, int64, double, bool, time, raw). An empty value, an unknown type, a wrong length, a NaN double, a bool outside 0 and 1, a string with NUL or invalid UTF-8, a string over 1024 bytes or a raw value over 4096 bytes fails with EINVAL, and nothing reaches the lower.
+    rationale: The kernel index trusts only values it validated; generic xattr tools that write plain text are refused rather than silently indexed.
+    source:
+      - docs/client-contract.md section 4
+      - docs/spec-m2.md section 8
+      - include/moobfs_attr.h
+    stability: testing
+    verified_by:
+      - TYPED_LIMITS_PASS
+      - INTEROP_PASS
+    not_covered:
+      - values written directly on the lower (see REQ-LOWER-001)
+
+  - id: REQ-ATTR-003
+    title: At most 64 typed attributes per file
+    statement: The 65th distinct typed attribute of a file fails with ENOSPC; replacing an existing one at the limit succeeds, a removal frees one slot, and user.moob.format and other user.* names do not count.
+    rationale: Bounds per-file index memory.
+    source:
+      - docs/client-contract.md section 4
+      - include/moobfs_attr.h
+    stability: testing
+    verified_by:
+      - TYPED_LIMITS_PASS
+    not_covered:
+      - which errno XATTR_REPLACE on an absent name gives at the limit
+      - a lower whose own xattr space holds fewer than 64 entries
+
+  - id: REQ-LOWER-001
+    title: A hostile lower tree is input, not a crash
+    statement: Over a lower tree whose user.moob.* attributes break every rule of the encoding, carry names to skip, exceed 64 attributes per file or use hard links, the mount succeeds, the index equals the user-space oracle with domains off and on, changes made behind the mount neither crash nor hang, and only a decimal format marker the module knows is accepted.
+    rationale: The lower filesystem is reachable without the layer; its content is untrusted input (security roadmap S4).
+    source:
+      - docs/security-roadmap.md S4
+      - docs/spec-m2.md section 8
+    stability: testing
+    verified_by:
+      - HOSTILE_LOWER_PASS
+    not_covered:
+      - a crafted disk image of the lower filesystem
+      - syzkaller-style system call sequences
+
+  - id: REQ-QUERY-001
+    title: QUERY2 answers from one domain and equals the oracle
+    statement: MOOB_IOC_QUERY2, issued on an open descriptor of a domain directory, answers from that domain's partition only, with paths relative to it, and equals moobfs-index --domain. A caller that cannot open the domain directory cannot query it; a descriptor of a subdirectory or of the mount root gets ENOTTY.
+    rationale: Scope is a directory; the kernel isolates domains, not the client.
+    source:
+      - docs/client-contract.md section 2
+      - docs/spec-query-v2.md section 4.1
+      - docs/spec-query-v2.md section 4.2
+    stability: testing
+    verified_by:
+      - QUERY2_PASS
+      - QUERY2_MISSING_BATCH_PASS
+    not_covered:
+      - response time (timing channels)
+
+  - id: REQ-DOMAIN-001
+    title: Renames across domains
+    statement: A file renamed into another domain changes partition in the same call. A directory renamed into another domain fails with EXDEV; inside its domain it succeeds.
+    rationale: Avoids moving whole subtrees between partitions inside a rename.
+    source:
+      - docs/spec-query-v2.md section 5
+      - docs/client-contract.md section 2
+    stability: testing
+    verified_by:
+      - QUERY2_PASS
+    not_covered:
+      - concurrency of renames with queries (see REQ-QUERY-003)
+
+  - id: REQ-PERM-001
+    title: The homogeneity rule
+    statement: A file is in its domain's partition only if every process that can enter the domain directory can also read the file and list every directory on the way to it. A file that fails the rule (a stricter mode, an access ACL, another owner, a second hard link, a private directory on its path) is absent from QUERY2 answers, and reverting the cause brings it back.
+    rationale: A query must never reveal a file the caller could not reach by walking the domain.
+    source:
+      - docs/spec-query-v2.md section 3
+      - docs/client-contract.md section 3
+    stability: testing
+    verified_by:
+      - QUERY2_PASS
+      - HOMOGENEITY_GAPS_PASS
+    not_covered:
+      - response time
+
+  - id: REQ-PERM-002
+    title: The mount-wide QUERY is for administrators when domains are on
+    statement: With domains on, MOOB_IOC_QUERY (v1) on the mount root answers callers with CAP_SYS_ADMIN and is refused to everyone else.
+    rationale: v1 traverses every domain and keeps the timing channel of ADR-0011.
+    source:
+      - docs/spec-query-v2.md section 4.5
+      - docs/decisions/0011-threat-and-credential-model.md
+    stability: testing
+    verified_by:
+      - QUERY2_PASS
+    not_covered:
+      - response time
+
+  - id: REQ-ISO-001
+    title: Isolation of the mount-wide QUERY without domains
+    statement: With domain_depth=0, MOOB_IOC_QUERY run as a uid equals the oracle run as that uid, never reveals another namespace in its results or counts, ignores attribute changes as a grant, and follows chmod and POSIX ACLs immediately and across a remount.
+    rationale: The per-result permission check of v1 is the isolation of the no-domain mode (ADR-0011).
+    source:
+      - docs/decisions/0011-threat-and-credential-model.md
+      - docs/client-contract.md section 2
+    stability: testing
+    verified_by:
+      - ISOLATION_PASS
+    not_covered:
+      - absence of timing channels (documented, journal 0030)
+
+  - id: REQ-QUERY-002
+    title: Ordering and cursors page exactly
+    statement: QUERY2 with order_by returns results in (value, ino) order, ascending or descending. Paging by cursor with any limit returns exactly the unlimited answer, ordered or not. A cursor from another query, another order, a domain that fell back to per-result checks or another mount gives ESTALE.
+    rationale: Clients page large answers without the kernel keeping state between calls.
+    source:
+      - docs/spec-query-v2.md section 4.1
+      - include/moobfs_ioctl.h
+    stability: testing
+    verified_by:
+      - QUERY2_ORDER_PASS
+    not_covered:
+      - paging under concurrent changes (see REQ-QUERY-003)
+
+  - id: REQ-QUERY-003
+    title: Answers are well formed under concurrent changes, not a snapshot
+    statement: While files are renamed, unlinked, recreated, moved between domains and changed in mode, every QUERY2 result is well formed (NUL-terminated, relative, length consistent). Answers reflect the index at the time of each call and are not a snapshot across calls; keyset paging may show a changed key twice or not at all.
+    rationale: The index lock is released between chunks (ADR-0048); the contract states what a client may then see.
+    source:
+      - docs/client-contract.md section 6
+      - docs/spec-query-v2.md section 4.1
+      - docs/decisions/0048-query-yields-the-index-lock.md
+    stability: testing
+    verified_by:
+      - QUERY2_RACE_PASS
+      - IXYIELD_PASS
+    not_covered:
+      - absence of all races (one interleaving per run)
+
+  - id: REQ-QUERY-004
+    title: Malformed requests and unknown commands are refused
+    statement: A request with an unknown version, reserved or pad fields not zero, too many terms, an out-of-range limit, an invalid name, operator, type or value gets EINVAL. An unknown ioctl command gets ENOTTY.
+    rationale: Every reserved field is checked so it can carry meaning later (docs/compatibility.md section 3, rule 1).
+    source:
+      - docs/compatibility.md section 3
+      - docs/spec-m2.md section 8
+      - include/moobfs_ioctl.h
+    stability: testing
+    verified_by:
+      - QUERY_INVALID_REQUESTS_REFUSED
+      - QUERY2_MISSING_BATCH_PASS
+    not_covered:
+      - inputs the tests do not construct (syzkaller covers part)
+
+  - id: REQ-BATCH-001
+    title: QUERY2_BATCH validates first and has no partial success
+    statement: MOOB_IOC_QUERY2_BATCH takes 1 to 8 QUERY2 requests on one domain directory; all are validated before any runs, so one invalid request means none runs. Each equals its own QUERY2 answer. On any error the caller discards every output of the call.
+    rationale: One permission check for several requests; a failed call has no usable prefix (journal 0173).
+    source:
+      - docs/spec-query-v2.md section 4.3
+      - docs/client-contract.md section 6
+    stability: testing
+    verified_by:
+      - QUERY2_MISSING_BATCH_PASS
+      - BATCH_VALIDATION_ATOMIC_PASS
+      - BATCH_RUNTIME_ERRORS_PASS
+    not_covered:
+      - allocation failures and every partial-copy boundary
+      - batches under concurrent changes
+
+  - id: REQ-PROJ-001
+    title: QUERY3 returns the index's values with each result
+    statement: MOOB_IOC_QUERY3 returns the results QUERY2 would return, with the values of up to four named attributes of each, equal to getxattr; an attribute the file lacks, a raw attribute or an unknown name is absent (type 0). A small values buffer ends the page with a cursor; if the first result does not fit, ERANGE. QUERY2_BATCH refuses a version 3 request.
+    rationale: Saves one getxattr per result for clients that read fields of each hit (ADR-0014).
+    source:
+      - docs/spec-query-v2.md section 4.6
+      - docs/decisions/0047-projection-ioctl-letter-and-scope.md
+      - docs/client-contract.md section 6
+    stability: testing
+    verified_by:
+      - QUERY3_PROJ_PASS
+    not_covered:
+      - values under concurrent changes
+      - a change made behind the layer (the values are the index's until the next build)
+
+  - id: REQ-DUR-001
+    title: The write sequence survives power loss
+    statement: A memory published by the write sequence (temporary file, attributes, fsync of the file, rename, fsync of the directory) is, after a power loss and recovery of the lower, either whole under its final name with all its attributes, or absent, and queries count it accordingly.
+    rationale: Content and attributes are separate operations; the layer inherits the lower's guarantees and adds none.
+    source:
+      - docs/spec-m2.md section 6
+      - docs/client-contract.md section 6
+    stability: testing
+    verified_by:
+      - POWER_LOSS_REPLAY_PASS
+    not_covered:
+      - lowers other than ext4
+      - barriers on real hardware

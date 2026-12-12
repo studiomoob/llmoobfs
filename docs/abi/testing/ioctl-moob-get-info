@@ -1,0 +1,25 @@
+What:		MOOB_IOC_GET_INFO, _IOR('M', 2, struct moob_info)
+Date:		2026-10-10
+KernelVersion:	MoobFS v0.1.0-experimental (out of tree)
+Contact:	https://github.com/studiomoob/llmoobfs/issues
+Stability:	testing
+Description:
+		Reports, on an open descriptor of the mount root, the UAPI
+		version, the attribute format version, the encoding limits,
+		the capability mask advertised from the lower filesystem type
+		(MOOB_CAP_*), state flags (MOOB_FLAG_*), the index budget, the
+		lower filesystem type name and domain_depth. Clients discover
+		features from it, never from the module or kernel version
+		(docs/compatibility.md section 3, rule 2).
+
+		The index counters (index_used, index_entries, index_inodes,
+		heterogeneous, fallback_domains) sum every user's memories and
+		are filled only for CAP_SYS_ADMIN, which also sets
+		MOOB_FLAG_COUNTERS; they are zero for everyone else (ADR-0011,
+		finding F1). With domains on, MOOB_FLAG_PATHS_STALE is set only
+		for CAP_SYS_ADMIN (journal 0312). MOOB_FLAG_INDEX_INCOMPLETE is
+		reserved and not set since ADR-0016.
+
+		Specification: include/moobfs_ioctl.h, docs/distribution-strategy.md
+		section 2.8.
+Users:		tools/moobfs.c (moobfs info), python/src/moobfs/domain.py

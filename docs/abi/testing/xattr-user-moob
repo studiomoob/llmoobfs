@@ -1,0 +1,32 @@
+What:		user.moob.<name> extended attributes on a moobfs_layer mount
+Date:		2026-10-10
+KernelVersion:	MoobFS v0.1.0-experimental (out of tree)
+Contact:	https://github.com/studiomoob/llmoobfs/issues
+Stability:	testing
+Description:
+		Typed attributes. <name> has 1 to MOOB_ATTR_NAME_MAX (64) bytes
+		from [a-z0-9_.], without an edge or doubled dot. The value is
+		one type byte followed by the payload, little-endian on every
+		architecture: 1 string (UTF-8 without NUL, up to 1024 bytes),
+		2 int64 (8 bytes), 3 double (8 bytes, IEEE 754, not NaN),
+		4 bool (1 byte, 0 or 1), 5 time (8 bytes, signed nanoseconds
+		since the epoch), 6 raw (up to 4096 opaque bytes, not indexed).
+		At most MOOB_ATTR_MAX_PER_FILE (64) typed attributes per file.
+
+		Writes and removals through the layer are validated: an invalid
+		name or value gives EINVAL, the 65th attribute ENOSPC, and the
+		reserved name user.moob.format (the format version marker on the
+		lower root, MOOB_ATTR_FORMAT_VERSION 1) gives EPERM. Other
+		user.* names pass through unchanged. Values planted directly on
+		the lower are not trusted: a malformed one leaves the file out
+		of the index and moobfs-check lists it.
+
+		The attributes are stored on the lower filesystem under the same
+		names, so generic xattr tools see the type byte
+		(docs/client-contract.md section 4). The kernel gives no meaning
+		to any name; names are each client's vocabulary.
+
+		Specification: docs/spec-m2.md sections 3 and 8,
+		include/moobfs_attr.h, docs/client-contract.md section 4.
+Users:		tools (moobfs-attr, moobfs-check, moobfs-index), python/,
+		sqlite/moobfs_vtab.c, bench/client/
