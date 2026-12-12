@@ -1,4 +1,4 @@
-# MoobFS requirements registry (ADR-0050, proposed 2026-12-12).
+# MoobFS requirements registry (ADR-0050, accepted 2026-12-12).
 #
 # Each entry records behavior that a specification, an ADR or the client contract already
 # states, and the suite markers that verify it. It never introduces behavior. Checked by

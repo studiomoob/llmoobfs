@@ -1,5 +1,6 @@
 #!/bin/sh
-# Checks docs/requirements/requirements.yaml (ADR-0050, proposed).
+# SPDX-License-Identifier: GPL-2.0-only
+# Checks docs/requirements/requirements.yaml (ADR-0050).
 #
 # Fails (exit 1) when an entry is malformed (ID format, duplicate ID, missing title or
 # statement, unknown stability, empty source or verified_by), when a verified_by marker is

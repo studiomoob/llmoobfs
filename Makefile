@@ -148,6 +148,7 @@ lint:
 	shellcheck --shell=sh $$(git ls-files 'vm/*.sh' 'scripts/*.sh' 'formal/*.sh')
 	sh scripts/check-spdx.sh
 	sh scripts/test-steps-filter.sh
+	sh scripts/check-requirements.sh
 # Manual pages of the tools (issue #8): mandoc must report nothing at warning level.
 man-lint:
 	mandoc -Tlint -Wwarning man/*

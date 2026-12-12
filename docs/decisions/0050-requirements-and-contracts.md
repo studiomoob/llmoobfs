@@ -1,6 +1,6 @@
 # ADR-0050 — Requirements and contracts: a registry tied to suite markers, ABI-style entries, a proposal template
 
-Date: 2026-12-12. Status: **Proposed** (2026-12-12, journal 0326). Estimated effort: M (one to
+Date: 2026-12-12. Status: **Accepted** by the maintainer on 2026-12-12 (proposed the same day; journal 0326). Estimated effort: M (one to
 three days) for the whole decision: the registry, its check and the ABI entries S (hours) each,
 the proposal template and the "Adding New Filesystems" checklist S each, and wiring the check
 into CI S. Estimate, not labor time. No `layer/`, UAPI or format change; the syzkaller count of
@@ -98,5 +98,21 @@ can change in a specification, without anything noticing the other side.
   graduation; the ADR that accepts them points to it.
 - The registry proves only that a marker is printed somewhere. Whether it passed on a given
   kernel stays in the journals and CI runs, and the `not_covered` field keeps the limits visible.
-- Wiring the check into `make lint` and CI is a separate step, after the maintainer accepts this
-  ADR.
+- The check runs in `make lint`, and so in CI's lint job.
+
+## Acceptance (2026-12-12)
+
+The maintainer accepted the decision and the three points left open:
+
+- The check joins `make lint` and CI now. Unclaimed markers stay a warning, not an error.
+- An entry moves from `testing` to `stable` with the first release that is not marked
+  experimental, as `docs/compatibility.md` §3 already says; if the stage-3 tag is that release,
+  it is the same moment. Until then every entry stays `testing`.
+- The registry grows beyond the contract a client sees, in later batches: the LSM and permission
+  behavior, the packages (install, DKMS, Secure Boot, kernel upgrade) and the stated limits, each
+  entry from a statement a document already makes. The count of unclaimed markers measures the
+  progress.
+
+An automatic check that no commit was signed off by an agent (plan item 12 of the research) is
+not part of this ADR: a commit carries nothing that reliably tells an agent session apart, so it
+becomes a roadmap item to study, not a rule.

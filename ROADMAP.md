@@ -323,6 +323,24 @@ client-neutral, and each needs the maintainer's go-ahead. They start after the c
 | **D2 — Network lower filesystems** | P2 / M, investigation | NFS and SMB (`cifs`) as the lower. [compatibility](docs/compatibility.md) item 4 already records that the NFS client leaves `i_generation` 0, so a reused inode number is not detected over it; SMB is unmeasured. The outcome may be a refusal or a documented limit, not support. | The VM suite's relevant steps run over each lower, or the lower is refused at mount with a clear message; the `i_generation` behaviour of `cifs` is measured; every result is recorded in compatibility, positive or negative. |
 | **D3 — Positioning page** | P3 / S, after D1 (and D2's outcome) | One page in both languages: queries that follow Linux permissions and directory-service groups without replicating ACLs, with D1's evidence and D2's limits, no claim about timing or count leaks. | Every sentence points to a journal; the public-surfaces walk and `check-retired-claims.sh` pass. |
 
+## Engineering practice — from the research of journal 0326
+
+Added on 2026-12-12 ([journal 0326](docs/history/0326-engineering-practice-review.md)). What the
+research on how robust kernel modules are engineered left for MoobFS. Items marked *no layer/*
+change no code in `layer/`, no UAPI and no format, so they do not restart the syzkaller count of
+ADR-0049 item 1; a defect they find is fixed after 2027-01-03 unless it is a security fix.
+
+| Item | Priority / effort | Scope | Validation required before completion |
+| --- | --- | --- | --- |
+| **E1 — Grow the requirements registry** | P1 / M, no layer/ | ADR-0050 acceptance: the LSM and permission behavior, the packages and the stated limits, each entry from a statement a document makes. | `scripts/check-requirements.sh` passes; the count of unclaimed markers falls. |
+| **E2 — AI review on each pull request** | P2 / M, no layer/ | A review pass with a published prompt set (review-prompts, or Sashiko self-hosted), posted as a comment, never blocking; "fix or explain" for each finding. | Three batches reviewed; false positives and real findings counted in a journal. |
+| **E3 — Regression tests for the CVE classes of stacked filesystems** | P1 / M, no layer/ | Writes of `user.moob.*` and metadata to the lower on behalf of a user: credentials, user namespaces, nosuid and idmapped lowers, as in overlayfs CVE-2023-0386, CVE-2021-3493 and GameOver(lay). | Each test fails on a build with the check removed (negative round, in a clone). |
+| **E4 — Multi-mode harness** | P2 / M, no layer/ | The same operations on the plain lower, through the layer, and over a read-only lower, results compared, as unionmount-testsuite does. | Equal answers in every mode, or each difference explained. |
+| **E5 — Execution-validated bug hunting with an LLM** | P3 / M pilot, no layer/ | Variant analysis from the fixes already made; a candidate counts only with a reproducer under KASAN in a VM. | Candidates, reproduced findings and cost recorded. |
+| **E6 — A check against agent sign-offs** | P3 / S, study | Whether anything in a commit can tell an agent session apart; until then the rule is CONTRIBUTING's. | A journal with the answer. |
+| **E7 — Compile-time probes for kernel functions** | P2 / L, touches layer/, after 2027-01-03 | Feature probes in the manner of OpenZFS and Lustre instead of version numbers. | The suite on every supported kernel. |
+| **E8 — TLA+ model checked against execution traces** | P3 / L, touches layer/ (tracepoints), after 2027-01-03 | Trace validation of the index model. | Traces of the suite accepted by the model; a planted divergence rejected. |
+
 ## Depends on validation
 
 These are deliberately **not** scheduled: each is conditioned on M4 results or

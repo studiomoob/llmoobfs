@@ -62,8 +62,8 @@ KUnit, LKMM litmus tests, a known-failures list for fstests, an AI review pass p
   `docs/compatibility.md` and `docs/testing.md` say so.
 - `docs/references.md` §73.
 
-- **Requirements and contracts, proposed** (ADR-0050, Status: Proposed, waiting for the
-  maintainer). Drafted by an AI subagent (Claude Code) and checked here:
+- **Requirements and contracts** (ADR-0050, proposed and then accepted by the maintainer the
+  same day). Drafted by an AI subagent (Claude Code) and checked here:
   - `docs/requirements/requirements.yaml`: 15 requirements (REQ-ATTR, REQ-LOWER, REQ-QUERY,
     REQ-DOMAIN, REQ-PERM, REQ-ISO, REQ-BATCH, REQ-PROJ, REQ-DUR), each from a statement the client
     contract, a spec or an ADR already makes, with the suite markers that verify it and what they
@@ -82,6 +82,13 @@ KUnit, LKMM litmus tests, a known-failures list for fstests, an AI review pass p
     MoobFS's evidence or the gap: one maintainer where two are preferred, no mailing list, no
     measured case against FUSE, fstests results not rerun per kernel.
   - `docs/references.md` §74.
+
+- **ADR-0050 accepted (2026-12-12).** The maintainer accepted the decision and the three open
+  points as proposed: the check joins `make lint` (and so CI's lint job) now, with unclaimed
+  markers a warning; entries become `stable` with the first release not marked experimental
+  (`docs/compatibility.md` §3); the registry grows, in later batches, to the LSM and permission
+  behavior, the packages and the stated limits. An automatic check against agent sign-offs is a
+  roadmap item to study, not a rule: nothing in a commit reliably tells an agent session apart.
 
 ## Tests
 

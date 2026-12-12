@@ -1,7 +1,6 @@
 # "Adding New Filesystems": expectations and MoobFS evidence
 
-Status: **draft** under [ADR-0050](decisions/0050-requirements-and-contracts.md) (proposed
-2026-12-12). MoobFS has no plan to go upstream; the kernel page is used as an outside acceptance
+Status: in force under [ADR-0050](decisions/0050-requirements-and-contracts.md) (accepted 2026-12-12). MoobFS has no plan to go upstream; the kernel page is used as an outside acceptance
 list. Each row is an expectation the page states, read on 2026-12-12 at
 <https://docs.kernel.org/filesystems/adding-new-filesystems.html> (sidebar version 7.4.0-rc6;
 source `Documentation/filesystems/adding-new-filesystems.rst`). Expectations of the upstream

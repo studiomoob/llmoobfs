@@ -1,7 +1,7 @@
 # Proposal NNNN — <title>
 
 <!--
-Template of ADR-0050 (proposed 2026-12-12), derived from the Kubernetes KEP template
+Template of ADR-0050 (accepted 2026-12-12), derived from the Kubernetes KEP template
 (docs/references.md section 74). Use it for any new kernel feature: a new behavior of layer/, a
 UAPI change or a format change (ADR-0042 item 3). Copy it to docs/proposals/NNNN-<slug>.md. The
 proposal is the design; the ADR that accepts it is the decision and links here. Keep every

@@ -1826,7 +1826,7 @@ hand and carries the same code paths:
 - The kernel's mainline tags, read by `vm/mainline-canary.sh` with `git ls-remote`:
   <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git>.
 
-## 74. Requirements and contracts (ADR-0050, proposed; journal 0326)
+## 74. Requirements and contracts (ADR-0050; journal 0326)
 
 Read on 2026-12-12: the "Adding New Filesystems" page. The others are cited as the research
 report of journal 0326 summarized them, not re-read for this entry.

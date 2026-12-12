@@ -1,7 +1,6 @@
 # User-visible interfaces in the style of Documentation/ABI
 
-Status: **draft** under [ADR-0050](../decisions/0050-requirements-and-contracts.md) (proposed
-2026-12-12). One file per interface, with the fields of the kernel's `Documentation/ABI`
+Status: in force under [ADR-0050](../decisions/0050-requirements-and-contracts.md) (accepted 2026-12-12). One file per interface, with the fields of the kernel's `Documentation/ABI`
 (`What`, `Date`, `KernelVersion`, `Contact`, `Description`, `Users`) and a `Stability` field. As
 in the kernel, the directory is the stability level:
 
