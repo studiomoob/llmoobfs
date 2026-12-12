@@ -4,7 +4,8 @@ Started: 2026-12-12, morning, Brasília time. Ended (this round): 2026-12-12, ab
 time. Status: **implemented, not yet run in a VM**. Branch `claudiofp/b55-e4`. *Note, 2026-12-12,
 17:00 Brasília time:* first VM run on s390x; it passes on ext4 and btrfs and fails on XFS, where
 the layer reports a size the lower does not have for directories, a layer defect (section "VM run,
-2026-12-12"). The status line above is kept as written. Written by Claude
+2026-12-12"). *Note, 2026-12-12, 17:10 Brasília time:* the fix is written, not yet run in a
+VM (section "Fix, 2026-12-12"). The status line above is kept as written. Written by Claude
 Code (an AI assistant) for the maintainer. Effort recorded: calendar time, under one hour for
 this round; the roadmap estimate is M.
 
@@ -184,6 +185,47 @@ silence a defect. Until the fix lands, the step `multimode` fails on XFS, and si
 the complete run, a full `make vm-test` of a tree with this step and without the fix fails. The
 coordinator decides whether the step waits for the fix or the fix goes first.
 
+## Fix, 2026-12-12
+
+Started 17:08, ended 17:10 Brasília time (calendar time, the same as the effort). Written
+by Claude Code (an AI assistant) for the maintainer, who approved the minimal fix proposed above.
+Made in the private integration tree `claudiofp/private-integrated`, one commit on top of the b55
+items and the private fixes.
+
+**Change.** In `moobl_getattr()` (`layer/main.c`), after `generic_fillattr()`:
+`stat->size = lower_stat.size` when `lower_stat.result_mask` has `STATX_SIZE`, with a comment
+naming `ovl_getattr()` and the XFS reason. The layer inode's own `i_size` is unchanged: a
+directory opened through the layer seeks with `moobl_dir_llseek()`, which calls `vfs_llseek()` on
+the lower file, so no path reads the layer directory's `i_size` for anything but `getattr`.
+
+**The size mask.** The request mask needs no `STATX_SIZE` added. `vfs_getattr_nosec()` of
+6.12.116 (`fs/stat.c:136-172`) zeroes the answer and sets `STATX_BASIC_STATS`, which holds
+`STATX_SIZE`, in its result mask before the filesystem's `getattr` runs, whatever the caller
+asked; `xfs_vn_getattr()` fills `stat->size` unconditionally (`fs/xfs/xfs_iops.c:592`), as
+`generic_fillattr()` does for ext4 and btrfs. So over the supported lowers the guard is always
+true. It is kept because a filesystem may clear a basic bit it cannot vouch for (the VFS does for
+`STATX_ATIME` on `SB_NOATIME`, `fs/stat.c:148-149`), and the 7.0 and 7.3 paths of
+`moobl_lower_getattr()` were not read for this; when the bit is clear the layer keeps its earlier
+answer, the lower inode's `i_size`, rather than a zeroed field. The same guard style is used for
+`STATX_BTIME` in this function.
+
+**Blocks.** Not the same defect. `stat->blocks` was already taken from the lower's answer
+(`lower_stat.blocks`), and `xfs_vn_getattr()` computes it from `i_nblocks` and
+`i_delayed_blks` at each call (`fs/xfs/xfs_iops.c:602`), not from a VFS field set once; the run
+above showed only sizes differing. Not changed.
+
+**Other fields.** Mode, owners, link count and times still come from the layer inode after
+`moobl_copy_attr()`; XFS keeps those in the VFS inode, and the run showed no difference in them.
+Not changed.
+
+**Tests.** None run in a VM for this fix yet: the module cannot be built on the machine where it
+was written (macOS). Run here: `make checkpatch`, `make lint` and
+`scripts/check-retired-claims.sh`, all passing. Pending, in this order: `MOOB_ONLY=multimode`
+on XFS (and ext4 and btrfs) with the fix, expecting `MULTIMODE_PASS`; the negative round, the
+same tree without the one line `stat->size = lower_stat.size;`, which must fail at
+`mm-layer-view-differs-from-lower-xfs` as the first run did; then x86-64 and KASAN/lockdep with
+the batch. Since this changes `layer/`, it restarts the stage-3 fuzzing count under ADR-0051.
+
 ## Changes
 
 - `tests/multimode.c` (new): the script (19 operations in phase a, 68 in phase b), the dump,
@@ -240,7 +282,8 @@ coordinator decides whether the step waits for the fix or the fix goes first.
 
 *Note, 2026-12-12:* after the first run, the next step is the maintainer's decision on the
 `moobl_getattr()` size fix (section "VM run, 2026-12-12"), then the step again on XFS with and
-without the fix, then on x86-64 and under KASAN/lockdep. The original next step follows.
+without the fix, then on x86-64 and under KASAN/lockdep. *Note, 2026-12-12, 17:10 Brasília time:* the fix is written
+(section "Fix, 2026-12-12"); the VM runs with and without it are the next step. The original next step follows.
 
 The coordinator runs `MOOB_ONLY=multimode make vm-test`, then the step under KASAN/lockdep with
 the batch; every `MULTIMODE_EXPECTED` and any `MULTIMODE_DIFF` line is recorded here with the

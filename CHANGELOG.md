@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `stat` through the layer reports the size the lower's own `getattr` reports, as overlayfs
+  does: over XFS a directory showed the size it had when its inode was set up, since XFS keeps a
+  directory's size in `i_disk_size` (journal 0331; the `multimode` step on XFS is its regression
+  test; VM run pending).
 - Documentation fixes (journal 0326): `docs/architecture-overview.md` §4 no longer says an index
   record holds a pointer to the cached layer inode (removed by ADR-0038); `vm/fstests/README.md`
   counts the 17 tests of `exclude-quick.txt` (`generic/798` was added on 2026-11-11).

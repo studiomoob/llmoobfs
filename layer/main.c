@@ -1307,6 +1307,13 @@ static int moobl_getattr(struct mnt_idmap *idmap, const struct path *path,
 		return err;
 	moobl_copy_attr(inode, moobl_lower_inode(inode));
 	generic_fillattr(&nop_mnt_idmap, request_mask, inode, stat);
+	/*
+	 * The size the lower's getattr reports, as ovl_getattr() does, not its inode's i_size: XFS
+	 * keeps a directory's size in i_disk_size, reports XFS_ISIZE() in xfs_vn_getattr() and sets
+	 * the VFS i_size only in xfs_setup_inode() (fs/xfs/xfs_iops.c; journal 0331).
+	 */
+	if (lower_stat.result_mask & STATX_SIZE)
+		stat->size = lower_stat.size;
 	stat->blocks = lower_stat.blocks;
 	stat->blksize = lower_stat.blksize;
 	/* what statx reports beyond stat: the lower's file flags and its creation time */

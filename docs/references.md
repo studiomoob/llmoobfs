@@ -1947,6 +1947,14 @@ is LTP's `cve-*` tests (<https://github.com/linux-test-project/ltp>), also from 
   art `fs/overlayfs/inode.c` (`ovl_getattr()`, the whole answer from the real filesystem's
   `getattr`) and `fs/ecryptfs/inode.c` (`ecryptfs_getattr()`, the size from its own inode, as
   MoobFS does).
+- The fix of `moobl_getattr()` (journal 0331, section "Fix"), read in the same `v6.12.116` tree:
+  `ovl_getattr()` (`fs/overlayfs/inode.c:156`), whose answer is the real filesystem's `getattr`,
+  size included, the model of the fix; `xfs_vn_getattr()` (`fs/xfs/xfs_iops.c:574`, size at
+  line 592: `stat->size = XFS_ISIZE(ip)`, blocks at line 602 from `i_nblocks`);
+  `XFS_ISIZE()` (`fs/xfs/xfs_inode.h:189-194`); `xfs_setup_inode()` (`fs/xfs/xfs_iops.c:1287`,
+  `i_size_write(inode, ip->i_disk_size)` at line 1300); `vfs_getattr_nosec()` (`fs/stat.c:136-172`:
+  the answer is zeroed and `STATX_BASIC_STATS`, which holds `STATX_SIZE`, is set in its result
+  mask before the filesystem's `getattr` runs, whatever the caller's request mask).
 
 ## 79. E5: variant analysis of past fixes with an LLM (journal 0332)
 

@@ -691,3 +691,5 @@ DKMS packages tested in one VM only (journal 0229)
 pointer to the cached layer inode
 lists the 16 tests
 is freed without a scheduling point
+a layer defect whose fix awaits the maintainer's decision
+until that is fixed in `layer/`, the step fails on XFS
