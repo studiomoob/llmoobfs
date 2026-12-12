@@ -46,6 +46,7 @@ ln -s busybox "$STAGE/bin/sh"
 cp vm/init "$STAGE/init"
 cp vm/suite.sh "$STAGE/suite.sh"
 cp vm/suite-multimode.sh "$STAGE/suite-multimode.sh"
+cp vm/suite-e5repro.sh "$STAGE/suite-e5repro.sh"
 chmod +x "$STAGE/init"
 [ "$M1" = 0 ] || cp kernel/moobfs.ko "$STAGE/moobfs.ko"
 cp layer/moobfs_layer.ko "$STAGE/moobfs_layer.ko"
@@ -138,7 +139,7 @@ timeout 3600 $QEMU \
     -machine $MACHINE -accel $ACCEL -cpu max -m "$VM_MEM" -smp 2 \
     "$@" \
     -kernel "/boot/vmlinuz-$KERNEL" -initrd build/vm/initramfs.cpio.gz \
-    -append "console=$CONSOLE rdinit=/init panic=-1 loglevel=4${MOOB_ONLY:+ moob_only=$(echo "$MOOB_ONLY" | tr ' ' ',')}${MOOB_PERMCHURN:+ moob_permchurn=$MOOB_PERMCHURN}${MOOB_SELFCHECK:+ moob_selfcheck=$MOOB_SELFCHECK}${MOOB_WALKLAT:+ moob_walklat=$MOOB_WALKLAT}" \
+    -append "console=$CONSOLE rdinit=/init panic=-1 loglevel=4${MOOB_ONLY:+ moob_only=$(echo "$MOOB_ONLY" | tr ' ' ',')}${MOOB_PERMCHURN:+ moob_permchurn=$MOOB_PERMCHURN}${MOOB_SELFCHECK:+ moob_selfcheck=$MOOB_SELFCHECK}${MOOB_WALKLAT:+ moob_walklat=$MOOB_WALKLAT}${MOOB_E5V2:+ moob_e5v2=$MOOB_E5V2}" \
     -nographic -no-reboot -nic none > build/vm/console.log 2>&1
 RESULT=$?
 set -e

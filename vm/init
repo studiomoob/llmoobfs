@@ -62,6 +62,9 @@ export MOOB_SELFCHECK
 # moob_walklat=FILES,ATTRS,LIMIT_MS,MIN_MS: the size of the walklatency step (journal 0289)
 MOOB_WALKLAT=$(sed -n 's/.*moob_walklat=\([0-9,]*\).*/\1/p' /proc/cmdline)
 export MOOB_WALKLAT
+# moob_e5v2=FILES,LIMIT_MS,MIN_MS,IDLE_S: the V2 part of the e5repro step (vm/suite-e5repro.sh)
+MOOB_E5V2=$(sed -n 's/.*moob_e5v2=\([0-9,]*\).*/\1/p' /proc/cmdline)
+export MOOB_E5V2
 MOOB_EXPECT_MEMCG=1 # the pinned Debian guest has CONFIG_MEMCG=y
 export MOOB_EXPECT_MEMCG
 . /suite.sh

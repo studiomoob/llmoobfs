@@ -92,6 +92,10 @@
 #                       /proc/self/mountinfo answers as without it (issue #167)
 #   pylib               the Python library's kernel and scan backends give equal answers (C5);
 #                       needs python3 in the guest, so it runs under KASAN and not in vm-test
+#   e5repro             only when named: the reproducers of the E5 pilot's candidates (journal
+#                       0332), control on the lower and the same operation through the layer,
+#                       one E5_<ID>_(NOT_)REPRODUCED line each (vm/suite-e5repro.sh; private
+#                       branch); formats the scratch disk; MOOB_E5V2=FILES,LIMIT_MS,MIN_MS,IDLE_S
 #   crossmachine        only when named: lower trees and an M1 image written on another machine
 #                       (vm/cross-machine.sh, MOOB_CROSS in vm/run.sh) read the same here
 #                       (journal 0280); never part of the full suite
@@ -116,7 +120,7 @@ want() {
     return 1
 }
 for step in ${MOOB_ONLY:-}; do
-    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
+    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
 done
 LOWER=${LOWER:-/lower}
 LAYER=${LAYER:-/mnt/layer}
@@ -3110,6 +3114,11 @@ wl_build || fail wl-rebuild
 case $wl_rc in 0) ;; 3) fail "wl-destroy-too-short (MOOB_WALKLAT: more files)" ;; *) fail "wl-destroy-latency (rc $wl_rc)" ;; esac
 umount "$LOWER" || fail wl-cleanup
 echo "WALKLATENCY_PASS: $wl_files files with $wl_attrs names each; the shrinker's domain release and the unmount kept a CPU-0 real-time probe under $wl_limit ms"
+fi
+# E5 pilot (journal 0332): in /suite-e5repro.sh in the initramfs, in vm/ under the KASAN harness
+if [ -n "${MOOB_ONLY:-}" ] && want e5repro; then
+    # shellcheck source=vm/suite-e5repro.sh
+    . "${REPO:+$REPO/vm}/suite-e5repro.sh"
 fi
 if want xattrread; then
 # The test-only knob returns one error after listxattr finds a typed attribute. A failed

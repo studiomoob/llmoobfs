@@ -57,6 +57,7 @@ t stackcve   tests/stackcve.c
 cp vm/suite-stackcve.sh "$out/suite-stackcve.sh"   # sourced by vm/suite.sh from $BIN (journal 0330)
 t landlock_run tests/landlock_run.c
 t multimode -Iinclude tests/multimode.c
+t e5-private tests/e5-private.c
 # third-party programs keep their own warnings, so they are built without -Wall -Werror
 $cc -static -O2 -Itests/third_party/fsx tests/third_party/fsx/fsx.c -o "$out/fsx"
 $cc -static -O2 tests/third_party/log-writes/replay-log.c tests/third_party/log-writes/log-writes.c -o "$out/replay-log"
