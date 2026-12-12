@@ -125,8 +125,9 @@ On any other kernel it prints a warning that the module is excluded by `BUILD_EX
 builds nothing; the package still installs.
 
 **Kernel upgrades.** With the packages installed, a new kernel comes with `apt upgrade` like any
-other package. Install the headers with it (`linux-headers-amd64` next to `linux-image-amd64`,
-or `linux-headers-<release>` for one release): DKMS's kernel hook then builds and signs the
+other package. Install the headers with it (on Debian `linux-headers-amd64` next to
+`linux-image-amd64`, on Ubuntu `linux-headers-generic` next to `linux-image-generic`, or
+`linux-headers-<release>` for one release): DKMS's kernel hook then builds and signs the
 module for the new release, if it is listed, before the reboot. Check with
 `dkms status moobfs`, which shows one `installed` line per kernel. A release that is not listed
 installs normally, without the module; keep a listed one as the default boot entry until the
