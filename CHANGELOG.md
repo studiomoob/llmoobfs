@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- ADR-0052: the technical grounds for a kernel module rather than FUSE (the caller's full
+  credentials in permission decisions, no privileged daemon acting for others, a metadata workload
+  that FUSE passthrough does not cover), and what would make them wrong: a measured comparison,
+  roadmap item E10 (journal 0336).
 - Stage 3's syzkaller criterion is one continuous 72-hour campaign with no open report and a
   coverage plateau, replacing four weekly rounds (ADR-0051, journal 0327); it runs on the
   dedicated host since 2026-12-12, and between campaigns the round runs every night at 23:00.

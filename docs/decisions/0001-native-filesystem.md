@@ -13,6 +13,8 @@ Implement `moobfs.ko` as a Linux module, registered in the VFS, with its own for
 ## Alternatives considered
 
 - FUSE: reduces the initial development cost, but was explicitly discarded by the user.
+  *Note, 2026-12-12:* the technical grounds for this, and what would make it wrong, are in
+  [ADR-0052](0052-why-not-fuse.md).
 - Library/service over an existing filesystem: useful as a memory engine, but does not meet the requirement of a native mountable filesystem.
 
 ## Consequences

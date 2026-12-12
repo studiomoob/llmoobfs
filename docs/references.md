@@ -1896,3 +1896,20 @@ pages; items marked "search" were seen only in search results.
 - Measurements of disclosure: A. Nesbitt, "A year of AI disclosure in critical packages",
   2026-08-06, <https://nesbitt.io/2026/08/06/a-year-of-ai-disclosure-in-critical-packages.html>;
   "The AI Attribution Paradox", <https://arxiv.org/html/2512.00867v1>.
+
+## 81. FUSE, as measured against the module's design (ADR-0052, journal 0336)
+
+Read on 2026-12-12; the pull requests through mailing-list archives, the documentation on
+docs.kernel.org.
+
+- M. Szeredi, "[GIT PULL] fuse update for 6.9" (2024-03-14), passthrough mode for regular file I/O,
+  <https://lkml.iu.edu/hypermail/linux/kernel/2403.1/07011.html>; the kernel's
+  `Documentation/filesystems/fuse-passthrough.rst` (setup requires `CAP_SYS_ADMIN` in the daemon),
+  <https://kernel.org/doc/html/v6.17/filesystems/fuse-passthrough.html>.
+- M. Szeredi, "[GIT PULL] fuse update for 6.14" (2025-01-29), FUSE over io_uring by B. Schubert,
+  <https://lkml.iu.edu/hypermail/linux/kernel/2501.3/05151.html>; its design document,
+  <https://docs.kernel.org/7.3/filesystems/fuse/fuse-io-uring.html>.
+- `struct fuse_in_header` (uid, gid, pid of the caller) in `include/uapi/linux/fuse.h` of the
+  kernel used by the build.
+- The kernel's `Documentation/filesystems/adding-new-filesystems.rst` ("why FUSE is not
+  sufficient"), already cited in §74.

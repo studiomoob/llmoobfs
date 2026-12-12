@@ -13,7 +13,7 @@ Verdicts: **met** (evidence cited), **partly** (evidence and the gap), **gap**, 
 | Expectation (page wording, abridged) | Verdict | MoobFS evidence or gap |
 | --- | --- | --- |
 | Consider alternatives first; improving an existing filesystem is generally preferred | partly | MoobFS stacks on ext4, btrfs and XFS instead of replacing them (ADR-0007). No written comparison with extending overlayfs or an existing filesystem's xattr support |
-| A FUSE implementation may fit a niche user base better; if kernel-level performance, reliability or integration is needed, explain who the users are, the use case, and why FUSE is not sufficient | partly | FUSE was discarded by the maintainer as a project rule (ADR-0001, AGENTS.md). `docs/when-not-to-use.md` §1 compares the approaches and says no FUSE system has been benchmarked against MoobFS, and that native code is "a trade-off, not a merit in itself". There is no measured argument for why FUSE would not suffice |
+| A FUSE implementation may fit a niche user base better; if kernel-level performance, reliability or integration is needed, explain who the users are, the use case, and why FUSE is not sufficient | partly | FUSE was discarded by the maintainer as a project rule (ADR-0001, AGENTS.md); [ADR-0052](decisions/0052-why-not-fuse.md) gives the technical grounds: permission decisions with the caller's full credentials, no privileged daemon acting for others, a metadata workload that FUSE passthrough does not cover, and the kernel's own mechanisms (LSM, memcg, idmapped mounts). `docs/when-not-to-use.md` §1 says no FUSE system has been benchmarked against MoobFS, and that native code is "a trade-off, not a merit in itself". The measured argument is roadmap item E10 |
 
 ## Technical requirements
 

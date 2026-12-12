@@ -343,3 +343,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0325 — Batch b53 merged, the fuzzing snapshot moved, and the DKMS kernel-upgrade step](0325-b53-merge-and-dkms-upgrade.md)
 - [0326 — Engineering practice of kernel modules: research, and the first gaps closed](0326-engineering-practice-review.md)
 - [0327 — A continuous 72-hour syzkaller campaign for stage 3](0327-stage3-syzkaller-campaign.md)
+- [0336 — Technical grounds for not using FUSE (ADR-0052)](0336-why-not-fuse.md)
