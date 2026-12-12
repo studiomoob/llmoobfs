@@ -124,6 +124,13 @@ campaign of journal 0327):*
   `vfs_mkdir()`, journal 0275). This is the warning the canary exists for: 7.4 needs a port
   before a distribution ships it. It is not done in this batch, since a change to `layer/`
   restarts the campaign of ADR-0051; it is a roadmap item.
+  (Note, 2026-12-12, 17:10: `layer/main.c` defines no `.mknod`; the list above was written from
+  a canary log that was not kept, so it is not exact. Read from the v7.4-rc6 headers, the
+  `const` reaches every inode operation that takes the idmap: `.create`, `.mkdir`, `.rename`,
+  `.symlink`, `.getattr`, `.setattr`, `.permission`, `.get_acl`, `.set_acl`, `.fileattr_set`
+  and the xattr `set`, 13 prototypes in `main.c` and three assertions in `moobl_compat.h`.
+  `vfs_create()` and `vfs_mkdir()` keep their 7.3 arguments; the assertions fail only on the
+  missing `const`. The port is roadmap item E9.)
 
 ## Next
 
