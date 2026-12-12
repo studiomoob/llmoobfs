@@ -169,3 +169,16 @@ módulo.
 offline do mantenedor (fingerprint no `SECURITY.md`); o site os recompila a partir da tag a cada
 publicação e só os serve se forem iguais aos hashes assinados. O apt como cliente só foi testado no
 Debian 13 amd64.
+
+*Atualização, 2026-12-12 (diários [0317](history/0317-m4-final-report.md) a
+[0325](history/0325-b53-merge-and-dkms-upgrade.md)), na `main`, depois da `v0.6.2-experimental`:* o
+relatório final do M4 foi aceito (diário 0317) e a projeção `MOOB_IOC_QUERY3` está implementada
+(diário 0318, ADR-0047) e é usada por `moobfs query --values` e pela biblioteca Python (diário
+0322); o chunk de fallback (diário 0319) e a trava do índice sob consultas longas (ADR-0048)
+foram corrigidos. Os critérios da etapa 3 estão fixados pelo
+[ADR-0049](decisions/0049-stage-3-criteria-defined.md). Feito para ela: uma revisão independente
+assistida por IA do `QUERY3` e do ADR-0048, cujo único achado está corrigido (diário 0323), as
+quatro exceções reabertas, o item S11 do roadmap de segurança (diário 0324) e a atualização de
+kernel com DKMS no Debian 13 (diário 0325). Falta: o teste de pacotes no Debian 14 (o 7.3 do sid)
+e no Ubuntu 26.04 (7.0), e quatro rodadas semanais seguidas de syzkaller sem relato aberto, a
+primeira em 2026-12-13. Nada disso está numa tag ainda.
