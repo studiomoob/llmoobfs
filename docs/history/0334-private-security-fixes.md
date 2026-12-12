@@ -95,6 +95,7 @@ To run on the dedicated host (none run yet):
 | `e5p1` | `E5FIX_P1_PASS` | the `get_write_access()` block of `moobl_setattr()` and its `put_write_access()` removed: `e5p1-truncate-ext4` |
 | `e5p2` | `E5FIX_P2_PASS` | the `IS_APPEND` block of `moobl_open()` and the `VM_SHARED` block of `moobl_mmap()` removed: `e5p2-wronly-ext4` (only the mmap block: `e5p2-mmap-ext4`) |
 | `setflcopy` | `SETFL_COPY_PASS` | the two `moobl_sync_files()` calls removed: `sfc-layer-ext4` |
+| `e5p2` (cases of 2026-12-12, afternoon) | `E5FIX_P2_PASS` | only the new `IS_APPEND(file_inode(real))` block of `moobl_write_iter()` removed: `e5p2-noappend-aio-ext4`, on a guest kernel without 19b18e01d036 (6.12 before 6.12.119) |
 
 The caprm fix changes when file capabilities are killed on a write, so the KASAN/lockdep round
 of AGENTS.md applies to `stackcverm`, `ext4` and `e5p1` (a new `get_write_access()` around the
@@ -119,6 +120,70 @@ Dedicated host (Mac mini, Debian 13, KVM), guest kernel `6.12.111+deb13-amd64`, 
 - Full KASAN/lockdep run started 14:20; full `make vm-test` follows. The SELinux steps are still
   to be run for this batch.
 
+## Upstream's fix for the same class (2026-12-12, 16:31-16:50 Brasília time)
+
+Effort recorded: calendar time, about 20 minutes of one AI agent's session (Claude Code); no
+person reviewed this addition. Prior-art notes, kept outside the repository, compared P2 with
+the 7.4 changes of `fs/backing-file.c`; citations in `docs/references.md` §84.
+
+- **What upstream did.** Linux 19b18e01d036 ("backing-file: enforce append-only and immutable
+  backing inodes", Cc stable) makes `backing_file_open()`, `backing_file_write_iter()`,
+  `backing_file_splice_write()` and `backing_file_mmap()` check the backing inode's
+  append-only (and, at open, immutable) flag, because the inode the VFS checked (FUSE
+  passthrough's, or an overlay inode whose upper changed behind it) need not carry it. Linux
+  afa735786a89 ("backing-file: pass RWF_NOAPPEND to synchronous writes", Cc stable) passes
+  `RWF_NOAPPEND` on the synchronous path, so the backing inode refuses it. Stable backports:
+  19b18e01 in 6.12.119, 6.18.63, 7.3.4; afa73578 in 6.12.120, 6.18.66, 7.3.7. P2's open and
+  mmap checks are the same expressions with the same errnos; P2's `O_TRUNC` and setattr checks
+  have no upstream counterpart.
+- **Why per-path checks stay the shape here.** An out-of-tree module that must build and behave
+  the same on 6.12, 7.0 and 7.3 kernels without the backport cannot rely on the shared helper;
+  the layer repeats each check in its own file operation, as the helper now does. On a kernel
+  with the backport the layer's check runs first and the helper's is redundant, same errno.
+- **Gap found and closed.** `kiocb_set_rw_flags()` clears `IOCB_APPEND` for `RWF_NOAPPEND`
+  after checking the layer's (stale) inode, and `moobl_sync_flags()` sees no `F_SETFL` change.
+  Without the backport, an asynchronous write (Linux AIO with `aio_rw_flags = RWF_NOAPPEND`,
+  io_uring) reaches `do_backing_file_write_iter()`'s asynchronous branch with the user's flags
+  and lands at its offset in an append-only lower; a synchronous `pwritev2(RWF_NOAPPEND)` loses
+  the flag and appends where the lower refuses with `EPERM`. Reasoned from the v7.3 source, not
+  reproduced before the fix. New hunk: `moobl_write_iter()`, after `moobl_sync_flags()`, returns
+  `EPERM` when the lower file has `O_APPEND`, the kiocb has lost `IOCB_APPEND` and the lower
+  inode is append-only (19b18e01's expression); it runs before both the synchronous and the
+  asynchronous paths. Second hunk, upstream's splice check in `moobl_splice_write()`:
+  `do_splice()` and `do_splice_direct_actor()` already refuse an `O_APPEND` output on the layer
+  file's flags, so the layer's check is reached only when an `F_SETFL` races with the call (and
+  then the lower would append, not overwrite); kept for parity, not tested (a race).
+- **Immutable at open: not added.** `may_open()` asks `inode_permission()` of the layer inode,
+  which calls `moobl_permission()`, which asks `inode_permission()` of the lower inode with
+  `MAY_WRITE`; that refuses an immutable inode with `EPERM`, the errno of `backing_file_open()`.
+  A check in `moobl_open()` would be redundant; the new test case shows the behavior instead.
+- **New `e5p2` cases** (`tests/e5-private.c`: subcommands `appendio`, `wopen`, `setimmutable`),
+  layer against lower on ext4, btrfs and XFS, the layer first while its inode is stale: on one
+  `O_RDWR | O_APPEND` open, a Linux AIO write of one byte at offset 0 with
+  `aio_rw_flags = RWF_NOAPPEND` (raw `io_setup`/`io_submit`/`io_getevents`, no libaio; tag
+  `e5p2-noappend-aio-<fs>`), a `pwritev2(RWF_NOAPPEND)` at offset 0 (`e5p2-noappend-sync-<fs>`),
+  `ftruncate()` (`e5p2-ftruncate-<fs>`, decided by P2's setattr hunk), then the content read back
+  through the same descriptor (`e5p2-content-<fs>`; the lower must refuse all three with `EPERM`,
+  else `e5p2-control-io-<fs>`); and a file made immutable on the lower behind a cached layer
+  inode, `open(O_WRONLY)` (`e5p2-immutable-<fs>`, control `e5p2-control-immutable-<fs>`). The
+  helper never stats the file: a stat through the layer refreshes its flags. The AIO case runs
+  first, so that a write accepted in a negative round cannot refresh the flags before it.
+- **Negative rounds depend on the guest kernel.** On a kernel with 19b18e01's backport (6.12.119
+  and later, 6.18.63, 7.3.4, 7.4), reverting P2's open or mmap hunk, or the new write hunk, does
+  not make `e5p2` fail: the backing-file helper refuses anyway. With afa73578 (6.12.120 and
+  later) the synchronous case passes without the new hunk too. A negative round counts only on a
+  kernel without the backports; the runs above used guest `6.12.111+deb13-amd64` and the KASAN
+  runs `6.12.116`, both without them. Each run of these steps records its guest kernel
+  (`uname -r`).
+- **Checks run here (macOS):** `make checkpatch` and `make lint` pass; `tests/e5-private.c`
+  builds with `gcc -static -O2 -Wall -Wextra -Werror` in a Debian bookworm container (Linux
+  headers 6.1), where `appendio` on an ordinary file returns 0 for the three calls, as expected.
+  The module was not compiled (no kernel tree on this host) and no VM ran the new cases.
+- **To run** on the dedicated host: `MOOB_ONLY="e5p2 ext4 btrfs xfs"` must print
+  `E5FIX_P2_PASS`; negative round: revert only the new block of `moobl_write_iter()` (the
+  `IS_APPEND(file_inode(real))` check), on a guest kernel without 19b18e01d036; `e5p2` must fail
+  with `e5p2-noappend-aio-ext4`.
+
 ## Limitations
 
 - Nothing was run in a VM; every behavior above is the proposal, not the tested behavior.
@@ -137,3 +202,6 @@ Dedicated host (Mac mini, Debian 13, KVM), guest kernel `6.12.111+deb13-amd64`, 
 Run the five rows above on the dedicated host, with the negative rounds, then the KASAN/lockdep
 rounds; record the results here and close the journal; then the disclosure decision of
 `SECURITY.md` decides when the branch, the steps and the public surfaces are published.
+
+2026-12-12, 16:50: also run the new `e5p2` cases and their negative round (last row of the
+table) on the dedicated host with a guest kernel without 19b18e01d036, recording `uname -r`.
