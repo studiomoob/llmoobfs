@@ -345,6 +345,18 @@ Described as "made with an AI assistant" in each journal; merged as PRs 161 to 1
 
 ---
 
+### B9. E5 pilot: variant analysis of past fixes (journal 0332, 2026-12-12)
+
+Candidates found by an AI agent (Claude Code) from the project's own fixed bugs, confirmed by
+their reproducers under KVM on ext4, btrfs and XFS lowers. Only the candidates fixed so far are
+listed; the private one follows `SECURITY.md`.
+
+| ID | Finding | Triage | Fix | Regression test | Notes |
+| --- | --- | --- | --- | --- | --- |
+| E5-V2 | `domain_drop()` frees the entries of one name with no scheduling point | fixed | journal 0335 | step `walkname`, `tests/walklatency.c` `plantname`, `WALKNAME_PASS`, tags `wn-drop-latency`, `wn-forced-preemption` [opt-in] | Reproduced: 262.5 ms against 3.1 ms in the control (limit 50 ms). VM run and negative round pending (journal 0335) |
+
+---
+
 ## Gaps
 
 ### 1. Findings with no regression test in the tree

@@ -21,6 +21,10 @@
 - The layer leaves the removal of file capabilities to the lower inode as it is now: a removal
   asked through the layer runs with the caller's credentials, and the removal the kernel makes
   when a file changes is made by the lower's own setattr (journal 0334; VM run pending).
+- `domain_drop()` gives the CPU away between the entries of one index name, not only between
+  names: a domain whose files all carry the same name (300,000 entries) held a real-time probe
+  off 262.5 ms during its release by the shrinker (V2 of journal 0332). New optional step
+  `walkname` (`WALKNAME_PASS`); its VM run is pending (journal 0335).
 - Stage 3's syzkaller criterion is one continuous 72-hour campaign with no open report and a
   coverage plateau, replacing four weekly rounds (ADR-0051, journal 0327); it runs on the
   dedicated host since 2026-12-12, and between campaigns the round runs every night at 23:00.

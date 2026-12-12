@@ -8,7 +8,7 @@
  *       so a walk that gives the CPU away between names gives it away between entries too
  *   walklatency plantname <dir> <files> <name>
  *       the opposite shape: every file carries user.moob.<name>, so one name has <files>
- *       entries (journal 0332, proposed and not yet run)
+ *       entries (journal 0332; the walkname step of vm/suite.sh, journal 0335)
  *   walklatency probe <max ms> <min ms> umount <target>
  *   walklatency probe <max ms> <min ms> write <file> <text>
  *       runs the action on CPU 0 while a SCHED_FIFO thread pinned to the same CPU sleeps for
@@ -72,7 +72,7 @@ static int plant(const char *dir, const char *files_s, const char *attrs_s)
  * attribute user.moob.<name>, so that one index name of the domain holds <files> entries. Made
  * through the layer after the domain is built, the entries come from the write path, which the
  * build allowance (index_build_work) does not bound. Proposed by journal 0332 (E5) for the walk
- * over the entries of one name in domain_drop(); not yet run.
+ * over the entries of one name in domain_drop(); used by the walkname step (journal 0335).
  */
 static int plant_name(const char *dir, const char *files_s, const char *attr)
 {

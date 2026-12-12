@@ -1224,6 +1224,13 @@ static void domain_drop(struct moobl_index *ix, u64 domain)
 			last = nm->count == 1;
 			entry_free(ix, e);
 			inode_rec_put_if_empty(ix, rec);
+			/*
+			 * One name may hold an entry for every file of the domain (a client that
+			 * tags each file with the same name): give the CPU away between its entries
+			 * too (V2, journal 0335). The same context as above: only the semaphore is
+			 * held, no spinlock and no RCU read section.
+			 */
+			cond_resched();
 		}
 	}
 	dom = domain ? xa_load(&ix->domains, (unsigned long)domain) : &ix->outside;

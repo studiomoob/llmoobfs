@@ -58,6 +58,10 @@
 #                       of a domain release and of the unmount, which give the CPU away between
 #                       names and inodes (0114 item 6, journals 0120 and 0289); formats the
 #                       scratch disk; meaningful only without forced preemption
+#   walkname            optional: the same probe while a domain release frees 300,000 entries
+#                       of one index name, which it now does giving the CPU away between them
+#                       (V2, journals 0332 and 0335); formats the scratch disk; fails with no
+#                       verdict on a kernel with forced preemption
 #   stall               a FUSE mount that never answers, inside a checked domain (journal 0116)
 #   dirstall            a reader stalled in getdents64 of a checked domain's directory, by a
 #                       userfaultfd fault in its buffer (finding V-c of journal 0114, journal 0278)
@@ -127,7 +131,7 @@ want() {
     return 1
 }
 for step in ${MOOB_ONLY:-}; do
-    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro|e5p1|e5p2|setflcopy) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
+    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro|e5p1|e5p2|setflcopy|walkname) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
 done
 LOWER=${LOWER:-/lower}
 LAYER=${LAYER:-/mnt/layer}
@@ -3084,6 +3088,56 @@ echo 0 > /sys/module/moobfs_layer/parameters/scan_delay_us || fail bm-delay-off
 [ "$("$BIN/query" "$LAYER" info | sed -n 's/.*domain_builds=\([0-9]*\).*/\1/p')" -eq 1 ] || fail bm-rebuild-count
 umount "$LAYER" && rm -rf "$LOWER/bm" && umount "$LOWER" || fail bm-cleanup
 echo "BUILD_MOVED_PASS: one allowance across original and moved-directory scans"
+fi
+if [ -n "${MOOB_ONLY:-}" ] && want walkname; then
+# V2 of journal 0332, fixed in journal 0335: domain_drop() freed the entries of one index name
+# without giving the CPU away, so one name held by every file of a domain delayed a CPU-0
+# real-time probe by the whole release (262.5 ms for 300,000 entries, 3.1 ms in the control).
+# The entries are written through the layer into a built domain, 5,000 files at a time, each
+# batch followed by a query that keeps the domain from the shrinker (index_idle); the write path
+# is bounded by index_budget, not by index_build_work. A first drop_caches while the domain is in
+# use measures the other shrinkers (the control); a second one after index_idle releases the
+# domain through domain_drop(). ext4 with 128-byte inodes on the scratch disk. Only on kernels
+# without forced preemption, as the walklatency step; with forced preemption it fails with no
+# verdict rather than pass. LIMIT_MS and MIN_MS come from MOOB_WALKLAT (default 50 and 100).
+wn_files=300000; wn_idle=30
+wn_limit=$(echo "${MOOB_WALKLAT:-12000,8,50,100}" | cut -d, -f3)
+wn_min=$(echo "${MOOB_WALKLAT:-12000,8,50,100}" | cut -d, -f4)
+wn_info() { "$BIN/query" "$LAYER" info | tr ' ' '\n' | sed -n "s/^$1=//p" | head -1; }
+wn_touch() { "$BIN/query" "$LAYER/d" q2 kind exists - - > /dev/null; }
+[ -r /sys/kernel/debug/sched/preempt ] || mount -t debugfs none /sys/kernel/debug 2>/dev/null
+wn_preempt=$(cat /sys/kernel/debug/sched/preempt 2>/dev/null || echo unknown)
+case "$wn_preempt" in
+    *'(full)'*|*'(lazy)'*|*'(rt)'*) fail "wn-forced-preemption ($wn_preempt: the probe cannot tell)" ;;
+esac
+"$TOOLS/mke2fs" -q -F -t ext4 -b 4096 -I 128 -N $((wn_files + 10000)) "$DEV_SCRATCH" || fail wn-mkfs
+mount -t ext4 "$DEV_SCRATCH" "$LOWER" && mkdir -p "$LOWER/wn/d" || fail wn-lower
+mount -t moobfs_layer -o "lower=$LOWER/wn,domain_depth=1,index_budget=1073741824,index_idle=$wn_idle" none "$LAYER" ||
+    fail wn-mount
+wn_touch && [ "$(wn_info domains_built)" -eq 1 ] || fail wn-build
+wn_left=$wn_files; wn_k=0
+while [ "$wn_left" -gt 0 ]; do
+    wn_n=5000; [ "$wn_left" -lt 5000 ] && wn_n=$wn_left
+    mkdir "$LAYER/d/c$wn_k" && "$BIN/walklatency" plantname "$LAYER/d/c$wn_k" "$wn_n" one > /dev/null ||
+        fail "wn-plant (batch $wn_k; df -i: $(df -i "$LOWER" | tail -1))"
+    wn_touch || fail wn-touch
+    wn_left=$((wn_left - wn_n)); wn_k=$((wn_k + 1))
+done
+[ "$(wn_info domains_built)" -eq 1 ] && [ "$(wn_info entries)" -ge "$wn_files" ] ||
+    fail "wn-domain-released-while-planting (entries $(wn_info entries))"
+sync
+wn_touch || fail wn-touch
+# the control: the domain was just used, so the moobfs shrinker leaves it
+"$BIN/walklatency" probe "$wn_limit" 0 write /proc/sys/vm/drop_caches 2; wn_crc=$?
+[ "$wn_crc" -eq 0 ] || fail "wn-control-over-the-limit (rc $wn_crc: no verdict)"
+[ "$(wn_info domains_built)" -eq 1 ] || fail wn-control-released-the-domain
+sleep $((wn_idle + 2))
+[ "$(wn_info domains_built)" -eq 1 ] || fail "wn-released-before-the-probe (memory pressure; MOOB_VM_MEM)"
+"$BIN/walklatency" probe "$wn_limit" "$wn_min" write /proc/sys/vm/drop_caches 2; wn_rc=$?
+[ "$(wn_info domains_built)" -eq 0 ] || fail wn-shrinker-released-nothing
+case $wn_rc in 0) ;; 3) fail "wn-drop-too-short (more files)" ;; *) fail "wn-drop-latency (rc $wn_rc)" ;; esac
+umount "$LAYER" && umount "$LOWER" || fail wn-cleanup
+echo "WALKNAME_PASS: $wn_files entries of one name; the shrinker's domain release kept a CPU-0 real-time probe under $wn_limit ms (preempt: $wn_preempt)"
 fi
 if [ -n "${MOOB_ONLY:-}" ] && want walklatency; then
 # 0114 item 6 (journals 0120 and 0289): domain_drop() and moobl_index_destroy() walk every name

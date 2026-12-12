@@ -2064,3 +2064,15 @@ fetched on 2026-12-12 for the functions below; they have the same form in the th
   brings each real file's flags up to date (`ovl_change_flags()`) before a copy, a clone or a
   dedupe; `generic_file_rw_checks()` (`fs/read_write.c`, v7.0, v7.3) still refuses an output
   file open with `O_APPEND`.
+
+## 83. The index: a scheduling point inside one name, and names longer than a page (journal 0335)
+
+Read in Linux 6.12.112: `fs/inode.c` from the partial tree kept outside the repository for
+reviews, the other files from the stable tree's `v6.12.112` tag on git.kernel.org.
+
+- `cond_resched()` (`include/linux/sched.h`) and `__cond_resched()` (`kernel/sched/core.c`): a
+  scheduling point that may sleep, allowed under a semaphore, not under a spinlock or in an RCU
+  read section of a non-preemptible kernel; V2's `cond_resched()` between the entries of one
+  name in `domain_drop()`.
+- `evict_inodes()` and `invalidate_inodes()` (`fs/inode.c`): a walk under a spinlock drops it
+  before `cond_resched()`; the alternative not needed under the index's semaphore.
