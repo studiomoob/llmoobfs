@@ -208,6 +208,22 @@ the 7.4 changes of `fs/backing-file.c`; citations in `docs/references.md` §84.
 - The series was rebased on main `3f6fb872` (only main's three files outside `layer/` changed) and
   signed by the maintainer on 2026-12-13.
 
+## Disclosure decisions (2026-12-13)
+
+The maintainer decided:
+
+- V2 (journal 0335) is announced as a plain fix note in the release notes, not as an advisory: its
+  effect is latency only (one CPU held about 262 ms while a domain of 300,000 entries of one name
+  is released), with no data exposure, no access and no lockup; upstream handles this class as an
+  ordinary bug. The advisories are caprm, and P1 with P2 (including the `RWF_NOAPPEND` item).
+- The fixes ship in a tag, `v0.6.3-experimental`, and not on `main` only: the published packages
+  for three distributions are built from tags, so their users get a fix only from a new version.
+  `SECURITY.md` is unchanged (only `main` is supported); this tag is a recorded exception, as
+  v0.6.1 was.
+- Order: the 72-hour campaign of ADR-0051 ends clean (journal 0327), then the batch's pull request
+  with the maintainer's approval, the tag and packages, and the advisories published with the
+  release, V2's note in its release notes.
+
 ## Limitations
 
 - Nothing was run in a VM; every behavior above is the proposal, not the tested behavior.
