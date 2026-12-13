@@ -173,7 +173,7 @@ Fatos em 2026-11-12:
   sid (a linha do Debian 14, 7.3) e no Ubuntu 26.04 (7.0)
   ([0325](docs/history/0325-b53-merge-and-dkms-upgrade.md)). Falta: uma campanha contínua
   de 72 horas de syzkaller sem relato aberto e com a cobertura estabilizada
-  ([ADR-0051](docs/decisions/0051-continuous-syzkaller-campaign.md)), rodando desde 2026-12-12, com fim por volta de 2026-12-15.
+  ([ADR-0051](docs/decisions/0051-continuous-syzkaller-campaign.md)), rodando desde 2026-12-13 (recomeçou depois que uma queda de energia quebrou a continuidade do primeiro início), com fim por volta de 2026-12-16.
 - **Kernels**, em VM, a cada pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 e 7.3.4 e o
   7.0.0-43 do Ubuntu 26.04 no QEMU, e os upstream 6.12.116, 7.0.14, 7.3.3 e 7.3.4 sob
   KASAN/UBSAN/lockdep; no 7.0 e no 7.3 só o módulo da camada; x86-64; sistemas de arquivos de

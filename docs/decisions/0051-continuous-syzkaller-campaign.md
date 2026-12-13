@@ -60,7 +60,8 @@ of four weeks.
 ## Consequences
 
 - The earliest stage-3 tag moves from after 2027-01-03 to after the campaign, about 2026-12-15
-  if `layer/` does not change and the campaign ends clean.
+  if `layer/` does not change and the campaign ends clean. *Note, 2026-12-13: restarted on
+  2026-12-13 after a power loss; about 2026-12-16 (journal 0327).*
 - Every surface that stated four weekly rounds states the 72-hour campaign (journal 0327); the
   old wording is in `docs/retired-claims.txt`.
 - The host fuzzes most of the time. Benchmark campaigns, which must not overlap a syzkaller run

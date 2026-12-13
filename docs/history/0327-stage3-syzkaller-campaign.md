@@ -54,6 +54,25 @@ holds the nightly slots, runs `vm/syzkaller-nightly.sh` from `main-32057c0` with
 and resumes after a reboot through a second `@reboot` cron entry. Started on 2026-12-12 at 10:58 Brasília time,
 with its deadline (end of the replay) at 2026-12-15 15:28; results go to this journal when it ends.
 
+## Restart after a power loss (2026-12-12 and 2026-12-13)
+
+- A power loss at about 17:40 on 2026-12-12 stopped the host. The second `@reboot` entry resumed the
+  campaign from its kept corpus at about 18:00, as designed, but the outage broke the campaign's
+  continuity, which ADR-0051 requires; the 23:00 round found the slots held and was skipped.
+- On 2026-12-13 the maintainer stopped the resumed run (its `syz-manager`; the coordinator then
+  stopped the driver's remaining processes by pid). Its directory is kept on the host as
+  `stage3-72h-stopped-20261213`.
+- The campaign was started again on a snapshot of the next batch's tree, the one validated on
+  2026-12-12 (full `make vm-test`, full KASAN/UBSAN/lockdep with kmemleak), prepared like
+  `main-32057c0` (`fix-e239748c` on the host): source checksums equal before and after the
+  preparation; the syzkaller kernel (6.12.116) rebuilt because `vm/kasan.config` gained kmemleak
+  (journal 0326). Driver `stage3-72h-fix.sh`, same parameters (`NIGHT_FUZZ_S=259200`,
+  `NIGHT_REPLAY_S=10800`, `NIGHT_CPUS=4-7`, two VMs); the `@reboot` entry now resumes it (the
+  previous crontab is kept on the host).
+- Started on 2026-12-13 at 07:19 Brasília time; fuzzing ends about 2026-12-16 07:20 and the deadline
+  (end of the replay) is 2026-12-16 11:49. The surfaces' end date moved from about 2026-12-15 to
+  about 2026-12-16.
+
 ## Tests
 
 - `sh scripts/check-retired-claims.sh`, `make lint`.

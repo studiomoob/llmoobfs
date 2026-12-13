@@ -693,3 +693,5 @@ lists the 16 tests
 is freed without a scheduling point
 a layer defect whose fix awaits the maintainer's decision
 until that is fixed in `layer/`, the step fails on XFS
+running since 2026-12-12 and ending about 2026-12-15
+rodando desde 2026-12-12, com fim por volta de 2026-12-15
