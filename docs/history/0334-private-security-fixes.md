@@ -2,7 +2,7 @@
 
 Started: 2026-12-12, about 13:12 Brasília time. Ended: 2026-12-12, about 13:25 Brasília time.
 Effort recorded: calendar time, about 15 minutes of one AI agent's session; estimate S.
-Status: **in progress: fixes and regression tests pass in a VM and their negative rounds fail as required (2026-12-12); the batch's full KASAN/lockdep run and full `make vm-test` are running**. Branch
+Status: **in progress: fixes and regression tests pass in a VM and their negative rounds fail as required (2026-12-12); the batch's full `make vm-test`, SELinux and full KASAN/UBSAN/lockdep/kmemleak runs pass on the integrated tree (2026-12-12)**. Branch
 `claudiofp/private-fix-a` (private: not pushed; it holds the private reproducers of journal 0332
 and must not be published before the disclosure decision of `SECURITY.md`). Written by Claude
 Code (an AI assistant), as an AI agent launched by the coordinating session.
@@ -184,6 +184,30 @@ the 7.4 changes of `fs/backing-file.c`; citations in `docs/references.md` §84.
   `IS_APPEND(file_inode(real))` check), on a guest kernel without 19b18e01d036; `e5p2` must fail
   with `e5p2-noappend-aio-ext4`.
 
+## P2 extension and batch validation (2026-12-12, 17:01 to 22:26 Brasília time)
+
+- The `e5p2` cases of the afternoon (last row of the table) ran on the dedicated host at 17:01-17:08:
+  `MOOBFS_ONLY_PASS: steps e5p2 ext4 btrfs xfs`. Negative round, only the `IS_APPEND(file_inode(real))`
+  block of `moobl_write_iter()` reverted, 17:08-17:10: `MOOBFS_VM_FAIL: e5p2-noappend-aio-ext4 (the
+  layer answered 0, the lower 1)`, as required. The guest ran the host's kernel,
+  `6.12.111+deb13-amd64`, which has neither 19b18e01d036 nor afa735786a89, so the round is
+  meaningful.
+- The batch's runs on the integrated tree (branch `claudiofp/private-integrated`: the b55 items, these
+  fixes and journal 0331's `getattr` fix), on the dedicated host: full `make vm-test` PASS
+  (18:03-18:27); SELinux steps PASS (18:27-18:29); full KASAN/UBSAN/lockdep with kmemleak PASS
+  (18:55-22:26: `MOOBFS_KASAN_PASS`, `KMEMLEAK_PASS: no unreferenced object from the layer`).
+- Two failures on the way, neither in the layer:
+  - The first full KASAN run (on the tree before integration) failed `rootpath-race-btrfs` with
+    `ETIMEDOUT`: under kmemleak the step's index build exceeded the layer's CPU budget. The step
+    alone passed with and without V3; the step now starts from 5,000 files when kmemleak is on
+    (journal 0326).
+  - A power loss at about 17:40 killed a KASAN run and left zero-byte benchmark binaries that
+    `make` took as up to date; the next run failed `bench-w1-count-ext4`. The build directory was
+    removed and the run repeated (the PASS above). Lesson: after a power loss, remove the build
+    directories before a run.
+- The series was rebased on main `3f6fb872` (only main's three files outside `layer/` changed) and
+  signed by the maintainer on 2026-12-13.
+
 ## Limitations
 
 - Nothing was run in a VM; every behavior above is the proposal, not the tested behavior.
@@ -205,3 +229,6 @@ rounds; record the results here and close the journal; then the disclosure decis
 
 2026-12-12, 16:50: also run the new `e5p2` cases and their negative round (last row of the
 table) on the dedicated host with a guest kernel without 19b18e01d036, recording `uname -r`.
+
+2026-12-13: done (section "P2 extension and batch validation"). What remains is the disclosure
+decision of `SECURITY.md`; the 72-hour campaign of ADR-0051 runs on this tree (journal 0327).

@@ -1,7 +1,7 @@
 # 0335 — The index: a scheduling point inside one name, and names longer than a page
 
 Started: 2026-12-12, 13:13 Brasília time. Ended: 2026-12-12, 13:24 Brasília time.
-Status: **V2 and V3 fixed; their steps pass in a VM and their negative rounds fail as required (2026-12-12); the batch's full KASAN/lockdep run and full `make vm-test` are running**. Branch `claudiofp/private-fix-b`
+Status: **V2 and V3 fixed; their steps pass in a VM and their negative rounds fail as required (2026-12-12); the batch's full `make vm-test` and full KASAN/lockdep runs pass on the integrated tree (2026-12-12, journal 0334)**. Branch `claudiofp/private-fix-b`
 (private for now, not pushed). Written by Claude Code (an AI agent) for the maintainer. Effort
 recorded: calendar time of one AI agent's session; estimate S for each fix.
 
@@ -172,6 +172,8 @@ call it replaced (`buf = kvmalloc(PAGE_SIZE, GFP_KERNEL_ACCOUNT)` and
 
 ## Tests to run (VM, pending)
 
+*Note, 2026-12-13: all run; see the VM runs above and journal 0334's batch validation.*
+
 - `MOOB_ONLY=longpath make vm-test`, then its negative round.
 - Under KASAN/lockdep: `MOOB_ONLY="longpath hookrace samedir buildmoved"` and the KASAN harness's
   fault-injection block (`MOOB_ONLY=faults`), since V3 changes the allocation in
@@ -201,7 +203,8 @@ Dedicated host (Mac mini, Debian 13, KVM), guest kernel `6.12.111+deb13-amd64`, 
 - Negative rounds, each reverting only that fix's `layer/` hunk: V2 failed with `wn-drop-latency`
   (14:15-14:18), V3 with `lp-write-dropped-the-name-ext4` (14:18-14:20), as required.
 - The full KASAN/lockdep run (which holds the fault-injection block and `RENAMEPATH_FAULT`)
-  started 14:20; full `make vm-test` follows.
+  started 14:20; full `make vm-test` follows. *Result, 2026-12-13:* both pass on the integrated
+  tree (18:03-22:26 on 2026-12-12); details and the two failures on the way in journal 0334.
 
 ## Limitations
 

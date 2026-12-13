@@ -5,7 +5,7 @@
 - `stat` through the layer reports the size the lower's own `getattr` reports, as overlayfs
   does: over XFS a directory showed the size it had when its inode was set up, since XFS keeps a
   directory's size in `i_disk_size` (journal 0331; the `multimode` step on XFS is its regression
-  test; VM run pending).
+  test; passes in a VM, and its negative round fails on XFS).
 - Documentation fixes (journal 0326): `docs/architecture-overview.md` §4 no longer says an index
   record holds a pointer to the cached layer inode (removed by ADR-0038); `vm/fstests/README.md`
   counts the 17 tests of `exclude-quick.txt` (`generic/798` was added on 2026-11-11).
@@ -17,27 +17,27 @@
   attributes, more terms and a second sort key in the Python library over `QUERY2_BATCH` before any
   UAPI change, and count how many values one field needs (tags) before any list type (journal 0337).
 - `copy_file_range(2)` and `FICLONE` through the layer follow an earlier `F_SETFL` on either
-  file, as reads and writes do; new step `setflcopy` (journal 0334; VM run pending).
+  file, as reads and writes do; new step `setflcopy` (journal 0334; passes in a VM, negative round fails as required).
 - Open, truncation and shared mappings through the layer follow the lower inode's current
-  append-only flag (journal 0334; VM run pending).
+  append-only flag (journal 0334; passes in a VM, negative round fails as required).
 - A write with `RWF_NOAPPEND` (`pwritev2(2)`, Linux AIO, io_uring) through an `O_APPEND` open
   follows the lower inode's current append-only flag, as Linux 19b18e01d036 does for backing
-  files, on kernels without its backport too (journal 0334; VM run pending).
+  files, on kernels without its backport too (journal 0334; passes in a VM, negative round fails as required).
 - A size change through the layer takes write access to the lower inode, as overlayfs does, so
-  the lower's write denial applies (journal 0334; VM run pending).
+  the lower's write denial applies (journal 0334; passes in a VM, negative round fails as required).
 - The layer leaves the removal of file capabilities to the lower inode as it is now: a removal
   asked through the layer runs with the caller's credentials, and the removal the kernel makes
-  when a file changes is made by the lower's own setattr (journal 0334; VM run pending).
+  when a file changes is made by the lower's own setattr (journal 0334; passes in a VM, negative round fails as required).
 - `domain_drop()` gives the CPU away between the entries of one index name, not only between
   names: a domain whose files all carry the same name (300,000 entries) held a real-time probe
   off 262.5 ms during its release by the shrinker (V2 of journal 0332). New optional step
-  `walkname` (`WALKNAME_PASS`); its VM run is pending (journal 0335).
+  `walkname` (`WALKNAME_PASS`); passes in a VM, negative round fails as required (journal 0335).
 - A write through the layer keeps the name of a file whose path below the mount is longer than a
   page: the write path built it in one page and dropped it, while a build records names of any
   length, so the same file was answered with its name after a build and with none after a write
   (V3 of journal 0332). The path is now tried again in a larger buffer, up to 1 MiB
-  (`ix_dentry_path()`). New step `longpath` (`LONG_PATH_NAME_PASS`) in the suite; its VM run is
-  pending (journal 0335).
+  (`ix_dentry_path()`). New step `longpath` (`LONG_PATH_NAME_PASS`) in the suite; passes in a VM,
+  negative round fails as required (journal 0335).
 - Stage 3's syzkaller criterion is one continuous 72-hour campaign with no open report and a
   coverage plateau, replacing four weekly rounds (ADR-0051, journal 0327); it runs on the
   dedicated host since 2026-12-12, and between campaigns the round runs every night at 23:00.
