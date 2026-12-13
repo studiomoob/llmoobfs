@@ -69,8 +69,9 @@ with its deadline (end of the replay) at 2026-12-15 15:28; results go to this jo
   (journal 0326). Driver `stage3-72h-fix.sh`, same parameters (`NIGHT_FUZZ_S=259200`,
   `NIGHT_REPLAY_S=10800`, `NIGHT_CPUS=4-7`, two VMs); the `@reboot` entry now resumes it (the
   previous crontab is kept on the host).
-- Started on 2026-12-13 at 07:19 Brasília time; fuzzing ends about 2026-12-16 07:20 and the deadline
-  (end of the replay) is 2026-12-16 11:49. The surfaces' end date moved from about 2026-12-15 to
+- Started on 2026-12-13 at 07:19 Brasília time. The extended-permissions step ran first under KASAN
+  (`MOOBFS_KASAN_ONLY_PASS: steps permchurn`, 08:02); fuzzing started at 08:03 for 259,200 s, so it
+  ends about 2026-12-16 08:04, and the deadline (end of the replay) is 2026-12-16 11:49. The surfaces' end date moved from about 2026-12-15 to
   about 2026-12-16.
 
 ## Tests
