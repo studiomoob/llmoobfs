@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The layer module builds on Linux 7.4 (roadmap item E9, journal 0338). 7.4 hands filesystems a
+  `const struct mnt_idmap *` in every inode operation and in the xattr `->set`; `moobl_idmap`
+  in `layer/moobl_compat.h` is that type from 7.4 on and the old one before, as OpenZFS's
+  `MNTIDMAP_CONST`. Checked against v7.4-rc6; on 6.12.116, 7.0.14 and 7.3.4 the module's code
+  and data sections are the same, byte for byte, as before. 7.4 is not a supported kernel:
+  `make install` and DKMS still refuse it.
 - Kernel upgrade with DKMS in a VM (ADR-0049 item 4, journal 0325): `make package-test` has a
   phase 2. With the package and the layer's data in place, apt installs a listed kernel
   (6.12.113 to 6.12.115) and Debian's newest; DKMS builds and signs the module for the listed

@@ -67,6 +67,9 @@ On 7.0 and 7.3 only the layer module (`layer/`) builds and is tested; the M1 rea
    *Note, 2026-11-10 (journal [0281](history/0281-port-ubuntu-7-0.md)):* the `#error` window of
    `layer/moobl_compat.h` is now 6.13 up to before 7.0, plus 7.1 and 7.2. 7.0 and 7.3 build. The
    list refusal of `make install` and DKMS reads the series entry of ADR-0036.
+   *Note, 2026-12-13 (journal [0338](history/0338-e9-linux-7-4.md)):* 7.4 builds too (checked
+   against v7.4-rc6); it is not on the list, so `make install` and DKMS refuse it, and it is not
+   supported until rule 1's evidence exists for it.
 3. A kernel is added by a pull request that adds it to CI and records one fstests `quick` run per
    lower filesystem. It is removed when its upstream series ends or when keeping it needs code the
    maintainer does not want to carry; removal is announced in the changelog one release ahead.
