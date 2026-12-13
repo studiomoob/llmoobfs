@@ -639,7 +639,7 @@ static int moobl_instantiate(struct inode *dir, struct dentry *dentry,
 	return 0;
 }
 
-static int moobl_create(struct mnt_idmap *idmap, struct inode *dir,
+static int moobl_create(moobl_idmap *idmap, struct inode *dir,
 			struct dentry *dentry, umode_t mode, bool excl)
 {
 	struct dentry *lower_dentry;
@@ -667,7 +667,7 @@ static int moobl_create(struct mnt_idmap *idmap, struct inode *dir,
  * lock (porting.rst), and moobl_vfs_create() has no excl to pass on. 7.0 still passes excl and
  * installs moobl_create itself (moobl_compat.h checks the type of ->create).
  */
-static int moobl_create_73(struct mnt_idmap *idmap, struct inode *dir, struct dentry *dentry,
+static int moobl_create_73(moobl_idmap *idmap, struct inode *dir, struct dentry *dentry,
 			   umode_t mode)
 {
 	return moobl_create(idmap, dir, dentry, mode, true);
@@ -677,7 +677,7 @@ static int moobl_create_73(struct mnt_idmap *idmap, struct inode *dir, struct de
 #define MOOBL_CREATE moobl_create
 #endif
 
-static int moobl_mkdir(struct mnt_idmap *idmap, struct inode *dir,
+static int moobl_mkdir(moobl_idmap *idmap, struct inode *dir,
 		       struct dentry *dentry, umode_t mode)
 {
 	struct dentry *lower_dentry;
@@ -721,7 +721,7 @@ static int moobl_mkdir(struct mnt_idmap *idmap, struct inode *dir,
 
 #if MOOBL_VFS_70
 /* .mkdir returns a dentry since 7.0: NULL when the one passed was instantiated, as here */
-static struct dentry *moobl_mkdir_73(struct mnt_idmap *idmap, struct inode *dir,
+static struct dentry *moobl_mkdir_73(moobl_idmap *idmap, struct inode *dir,
 				     struct dentry *dentry, umode_t mode)
 {
 	return ERR_PTR(moobl_mkdir(idmap, dir, dentry, mode));
@@ -798,7 +798,7 @@ static unsigned int rename_end_delay_us;
 module_param(rename_end_delay_us, uint, 0644);
 MODULE_PARM_DESC(rename_end_delay_us, "tests only: microseconds a rename waits after its index hook, before the VFS moves the dentries");
 
-static int moobl_rename(struct mnt_idmap *idmap, struct inode *old_dir,
+static int moobl_rename(moobl_idmap *idmap, struct inode *old_dir,
 			struct dentry *old_dentry, struct inode *new_dir,
 			struct dentry *new_dentry, unsigned int flags)
 {
@@ -977,7 +977,7 @@ static int moobl_link(struct dentry *old_dentry, struct inode *dir, struct dentr
 	return err;
 }
 
-static int moobl_symlink(struct mnt_idmap *idmap, struct inode *dir,
+static int moobl_symlink(moobl_idmap *idmap, struct inode *dir,
 			 struct dentry *dentry, const char *symname)
 {
 	struct dentry *lower_dentry;
@@ -1031,7 +1031,7 @@ static int moobl_fileattr_get(struct dentry *dentry, struct moobl_kattr *fa)
 	return vfs_fileattr_get(moobl_lower_dentry(dentry), fa);
 }
 
-static int moobl_fileattr_set(struct mnt_idmap *idmap, struct dentry *dentry,
+static int moobl_fileattr_set(moobl_idmap *idmap, struct dentry *dentry,
 			      struct moobl_kattr *fa)
 {
 	struct dentry *lower = moobl_lower_dentry(dentry);
@@ -1061,12 +1061,12 @@ static int moobl_fileattr_set(struct mnt_idmap *idmap, struct dentry *dentry,
 
 /* ---- POSIX ACLs: delegated to the lower dentry, as ecryptfs does ------------- */
 
-static struct posix_acl *moobl_get_acl(struct mnt_idmap *idmap, struct dentry *dentry, int type)
+static struct posix_acl *moobl_get_acl(moobl_idmap *idmap, struct dentry *dentry, int type)
 {
 	return vfs_get_acl(&nop_mnt_idmap, moobl_lower_dentry(dentry), posix_acl_xattr_name(type));
 }
 
-static int moobl_set_acl(struct mnt_idmap *idmap, struct dentry *dentry,
+static int moobl_set_acl(moobl_idmap *idmap, struct dentry *dentry,
 			 struct posix_acl *acl, int type)
 {
 	struct dentry *lower = moobl_lower_dentry(dentry);
@@ -1189,7 +1189,7 @@ static int moobl_typed_check(struct dentry *lower, const char *full, const void 
 	return 0;
 }
 
-static int moobl_xattr_set(const struct xattr_handler *handler, struct mnt_idmap *idmap,
+static int moobl_xattr_set(const struct xattr_handler *handler, moobl_idmap *idmap,
 			   struct dentry *dentry, struct inode *inode, const char *name,
 			   const void *value, size_t size, int flags)
 {
@@ -1298,7 +1298,7 @@ static int moobl_lower_getattr(const struct path *path, struct kstat *stat, u32 
 #endif
 }
 
-static int moobl_getattr(struct mnt_idmap *idmap, const struct path *path,
+static int moobl_getattr(moobl_idmap *idmap, const struct path *path,
 			 struct kstat *stat, u32 request_mask, unsigned int flags)
 {
 	struct dentry *dentry = path->dentry;
@@ -1324,7 +1324,7 @@ static int moobl_getattr(struct mnt_idmap *idmap, const struct path *path,
 	return 0;
 }
 
-static int moobl_setattr(struct mnt_idmap *idmap, struct dentry *dentry,
+static int moobl_setattr(moobl_idmap *idmap, struct dentry *dentry,
 			 struct iattr *ia)
 {
 	struct inode *inode = d_inode(dentry);
@@ -1362,7 +1362,7 @@ static int moobl_setattr(struct mnt_idmap *idmap, struct dentry *dentry,
 	return err;
 }
 
-static int moobl_permission(struct mnt_idmap *idmap, struct inode *inode, int mask)
+static int moobl_permission(moobl_idmap *idmap, struct inode *inode, int mask)
 {
 	return inode_permission(&nop_mnt_idmap, moobl_lower_inode(inode), mask);
 }

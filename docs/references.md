@@ -1799,3 +1799,27 @@ hand and carries the same code paths:
   its hook) and `/etc/kernel/header_postinst.d/`, run by the `linux-image-*` and
   `linux-headers-*` maintainer scripts: Debian Linux Kernel Handbook, "Packaging the kernel",
   hook scripts, <https://kernel-team.pages.debian.net/kernel-handbook/ch-packaging.html>.
+
+## 85. E9: the layer on Linux 7.4, a const idmap in the callbacks (journal 0338)
+
+- Linux v7.4-rc6 (commit `292ac9b693fa`), `Documentation/filesystems/porting.rst`, the mandatory
+  entry "All struct mnt_idmap pointers handed to filesystems are const now", and
+  `include/linux/fs.h` (`struct inode_operations`, `vfs_create()`, `vfs_mkdir()`),
+  `include/linux/xattr.h` (`struct xattr_handler`, `->set`), `include/linux/mnt_idmapping.h`
+  (`nop_mnt_idmap` const):
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/Documentation/filesystems/porting.rst?h=v7.4-rc6>.
+- The series "fs: port to const struct mnt_idmap", by the VFS maintainer, merged as
+  `0f30047dc83f` and pulled for 7.4 as `00b04f4495c3` ("Merge tag 'vfs-7.4-rc1.idmap'"):
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=0f30047dc83fe18fe0b0766134e9c1a67a09a431>,
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=00b04f4495c354cad82f96d41947aa70f71e2cc4>.
+  The commits read for the layer: `eb50cbe14ff9` (`->create()`), `566707035a6e` (`->mkdir()`),
+  `16d90b57d843` (xattr `->set`), `e2f7f94b5a25` (the `vfs_*()` helpers), `04fcaedd250e`
+  (`nop_mnt_idmap` const); the conversion is bottom up, so non-const arguments still reach const
+  parameters, which is why only the callbacks the layer installs broke. The in-tree model is
+  the same series' change to `fs/overlayfs` and `fs/ecryptfs`: the parameter gains `const`,
+  nothing else.
+- OpenZFS, commit `d73c359c` "Linux: handle const mnt_idmap in VFS callbacks" (closes
+  openzfs/zfs#19507): `MNTIDMAP_CONST`, `const` or empty, in every generated callback prototype,
+  and the note that prototype checks spelling the old type fail on 7.4 too
+  (`include/os/linux/kernel/linux/idmap_compat.h`, `config/kernel-idmap.m4`):
+  <https://github.com/openzfs/zfs/commit/d73c359cd8c265a44121305aea9367ea00a41cbb>.
