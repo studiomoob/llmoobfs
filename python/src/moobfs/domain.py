@@ -12,6 +12,7 @@ import sys
 
 from . import _uapi as u
 from ._libc import libc
+from . import forms
 from . import query as q
 from . import scan
 from .attrs import Value
@@ -169,3 +170,21 @@ class Domain:
         requests = [(tuple(t), o) for t, o in requests]
         return self._answer(lambda fd: q.kernel_batch(fd, requests, stats=self.stats),
                             lambda: scan.scan_batch(self.path, requests))
+
+    def find(self, *where, order=None, limit=None, cursor=None, values=None):
+        """The answers of an expression the kernel cannot take in one call, as a forms.Page
+        (results, cursor): Terms, forms.In ("any of these values") and forms.Not ANDed, or one
+        forms.Or of such conjunctions; more than four terms are allowed (journal 0341).
+
+        Every result is one the kernel returned (QUERY2, QUERY2_BATCH or QUERY3 on this
+        directory, or the walk with the kernel's rules when the scan answers); the library only
+        drops, deduplicates and orders. Without order: every answer, each inode once, in inode
+        order, and cursor None. With order: in that order, at most limit of them, and a cursor
+        to pass back for the next ones (None when nothing follows); "first N by updated_at
+        where kind is one of a, b, c" is exact. values: as in query()."""
+        values = forms.check_find(order, limit, values)
+        conjs = forms.normalize(where, order)
+        return self._answer(
+            lambda fd: forms.kernel_find(self, fd, conjs, order, limit, cursor, values),
+            lambda: forms.scan_find(self, scan.candidates(self.path), conjs, order, limit,
+                                    cursor, values))
