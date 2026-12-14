@@ -17,12 +17,9 @@ DISK=$(for d in /sys/block/vd*; do [ "$(cat "$d/serial" 2>/dev/null)" = moob-ext
 mkfs.ext4 -q -F "$DISK" || exit 1
 mkdir -p /tmp/t/lower && chmod 755 /tmp/t && mount -t ext4 "$DISK" /tmp/t/lower && chmod 755 /tmp/t/lower || exit 1
 insmod "$OUT/moobfs_layer.ko" || { echo "TRIAL_GUEST_FAIL: insmod"; exit 1; }
-# Python imports the MCP SDK from some hundred files, each read through the guest's virtiofs
-# root: 10 to 12 s per server start (journal 0344). A copy of the venv in the guest's tmpfs
-# makes a start cost what it costs on a host; node's single binary does not need it.
-mkdir -p /tmp/e13rt && chmod 755 /tmp/e13rt && cp -a /opt/e13/venv /tmp/e13rt/venv || exit 1
-PY=/tmp/e13rt/venv/bin/python
-export TRIAL_PY=$PY TRIAL_RT=/tmp/e13rt
+# Starting a Python server costs 10 to 20 s in this nested-KVM guest, from the guest's virtiofs
+# root or from a copy in its tmpfs alike (journal 0344, step startup): CPU, not I/O. Sessions
+# are therefore long-lived; latency is measured per call, after the start.
 for step in "$@"; do
     echo "TRIAL_STEP $step start $(date -u +%T)"
     case $step in
@@ -41,8 +38,7 @@ for step in "$@"; do
     startup)
         # cost of starting each server once, in this guest (its root is virtiofs)
         for _ in 1 2 3; do
-            /usr/bin/time -f "TRIAL_STARTUP python-import-mcp-virtiofs %e s" /opt/e13/venv/bin/python -c "import mcp.server, moobfs.mcp"
-            /usr/bin/time -f "TRIAL_STARTUP python-import-mcp-tmpfs %e s" $PY -c "import mcp.server, moobfs.mcp"
+            /usr/bin/time -f "TRIAL_STARTUP python-import-mcp %e s" $PY -c "import mcp.server, moobfs.mcp"
             /usr/bin/time -f "TRIAL_STARTUP node-version %e s" /opt/e13/node24/bin/node --version > /dev/null
         done
         mkdir -p /tmp/t/lower/st/a && $PY $T/startup.py /tmp/t/lower/st ;;
