@@ -354,3 +354,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0336 — Technical grounds for not using FUSE (ADR-0052)](0336-why-not-fuse.md)
 - [0337 — Query expressiveness: measure first, then the client library (roadmap E11)](0337-query-expressiveness-item.md)
 - [0340 — Query coverage: what six clients' queries need of today's interface (roadmap E11, step 1)](0340-query-coverage-matrix.md)
+- [0342 — The security property of the query interface, stated with its hypotheses](0342-security-property-statement.md)

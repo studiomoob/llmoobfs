@@ -2128,3 +2128,19 @@ v7.3 and v7.4-rc6 tags.
   open with `O_APPEND` (`EINVAL`), on the layer file's flags; the layer's splice check is
   reached only when an `F_SETFL` races with the call.
   [Source](https://github.com/torvalds/linux/blob/v6.12/fs/splice.c).
+
+## 88. The security property of the query interface (journal 0342)
+
+Used on 2026-12-14 for the form of `docs/security-property.md`; the substance comes from the
+project's own ADR-0011, `docs/spec-query-v2.md` and journal 0312.
+
+- Gerwin Klein, Kevin Elphinstone, Gernot Heiser, June Andronick, David Cock, Philip Derrin,
+  Dhammika Elkaduwe, Kai Engelhardt, Rafal Kolanski, Michael Norrish, Thomas Sewell, Harvey Tuch,
+  Simon Winwood. "seL4: Formal Verification of an OS Kernel". *Proceedings of the 22nd ACM
+  Symposium on Operating Systems Principles (SOSP '09)*, 2009, pp. 207–220,
+  [doi:10.1145/1629575.1629596](https://doi.org/10.1145/1629575.1629596). Its statement of what
+  the proof assumes (the compiler, the assembly code, the boot code, cache management and the
+  hardware) and what it shows is the model for separating hypotheses from the property; MoobFS
+  has no proof, and the document says which parts are tested, model-checked or only argued.
+- The TLA+ model and its tools are those of §47; the tests cited as evidence are the project's
+  own, described in `docs/testing.md`.

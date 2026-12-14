@@ -211,6 +211,9 @@ model is [ADR-0011](docs/decisions/0011-threat-and-credential-model.md)
 (accepted 2026-10-12): adversaries, promises, non-promises, unprivileged surfaces and the
 findings F1 to F17, all fixed on `main` (F2's fair shares by ADR-0027, after `v0.5.0-experimental`). [docs/security-roadmap.md](docs/security-roadmap.md) lists
 fstests, syzkaller, hostile-lower handling and the other open items.
+What the query interface promises, as one property with its hypotheses, non-promises and the
+evidence for each part, is stated in [docs/security-property.md](docs/security-property.md)
+(journal 0342); a report that shows it false under its hypotheses is a vulnerability.
 *Update, 2026-11-17 ([journal 0299](docs/history/0299-getattr-asks-the-lower-as-the-caller.md)):*
 the S12 Smack run, carried out with Claude Code (an AI assistant) for the maintainer, found that
 through a layer mounted by a Smack-labelled mounter without `CAP_MAC_ADMIN` a reader allowed the

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `docs/security-property.md`: the query interface's security property in one statement (every
+  file a `QUERY2`, `QUERY2_BATCH` or `QUERY3` answer names is one the caller could list, open and
+  read with `getxattr` through the layer when the call began; every projected value is one
+  `getxattr` would give it), with hypotheses H1 to H7, what it does not promise, the evidence for
+  each part (tested, model-checked or argued) and what would falsify it. Nothing in the module
+  changes. The README in both languages, `site/index.html` and the FAQ now state the narrower
+  claim and link it; the broader wordings are in `docs/retired-claims.txt` (journal 0342).
 - `stat` through the layer reports the size the lower's own `getattr` reports, as overlayfs
   does: over XFS a directory showed the size it had when its inode was set up, since XFS keeps a
   directory's size in `i_disk_size` (journal 0331; the `multimode` step on XFS is its regression
