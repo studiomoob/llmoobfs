@@ -1,7 +1,8 @@
 # 0340 — Query coverage: what the six clients' queries need of today's interface (roadmap E11, step 1)
 
-Started: 2026-12-14, 16:05 Brasília time. Ended: 16:50. Effort: about 45 minutes (calendar time
-equals effort). Written by Claude Code (an AI assistant) for the maintainer. Status: step 1 of E11
+Started: 2026-12-14, about 15:35 Brasília time. Ended: about 16:00 (commit time). Effort: about 25
+minutes (calendar time equals effort). Correction, same day: the first version gave 16:05 to 16:50,
+which were not read from a clock. Written by Claude Code (an AI assistant) for the maintainer. Status: step 1 of E11
 done from the existing source reading; no new client was read and nothing was executed.
 
 ## Goal
