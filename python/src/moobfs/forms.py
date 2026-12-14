@@ -119,6 +119,9 @@ class Or:
             out.append(c)
         self.conjunctions = out
 
+    def __repr__(self):
+        return f"Or({', '.join(map(repr, self.conjunctions))})"
+
 
 def _term_key(t):
     if isinstance(t, Not):
