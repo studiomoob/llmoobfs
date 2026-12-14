@@ -176,24 +176,33 @@ def _ioctl(fd, request, arg):
         _ioctl_error(err)
 
 
+def kernel_page(fd, terms, order=None, cursor=None, limit=u.MAX_LIMIT, stats=None):
+    """One QUERY2 call from cursor (None: the start): (list of Match, the cursor of the next
+    page, or None when this was the last). Raises as kernel_query; a cursor the kernel no longer
+    accepts raises OSError ESTALE."""
+    terms = list(terms)
+    check_request(terms, order)
+    q = u.Query2()
+    buf = (u.Result * limit)()
+    _fill(q, terms, order, limit, ctypes.addressof(buf))
+    if cursor:
+        ctypes.memmove(q.cursor, cursor, u.CURSOR)
+    _ioctl(fd, u.IOC_QUERY2, q)
+    if stats is not None:
+        stats["query2_calls"] = stats.get("query2_calls", 0) + 1
+    return _matches(buf, q.count), (bytes(q.cursor) if q.truncated else None)
+
+
 def kernel_query(fd, terms, order=None, page=u.MAX_LIMIT, stats=None):
     """Every answer of one QUERY2 on an open domain directory, all pages followed. Raises
     QueryRefused or KernelUnavailable with no partial list. stats, a dict, counts the ioctl
     calls in "query2_calls"."""
-    terms = list(terms)
-    check_request(terms, order)
-    q = u.Query2()
-    buf = (u.Result * page)()
-    _fill(q, terms, order, page, ctypes.addressof(buf))
-    out = []
+    out, cursor = [], None
     while True:
-        _ioctl(fd, u.IOC_QUERY2, q)
-        if stats is not None:
-            stats["query2_calls"] = stats.get("query2_calls", 0) + 1
-        out.extend(_matches(buf, q.count))
-        if not q.truncated:
+        got, cursor = kernel_page(fd, terms, order, cursor, page, stats)
+        out.extend(got)
+        if cursor is None:
             return out
-        q.count = q.truncated = 0
 
 
 class Query3Unsupported(Exception):
@@ -219,40 +228,50 @@ def _values(buf, r, names):
     return out
 
 
+def kernel_page3(fd, terms, names, order=None, cursor=None, limit=u.MAX_LIMIT, stats=None):
+    """One QUERY3 call from cursor (None: the start): (list of Valued, the cursor of the next
+    page, or None when this was the last). Raises as kernel_query3."""
+    terms, names = list(terms), check_projection(names)
+    check_request(terms, order)
+    q3 = u.Query3()
+    buf = (u.Result3 * limit)()
+    size = min(u.QUERY3_VALUES_MAX, limit * len(names) * (4 + u.VALUE_MAX))
+    vals = (ctypes.c_uint8 * size)()
+    _fill(q3.base, terms, order, limit, ctypes.addressof(buf))
+    q3.base.version = u.QUERY3_VERSION
+    if cursor:
+        ctypes.memmove(q3.base.cursor, cursor, u.CURSOR)
+    q3.values, q3.values_size, q3.nproj = ctypes.addressof(vals), size, len(names)
+    for i, n in enumerate(names):
+        q3.proj[i].value = n.encode()
+    try:
+        fcntl.ioctl(fd, u.IOC_QUERY3, q3)
+    except OSError as err:
+        if err.errno in (errno.ENOTTY, errno.EINVAL):
+            raise Query3Unsupported() from err
+        _ioctl_error(err, "QUERY3")
+    if stats is not None:
+        stats["query3_calls"] = stats.get("query3_calls", 0) + 1
+    if q3.base.count > q3.base.limit or q3.values_used > q3.values_size:
+        raise OSError(errno.EPROTO, "QUERY3 returned more than it was given room for")
+    out = []
+    for r in buf[:q3.base.count]:
+        known = not r.flags & (u.RES_PATH_UNKNOWN | u.RES_PATH_TRUNCATED)
+        out.append(Valued(os.fsdecode(r.path[:r.path_len]) if known else None, r.ino,
+                          _values(vals, r, names), bool(r.flags & u.RES_VALUES_INCOMPLETE)))
+    return out, (bytes(q3.base.cursor) if q3.base.truncated else None)
+
+
 def kernel_query3(fd, terms, names, order=None, page=u.MAX_LIMIT, stats=None):
     """Every answer of one QUERY3 on an open domain directory, as Valued, all pages followed.
     The values are the index's (spec-query-v2 section 4.6). Raises Query3Unsupported when the
     module does not know QUERY3, else as kernel_query. stats counts "query3_calls"."""
-    terms, names = list(terms), check_projection(names)
-    check_request(terms, order)
-    q3 = u.Query3()
-    buf = (u.Result3 * page)()
-    vals = (ctypes.c_uint8 * u.QUERY3_VALUES_MAX)()
-    _fill(q3.base, terms, order, page, ctypes.addressof(buf))
-    q3.base.version = u.QUERY3_VERSION
-    q3.values, q3.values_size, q3.nproj = ctypes.addressof(vals), u.QUERY3_VALUES_MAX, len(names)
-    for i, n in enumerate(names):
-        q3.proj[i].value = n.encode()
-    out = []
+    out, cursor = [], None
     while True:
-        try:
-            fcntl.ioctl(fd, u.IOC_QUERY3, q3)
-        except OSError as err:
-            if err.errno in (errno.ENOTTY, errno.EINVAL):
-                raise Query3Unsupported() from err
-            _ioctl_error(err, "QUERY3")
-        if stats is not None:
-            stats["query3_calls"] = stats.get("query3_calls", 0) + 1
-        if q3.base.count > q3.base.limit or q3.values_used > q3.values_size:
-            raise OSError(errno.EPROTO, "QUERY3 returned more than it was given room for")
-        for r in buf[:q3.base.count]:
-            known = not r.flags & (u.RES_PATH_UNKNOWN | u.RES_PATH_TRUNCATED)
-            out.append(Valued(os.fsdecode(r.path[:r.path_len]) if known else None, r.ino,
-                              _values(vals, r, names),
-                              bool(r.flags & u.RES_VALUES_INCOMPLETE)))
-        if not q3.base.truncated:
+        got, cursor = kernel_page3(fd, terms, names, order, cursor, page, stats)
+        out.extend(got)
+        if cursor is None:
             return out
-        q3.base.count = q3.base.truncated = q3.values_used = 0
 
 
 def kernel_batch(fd, requests, page=u.MAX_LIMIT, stats=None):
