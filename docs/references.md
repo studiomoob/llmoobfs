@@ -2154,6 +2154,10 @@ Context7 has no entry for libfuse's C library (only Python bindings), so its sou
   encoded in its number and follows no pointer, so `QUERY2` cannot go to a daemon as one ioctl.
 - `fs/fuse/acl.c`, v7.3: `__fuse_get_acl()` fails the permission check on any `getxattr` error
   other than `ENODATA` or `ENOSYS`; the opponent answers `ENODATA` for its control file.
+- `fs/fuse/xattr.c` and `fs/xattr.c`, v7.3: `fuse_getxattr()` sends the name and the caller's
+  buffer size and nothing of the open file; the VFS caps a value at `XATTR_SIZE_MAX` (64 KiB) and
+  reports a file system's `ERANGE` at that size as `E2BIG` (lines 812 to 815), which the
+  opponent's one-trip query channel treats as "answer too large".
 - libfuse 3.18.3: `example/passthrough_ll.c` and `example/passthrough_hp.cc` (the structure of the
   opponent: `O_PATH` descriptors, `default_permissions`, cache timeouts, writeback cache, shared
   backing ids), `lib/fuse_lowlevel.c` (`-o io_uring`, `fuse_req_getgroups()` reading

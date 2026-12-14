@@ -3,7 +3,7 @@
 Status: **proposal, not run** (2026-12-14, journal 0343). Roadmap item E10, estimated effort M (one
 to three days of work). No number in this document was measured. The harness exists and passed a
 functional smoke run on a test host (§10); the measurement waits for the benchmark host, after the
-stage-3 syzkaller campaign (ADR-0051). Once committed, this plan is the pre-registration of the
+stage-3 syzkaller campaign (ADR-0051), and for an outside review of the opponent (§8, step 2). Once committed, this plan is the pre-registration of the
 campaign: the hypotheses, the margins and the decision rules below are fixed before any number
 exists, as ADR-0045 did for M4.
 
@@ -32,7 +32,8 @@ p-value is below 0.05, over 30 repetitions.
 
 | | Hypothesis (prediction) | Refuted if |
 | --- | --- | --- |
-| H1 | `QUERY2` through the layer is faster than the best eligible FUSE configuration (§3.3) on each of the five M4-Q shapes, at p50 and p95. A FUSE query pays at least two request round trips (the channel floor, measured by `null-*`). | On any shape, FUSE is not slower ("no difference" or FUSE faster). |
+| H1 | `QUERY2` through the layer is faster than the best eligible FUSE configuration (§3.3), on either query channel, on each of the five M4-Q shapes, at p50 and p95. A FUSE query pays at least one request round trip, and two or three where the answer exceeds 64 KiB (the channel floors, measured by `null-*`). | On any shape, FUSE is not slower ("no difference" or FUSE faster). |
+| H1b | The one-trip channel is faster than the two-trip one on the shapes whose answers fit in 64 KiB, and slower on those that do not (three round trips). | Either half does not hold; reported, and it changes only which channel is the opponent per shape. |
 | H2 | Attribute set and remove (W4) are faster through the layer than through the best eligible FUSE configuration. | FUSE is not slower on either operation. |
 | H3 | Reads (W2) through FUSE with passthrough come within the margin of §7 of the layer, or beat it (the layer adds about 3 µs to a read over the bare lower, journal 0317). | FUSE with passthrough is slower beyond the margin. Stated so the comparison cannot be read as only favorable to the layer. |
 | H4 | Durable creates (W1) show no difference between any two systems: two `fsync` calls dominate. | Any pair differs. |
@@ -107,14 +108,27 @@ the same query over FUSE, and every choice that could favor it was taken.
   after one check of the domain; any other entry, and every entry of a domain whose directories
   changed permissions since it was built (the layer's fallback), gets its own check: read and
   search of every directory on the way, read of the entry (ADR-0025).
-- **The query channel.** FUSE has no way to carry `QUERY2` as one ioctl: a restricted FUSE ioctl
+- **The query channels.** FUSE has no way to carry `QUERY2` as one ioctl: a restricted FUSE ioctl
   carries only the size encoded in its number and follows no pointer (`fs/fuse/ioctl.c`), and a
-  3 030-result answer does not fit. The client opens a control file, `.e10q`, at the root of the
-  mount (direct I/O), writes the request (the same `struct moob_query2` the layer takes, plus the
-  domain) and reads the answer: two round trips. The `null-*` series measures that floor (a request
-  answered at once), so a reader can see how much of a difference is the channel. A single round
-  trip through `getxattr` on the control file was considered and set aside: its value is capped at
-  64 KiB, below the largest M4 answer.
+  3 030-result answer does not fit. Two channels are measured, both on a control file, `.e10q`, at
+  the root of the mount, opened once per client; the daemon is the same, and so is the request (the
+  `struct moob_query2` the layer takes, plus the domain):
+  - **two trips** (the default): `pwrite` the request, `pread` the answer (direct I/O). No size limit.
+  - **one trip** (systems ending in `-x`): one `fgetxattr(2)` on the open control file, the request
+    encoded as text in the attribute name (`user.e10q.` then limit, order, domain and the terms, each
+    value in hexadecimal; `bench/e10/e10.h`), the answer as the value. `FUSE_GETXATTR` carries a name
+    in and a value out and nothing else, so the request must travel in the name, complete on every
+    call, as the layer's ioctl copies its whole request on every call. Two kernel limits apply: a
+    name of at most 255 bytes (`XATTR_NAME_MAX`), so a request that does not fit goes on the
+    two-trip channel; and a value of at most 64 KiB (`XATTR_SIZE_MAX`), so a larger answer comes back
+    as `ERANGE` from the daemon, which the VFS turns into `E2BIG` at that size (`fs/xattr.c`), and the
+    client sends the same request on the two-trip channel. Both fallbacks happen inside the timed
+    call, and `e10-query` counts them per shape. Set aside: a `setxattr` of the request then a
+    `getxattr` of the answer (two trips again), and a request stored once and named by a short key
+    (`FUSE_GETXATTR` has no file handle, so the key would hang on the pid, and a repeated query
+    would cost less than the layer's).
+  The `null-*` series measures each channel's floor (a request answered at once), so a reader can
+  see how much of a difference is the channel.
 - **Who may see an answer** (`--authz`; the request carries uid, gid and pid, nothing else,
   `struct fuse_in_header`):
   - `none`: no check. The negative control of §4; never safe with several users.
@@ -134,16 +148,19 @@ the same query over FUSE, and every choice that could favor it was taken.
 | --- | --- | --- | --- | --- |
 | `fdev-kernel` | `/dev/fuse` | yes | `kernel` | root, `allow_other` |
 | `furing-kernel` | io_uring | yes | `kernel` | root, `allow_other` |
+| `furing-kernel-x` | io_uring, one-trip query channel | yes | `kernel` | root, `allow_other` |
 | `furing-emul` | io_uring | yes | `emul` | root, `allow_other` |
 | `furing-none` | io_uring | yes | `none` | root, `allow_other` |
 | `furing-kernel-nopt` | io_uring | no | `kernel` | root, `allow_other` |
 | `fuser-uring` | io_uring | no (needs `CAP_SYS_ADMIN`) | `self` | the user (uid 1001) |
-| `null-uring` | io_uring | — | the empty request | root |
+| `null-uring`, `null-uring-x` | io_uring, two-trip and one-trip | — | the empty request | root |
 | `bare` | the lower, no layer | — | — | — |
 
-**Eligible** configurations are those with no leak in §4 (expected: `*-kernel`, `*-emul`, `fuser-*`).
-For each row of the comparison the best eligible configuration is taken, chosen after the fact:
-a choice that can only favor FUSE. `furing-none` is measured to show the cost of the checks, never
+**Eligible** configurations are those with no leak in §4 (expected: `*-kernel`, `*-emul`, `fuser-*`,
+on either channel). For each row of the comparison the best eligible configuration is taken, the
+channel included, chosen after the fact: a choice that can only favor FUSE. A `-x` suffix runs any
+other FUSE configuration on the one-trip channel (`fuser-uring-x`, `furing-emul-x`); the channel
+does not change the property test, which reads answers, not times. `furing-none` is measured to show the cost of the checks, never
 as the opponent.
 
 One libfuse for all of them, 3.18.3 built by `bench/e10/libfuse-build.sh` (pinned by SHA-256, with
@@ -204,13 +221,15 @@ journal 0317's with a known difference of kernel:
 - **Host**: the Mac mini of journal 0042 (Intel Core i7-2635QM, 4 cores, 8 threads), Debian 13 on
   bare metal, the ext4 bench partition of M4. Nothing else running: not during the 72-hour syzkaller
   campaign (until 2026-12-17 11:21 BRT), not across the weekly Sunday 23:00 round.
-- **Kernel**: io_uring for FUSE needs Linux 6.14 or later, and the host's 6.12 has none (the
-  `FUSE_OVER_IO_URING` flag is absent from its `include/uapi/linux/fuse.h`). The run uses a 7.3.y
-  stable kernel (the newest on the day, a series the module's DKMS matrix covers), built with
-  `bench/kernel-build.sh` and `vm/bench.config`, `CONFIG_FUSE_PASSTHROUGH=y` and
-  `CONFIG_FUSE_IO_URING=y`, and booted with `fuse.enable_uring=1` (the module parameter is off by
-  default, `fs/fuse/dev_uring.c`). The layer is measured again on that kernel; journal 0317's numbers
-  (6.12.111) are a reference, not a side of any comparison.
+- **Kernel** (decided 2026-12-14): io_uring for FUSE needs Linux 6.14 or later, and the host's 6.12
+  has none (the `FUSE_OVER_IO_URING` flag is absent from its `include/uapi/linux/fuse.h`). E10, and
+  only E10, runs on a 7.3.y stable kernel (the newest on the day, a series the module's DKMS matrix
+  covers), built with `KERNEL_VERSION=7.3.y KERNEL_SHA256=... sh bench/kernel-build.sh` and
+  `vm/bench.config`, `CONFIG_FUSE_PASSTHROUGH=y` and `CONFIG_FUSE_IO_URING=y`, and booted with
+  `fuse.enable_uring=1` (the module parameter is off by default, `fs/fuse/dev_uring.c`). The layer
+  is measured again on that same kernel, so every comparison of E10 is within one kernel; journal
+  0317's numbers (6.12.111) are a reference, not a side of any comparison. `bench/kernel-build.sh`
+  keeps its default pin (6.12.112), so later M4 campaigns stay comparable with journal 0317.
 - **CPU**: frequency held by `bench/cpu-freq.sh` (governor `performance`, turbo off). The query
   client is pinned to CPU 1 (`taskset`); the daemon is not pinned, because io_uring's design puts
   one queue thread on each CPU and serves a request on the CPU that issued it (libfuse pins those
@@ -236,14 +255,20 @@ journal 0317's with a known difference of kernel:
 ## 8. Run order
 
 1. Commit this plan (pre-registration); then nothing in §2 changes.
-2. After the stage-3 campaign: build and boot the 7.3.y bench kernel on the host; build libfuse
+2. **Precondition: an outside review of the opponent** (decided 2026-12-14). Someone who builds or
+   maintains a FUSE file system, outside the project, reviews `bench/e10/e10fs.c` and its
+   configurations (§3.2, §3.3) for anything that handicaps FUSE. No measurement starts before that
+   review is recorded in a journal, with every finding fixed or answered, or before the maintainer
+   records a decision to proceed without it after a stated waiting time. Changes the review causes
+   to the opponent are allowed; changes to §2 are not.
+3. After the stage-3 campaign: build and boot the 7.3.y bench kernel on the host; build libfuse
    3.18.3 (`bench/e10/libfuse-build.sh`), the opponent (`LIBFUSE_PREFIX=... sh bench/e10/build.sh`),
    the tools (`make bench-tools attr-tools`) and the module for that kernel.
-3. `sh bench/e10/run.sh --smoke ...` on the host (functional only), then `--measure`.
-4. In `--measure`: the property test first (a gate: if the layer leaks, stop and treat it as a
+4. `sh bench/e10/run.sh --smoke ...` on the host (functional only), then `--measure`.
+5. In `--measure`: the property test first (a gate: if the layer leaks, stop and treat it as a
    finding); then query, authz and perf. Systems rotate their order by one each repetition, each
    one started fresh (module or daemon) in every repetition.
-5. `bench/compare.py` on every pair named in §2; the decision table applied as written.
+6. `bench/compare.py` on every pair named in §2; the decision table applied as written.
 
 Machine time, estimated: query about 1 h, authz about 1 h, perf about 3 h (W1 at 10 000 files
 dominates), property minutes.
@@ -267,7 +292,7 @@ dominates), property minutes.
 | File | Role |
 | --- | --- |
 | `bench/e10/e10fs.c` | the FUSE opponent (§3.2) |
-| `bench/e10/e10.h` | its query channel |
+| `bench/e10/e10.h` | its two query channels |
 | `bench/e10/e10-query.c` | the W3 client for FUSE, records as `bench-load` |
 | `bench/e10/e10-oracle.c` | the property oracle (§4) |
 | `bench/e10/property.sh` | the property test |
@@ -275,26 +300,26 @@ dominates), property minutes.
 | `bench/e10/preflight.sh` | which contenders this host can run |
 | `bench/e10/build.sh`, `bench/e10/libfuse-build.sh` | builds, the pinned libfuse |
 
-`--dry-run` writes the ordered plan of every step without running anything (6 076 steps with the
+`--dry-run` writes the ordered plan of every step without running anything (6 802 steps with the
 defaults). A smoke run (journal 0343) built the three programs with the project's warnings against
-libfuse 3.14 and ran the property test and `run.sh --smoke` for the `/dev/fuse` configurations on a
-test host whose kernel (6.8) has neither passthrough nor io_uring, and whose architecture (s390x)
+libfuse 3.14 and ran the property test and `run.sh --smoke` for the `/dev/fuse` configurations, on
+both query channels, on a test host whose kernel (6.8) has neither passthrough nor io_uring, and whose architecture (s390x)
 is not the benchmark host's. It shows that the harness works; it is not a result of E10.
 
 ## 11. Limitations of the design
 
 - One opponent, written by the project (with an AI assistant), not by FUSE's developers. Its
-  choices are listed above so that each can be disputed; a review by someone who builds FUSE file
-  systems before the run is wanted (§12).
-- The query channel costs FUSE a second round trip; the `null-*` series shows how much.
+  choices are listed above so that each can be disputed, and an outside review is a precondition
+  of the run (§8).
+- The two-trip channel costs FUSE a second round trip and the one-trip channel a request limited
+  to an attribute name; the `null-*` series shows each floor, and the fallbacks are counted.
 - The comparison is one host and one kernel; journal 0317's caution applies.
 - `emul` and `kernel` are measured as written here; a daemon that, for example, cached caller groups
   across queries would be faster and wrong after a group change, and is not measured.
 
-## 12. Open questions
+## 12. Decided on 2026-12-14
 
-- An outside review of `e10fs` by someone who maintains a FUSE file system, before the run.
-- Whether to add the single-round-trip `getxattr` channel as a variant for the shapes whose answers
-  fit in 64 KiB.
-- Whether `bench/kernel-build.sh`'s pinned kernel (6.12.112) should move to 7.3.y for every later
-  campaign, or only for E10.
+The three open questions of the first version were decided by the maintainer: the 7.3.y kernel for
+E10 only, the layer measured again on it, the default pin unchanged (§6); an outside review of the
+opponent before any measurement (§8, step 2); and the one-trip query channel as a separate
+configuration (§3.2, §3.3, H1b).

@@ -1,6 +1,6 @@
 # 0343 — E10 prepared: the FUSE opponent, the property test and the measurement plan
 
-Started: 2026-12-14, 16:05 Brasília time. Ended: 16:34. Effort: about 30 minutes of an AI
+Started: 2026-12-14, 16:05 Brasília time. Ended: 16:34 (addendum 18:12 to 18:21). Effort: about 30 minutes of an AI
 assistant's session (calendar time equals effort), against the M estimate of roadmap E10 for the
 whole item; this journal is its preparation, not its run. Written by Claude Code (an AI assistant)
 for the maintainer. Status: **plan and harness ready; nothing measured.** Branch
@@ -53,7 +53,8 @@ possible now: the benchmark host runs the 72-hour syzkaller campaign until 2026-
 - **The query as one FUSE ioctl**: not possible for `QUERY2`; a restricted FUSE ioctl carries only
   the size encoded in its number and follows no pointer (`fs/fuse/ioctl.c`). The opponent writes
   the request to a control file and reads the answer (two round trips); a `null` series measures
-  that floor. A one-trip `getxattr` channel was set aside: 64 KiB cap, below the largest M4 answer.
+  that floor. A one-trip `getxattr` channel was first set aside for its 64 KiB cap, below the
+  largest M4 answer (reversed the same day, see the addendum).
 - **Writing the daemon against `/dev/fuse` without libfuse**: rejected; a FUSE file system that
   someone would deploy uses libfuse, and libfuse carries the io_uring client.
 - **Pinning the daemon away from the client**: not the primary configuration; FUSE over io_uring
@@ -106,8 +107,44 @@ authors built a FUSE interface and "were unable to achieve satisfactory query pe
   someone who builds FUSE file systems.
 - Not yet in the harness: the client's own CPU time (only the daemon's, from `/proc`, coarse).
 
-## Next
+## Addendum, 2026-12-14 (18:12 to 18:21 Brasília time, effort equal to calendar time): three decisions
 
-After the stage-3 campaign: an outside review of `e10fs` if one can be had in time; the 7.3.y bench
-kernel; then `run.sh --smoke` and `--measure` on the host, the report, and ADR-0052 confirmed,
-amended or superseded under the plan's table.
+The maintainer decided the three open questions of the first version of the plan.
+
+- **Kernel.** E10, and only E10, runs on a 7.3.y bench kernel with `fuse.enable_uring=1`; the
+  layer is measured again on that same kernel. `bench/kernel-build.sh` keeps its default pin
+  (6.12.112) so that later M4 campaigns stay comparable with journal 0317 (plan §6).
+- **Outside review first.** Someone outside the project who builds or maintains a FUSE file
+  system reviews `e10fs` before any measurement; the run waits for that review, recorded in a
+  journal, or for a decision of the maintainer to proceed without it after a stated waiting time
+  (plan §8, step 2). The request for a reviewer is drafted outside the repository.
+- **One-trip channel.** Added as a separate configuration (`-x` systems in `run.sh`,
+  `e10-query --channel xattr`). The request is encoded as text in the attribute name of one
+  `fgetxattr(2)` on the open control file, complete on every call; the answer is the value.
+  Requests longer than a name (255 bytes) and answers over 64 KiB go on the two-trip channel
+  inside the same timed call, and are counted per shape (`channel.txt`). Chosen over a request
+  stored once and named by a short key, because `FUSE_GETXATTR` carries no file handle (the key
+  would hang on the pid) and a repeated query would then cost less than the layer's, which copies
+  its request on every call. The plan gains H1b (one trip faster when the answer fits, slower when
+  it falls back) and the configurations `furing-kernel-x` and `null-uring-x`.
+
+Evidence of the addendum, on the same LinuxONE test host and with the same rule for what was
+shipped (`git archive main` at `3f6fb87` and the new `bench/e10/` files only), functional only:
+
+- The one-trip channel at first returned `E2BIG` instead of falling back: the VFS turns a file
+  system's `ERANGE` into `E2BIG` when the caller's buffer is `XATTR_SIZE_MAX` (`fs/xattr.c`, v7.3,
+  lines 812 to 815). The client now falls back on either error.
+- A domain of 2 000 files with long names, 9 of them mode 0600: both channels returned the same
+  1 991 names (137 379 bytes of output) for uid 1000; the one-trip call fell back once, as it
+  must. A 200-byte value fell back for a name too long. An ordered query with limit 20 did not.
+- `run.sh --smoke` with `fdev-kernel`, `fdev-kernel-x`, `fdev-emul-x`, `fdev-none-x`, `fuser-dev`,
+  `fuser-dev-x`, `null-dev`, `null-dev-x` (query) and `fdev-kernel`, `fdev-kernel-x` (authz):
+  18 of 18 answers equal to `moobfs-index --domain`, 132 record files, no fallback at smoke scale;
+  `E10_SMOKE_PASS`.
+- `property.sh` with the final daemon: the same pattern as before (`fuse-none` leaks 4 to 7 names
+  to each caller without the capability; `fuse-emul` and `fuse-kernel` no leak, 6 or 7 misses for
+  the capability holder; `fuse-user` no leak, one miss in the fresh phase).
+- `run.sh --dry-run` with the defaults: 6 802 steps. `shellcheck`, `make lint` and
+  `scripts/check-retired-claims.sh`: pass.
+- Test host left clean: the temporary files and users were removed; `libfuse3-dev` stays.
+

@@ -6,8 +6,10 @@
   hypotheses, the +10 % margin and what would make ADR-0052 wrong; `bench/e10/` holds a FUSE opponent
   (`e10fs`: libfuse low-level, passthrough, io_uring, the layer's index design and four ways to
   authorize an answer), its query client, a multi-user property test against an oracle on the lower,
-  and a driver with `--dry-run` and `--smoke` modes (`make e10-tools`). Smoke-tested on a test host
-  for function only; no number measured.
+  and a driver with `--dry-run` and `--smoke` modes (`make e10-tools`); a one-trip query channel
+  (one `getxattr`, falling back above 64 KiB) as a separate configuration. E10 runs on a 7.3.y
+  kernel with the layer measured again on it, after an outside review of the opponent.
+  Smoke-tested on a test host for function only; no number measured.
 - `stat` through the layer reports the size the lower's own `getattr` reports, as overlayfs
   does: over XFS a directory showed the size it had when its inode was set up, since XFS keeps a
   directory's size in `i_disk_size` (journal 0331; the `multimode` step on XFS is its regression
