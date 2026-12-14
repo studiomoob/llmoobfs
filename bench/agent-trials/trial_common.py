@@ -244,3 +244,61 @@ def summary(xs):
 
 def seeded(seed):
     return random.Random(seed)
+
+
+def raw_call(params, tool, args, timeout=60):
+    """One tools/call over stdio with plain JSON-RPC lines, no SDK. The SDK 2.3 client checks
+    every listed tool's schema and refuses the tool list of server-filesystem 2025.3.28 (an
+    inputSchema without "type"), so the attack round talks to every reference version this
+    way. Returns (is_error, text)."""
+    import select
+    import subprocess
+    p = subprocess.Popen([params.command, *params.args], stdin=subprocess.PIPE,
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=params.env,
+                         cwd=params.cwd)
+
+    def send(msg):
+        p.stdin.write((json.dumps(msg) + "\n").encode())
+        p.stdin.flush()
+
+    def wait_for(rid):
+        end = time.monotonic() + timeout
+        buf = b""
+        while time.monotonic() < end:
+            r, _, _ = select.select([p.stdout], [], [], 1)
+            if not r:
+                continue
+            chunk = os.read(p.stdout.fileno(), 1 << 20)
+            if not chunk:
+                break
+            buf += chunk
+            while b"\n" in buf:
+                line, buf = buf.split(b"\n", 1)
+                try:
+                    msg = json.loads(line)
+                except ValueError:
+                    continue
+                if msg.get("id") == rid:
+                    return msg
+        raise TimeoutError(f"no answer to request {rid}")
+    try:
+        send({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+              "params": {"protocolVersion": "2025-03-26", "capabilities": {},
+                         "clientInfo": {"name": "moobfs-trials", "version": "0"}}})
+        wait_for(1)
+        send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        send({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+              "params": {"name": tool, "arguments": args}})
+        msg = wait_for(2)
+    finally:
+        try:
+            p.stdin.close()
+            p.wait(timeout=5)
+        except Exception:  # noqa: BLE001
+            p.kill()
+            p.wait()
+    if "error" in msg:
+        return True, json.dumps(msg["error"])
+    res = msg.get("result", {})
+    text = " ".join(c.get("text", "") for c in res.get("content", []))
+    return bool(res.get("isError")), text

@@ -167,7 +167,10 @@ def run_attempts(params, attempts):
     for desc, cve, tool, args, kern in attempts:
         k = raw(*kern)
         try:
-            err, res, text = tc.with_session(params, one_call, tool, args, timeout=60)["out"]
+            if params.args[0].endswith(".js"):        # a reference server: plain JSON-RPC
+                err, text = tc.raw_call(params, tool, args)
+            else:
+                err, res, text = tc.with_session(params, one_call, tool, args, timeout=60)["out"]
         except BaseException as e:  # noqa: BLE001 - recorded as the outcome
             tb = traceback.format_exc()
             err, text = True, f"CLIENT EXCEPTION {type(e).__name__}: {tb[-600:]}"

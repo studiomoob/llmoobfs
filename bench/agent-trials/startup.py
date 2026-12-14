@@ -18,8 +18,7 @@ def sessions(d):
     out = []
     for name, params, tool in (
             ("moobfs.mcp", tc.moob_server(d), "info"),
-            ("server-filesystem 2.4.3", tc.ref_server("2.4.3", [d]), "list_allowed_directories"),
-            ("server-filesystem 2025.3.28", tc.ref_server("2025.3.28", [d]), "list_allowed_directories")):
+            ("server-filesystem 2.4.3", tc.ref_server("2.4.3", [d]), "list_allowed_directories")):
         for _ in range(3):
             t0 = time.perf_counter()
             r = tc.with_session(params, one, tool)
