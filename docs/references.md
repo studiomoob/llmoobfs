@@ -1799,3 +1799,14 @@ hand and carries the same code paths:
   its hook) and `/etc/kernel/header_postinst.d/`, run by the `linux-image-*` and
   `linux-headers-*` maintainer scripts: Debian Linux Kernel Handbook, "Packaging the kernel",
   hook scripts, <https://kernel-team.pages.debian.net/kernel-handbook/ch-packaging.html>.
+
+## 86. A retry for the `PT_FADVISE` check (journal 0339)
+
+- Linux `mm/fadvise.c`, `generic_fadvise()`, `POSIX_FADV_DONTNEED` (one local LRU drain, one
+  invalidation, one retry after `lru_add_drain_all()`), and `mm/truncate.c`,
+  `mapping_evict_folio()` (a folio that is referenced, dirty, under writeback or locked is
+  kept), read in v7.4-rc6 and 7.3.4 (the same `fadvise.c`):
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/mm/fadvise.c?h=v7.4-rc6>,
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/mm/truncate.c?h=v7.4-rc6>.
+- The model for the loop is the test's own readahead check (`tests/passthrough.c`,
+  `t_fadvise()`, journal 0224), which polls `mincore` 40 times 50 ms apart for its reads.
