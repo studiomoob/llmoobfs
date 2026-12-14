@@ -7,6 +7,10 @@
   (journal 0339). On a two-CPU s390x KASAN guest one advice left whole large folios cached and
   the check failed once in five runs (journal 0338); without the layer's forwarding every try
   still leaves all the pages.
+- Known upstream report (journal 0339): on 7.3.4 on s390x, `PT_SWAPFLAG`'s `swapon` on the btrfs
+  lower raises a lockdep circular-locking report in btrfs (`btrfs_swap_activate()` calls
+  `sysfs_notify()` under `i_mmap_lock`), in three runs out of three, with no layer frame. The
+  suite keeps failing on it rather than filtering lockdep; already reported on linux-btrfs.
 - Kernel upgrade with DKMS in a VM (ADR-0049 item 4, journal 0325): `make package-test` has a
   phase 2. With the package and the layer's data in place, apt installs a listed kernel
   (6.12.113 to 6.12.115) and Debian's newest; DKMS builds and signs the module for the listed

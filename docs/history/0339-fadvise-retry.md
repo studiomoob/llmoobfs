@@ -63,17 +63,59 @@ ext4, btrfs and XFS, `PASSTHROUGH_PASS` on ext4 and btrfs, the XFS `PT_FADVISE_P
 suite's end-of-phase dmesg check then found a lockdep report, "WARNING: possible circular
 locking dependency detected", raised by `PT_SWAPFLAG` (journal 0289) calling `swapon` on the
 btrfs lower's own path: `btrfs_swap_activate()` holds the inode's `i_mmap_lock` and, through
-`btrfs_exclop_start()`, calls `sysfs_notify()`, which takes `kernfs_rwsem`; the chain closes
+`btrfs_exclop_finish()`, calls `sysfs_notify()`, which takes `kernfs_rwsem`; the chain closes
 through an earlier `getdents` on sysfs that faulted (`mmap_lock`) and `btrfs_page_mkwrite()`. No
 `moobfs_layer` frame is in it. `btrfs_swap_activate()` has the same structure in v7.4-rc6, whose
 two btrfs runs (journal 0338 run 1 and run 1 here) printed no such report: lockdep reports the
 cycle only when the other chain was recorded first in the same boot. Not seen in earlier
-journals. Not rerun on 7.3.4 here; recorded as an upstream btrfs lockdep report, outside this
-change and outside `layer/`.
+journals. Rerun twice afterwards (below).
 
 `make checkpatch` and `make lint` on the maintainer's machine (no install): both exit 0.
 `tests/passthrough.c` built with the flags of `vm/build-tests.sh` (`-static -O2 -Wall -Wextra
 -Werror`) on the host: exit 0.
+
+## Follow-up: the btrfs lockdep report on 7.3.4 (2026-12-14, 10:39 to 12:10)
+
+Two more 7.3.4 runs on the same host and kernel, with this branch as committed, to see whether
+the report recurs:
+
+| Run | Steps | Report | `moobfs_layer` frames | Result |
+| --- | --- | --- | --- | --- |
+| a, 10:39 to 11:48 | `ext4 btrfs xfs` | once, at guest time 1739.9 s, in the btrfs `PT_SWAPFLAG` test | 0 | `MOOBFS_VM_FAIL: kernel-diagnostic-layer`, exit 1 |
+| b, 11:48 to 12:09 | `btrfs` | at guest time 132.9 s, same test | 0 | `MOOBFS_VM_FAIL: kernel-diagnostic-layer`, exit 1 |
+
+Both are the report of run 4: `passthrough` trying to take `&root->kernfs_rwsem` at
+`kernfs_find_and_get_ns()` while holding `&ei->i_mmap_lock` taken at `btrfs_swap_activate()`;
+the recorded chain goes `kernfs_rwsem` -> `sb_pagefaults` -> `i_mmap_lock` (through
+`btrfs_page_mkwrite()`). `PT_SWAPFLAG_PASS` is printed after it each time. Three runs out of
+three on 7.3.4 on s390x: it is reproducible there, not a one-off.
+
+Sources read (the kernel trees of the runs, on the LinuxONE host): `btrfs_swap_activate()` in
+`fs/btrfs/inode.c` takes `down_write(&BTRFS_I(inode)->i_mmap_lock)` before
+`btrfs_exclop_start()` and releases it after `btrfs_exclop_finish()`, and
+`btrfs_exclop_finish()` (`fs/btrfs/fs.c`; `fs/btrfs/ioctl.c` in 6.12) calls
+`sysfs_notify(..., "exclusive_operation")` after dropping `super_lock`. The structure is the same
+in 6.12.116, 7.0.14, 7.3.4 and v7.4-rc6 (`btrfs_exclop_finish()` is identical in 7.3.4 and
+v7.4-rc6), so v7.4-rc6 carries no fix; its runs did not print the report only because the other
+chain was not recorded first in those boots.
+
+The cycle was already reported upstream: a linux-btrfs thread of July 2026, "Lockdep circular
+dependency: btrfs_swap_activate() calls sysfs_notify()", with the same chain and the suggestion
+to move the `sysfs_notify()` out from under `i_mmap_lock` (references §86). A merged fix was not
+found. It is a btrfs report, not one about the layer: the test calls `swapon` on the lower file
+itself, without the layer in the path.
+
+Decision (maintainer, 2026-12-14): the test is not changed to avoid or filter the report; the
+suite's dmesg check and the KASAN workflow's lockdep pattern keep failing on any lockdep report,
+so that one from the layer is never hidden. The report is recorded here as a known upstream
+btrfs report seen on 7.3.4 on s390x. The CI KASAN legs (x86-64, 6.12.116, 7.3.3, 7.3.4 and
+7.0.14, the full suite with `PT_SWAPFLAG` on btrfs) have not been recorded hitting it; if one
+does, this section is the explanation, and the job stays red until the run is repeated or the
+upstream fix lands. Whether to open a public tracking issue is decided after this record.
+
+Correction, same day, before publication: the first version of this journal said the
+`sysfs_notify()` came through `btrfs_exclop_start()`; it comes through `btrfs_exclop_finish()`,
+as read in the sources above.
 
 ## Limitations
 
@@ -82,16 +124,17 @@ change and outside `layer/`.
   shows it, and the bound is unchanged.
 - What holds the folios on the first advice was not traced (journal 0338).
 - The retry did not fire in any positive run here (every one passed on the first try).
-- The 7.3.4 run ended on a btrfs lockdep report from `PT_SWAPFLAG`'s `swapon` (above), not on
-  this check; it was not rerun.
+- The 7.3.4 runs end on a btrfs lockdep report from `PT_SWAPFLAG`'s `swapon` (above and below),
+  not on this check; a clean 7.3.4 run of the whole step set was therefore not obtained on s390x.
 
 ## Next steps
 
-- For the maintainer: whether the btrfs lockdep report on 7.3.4 under `PT_SWAPFLAG` needs its own
-  item (an upstream report, or a check that the CI KASAN legs can hit it).
+- For the maintainer: whether to open a public issue tracking the upstream btrfs lockdep report
+  (follow-up above); watch the CI KASAN legs for it.
 - For the maintainer: integrate on its own or with E9; the CI KASAN legs and native jobs run the
   changed test on the next pull request.
 
-Ended: 2026-12-14, about 10:40 Brasília time (calendar time 06:39 to 10:40, about 4 h).
+Ended: 2026-12-14, about 12:20 Brasília time (calendar time 06:39 to 12:20, about 5 h 40 min, of
+which 10:40 to 12:20 the lockdep follow-up).
 Effort: about 45 min on the change, the documents and the reading of the lockdep report; the rest
 waiting on five KASAN runs (no kernel rebuilt). Estimate S; actual S.

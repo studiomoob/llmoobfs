@@ -1810,3 +1810,9 @@ hand and carries the same code paths:
   <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/mm/truncate.c?h=v7.4-rc6>.
 - The model for the loop is the test's own readahead check (`tests/passthrough.c`,
   `t_fadvise()`, journal 0224), which polls `mincore` 40 times 50 ms apart for its reads.
+- The btrfs lockdep report seen under `PT_SWAPFLAG` on 7.3.4: Linux `fs/btrfs/inode.c`
+  `btrfs_swap_activate()` (`i_mmap_lock` held across `btrfs_exclop_start()` and
+  `btrfs_exclop_finish()`) and `fs/btrfs/fs.c` `btrfs_exclop_finish()` (`sysfs_notify()`), read in
+  6.12.116, 7.0.14, 7.3.4 and v7.4-rc6; the upstream report, linux-btrfs, July 2026, "Lockdep
+  circular dependency: btrfs_swap_activate() calls sysfs_notify()":
+  <https://ratatoskr.run/linux-btrfs/2026/07/17348489/t>.
