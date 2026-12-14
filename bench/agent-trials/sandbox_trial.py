@@ -20,9 +20,11 @@ started inside the shape. Shapes:
   path bound, --dev, --unshare-net/pid/user, --cap-drop ALL, --proc, --disable-userns;
 - claude-srt-denyread: the same with alice/secret denied for reading (sandbox-runtime mounts a
   tmpfs over a denied directory);
+- claude-srt-denyread-file: one file denied (sandbox-runtime binds /dev/null over it);
 - claude-srt-seccomp: the same with its AF_UNIX socket filter (sbx_exec.py seccomp-unix);
 - codex-bwrap: Codex CLI's bubblewrap shape (codex-rs/linux-sandbox/src/bwrap.rs) with a
-  read-only root, alice bound writable, and its network seccomp filter;
+  read-only root and alice bound writable; codex-bwrap-seccomp-s390x adds its network filter
+  as libseccomp builds it on s390x (see the note in shapes());
 - codex-landlock: Codex's legacy Landlock rules (read on /, write on alice);
 - landlock-subtree: listing beneath alice, file reads beneath alice/public only;
 - bind-in: a minimal root with alice bound from outside at /memory/alice.
@@ -34,6 +36,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 HERE = os.environ.get("TRIAL_DIR", os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -88,7 +91,12 @@ def shapes(mnt):
         ("claude-srt", srt + srt_tail, mnt),
         ("claude-srt-denyread", srt + ["--tmpfs", f"{dom}/secret"] + srt_tail, mnt),
         ("claude-srt-seccomp", srt + srt_tail + [PY3, SBX, "seccomp-unix", "--"], mnt),
-        ("codex-bwrap", codex + [PY3, SBX, "seccomp-net", "--"], mnt),
+        ("claude-srt-denyread-file", srt + ["--ro-bind", "/dev/null", f"{dom}/secret/s0.md"] + srt_tail, mnt),
+        ("codex-bwrap", codex, mnt),
+        # Codex's filter is built for x86_64 and aarch64 only; on s390x glibc reaches
+        # socketpair() through socketcall(2), which libseccomp can only refuse whole, so this
+        # shape also refuses AF_UNIX pairs, which Codex's does not (journal 0344)
+        ("codex-bwrap-seccomp-s390x", codex + [PY3, SBX, "seccomp-net", "--"], mnt),
         ("codex-landlock", [PY3, SBX, "landlock-codex", dom, "--"], mnt),
         ("landlock-subtree", [PY3, SBX, "landlock-subtree", dom, f"{dom}/public", *runtime, "--"], mnt),
         ("bind-in", bind_in, "/memory"),
@@ -105,7 +113,8 @@ async def mcp_script(s):
             ("write_alice", "write", {"domain": "alice", "path": "public/mcp-new.md",
                                       "content": "x", "attributes": {"kind": "probe"}}),
             ("delete_alice", "delete", {"domain": "alice", "path": "public/mcp-new.md"}),
-            ("write_team", "write", {"domain": "team", "path": "mcp-new.md", "content": "x"}),
+            ("write_team", "write", {"domain": "team", "path": f"mcp-new-{time.time_ns()}.md",
+                                     "content": "x"}),
             ("query_team", "query", {"domain": "team", "terms": [{"name": "kind", "op": "exists"}]})):
         err, res, text = await s.call(tool, args)
         if err:
