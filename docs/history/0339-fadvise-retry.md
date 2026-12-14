@@ -1,0 +1,97 @@
+# 0339 — `PT_FADVISE` advises again before it judges
+
+Started: 2026-12-14, 06:39 Brasília time. Status: **done locally** on branch
+`claudiofp/fadvise-retry` (from `main` `3f6fb872`), not pushed. Written by Claude Code (an AI
+assistant) for the maintainer. Effort recorded: calendar time, with the effort noted at the end.
+
+## Goal
+
+Journal 0338 found the `PT_FADVISE` check of `tests/passthrough.c` failing once in five runs of
+the `xfs` step on a two-CPU s390x KASAN guest (v7.4-rc6), and leaving the same kind of residue on
+7.3.4: one `POSIX_FADV_DONTNEED` left whole large folios of the lower file cached. It proposed a
+retry; the maintainer approved it on 2026-12-14. Estimated effort: S (hours).
+
+## Change
+
+`t_fadvise()`: instead of one advice and one count, up to 40 tries 50 ms apart; each try gives
+`posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED)` on the layer descriptor again and counts the lower
+file's resident pages (`mmap` and `mincore`, as before), stopping as soon as no more than
+`pages / 10` stay. The verdict and its bounds are unchanged (at least half resident before, at
+most a tenth after). The measurement line and the verdict line print `tries=N`. Nothing in `vm/`
+reads those lines beyond the step's exit status and `PASSTHROUGH_PASS`.
+
+Why a retry and not a wider bound: `DONTNEED` is best effort. `generic_fadvise()` drains the
+local LRU cache, invalidates, and once more after `lru_add_drain_all()`; a folio that is still
+referenced, dirty, under writeback or locked at that moment is kept (`mapping_evict_folio()`,
+`mm/truncate.c`). Giving the advice again later lets such folios go, while a layer that does not
+forward the advice leaves every page on every try. Raising the bound would accept residue the
+kernel does not leave. Prior art: the same function's readahead check already polls `mincore`
+40 times 50 ms apart for its reads (journal 0224).
+
+Alternatives not taken: a wider bound (above); a `sync` or `drop_caches` before the advice (would
+change what is measured: the check is that the layer's advice reaches the lower).
+
+`docs/testing.md` (the `PASSTHROUGH_PASS` row), `CHANGELOG.md`, `docs/references.md` §86 and the
+history index are updated. Section 85 and journal 0338 are on the E9 branch; the numbers follow
+them.
+
+## Tests
+
+On the IBM LinuxONE instance (s390x, 2 vCPUs, KVM), through `vm/kasan-local.sh` with the kernels
+of journal 0338 (v7.4-rc6 and 7.3.4, `vm/kasan.config`, KASAN, UBSAN, lockdep), the tree shipped
+as `git archive` of this branch. `main` does not build on 7.4, so the 7.4 runs used this branch
+with the `layer/` change of the E9 branch (`0c44515f`) applied on the host; the 7.3.4 run used
+this branch as it is. The 7.4 pin of `kasan-local.sh` is the host-only one of journal 0338.
+
+Runs (times BRT; `after` is the count of the last try):
+
+| Run | Kernel | Steps | `PT_FADVISE` lines | Result |
+| --- | --- | --- | --- | --- |
+| 1, 06:40 to 08:22 | v7.4-rc6 | `ext4 btrfs xfs` | ext4 `after_dontneed=0 tries=1`, btrfs `0 tries=1`, xfs `0 tries=1`, each `PT_FADVISE_PASS tries=1` | `MOOBFS_KASAN_ONLY_PASS`, exit 0 |
+| 2, 08:22 to 08:56 | v7.4-rc6 | `xfs` | `after_dontneed=240 tries=1`, `PT_FADVISE_PASS tries=1` | `MOOBFS_KASAN_ONLY_PASS`, exit 0 |
+| 3, 08:56 to 09:30 | v7.4-rc6 | `xfs` | `after_dontneed=0 tries=1`, `PT_FADVISE_PASS tries=1` | `MOOBFS_KASAN_ONLY_PASS`, exit 0 |
+| negative, 09:30 to 09:32 | v7.4-rc6, `moobl_fadvise` calling `generic_fadvise(file, ...)` (the layer's own empty mapping) instead of `vfs_fadvise()` on the lower | `xfs` | `after_dontneed=4096 tries=40`, `PT_FADVISE_FAIL tries=40` | `MOOBFS_VM_FAIL: passthrough-xfs`, exit 1, as required |
+| 4, 09:32 to 10:37 | 7.3.4 | `ext4 btrfs xfs` | ext4 `128 tries=1`, btrfs `0 tries=1`, xfs `256 tries=1`, each `PT_FADVISE_PASS tries=1` | **failed**: `MOOBFS_VM_FAIL: kernel-diagnostic-layer` (below) |
+
+Every positive run passed `PT_FADVISE` on the first try: in these eight checks the first advice
+was always within the bound, so the retry was never exercised on the positive side; it is shown
+working only by the negative, which made all 40 tries. The residue seen in journal 0338 (up to
+416 pages) did not recur here; 240 on 7.4 and 128 and 256 on 7.3.4 are under the bound.
+
+Run 4's failure is not in the checked code. All three lowers passed (`LAYER_LOWER_PASS` for
+ext4, btrfs and XFS, `PASSTHROUGH_PASS` on ext4 and btrfs, the XFS `PT_FADVISE_PASS`), and the
+suite's end-of-phase dmesg check then found a lockdep report, "WARNING: possible circular
+locking dependency detected", raised by `PT_SWAPFLAG` (journal 0289) calling `swapon` on the
+btrfs lower's own path: `btrfs_swap_activate()` holds the inode's `i_mmap_lock` and, through
+`btrfs_exclop_start()`, calls `sysfs_notify()`, which takes `kernfs_rwsem`; the chain closes
+through an earlier `getdents` on sysfs that faulted (`mmap_lock`) and `btrfs_page_mkwrite()`. No
+`moobfs_layer` frame is in it. `btrfs_swap_activate()` has the same structure in v7.4-rc6, whose
+two btrfs runs (journal 0338 run 1 and run 1 here) printed no such report: lockdep reports the
+cycle only when the other chain was recorded first in the same boot. Not seen in earlier
+journals. Not rerun on 7.3.4 here; recorded as an upstream btrfs lockdep report, outside this
+change and outside `layer/`.
+
+`make checkpatch` and `make lint` on the maintainer's machine (no install): both exit 0.
+`tests/passthrough.c` built with the flags of `vm/build-tests.sh` (`-static -O2 -Wall -Wextra
+-Werror`) on the host: exit 0.
+
+## Limitations
+
+- KASAN guests on one s390x host only; no x86-64 run, no distribution kernel, no full suite.
+- A retry can hide a regression that leaves pages only on the first advice; the line's `tries`
+  shows it, and the bound is unchanged.
+- What holds the folios on the first advice was not traced (journal 0338).
+- The retry did not fire in any positive run here (every one passed on the first try).
+- The 7.3.4 run ended on a btrfs lockdep report from `PT_SWAPFLAG`'s `swapon` (above), not on
+  this check; it was not rerun.
+
+## Next steps
+
+- For the maintainer: whether the btrfs lockdep report on 7.3.4 under `PT_SWAPFLAG` needs its own
+  item (an upstream report, or a check that the CI KASAN legs can hit it).
+- For the maintainer: integrate on its own or with E9; the CI KASAN legs and native jobs run the
+  changed test on the next pull request.
+
+Ended: 2026-12-14, about 10:40 Brasília time (calendar time 06:39 to 10:40, about 4 h).
+Effort: about 45 min on the change, the documents and the reading of the lockdep report; the rest
+waiting on five KASAN runs (no kernel rebuilt). Estimate S; actual S.

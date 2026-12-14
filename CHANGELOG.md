@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The `PT_FADVISE` check of `tests/passthrough.c` gives `POSIX_FADV_DONTNEED` again, up to 40
+  times 50 ms apart, until at most a tenth of the pages stay cached, and prints the tries
+  (journal 0339). On a two-CPU s390x KASAN guest one advice left whole large folios cached and
+  the check failed once in five runs (journal 0338); without the layer's forwarding every try
+  still leaves all the pages.
 - Kernel upgrade with DKMS in a VM (ADR-0049 item 4, journal 0325): `make package-test` has a
   phase 2. With the package and the layer's data in place, apt installs a listed kernel
   (6.12.113 to 6.12.115) and Debian's newest; DKMS builds and signs the module for the listed
