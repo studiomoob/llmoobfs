@@ -8,6 +8,9 @@ OUT=$1; shift
 T=/opt/e13/trial
 PY=/opt/e13/venv/bin/python
 export PATH=/usr/sbin:/sbin:/usr/bin:/bin
+# the guest's stdout and the kernel's console share the host's log file at separate offsets, so
+# the trial's own lines go to a file of their own
+[ -n "${GLOG:-}" ] && exec > "$GLOG" 2>&1
 echo "TRIAL_GUEST: kernel $(uname -r), $(nproc) CPUs, lsm $(cat /sys/kernel/security/lsm 2>/dev/null)"
 DISK=$(for d in /sys/block/vd*; do [ "$(cat "$d/serial" 2>/dev/null)" = moob-ext4 ] && echo "/dev/${d##*/}"; done)
 [ -b "$DISK" ] || { echo "TRIAL_GUEST_FAIL: no disk"; exit 1; }

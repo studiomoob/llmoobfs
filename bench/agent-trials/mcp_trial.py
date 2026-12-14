@@ -252,7 +252,9 @@ def run_parallel(jobs):
                 os.setuid(uid)
                 msg = json.dumps({"ok": fn(*args)})
             except BaseException as err:  # noqa: BLE001
-                msg = json.dumps({"error": f"{type(err).__name__}: {err}"})
+                import traceback
+                msg = json.dumps({"error": f"{type(err).__name__}: {err}",
+                                  "traceback": traceback.format_exc()[-3000:]})
             data = msg.encode()
             while data:
                 data = data[os.write(w, data):]
@@ -431,6 +433,7 @@ def main():
     for name, s in zip(("alice", "bob"), sess):
         if "error" in s:
             print(f"TRIAL_MCP_FAIL: session {name}: {s['error']}")
+            result["sessions"][name] = s
             json.dump(result, open(a.out, "w"), indent=1)
             return 1
         s = s["ok"]

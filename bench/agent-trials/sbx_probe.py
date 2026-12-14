@@ -35,7 +35,8 @@ def main():
     try:
         res = d.query(Term("kind", "exists"), values=["codename"])
         out["query"] = {"backend": d.last_backend, "paths": sorted(m.path for m in res),
-                        "codenames": sorted(str(m.values.get("codename")) for m in res)}
+                        "codenames": sorted(str(m.values["codename"].python()) if m.values.get("codename")
+                                            else "-" for m in res)}
     except OSError as e:
         out["query"] = err(e)
     opened = {}

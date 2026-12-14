@@ -20,5 +20,5 @@ ln -sfn "$OUT/disk-$TAG.img" "$RUNDIR/moob-ext4"
 case "$(uname -m)" in s390x) INIT=--no-virtme-ng-init ;; *) INIT= ;; esac
 # shellcheck disable=SC2086
 cd "$RUNDIR" && vng $RUN --user root --cpus 2 --memory 3G --verbose $INIT --rwdir "$OUT" --disk moob-ext4 \
-    --exec "REPS=${REPS:-60} REPS_BIG=${REPS_BIG:-30} LREPS=${LREPS:-20} sh /opt/e13/trial/guest.sh $OUT $*" > "$OUT/console-$TAG.log" 2>&1 || true
-grep -a -E '^(TRIAL|  )' "$OUT/console-$TAG.log" | tail -150
+    --exec "GLOG=$OUT/guest-$TAG.log REPS=${REPS:-60} REPS_BIG=${REPS_BIG:-30} LREPS=${LREPS:-20} sh /opt/e13/trial/guest.sh $OUT $*" > "$OUT/console-$TAG.log" 2>&1 || true
+grep -a -E '^(TRIAL|  )' "$OUT/guest-$TAG.log" | tail -150

@@ -53,7 +53,8 @@ def run_as(uid, fn, *args):
                 os.setuid(uid)
             msg = json.dumps({"ok": fn(*args)})
         except BaseException as err:  # noqa: BLE001 - reported to the parent
-            msg = json.dumps({"error": f"{type(err).__name__}: {err}"})
+            import traceback
+            msg = json.dumps({"error": f"{type(err).__name__}: {err}\n" + traceback.format_exc()[-2000:]})
         data = msg.encode()
         while data:
             data = data[os.write(w, data):]
@@ -107,10 +108,10 @@ class Session:
         return r.is_error, (r.structured_content or {}), text
 
 
-def with_session(params, script, *args):
+def with_session(params, script, *args, timeout=120):
     """Run async script(session, *args) against a server started from params."""
     async def go():
-        async with Client(params, read_timeout_seconds=120) as client:
+        async with Client(params, read_timeout_seconds=timeout) as client:
             s = Session(client)
             out = await script(s, *args)
             return {"out": out, "times": s.times}

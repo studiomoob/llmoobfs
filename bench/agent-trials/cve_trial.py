@@ -155,13 +155,24 @@ def attempts_moob(p, mnt):
     ]
 
 
-async def run_attempts(s, attempts):
+async def one_call(s, tool, args):
+    return await s.call(tool, args)
+
+
+def run_attempts(params, attempts):
+    """Each attempt in a fresh server, so that one that hangs or kills the server does not
+    take the others with it."""
+    import traceback
     out = []
     for desc, cve, tool, args, kern in attempts:
         k = raw(*kern)
-        err, res, text = await s.call(tool, args)
+        try:
+            err, res, text = tc.with_session(params, one_call, tool, args, timeout=60)["out"]
+        except BaseException as e:  # noqa: BLE001 - recorded as the outcome
+            tb = traceback.format_exc()
+            err, text = True, f"CLIENT EXCEPTION {type(e).__name__}: {tb[-600:]}"
         out.append({"attempt": desc, "class": cve, "tool": tool, "kernel_alone": k,
-                    "error": err, "text": text[:300]})
+                    "error": err, "text": text[:900]})
     return out
 
 
@@ -187,6 +198,8 @@ def classify(row):
         return "answered (nothing outside)"
     kernel_denies = row["kernel_alone"].startswith("denied")
     low = t.lower()
+    if t.startswith("CLIENT EXCEPTION"):
+        return "no answer (client exception: the server failed or hung)"
     if "eacces" in low or "permission denied" in low:
         who = "kernel (EACCES)"
     else:
@@ -215,7 +228,7 @@ def main():
         servers.append((f"server-filesystem {v}", tc.ref_server(v, [p["proj"]]), attempts_ref(p)))
     failed = False
     for name, params, att in servers:
-        rows = tc.run_as(A, lambda: tc.with_session(params, run_attempts, att)["out"])
+        rows = tc.run_as(A, run_attempts, params, att)
         made = created_outside(p)
         for r in rows:
             r["outcome"] = classify(r)

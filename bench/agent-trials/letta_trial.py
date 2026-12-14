@@ -121,13 +121,18 @@ QUERIES = [
 ]
 
 
+def _py(v):
+    """A Valued's value is a moobfs.Value (None when absent)."""
+    return None if v is None else v.python()
+
+
 def moob_answer(domain, q):
     name, _, terms, order, values, post = q
     d = moobfs.Domain(domain)
     res = d.query(*terms, order=order, values=values)
     pre = "memory/"
     if values:
-        rows = [(m.path[len(pre):], m.values.get(values[0])) for m in res]
+        rows = [(m.path[len(pre):], _py(m.values.get(values[0]))) for m in res]
         if post:
             return sorted(r for r, v in rows if post(v)), d.last_backend
         return sorted(rows), d.last_backend
