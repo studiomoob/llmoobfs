@@ -42,7 +42,8 @@ check, falls back to the parent directory's check (read in `dist/index.js`).
 ## Running
 
 ```sh
-sh bench/agent-trials/host-run.sh ~/e13/kcache/linux-7.3.4 ~/e13/out run1 mcp100 mcp1000 cve letta200 letta2000 sandbox
+REPS=20 REPS_BIG=5 LREPS=10 sh bench/agent-trials/host-run.sh ~/e13/kcache/linux-7.3.4 ~/e13/out full \
+    sandbox cve letta200 letta2000 startup mcp100 mcp1000
 ```
 
 `REPS` (default 60) and `REPS_BIG` (30, for 1000 files per domain) set the latency repetitions,
@@ -58,6 +59,11 @@ prints `TRIAL_*` lines; the console log is `console-TAG.log`.
 - Latency is the client-side round trip of one tool call over stdio, and for a logical
   operation the sum of its calls. The guest shares two host CPUs with other work: the numbers
   compare servers on the same run, not hosts.
+- The attack round talks to the reference servers with plain JSON-RPC lines (`raw_call` in
+  `trial_common.py`): the SDK 2.3 client refuses the tool list of `2025.3.28`, one of whose
+  input schemas has no `"type"`.
+- In the guest a Python server takes 10 to 20 s to start (nested KVM, two shared CPUs) and
+  the Node server well under one: sessions are long-lived and latency is per call after start.
 - The reference server has no attribute query and no delete tool. "Recent decisions" is
   emulated with `directory_tree` and `read_multiple_files`, the front matter parsed by the
   client.
