@@ -13,6 +13,9 @@
   credentials in permission decisions, no privileged daemon acting for others, a metadata workload
   that FUSE passthrough does not cover), and what would make them wrong: a measured comparison,
   roadmap item E10 (journal 0336).
+- Roadmap item E11, step 1 (journal 0340): the 32 structured queries read in six memory systems,
+  classed against today's interface: 22 need nothing it lacks, IN/OR (reachable through
+  `QUERY2_BATCH`) is the largest gap, more than four terms appears twice; no UAPI change proposed.
 - Roadmap item E11: measure how expressive real clients' queries need to be, and meet OR across
   attributes, more terms and a second sort key in the Python library over `QUERY2_BATCH` before any
   UAPI change, and count how many values one field needs (tags) before any list type (journal 0337).
