@@ -12,8 +12,13 @@ cp layer/moobfs_layer.ko "$OUT/"
 rm -rf /opt/e13/trial && mkdir -p /opt/e13/trial && cp bench/agent-trials/*.py bench/agent-trials/guest.sh /opt/e13/trial/
 chmod -R a+rX /opt/e13/trial
 rm -f "$OUT/disk-$TAG.img"; truncate -s 3G "$OUT/disk-$TAG.img"
-ln -sfn "$OUT/disk-$TAG.img" "$K/moob-ext4"
+# the disk's serial is its path as given; on s390x it must be short (moob-ext4), so a link in
+# the directory vng runs from. KDIR's own image by default; KRUN=IMAGE boots another kernel
+# built from the same tree (the link then goes in OUT, nothing is written to KDIR).
+if [ -n "${KRUN:-}" ]; then RUNDIR=$OUT; RUN="--run $KRUN"; else RUNDIR=$K; RUN=; fi
+ln -sfn "$OUT/disk-$TAG.img" "$RUNDIR/moob-ext4"
 case "$(uname -m)" in s390x) INIT=--no-virtme-ng-init ;; *) INIT= ;; esac
-cd "$K" && vng --user root --cpus 2 --memory 3G --verbose $INIT --rwdir "$OUT" --disk moob-ext4 \
+# shellcheck disable=SC2086
+cd "$RUNDIR" && vng $RUN --user root --cpus 2 --memory 3G --verbose $INIT --rwdir "$OUT" --disk moob-ext4 \
     --exec "REPS=${REPS:-60} REPS_BIG=${REPS_BIG:-30} LREPS=${LREPS:-20} sh /opt/e13/trial/guest.sh $OUT $*" > "$OUT/console-$TAG.log" 2>&1 || true
 grep -a -E '^(TRIAL|  )' "$OUT/console-$TAG.log" | tail -150
