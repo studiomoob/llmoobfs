@@ -137,7 +137,7 @@ def moob_answer(domain, q):
             return sorted(r for r, v in rows if post(v)), d.last_backend
         return sorted(rows), d.last_backend
     paths = [m.path[len(pre):] for m in res]
-    return (paths if order else sorted(paths)), d.last_backend
+    return (paths[:10] if order else sorted(paths)), d.last_backend   # ordered: the 10 newest
 
 
 def as_agent(mnt, agent, reps, other):
