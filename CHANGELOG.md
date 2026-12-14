@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Roadmap item E12: tests that pin the security property's hypotheses H3 (changes behind the
+  layer), H4 (a mount hiding part of a domain) and H5 (path-based LSMs), H3 first (journal 0342).
 - `docs/security-property.md`: the query interface's security property in one statement (every
   file a `QUERY2`, `QUERY2_BATCH` or `QUERY3` answer names is one the caller could list, open and
   read with `getxattr` through the layer when the call began; every projected value is one

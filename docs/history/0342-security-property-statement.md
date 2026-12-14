@@ -90,3 +90,9 @@ The maintainer reads the statement and the open questions of the session (whethe
 should stay hypotheses or become items with tests that pin the exceptions, and whether
 `SECURITY.md` should call a counterexample a vulnerability in those words). Then recommendation
 5 of the study: a model of the whole property.
+
+Maintainer's decisions on the open questions (2026-12-14, same session): `SECURITY.md` keeps the
+sentence that a counterexample under the hypotheses is a vulnerability; H3, H4 and H5 stay
+hypotheses and become roadmap item E12, tests that pin today's answers, H3 first, after the
+stage-3 campaign; the GitHub repository description and outside posts are aligned with the
+statement together with the batch's pull request, not before.
