@@ -40,6 +40,8 @@ AGENT_NEW = 10
 def write_files(base_layer, base_plain, domain, author, items):
     """As author: publish items [(rel, content, rec)] in both trees (attributes on the layer)."""
     mode = tc.DOMAINS[domain][2]
+    if os.geteuid() != tc.DOMAINS[domain][0]:
+        mode |= 0o555     # a member's directory in a shared domain (client contract §3)
     for rel, content, rec in items:
         sub = os.path.dirname(rel)
         for base in (base_layer, base_plain):
@@ -108,7 +110,8 @@ def new_memories(name, seed):
         domain = name if k < AGENT_NEW else "team"
         rec = tc.memory_record(rng, {"alice": tc.ALICE, "bob": tc.BOB}[name], 100000 + k)
         rec["author"] = name
-        rel = f"inbox/{name}-new-{k:02d}.md"
+        # team memories go to a directory the server itself makes (journal 0344)
+        rel = f"inbox/{name}-new-{k:02d}.md" if domain == name else f"from-{name}/{name}-new-{k:02d}.md"
         out.append((domain, rel, rec, tc.render(rec, tc.body_text(rng, rec, 2))))
     return out
 
@@ -205,6 +208,8 @@ async def ref_session(s, name, seed, plain):
     await s.call("list_allowed_directories")
     mem = new_memories(name, seed)
     for domain, rel, rec, content in mem:
+        if os.path.dirname(rel) != "inbox":
+            await s.call("create_directory", {"path": os.path.join(plain, domain, os.path.dirname(rel))})
         err, _, text = await s.call("write_file", {"path": os.path.join(plain, domain, rel),
                                                    "content": content})
         if err:
@@ -353,6 +358,8 @@ async def moob_latency(s, domain, reps):
         _, out, _ = await s.call("query", {"domain": domain, "terms": terms, "order": recent,
                                            "limit": 10}, "query")
         ops["op_recent_decisions"].append(time.perf_counter() - t0)
+        if not out["matches"]:
+            raise RuntimeError(f"no match for the latency query in {domain} ({out['backend']})")
         p = out["matches"][i % len(out["matches"])]["path"]
         t0 = time.perf_counter()
         await s.call("read", {"domain": domain, "path": p}, "read")
