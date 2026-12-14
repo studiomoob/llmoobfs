@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Agent-tool trials (journal 0344, proposed as roadmap E13): `bench/agent-trials/` drives
+  `moobfs.mcp` and the reference MCP filesystem server with a scripted MCP client as two uids,
+  maps Letta Code's memory layout to typed attributes, and runs the server and `QUERY2` inside
+  the bubblewrap, seccomp and Landlock shapes of Claude Code's and Codex's sandboxes, in a
+  virtme-ng guest on s390x. No LLM and no key. No change to `layer/` or the UAPI.
+- `moobfs.mcp` fixes found by those trials (journal 0344): a directory the server makes in a
+  domain the caller does not own is now group- and world-searchable and readable, as the index's
+  homogeneity rule requires, so its files are no longer left out of query answers; and the
+  server opens the root with `O_PATH`, so a root the agent may traverse but not list no longer
+  fails every tool. Each has a regression test with a negative round.
 - Kernel upgrade with DKMS in a VM (ADR-0049 item 4, journal 0325): `make package-test` has a
   phase 2. With the package and the layer's data in place, apt installs a listed kernel
   (6.12.113 to 6.12.115) and Debian's newest; DKMS builds and signs the module for the listed
