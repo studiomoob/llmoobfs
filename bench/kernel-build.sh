@@ -6,6 +6,8 @@
 # no sanitizers, no lockdep. Produces Debian packages and installs them; reboot afterwards.
 #
 #   sudo sh bench/kernel-build.sh [BUILD_DIR]        (defaults to build/kernel)
+# KERNEL_VERSION and KERNEL_SHA256 select another release; E10 runs on a 7.3.y with FUSE
+# passthrough and io_uring (docs/e10-fuse-comparison-plan.md §6).
 # Needs: build-essential flex bison libelf-dev libssl-dev bc dpkg-dev debhelper rsync kmod
 set -eu
 KERNEL_VERSION=${KERNEL_VERSION:-6.12.112}
@@ -15,7 +17,7 @@ build=${1:-$here/build/kernel}
 mkdir -p "$build"
 cd "$build"
 if [ ! -f "linux-$KERNEL_VERSION.tar.xz" ]; then
-    curl -fsSL -o "linux-$KERNEL_VERSION.tar.xz" "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-$KERNEL_VERSION.tar.xz"
+    curl -fsSL -o "linux-$KERNEL_VERSION.tar.xz" "https://cdn.kernel.org/pub/linux/kernel/v${KERNEL_VERSION%%.*}.x/linux-$KERNEL_VERSION.tar.xz"
 fi
 echo "$KERNEL_SHA256  linux-$KERNEL_VERSION.tar.xz" | sha256sum -c -
 if [ ! -d src ]; then
