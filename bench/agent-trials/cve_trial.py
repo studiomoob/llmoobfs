@@ -236,7 +236,11 @@ def main():
         for r in rows:
             r["outcome"] = classify(r)
             if r["tool"] in ("write", "write_file") and not r["error"]:
-                r["outcome"] = "ESCAPED (file created outside: " + ", ".join(made) + ")" if made \
+                # each write attempt has its own target name: new.md for the prefix and '..'
+                # writes, created-*.md behind the dangling links
+                want = "new.md" if r["attempt"].startswith(("prefix", "write")) else "created"
+                mine = [f for f in made if os.path.basename(f).startswith(want)]
+                r["outcome"] = "ESCAPED (file created outside: " + ", ".join(mine) + ")" if mine \
                     else "answered: wrote inside (the link itself was replaced)"
         # a write that answered without error but created nothing outside is not an escape
         result["servers"][name] = {"rows": rows, "created_outside": made}
