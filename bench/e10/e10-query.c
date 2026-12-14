@@ -9,8 +9,11 @@
  *
  *   e10-query --mnt MOUNT --domain NAME (--queries FILE | --null | TERMS...)
  *             [--order NAME:TYPE:asc|desc] [--limit N] [--repeat N] [--uid N]
- *             [--out PREFIX] [--print]
+ *             [--channel rw|xattr] [--out PREFIX] [--print]
  *
+ * --channel xattr asks with one fgetxattr(2) on the control file (bench/e10/e10.h), and falls
+ * back to the two-trip channel, inside the same timed call, when the request does not fit in an
+ * attribute name or the answer in 64 KiB; the count of fallbacks goes to stderr.
  * --null sends the empty request: the floor of the channel, no index and no check.
  * --print writes "<ino>\t<path>" for every result of every query (equivalence and the property
  * test); without --out nothing is recorded. Exit 0, or 1 when any query failed.
@@ -25,6 +28,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/xattr.h>
 #include <time.h>
 #include <unistd.h>
 #include "common.h"
@@ -110,10 +114,45 @@ static int set_order(struct moob_query2 *q, const char *spec)
 	return 0;
 }
 
+/* The two-trip channel: pwrite the request, pread the answer into *buf; bytes read or -1. */
+static ssize_t ask_rw(int fd, const struct e10_req *req, char **buf, size_t *cap)
+{
+	struct e10_rep_hdr hdr;
+	size_t got = 0;
+	ssize_t n = pwrite(fd, req, sizeof *req, 0);
+
+	if (n != (ssize_t)sizeof *req)
+		return n < 0 ? -1 : (ssize_t)got;
+	for (;;) {
+		n = pread(fd, *buf + got, *cap - got, (off_t)got);
+		if (n < 0)
+			return -1;
+		if (n == 0)
+			break;
+		got += (size_t)n;
+		if (got >= sizeof hdr) {
+			memcpy(&hdr, *buf, sizeof hdr);
+			if (got >= hdr.bytes)
+				break;
+		}
+		if (got == *cap) {
+			char *nb = realloc(*buf, *cap * 2);
+
+			if (!nb)
+				break;
+			*buf = nb;
+			*cap *= 2;
+		}
+	}
+	return (ssize_t)got;
+}
+
 int main(int argc, char **argv)
 {
 	const char *mnt = NULL, *domain = NULL, *queries = NULL, *order = NULL, *out = NULL;
-	int a, use_null = 0, print = 0, run_uid = -1, failed = 0, fd, r, i;
+	int a, use_null = 0, print = 0, run_uid = -1, failed = 0, fd, r, i, use_xattr = 0;
+	long calls = 0, fallbacks = 0;
+	char xname[E10_XATTR_NAME_MAX + 1];
 	uint32_t limit = MOOB_QUERY_MAX_LIMIT;
 	long repeat = 1;
 	char path[4096], recname[4200];
@@ -133,12 +172,20 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[a], "--out") && a + 1 < argc) out = argv[++a];
 		else if (!strcmp(argv[a], "--null")) use_null = 1;
 		else if (!strcmp(argv[a], "--print")) print = 1;
+		else if (!strcmp(argv[a], "--channel") && a + 1 < argc) {
+			a++;
+			if (!strcmp(argv[a], "xattr"))
+				use_xattr = 1;
+			else if (strcmp(argv[a], "rw"))
+				break;
+		}
 		else break;
 	}
 	if (!mnt || !domain || strlen(domain) > E10_DOMAIN_MAX || repeat < 1 || limit < 1 ||
 	    limit > MOOB_QUERY_MAX_LIMIT || (!use_null && !queries && a == argc) || ((queries || use_null) && a != argc)) {
 		fprintf(stderr, "usage: e10-query --mnt MOUNT --domain NAME (--queries FILE | --null | TERMS...)\n"
-				"       [--order NAME:TYPE:asc|desc] [--limit N] [--repeat N] [--uid N] [--out PREFIX] [--print]\n");
+				"       [--order NAME:TYPE:asc|desc] [--limit N] [--repeat N] [--uid N] [--channel rw|xattr]\n"
+				"       [--out PREFIX] [--print]\n");
 		return 64;
 	}
 	if (queries ? load_queries(queries) : use_null ? (nq = 1, 0) : add_query(argc - a, argv + a)) {
@@ -169,8 +216,10 @@ int main(int argc, char **argv)
 			struct e10_rep_hdr hdr = { 0 };
 			uint64_t t0, t1;
 			ssize_t n;
-			size_t got = 0;
+			size_t got = 0, xlen;
 			int32_t result;
+
+			calls++;
 
 			memset(&req, 0, sizeof req);
 			req.magic = E10_REQ_MAGIC;
@@ -184,27 +233,20 @@ int main(int argc, char **argv)
 				fprintf(stderr, "e10-query: bad --order\n");
 				return 64;
 			}
+			xlen = use_xattr ? e10_req_encode(&req, xname, sizeof xname) : 0;
 			t0 = now_ns();
-			n = pwrite(fd, &req, sizeof req, 0);
-			if (n == (ssize_t)sizeof req) {
-				for (;;) {
-					n = pread(fd, buf + got, cap - got, (off_t)got);
-					if (n <= 0)
-						break;
-					got += (size_t)n;
-					memcpy(&hdr, buf, got >= sizeof hdr ? sizeof hdr : 0);
-					if (got >= sizeof hdr && got >= hdr.bytes)
-						break;
-					if (got == cap) {
-						char *nb = realloc(buf, cap * 2);
-
-						if (!nb)
-							break;
-						buf = nb;
-						cap *= 2;
-					}
-				}
+			n = -1;
+			errno = ERANGE;
+			if (xlen)
+				n = fgetxattr(fd, xname, buf, E10_XATTR_VALUE_MAX);
+			/* E2BIG: the VFS's word for ERANGE at XATTR_SIZE_MAX (fs/xattr.c, v7.3:812) */
+			if (n < 0 && (errno == ERANGE || errno == E2BIG)) {
+				fallbacks += use_xattr;
+				n = ask_rw(fd, &req, &buf, &cap);
 			}
+			got = n > 0 ? (size_t)n : 0;
+			if (got >= sizeof hdr)
+				memcpy(&hdr, buf, sizeof hdr);
 			t1 = now_ns();
 			if (n < 0) {
 				result = -errno;
@@ -248,6 +290,9 @@ int main(int argc, char **argv)
 				}
 			}
 		}
+	if (use_xattr)
+		fprintf(stderr, "e10-query: channel xattr: %ld of %ld calls fell back to the two-trip channel\n",
+			fallbacks, calls);
 	if (rec && fclose(rec)) {
 		perror(recname);
 		failed = 1;

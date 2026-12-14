@@ -1818,11 +1818,54 @@ static void e_setxattr(fuse_req_t req, fuse_ino_t ino, const char *name, const c
 	fuse_reply_err(req, 0);
 }
 
+/*
+ * The one-trip channel (bench/e10/e10.h): the request in the name, the answer as the value. The
+ * answer buffer is per worker thread and reused, as the two-trip channel reuses one per open.
+ */
+static __thread struct qhandle xq;
+static pthread_key_t xq_key;		/* frees xq when libfuse retires an idle worker */
+static pthread_once_t xq_once = PTHREAD_ONCE_INIT;
+
+static void xq_free(void *p)
+{
+	free(p);
+}
+
+static void xq_init(void)
+{
+	pthread_key_create(&xq_key, xq_free);
+}
+
+static void ctl_getxattr(fuse_req_t req, const char *name, size_t size)
+{
+	struct e10_req r;
+	char *old = xq.buf;
+
+	pthread_once(&xq_once, xq_init);
+	if (e10_req_decode(name + sizeof(E10_XATTR_PREFIX) - 1, &r)) {
+		fuse_reply_err(req, EINVAL);
+		return;
+	}
+	run_query(req, &r, &xq);
+	if (xq.buf != old)
+		pthread_setspecific(xq_key, xq.buf);
+	if (!size)
+		fuse_reply_xattr(req, xq.len);
+	else if (xq.len > size)
+		fuse_reply_err(req, ERANGE);
+	else
+		fuse_reply_buf(req, xq.buf, xq.len);
+}
+
 static void e_getxattr(fuse_req_t req, fuse_ino_t ino, const char *name, size_t size)
 {
 	char pp[64], *buf;
 	ssize_t n;
 
+	if (is_ctl(ino) && !strncmp(name, E10_XATTR_PREFIX, sizeof(E10_XATTR_PREFIX) - 1)) {
+		ctl_getxattr(req, name, size);
+		return;
+	}
 	if (xattr_inode(req, ino, pp, sizeof pp))
 		return;
 	if (!size) {

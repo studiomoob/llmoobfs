@@ -9,7 +9,9 @@
 # Systems (names are parsed): layer; bare; f<dev|uring>-<kernel|emul|none>[-nopt], the root daemon
 # with allow_other over /dev/fuse or io_uring, passthrough unless -nopt; fuser-<dev|uring>, the
 # per-user daemon of --uid (no passthrough: it needs CAP_SYS_ADMIN); null-<dev|uring>, the floor of
-# the channel (e10-query --null on an f<dev|uring>-kernel daemon).
+# the channel (e10-query --null on an f<dev|uring>-kernel daemon). A final -x on any FUSE name
+# asks through the one-trip channel (e10-query --channel xattr, bench/e10/e10.h) instead of the
+# two-trip one: furing-kernel-x, fuser-uring-x, null-uring-x.
 #
 #   sh bench/e10/run.sh (--dry-run | --smoke | --measure) --src DIR --bin DIR --lower DIR --out DIR
 #        [--ko FILE] [--series "property query authz perf"] [--reps 30] [--repeat 50]
@@ -28,7 +30,7 @@
 set -eu
 MODE=""; SRC=""; BIN=""; LOWER=""; OUT=""; KO=""; SERIES="property query authz perf"
 REPS=30; REPEAT=50; SCALE_Q=60000; SCALE_P=10000; PROFILE=8; UID_Q=1001; DOM=ns3; CPU=1; SEED=1
-SYS_Q="layer fdev-kernel furing-kernel furing-emul furing-none fuser-uring null-uring"
+SYS_Q="layer fdev-kernel furing-kernel furing-kernel-x furing-emul furing-none fuser-uring null-uring null-uring-x"
 SYS_A="layer furing-kernel furing-emul"
 SYS_P="bare layer fdev-kernel furing-kernel furing-kernel-nopt"
 while [ $# -gt 0 ]; do
@@ -87,7 +89,8 @@ PIN=""
 # ---- systems ------------------------------------------------------------------------------
 transport() { case $1 in *uring*) echo --uring ;; *) echo "" ;; esac; }
 authz_of() { case $1 in *-emul*) echo emul ;; *-none*) echo none ;; *) echo kernel ;; esac; }
-pt_of() { case $1 in *-nopt) echo "" ;; *) echo --passthrough ;; esac; }
+pt_of() { case $1 in *-nopt|*-nopt-x) echo "" ;; *) echo --passthrough ;; esac; }
+chan() { case $1 in *-x) echo "--channel xattr" ;; *) echo "" ;; esac; }
 target() { # system -> directory the workloads use
     case $1 in layer) echo "$LMNT" ;; bare) echo "$2" ;; fuser-*) echo "$UMNT" ;; *) echo "$FMNT" ;; esac
 }
@@ -103,7 +106,7 @@ start() { # system lower
             x "waitready" ;;
         null*|f*)
             s=$1
-            case $s in null-uring) s=furing-kernel ;; null*) s=fdev-kernel ;; esac
+            case $s in null-uring*) s=furing-kernel ;; null*) s=fdev-kernel ;; esac
             x "mkdir -p '$FMNT'"
             x "'$BIN/e10fs' --authz $(authz_of "$s") $(pt_of "$s") $(transport "$s") '$2' '$FMNT' > '$OUT/daemon.log' 2>&1 & DPID=\$!"
             x "waitready" ;;
@@ -132,7 +135,8 @@ daemon_cpu() { # -> utime+stime ticks of the daemon, 0 without one
         echo 0
     fi
 }
-w3() { # system dir lower-dir-of-domain extra...: the M4-Q shapes, recorded into dir
+w3() { # system dir lower-dir-of-domain extra...: the M4-Q shapes, recorded into dir; for FUSE,
+    # each shape's channel.txt keeps e10-query's stderr (errors, and the fallbacks of -x systems)
     s=$1; d=$2
     x "mkdir -p '$d/v2-dom' '$d/v2-recent'"
     case $s in
@@ -140,31 +144,32 @@ w3() { # system dir lower-dir-of-domain extra...: the M4-Q shapes, recorded into
             x "$PIN '$H/bench-load' --workload W3 --target '$LMNT/$DOM' --root '$LMNT/$DOM' --query2 1 --uid $UID_Q --queries '$OUT/q-dom.txt' --repeat $REPEAT --out '$d/v2-dom/w3'"
             x "$PIN '$H/bench-load' --workload W3 --target '$LMNT/$DOM' --root '$LMNT/$DOM' --query2 1 --uid $UID_Q --order created:time:desc --limit 20 --queries '$OUT/q-recent.txt' --repeat $REPEAT --out '$d/v2-recent/w3'" ;;
         null*)
-            x "$PIN '$BIN/e10-query' --mnt '$FMNT' --domain $DOM --uid $UID_Q --null --repeat $REPEAT --out '$d/v2-dom/w3'" ;;
+            x "$PIN '$BIN/e10-query' $(chan "$s") --mnt '$FMNT' --domain $DOM --uid $UID_Q --null --repeat $REPEAT --out '$d/v2-dom/w3' 2>> '$d/v2-dom/channel.txt'" ;;
         fuser-*)
             # --uid: the record file is opened as root, then the client becomes the user, the only
             # one this daemon's mount lets in
-            x "$PIN '$BIN/e10-query' --mnt '$UMNT' --domain $DOM --uid $UID_Q --queries '$OUT/q-dom.txt' --repeat $REPEAT --out '$d/v2-dom/w3'"
-            x "$PIN '$BIN/e10-query' --mnt '$UMNT' --domain $DOM --uid $UID_Q --order created:time:desc --limit 20 --queries '$OUT/q-recent.txt' --repeat $REPEAT --out '$d/v2-recent/w3'" ;;
+            x "$PIN '$BIN/e10-query' $(chan "$s") --mnt '$UMNT' --domain $DOM --uid $UID_Q --queries '$OUT/q-dom.txt' --repeat $REPEAT --out '$d/v2-dom/w3' 2>> '$d/v2-dom/channel.txt'"
+            x "$PIN '$BIN/e10-query' $(chan "$s") --mnt '$UMNT' --domain $DOM --uid $UID_Q --order created:time:desc --limit 20 --queries '$OUT/q-recent.txt' --repeat $REPEAT --out '$d/v2-recent/w3' 2>> '$d/v2-recent/channel.txt'" ;;
         *)
-            x "$PIN '$BIN/e10-query' --mnt '$FMNT' --domain $DOM --uid $UID_Q --queries '$OUT/q-dom.txt' --repeat $REPEAT --out '$d/v2-dom/w3'"
-            x "$PIN '$BIN/e10-query' --mnt '$FMNT' --domain $DOM --uid $UID_Q --order created:time:desc --limit 20 --queries '$OUT/q-recent.txt' --repeat $REPEAT --out '$d/v2-recent/w3'" ;;
+            x "$PIN '$BIN/e10-query' $(chan "$s") --mnt '$FMNT' --domain $DOM --uid $UID_Q --queries '$OUT/q-dom.txt' --repeat $REPEAT --out '$d/v2-dom/w3' 2>> '$d/v2-dom/channel.txt'"
+            x "$PIN '$BIN/e10-query' $(chan "$s") --mnt '$FMNT' --domain $DOM --uid $UID_Q --order created:time:desc --limit 20 --queries '$OUT/q-recent.txt' --repeat $REPEAT --out '$d/v2-recent/w3' 2>> '$d/v2-recent/channel.txt'" ;;
     esac
 }
 first_query() { # system: the first query builds the domain; not recorded
     case $1 in
         layer) x "'$H/query' --uid $UID_Q '$LMNT/$DOM' q2 kind eq string note > /dev/null" ;;
-        fuser-*) x "setpriv --reuid=$UID_Q --regid=$UID_Q --clear-groups '$BIN/e10-query' --mnt '$UMNT' --domain $DOM kind eq string note > /dev/null" ;;
-        *) x "'$BIN/e10-query' --mnt '$FMNT' --domain $DOM --uid $UID_Q kind eq string note > /dev/null" ;;
+        fuser-*) x "setpriv --reuid=$UID_Q --regid=$UID_Q --clear-groups '$BIN/e10-query' $(chan "$1") --mnt '$UMNT' --domain $DOM kind eq string note > /dev/null" ;;
+        *) x "'$BIN/e10-query' $(chan "$1") --mnt '$FMNT' --domain $DOM --uid $UID_Q kind eq string note > /dev/null" ;;
     esac
 }
 norm() { sed -e "s|^$QL/||" -e 's|^/||' -e 's|^\./||' -e "s|^$DOM/||"; }
 answers() { # system shape-terms... -> sorted paths of the domain-relative answer
     s=$1; shift
+    # shellcheck disable=SC2046  # chan gives zero or two words
     case $s in
         layer) "$H/query" --uid "$UID_Q" "$LMNT/$DOM" q2 "$@" | cut -f2 | norm | sort ;;
-        fuser-*) setpriv --reuid="$UID_Q" --regid="$UID_Q" --clear-groups "$BIN/e10-query" --mnt "$UMNT" --domain "$DOM" --print "$@" | cut -f2 | norm | sort ;;
-        *) "$BIN/e10-query" --mnt "$FMNT" --domain "$DOM" --uid "$UID_Q" --print "$@" | cut -f2 | norm | sort ;;
+        fuser-*) setpriv --reuid="$UID_Q" --regid="$UID_Q" --clear-groups "$BIN/e10-query" $(chan "$s") --mnt "$UMNT" --domain "$DOM" --print "$@" | cut -f2 | norm | sort ;;
+        *) "$BIN/e10-query" $(chan "$s") --mnt "$FMNT" --domain "$DOM" --uid "$UID_Q" --print "$@" | cut -f2 | norm | sort ;;
     esac
 }
 equal() { # system: every unordered shape equals the oracle, as the uid
