@@ -84,7 +84,8 @@
 #                       reports the limits that apply, as a user and as root (journal 0243)
 #   landlock            the moobfs CLI under a Landlock sandbox that cannot read
 #                       /proc/self/mountinfo answers as without it (issue #167)
-#   pylib               the Python library's kernel and scan backends give equal answers (C5);
+#   pylib               the Python library's kernel and scan backends give equal answers (C5),
+#                       and its query forms equal a brute-force oracle (E11, journal 0341);
 #                       needs python3 in the guest, so it runs under KASAN and not in vm-test
 #   crossmachine        only when named: lower trees and an M1 image written on another machine
 #                       (vm/cross-machine.sh, MOOB_CROSS in vm/run.sh) read the same here
@@ -3654,6 +3655,11 @@ mount -t moobfs_layer -o lower="$LOWER/py",domain_depth=1 none "$LAYER" || fail 
 python3 -B "${REPO:-.}/python/tests/kernel_equal.py" "$LAYER" "$LOWER/py" > /tmp/pylib.txt 2>&1; rc=$?
 cat /tmp/pylib.txt
 grep -q '^MOOBFS_PYLIB_PASS:' /tmp/pylib.txt && [ $rc -eq 0 ] || fail "pylib (python/tests/kernel_equal.py)"
+# Roadmap E11 step 2 (journal 0341): the library's query forms (In, Or, more than four terms,
+# Not, the ordered merge and its cursor) against a brute-force oracle, on the same mount.
+python3 -B "${REPO:-.}/python/tests/forms_equal.py" "$LAYER" "$LOWER/py" > /tmp/pyforms.txt 2>&1; rc=$?
+cat /tmp/pyforms.txt
+grep -q '^MOOBFS_FORMS_PASS:' /tmp/pyforms.txt && [ $rc -eq 0 ] || fail "pylib (python/tests/forms_equal.py)"
 umount "$LAYER" && rm -rf "$LOWER/py" "$LOWER/py-refusal" && umount "$LOWER" || fail "py-cleanup"
 rmdir "$LAYER-refusal" 2>/dev/null || true
 fi
