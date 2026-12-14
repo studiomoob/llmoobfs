@@ -42,6 +42,7 @@ import trial_common as tc  # noqa: E402
 import moobfs  # noqa: E402
 
 PY3 = "/usr/bin/python3"
+RT = os.environ.get("TRIAL_RT", "/opt/e13")      # where guest.sh copied the venv
 SBX = os.path.join(HERE, "sbx_exec.py")
 PROBE = os.path.join(HERE, "sbx_probe.py")
 
@@ -78,9 +79,10 @@ def shapes(mnt):
     bind_in = ["bwrap", "--new-session", "--die-with-parent", "--ro-bind", "/usr", "/usr",
                "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--symlink",
                "usr/sbin", "/sbin", "--ro-bind", "/etc", "/etc", "--ro-bind", "/opt/e13", "/opt/e13",
+               "--ro-bind", RT, RT,
                "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--dir", "/memory",
                "--bind", dom, "/memory/alice", "--unshare-all", "--cap-drop", "ALL", "--"]
-    runtime = ["/usr", "/etc", "/opt/e13", "/proc", "/dev", HERE]
+    runtime = ["/usr", "/etc", "/opt/e13", RT, "/proc", "/dev", HERE]
     return [
         ("none", [], mnt),
         ("claude-srt", srt + srt_tail, mnt),
