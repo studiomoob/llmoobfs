@@ -1,0 +1,179 @@
+# 0341 — Query forms in the Python library: IN, OR, more than four terms, an ordered merge (roadmap E11, step 2)
+
+Started: 2026-12-14, 16:05 Brasília time. Ended: 20:15. Effort estimate: M (one to three days).
+Calendar time about 4 h 10 min; effort about 1 h 45 min of work, the rest waiting for the VM runs
+(3 h 30 min for the positive round on a shared two-CPU host). Written by Claude Code (an AI assistant) for the maintainer; not reviewed by a person.
+Branch `claudiofp/e11-library` from `main` at `3f6fb872`. No change to `layer/`, `include/` or the
+UAPI.
+
+## Goal
+
+E11 step 2 (journal 0337; the coverage matrix of journal 0340, on another branch, found IN/OR the
+largest gap of the 32 client queries read, and a fifth term in 2): give the Python library
+(`python/`, ADR-0023) the query forms the kernel does not have, built over `QUERY2`,
+`QUERY2_BATCH` and `QUERY3`, with the kernel still authorizing every result:
+
+1. IN on one attribute and OR across whole conjunctions;
+2. with an order, an exact and pageable ordered merge ("first N by `updated_at` DESC where `kind`
+   IN (a, b, c)");
+3. more than four ANDed terms;
+4. NOT only where it is a filter on results already returned.
+
+## Prior art (`docs/references.md` §87)
+
+- Haiku's BFS query (`QueryParser.h`, `Query.cpp`): an OR pushes both children, so each OR leaf is
+  scanned through its own index; an AND keeps the child with the better score and checks every
+  entry of that index against the rest of the expression. It neither removes an entry returned by
+  two branches nor merges the branches into one order. `moobfs.forms` takes the same shape (one
+  kernel run per disjunct, the rest checked per result) and adds both.
+- Knuth, TAOCP vol. 3 §5.4.1: the k-way merge with the k heads in a priority queue (here
+  `heapq`).
+- Keyset pagination (Winand; `QUERY2`'s own cursor, spec-query-v2 §4.1): continue after the last
+  (value, inode) returned.
+
+## Decisions
+
+- **API.** `Domain.find(*where, order=None, limit=None, cursor=None, values=None)` returns a
+  `Page(results, cursor)`. `where` is `Term`s, `In(name, values)` and `Not(term)` ANDed, or one
+  `Or(conjunction, ...)` whose conjunctions are a term or a list. `query()` and `batch()` are
+  unchanged. New module `python/src/moobfs/forms.py`; `query.py` gains `kernel_page` and
+  `kernel_page3` (one call from a cursor), which `kernel_query` and `kernel_query3` now loop over.
+- **Normalization.** To disjunctive normal form: an `In` is one conjunction per value, two `In`s in
+  one conjunction their product; identical conjunctions once; at most 64 (eight batch calls).
+- **The four kernel terms.** By operator class, stable within a class: equality, prefix, range,
+  `exists`, then any term with `missing_ok`. Reasons: the kernel's plan without an order measures
+  the runs of its equality terms or scans the first term without `MISSING_OK` (spec-query-v2 §4.4),
+  so equalities give it the cheapest plan; every condition kept in the kernel is fewer results to
+  copy and to filter; a `missing_ok` term never drives the kernel and matches more. "The first four
+  as written" was rejected: it depends on the caller's order and can leave the kernel with only
+  `missing_ok` terms, which it refuses without an order. Without statistics the class is the
+  selectivity estimate, as BFS ranks equality above ranges.
+- **Post-filter.** The remaining terms and every `Not` are checked on each result with the
+  index's values from `QUERY3`, which is what the kernel itself would have compared. A fifth
+  distinct name and beyond (`QUERY3` projects four), an absent value flagged
+  `MOOB_RES_VALUES_INCOMPLETE`, and every value on a module without `QUERY3` are read by
+  `getxattr`. The filter only removes results: nothing the kernel did not return can appear.
+- **NOT.** Not expressible as an index query: the index lists files that have a value; listing
+  those that do not have one, or have another, is a walk of the whole domain. `Not(term)` is
+  therefore only a filter on its conjunction's positive terms or order; a conjunction of `Not`s
+  alone without an order is refused (`ValueError`). `Not(Term(n, "exists"))` gives "`IS NULL`"
+  within a positive query (Graphiti row 25 of the matrix).
+- **Without an order.** Conjunctions without a residual go eight to a `QUERY2_BATCH` call; the
+  others are one `QUERY3` per conjunction. The union holds each inode once, in inode order. `limit`
+  needs an order (there is no order to page by).
+- **With an order.** One ordered `QUERY3` stream per conjunction, projecting the order attribute
+  (and the residual names), merged by a heap on (value, inode). That key is the kernel's order
+  (`layer/index.c` `value_cmp`, ties by inode in the same direction; `sort_key` already mirrors it),
+  so a file reached by several conjunctions has the same key in each and comes out once, adjacent
+  to itself. `QUERY3` is used because the merge needs the values and there is no version-3 batch;
+  the alternative, `QUERY2_BATCH` and `getxattr` for the key, was rejected as default because a file
+  changed behind the layer could then be ordered by a value the kernel did not order it by; it is
+  the fallback on a module without `QUERY3` (a result whose file value no longer has the order's
+  type is dropped there).
+- **Composite cursor.** URL-safe base64 of: a magic, 16 bytes of SHA-256 of the normalized query
+  and order, the last answer's (type, value, inode), and per conjunction START, DONE or the
+  128-byte kernel cursor of the page that holds its next answer (or of the next page). Resuming
+  fetches each stream from there and drops every answer not strictly after the last one. The
+  kernel cursors only save work: the answer does not depend on them, so a refused one (`ESTALE`,
+  after a remount or a fallback) restarts that stream from its start (at most twice per stream and
+  call) with the same answer. It is keyset pagination over the merged stream, with the kernel's
+  guarantee: files changed between pages may appear twice or not at all, the others exactly once.
+  The cursor is neither secret nor authority; a cursor of another query is a `ValueError`. Kernel
+  page size per stream: `max(16, limit)`, at most 4096.
+- **Alternatives rejected for the cursor.** (a) Offsets (`start cursor + n consumed`): wrong when
+  the domain changes between pages, and weaker than the kernel's own keyset rule. (b) Re-issuing
+  each stream with `limit = consumed` to get an exact kernel cursor after the last consumed
+  answer: one more call per stream and page, for nothing the keyset filter does not already give.
+  (c) Adding a range term on the order attribute for the last value: spends one of the four term
+  slots and still needs the inode tie filter.
+- **Scan backend.** `find` on the walk (no module, `KernelUnavailable`, `on_refusal="scan"`)
+  evaluates the same expression on the candidates with the kernel's rules and pages with the same
+  cursor format (kernel cursors START, so a cursor moves between backends).
+
+## Changes
+
+- `python/src/moobfs/forms.py` (new), `domain.py` (`Domain.find`), `query.py` (`kernel_page`,
+  `kernel_page3`), `__init__.py` (exports `In`, `Not`, `Or`, `Page`).
+- `python/tests/test_forms.py` (new, offline): normalization and its limits, the choice of the four
+  kernel terms, the cursor round trip and its refusals, and the union and the merge against a
+  brute-force oracle over a fake kernel that pages by an opaque cursor (300 random expressions with
+  `In`, `Or`, up to seven terms, `Not`, five orders including a type the attribute mostly lacks,
+  limits 1 to 10, kernel pages of 2 and 7, with and without `QUERY3`); a stale kernel cursor; a file
+  the kernel leaves out never appears; eleven values take two batch calls.
+- `python/tests/forms_equal.py` (new, mounted) and `vm/suite.sh` step `pylib`: see Tests.
+- `python/README.md` (usage), `docs/client-contract.md` §6 (one sentence), `docs/references.md`
+  §87, `CHANGELOG.md`.
+
+## Tests
+
+All run on 2026-12-14.
+
+- Local (macOS, Python 3.15, no install): `cd python && python3 -m unittest discover -s tests`:
+  60 tests, OK, 25 skipped (Linux-only). `test_forms.py`: 9 tests; its random test checks 300
+  seeds, more than 200 valid expressions, more than half with answers.
+- Local negative round on `test_forms.py`, each change applied to `forms.py` and reverted: the
+  post-filter accepting everything (`Conj.accepts` returns `True`): 1 failure; the descending merge
+  ordered ascending (`wrap = (lambda k: k)`): 3 failures; the duplicate check removed (`if True:`):
+  1 failure.
+- `make lint`: shellcheck, SPDX and the step-filter check pass
+  (`STEPS_FILTER_PASS: both workflows refuse 14 hostile values and accept 4 step lists ...`).
+- Mounted, in a VM: the IBM LinuxONE s390x host (two CPUs, shared with another job; 40 % steal time
+  during the run), `git archive` of this branch at `6ac8b0fc` unpacked in `~/e11/src`, Linux 7.3.4
+  with KASAN, UBSAN and lockdep (the kernel build cache copied from an earlier session's):
+  `MOOB_KASAN_KERNEL=7.3.4 KCACHE=~/e11/kcache-734 MOOB_ONLY=pylib sh vm/kasan-local.sh`.
+  19:16 to 22:45 UTC. Results:
+  - `MOOBFS_PYLIB_PASS: 400 requests (255 with answers in alice) x 2 domains x pages 7 and 4096, 60
+    batches: kernel = scan through the mount = scan of the lower; ... values of 2684 QUERY3 calls
+    equal getxattr` (`kernel_equal.py`, unchanged, over the refactored `kernel_query` and
+    `kernel_query3`);
+  - `MOOBFS_FORMS_PASS: 149 + 149 expressions (In, Or, up to 7 terms, Not; 106 + 106 with answers,
+    5900 + 5816 results, 2549 + 2467 pages) x limits none, 1, 3, 10 and kernel pages of 3: kernel =
+    scan of the lower = brute-force oracle, each file once, every result in the kernel's own
+    answer; owner and team member agree; the member and another uid refused where they have no
+    access`;
+  - `MOOBFS_KASAN_ONLY_PASS: steps pylib under KASAN, UBSAN and lockdep with no kernel
+    diagnostics (not a complete run)`.
+- Negative rounds, same VM and command, on copies of the tree with one line of `forms.py`
+  changed (and, to save time, `kernel_equal.py` replaced by an echo in that copy's `suite.sh`;
+  `kernel_equal.py` is not what they test): each ends in `MOOBFS_VM_FAIL: pylib
+  (python/tests/forms_equal.py)`:
+  - post-filter off: `MOOBFS_FORMS_FAIL: as root: .../forms-a: [Term('project', 'exists'),
+    Term('expires_at', 'exists'), Not(Term('n', '<', -4))] limit None: ... (31) oracle ... (29)`;
+  - descending merge ordered ascending: `MOOBFS_FORMS_FAIL: ... order by updated_at time desc
+    limit None: kernel [('sub/m0032', 48), ...] oracle [('m0171', 187), ...]`;
+  - duplicate check removed: `MOOBFS_FORMS_FAIL: ... order by project string desc limit None:
+    ... (32) oracle ... (29)`.
+- After the VM runs, `Or` gained a `__repr__` (the failure messages printed
+  `<moobfs.forms.Or object ...>`); no other change. Not run in the VM after that.
+- An error in the run, fixed: the runner script was edited in place while `sh` was executing it
+  (`sh` reads a script as it goes); the original bytes were written back through the running
+  shell's descriptor before it read past the loop, and the negative rounds got a script of their
+  own. The positive round's result is unaffected (its loop had already been read).
+- Left on the host: `~/e11` (the archive, the run scripts, the logs and summary, and a 7.2 GB
+  kernel build cache, `kcache-734`, kept for reruns; delete it when no longer needed).
+- Not run: the full `make vm-test` (the `pylib` step needs python3 in the guest and runs only
+  under the KASAN harness), x86_64, Linux 6.12.
+- Cost of the new test: the `forms_equal.py` part took about 2 h 30 min of the run on this loaded
+  host (`kernel_equal.py` about 56 min); most of it is the scan backend walking the lower again for
+  every page and the limit-1 paging. To be shortened if the batch KASAN run finds it too long.
+
+## Limitations
+
+- Cost: one `QUERY3` call per conjunction per page; "first 10 of 30 values" is 30 calls, against
+  one for a kernel IN. Not measured here (E11 step 3: measure the library against a kernel IN on
+  one term before any ADR).
+- The batch is not a snapshot (spec-query-v2 §4.3), and neither are the streams: a file changed
+  during a query may be missed or, with no order, counted once though it changed. The guarantee is
+  the kernel cursor's, applied to the merge.
+- A second sort key (E11's step-2 list in journal 0337) is not done: the kernel orders by one
+  attribute and ties by inode; a second key would need the client to sort whole groups of equal
+  first keys, which breaks "first N" without fetching each group entirely. Left for a decision.
+- `ROADMAP.md` on `main` has no E11 entry yet (it is on another branch, with journals 0337 to
+  0340); this journal does not add it, so the roadmap's state is to be updated when those branches
+  meet.
+- Run only on s390x (big-endian) under KASAN on Linux 7.3.4; not on x86_64 in this round.
+
+## Next
+
+Measure the library forms against a kernel IN on one term (E11 step 3). Review of `forms.py` by
+someone other than its author.
