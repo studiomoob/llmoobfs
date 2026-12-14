@@ -67,8 +67,10 @@ cannot restrict yet; a metadata access right is in progress upstream, landlock-l
 11), so a query reveals the names and values that `getxattr` already returns there, and the
 content stays protected (journals 0030 and 0220). Once Landlock restricts metadata, the layer
 should follow it. Under AppArmor (one run, journal 0290) a process is checked by the layer path and the mounter by the lower path; a deny on a lower path does not cover the layer path, as with overlayfs. No independent human has reviewed the kernel code; an external reviewer's AI-assisted
-private reports found three kernel defects, one of them F15 in this rule (journal 0215).
-[`docs/spec-query-v2.md` §3; `docs/decisions/0011-threat-and-credential-model.md`; journals 0104, 0116]
+private reports found three kernel defects, one of them F15 in this rule (journal 0215). The
+whole property, with its hypotheses, what it does not promise and the evidence for each part, is
+stated in `docs/security-property.md`.
+[`docs/spec-query-v2.md` §3; `docs/decisions/0011-threat-and-credential-model.md`; `docs/security-property.md`; journals 0104, 0116]
 
 ## 7. What is the TOCTOU contract?
 
@@ -242,7 +244,7 @@ its own users and tokens, while the files stay readable from a shell beside it, 
 the operating system's are two rules to keep in step. In MoobFS a query answers under the rule
 that guards `cat` and `grep`: the caller's modes, groups and ACLs. There is no second permission
 list and no privileged process in between, and the index changes in the same call that writes
-the attribute, so it cannot lag behind the files. When unmounted, the data is ordinary files and
+the attribute, so it does not lag behind changes made through the layer. When unmounted, the data is ordinary files and
 xattrs. The limits are the same as everywhere else in this FAQ: POSIX only separates agents that
 run as different uids; writes made on the lower directory while mounted bypass the index;
 path-based LSMs do not filter results (question 6); no performance advantage is shown; and a
