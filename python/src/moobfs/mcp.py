@@ -193,7 +193,14 @@ class Memory:
         that every file below it is left out of QUERY2 answers, for everyone (journal 0344)."""
         self.domain_dir(domain)
         parts = self._parts(domain, path)
-        root = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        # O_PATH: the root is only a starting point for the domain's openat, which needs no
+        # read permission on it. Opened for reading, a root the agent may traverse but not
+        # list (mode 0711, or a Landlock ruleset that grants only the domain) failed every
+        # read, write and delete with a bare PermissionError and no reason (journal 0344).
+        try:
+            root = os.open(self.root, os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+        except OSError as err:
+            raise ToolError(f"{self.root}: {os.strerror(err.errno)}") from None
         stack.callback(os.close, root)
         dom = self._open_dir(domain, root, repr(domain))
         stack.callback(os.close, dom)

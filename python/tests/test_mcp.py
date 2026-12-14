@@ -134,6 +134,24 @@ class Server(unittest.TestCase):
         member = os.stat(os.path.join(self.root, "team", "member")).st_mode
         self.assertEqual(member & 0o7777, 0o2775)
 
+    @unittest.skipIf(os.geteuid() == 0, "root reads a 0300 directory anyway")
+    def test_root_that_cannot_be_listed(self):
+        """A root the agent may traverse but not list (journal 0344): the tools still work in
+        its domain, and info lists no domain instead of failing."""
+        err, _, text = call(self.server, "write", {"domain": "alice", "path": "a.md",
+                                                   "content": "x"})
+        self.assertFalse(err, text)
+        os.chmod(self.root, 0o300)
+        try:
+            err, out, text = call(self.server, "read", {"domain": "alice", "path": "a.md"})
+            self.assertFalse(err, text)
+            self.assertEqual(out["content"], "x")
+            err, out, _ = call(self.server, "info", {})
+            self.assertFalse(err)
+            self.assertEqual(out["domains"], [])
+        finally:
+            os.chmod(self.root, 0o700)
+
     def test_read_only(self):
         ro = srv.build_server(srv.Memory(self.root, read_only=True))
         self.assertEqual(tools(ro), ["info", "query", "read"])
