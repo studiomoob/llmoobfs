@@ -328,7 +328,7 @@ client-neutral, and each needs the maintainer's go-ahead. They start after the c
 Added on 2026-12-12 ([journal 0326](docs/history/0326-engineering-practice-review.md)). What the
 research on how robust kernel modules are engineered left for MoobFS. Items marked *no layer/*
 change no code in `layer/`, no UAPI and no format, so they do not restart the syzkaller count of
-ADR-0049 item 1; a defect they find is fixed after the 72-hour campaign of ADR-0051 (about 2026-12-16)
+ADR-0049 item 1; a defect they find is fixed after the 72-hour campaign of ADR-0051 (about 2026-12-17)
 unless it is a security fix.
 
 | Item | Priority / effort | Scope | Validation required before completion |

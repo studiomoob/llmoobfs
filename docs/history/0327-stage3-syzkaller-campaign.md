@@ -74,6 +74,50 @@ with its deadline (end of the replay) at 2026-12-15 15:28; results go to this jo
   ends about 2026-12-16 08:04, and the deadline (end of the replay) is 2026-12-16 11:49. The surfaces' end date moved from about 2026-12-15 to
   about 2026-12-16.
 
+## Second restart: kmemleak off in the syzkaller kernel (2026-12-14)
+
+- **What the first restart showed.** In about 22 hours (2026-12-13 08:03 to 2026-12-14 06:35) the
+  manager executed 127 programs a minute, against about 1,270 in the round of 2026-12-06 (337,518
+  in 15,929 s). It also recorded one crash directory, "no output from test machine", with four
+  logs (2026-12-13 14:49, 18:45 and 19:27, and 2026-12-14 01:14).
+- **Cause of the slowdown.** This was the first syzkaller kernel with `CONFIG_DEBUG_KMEMLEAK=y`,
+  inherited from `vm/kasan.config` (journal 0326), which is merged under
+  `vm/syzkaller/kernel.config`. With kmemleak present, syzkaller's executor stops handing out
+  programs every few executions until all its processes are idle, then scans for leaks
+  (`executor_runner.h`). The manager also does not try to reproduce other crashes on a
+  leak-checking instance, so `reproducing=0` throughout.
+- **Triage of the report.** It was done by Claude Code (an AI assistant) for the maintainer, with
+  no human review. The full notes are kept outside the repository.
+  - **What the title means.** Syzkaller raises "no output" when no program has started on a VM
+    for five minutes. It says the executor stopped starting programs; it does not say the
+    guest kernel went quiet.
+  - **The vCPUs.** In each register dump (symbolized against vmlinux), no layer function is on
+    any vCPU. In three of the four, no user task is either: the vCPUs were halted, or in kernel
+    threads or interrupts, with CR3 at `init_top_pgt`.
+  - **The kernel's detectors.** None fired: hung task at 140 s, soft lockup, RCU stall at
+    100 s, workqueue watchdog. There was no OOM message, and the guest kernel kept printing.
+  - **The last programs.** No layer call is common to the four.
+  - **Rate over time.** The same title appeared once before, in the round of 2026-11-08 on older
+    code with leak checking off. Kernel .112 → .116, leak checking on and the new layer code
+    changed together, so the data cannot separate them.
+  - **Classification.** Undetermined, with no evidence of a layer defect. The crash directory
+    is kept on the host, in `fix-e239748c`.
+- **Decision.** The maintainer chose on 2026-12-14 to stop the campaign and restart it with
+  kmemleak off in the syzkaller kernel only. At a tenth of the rate, 72 hours would not give the
+  evidence ADR-0051 counts on, and a run without leak checking separates its effect: if the
+  reports stop, they are explained; if they come back, they are treated as a suspected layer
+  defect. The KASAN suite keeps kmemleak, and its check passed on 2026-12-12 (journal 0334).
+- **Change.** `vm/syzkaller/kernel.config` sets `# CONFIG_DEBUG_KMEMLEAK is not set`, after
+  `vm/kasan.config`, so the later setting wins.
+- **The restart.**
+  - The stopped run is kept on the host as `stage3-72h-fix-stopped-kmemleak-20261214`.
+  - The new snapshot `fix-99dc380b` was prepared from 06:39 to 06:50. Its source checksums are
+    equal before and after, and its `.config` has `# CONFIG_DEBUG_KMEMLEAK is not set`.
+  - The driver is `stage3-72h-fix2.sh`, with the same parameters as before, and the `@reboot`
+    entry now resumes it.
+  - It started on 2026-12-14 at 06:51 Brasília time, with its deadline (end of the replay) on
+    2026-12-17 at 11:21. The surfaces' end date moves to about 2026-12-17.
+
 ## Tests
 
 - `sh scripts/check-retired-claims.sh`, `make lint`.

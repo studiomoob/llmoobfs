@@ -695,3 +695,5 @@ a layer defect whose fix awaits the maintainer's decision
 until that is fixed in `layer/`, the step fails on XFS
 running since 2026-12-12 and ending about 2026-12-15
 rodando desde 2026-12-12, com fim por volta de 2026-12-15
+running since 2026-12-13 (restarted after a power loss broke the first start's continuity) and ending about 2026-12-16
+rodando desde 2026-12-13 (recomeçou depois que uma queda de energia quebrou a continuidade do primeiro início), com fim por volta de 2026-12-16
