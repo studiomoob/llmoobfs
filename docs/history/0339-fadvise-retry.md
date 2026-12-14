@@ -111,7 +111,8 @@ so that one from the layer is never hidden. The report is recorded here as a kno
 btrfs report seen on 7.3.4 on s390x. The CI KASAN legs (x86-64, 6.12.116, 7.3.3, 7.3.4 and
 7.0.14, the full suite with `PT_SWAPFLAG` on btrfs) have not been recorded hitting it; if one
 does, this section is the explanation, and the job stays red until the run is repeated or the
-upstream fix lands. Whether to open a public tracking issue is decided after this record.
+upstream fix lands. No public tracking issue for now (maintainer, same day): one is opened only
+if a CI KASAN leg hits the report.
 
 Correction, same day, before publication: the first version of this journal said the
 `sysfs_notify()` came through `btrfs_exclop_start()`; it comes through `btrfs_exclop_finish()`,
@@ -129,8 +130,8 @@ as read in the sources above.
 
 ## Next steps
 
-- For the maintainer: whether to open a public issue tracking the upstream btrfs lockdep report
-  (follow-up above); watch the CI KASAN legs for it.
+- Watch the CI KASAN legs for the btrfs lockdep report; open a public tracking issue only if one
+  hits it (follow-up above).
 - For the maintainer: integrate on its own or with E9; the CI KASAN legs and native jobs run the
   changed test on the next pull request.
 
