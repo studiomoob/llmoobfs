@@ -32,6 +32,13 @@ for step in "$@"; do
     letta*)
         n=${step#letta}; mkdir -p "/tmp/t/lower/letta$n"
         $PY $T/letta_trial.py "/tmp/t/lower/letta$n" "/tmp/t/ml$n" "$OUT/letta-$n.json" --external "$n" --reps "${LREPS:-20}" ;;
+    startup)
+        # cost of starting each server once, in this guest (its root is virtiofs)
+        for _ in 1 2 3; do
+            /usr/bin/time -f "TRIAL_STARTUP python-import-mcp %e s" $PY -c "import mcp.server, moobfs.mcp"
+            /usr/bin/time -f "TRIAL_STARTUP node-version %e s" /opt/e13/node24/bin/node --version > /dev/null
+        done
+        mkdir -p /tmp/t/lower/st/a && $PY $T/startup.py /tmp/t/lower/st ;;
     sandbox)
         mkdir -p /tmp/t/lower/sbx && $PY $T/sandbox_trial.py /tmp/t/lower/sbx /tmp/t/msbx "$OUT/sandbox.json" ;;
     esac
