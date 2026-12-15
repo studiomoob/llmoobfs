@@ -1,0 +1,113 @@
+# 0350 — Hypothesis H4 pinned: step `hidingmount`
+
+Started: 2026-12-15, 16:01 Brasília time. Ended: 2026-12-15, 16:20 Brasília time. Status:
+**completed** (test only; no change to `layer/`, `include/` or the UAPI). Written by Claude Code
+(an AI assistant, a subagent of the session) for the maintainer. Effort recorded: calendar time,
+about 20 minutes. Estimated effort: S.
+
+## Goal
+
+Roadmap E12, third and last test: pin hypothesis H4 of the security property ("no hiding mount
+inside D": a homogeneous answer is judged on the layer's tree, not on what C's mount namespace
+shows; under a tmpfs over a subdirectory, or systemd's `InaccessiblePaths=`, it names the files
+below; per-result checks, which do not cross a mount, leave them out; to hide part of a tree,
+make it a domain of its own and hide the domain directory).
+
+## What was already pinned
+
+- The opt-in step `mounthide` (journal 0312) asserts that a file under a hiding mount is *not*
+  answered, so it fails on the current code by design
+  (`mh-answer-named-a-file-under-a-hiding-mount-ext4`). It shows recorded exception R1; it does
+  not pin today's behavior as a passing step, and it is not in full runs.
+- The step `sandboxquery` (journal 0346) asserts, on ext4 only, through the `query` tool
+  (`QUERY2` only) and in the guest's own namespace: a tmpfs over `sec/` and `/dev/null` bound
+  over a file leave a homogeneous answer whole and are left out of a fallback one; a tmpfs over
+  the domain directory gives `ENOTTY`.
+- ADR-0053's note of 2026-12-15: only a mount over the domain directory or above it hides a
+  homogeneous domain; a fallback domain hides through its per-result checks.
+
+## What the new step pins
+
+Step `hidingmount` of `vm/suite.sh` (in every run, after `pathlsm`, selectable with
+`MOOB_ONLY`), reusing `tests/sandbox_run.c landlock-query` unconfined (`-`); no new C:
+
+- on ext4, btrfs and XFS lowers;
+- two domains of uid 1001 made on the lower before the mount (a `chmod` through the layer would
+  put them in fallback, spec-query-v2 §3, the likely cause of journal 0344's result noted in
+  ADR-0053): `dom` with `pub/`, `sec/` and `sec/deep/`, and `own`;
+- every query runs in a private mount namespace (`unshare -m --propagation private`) where root
+  mounts the hiding mount, then the helper, as uid 1001, opens the domain, tries three files and
+  issues `QUERY2`, `QUERY2_BATCH` (two requests) and `QUERY3` (projecting `codename`); after
+  each run the guest's namespace is checked to keep no mount below the layer;
+- (1) homogeneous: a tmpfs over `dom/sec`, as the mount's first query so that the domain is
+  built under it, and an empty root-owned mode-000 directory bound over `dom/sec` and made
+  read-only (a stand-in for `InaccessiblePaths=`): the files of `sec/` cannot be opened
+  (`ENOENT`, `EACCES`), yet all three ioctls name `sec/s0`, `sec/s1` and `sec/deep/s2` with
+  their values, as without a mount;
+- (2) fallback (after a `chmod` of `pub/`): both mounts leave the three files out of every ioctl;
+- (3) a tmpfs over `dom` gives `ENOTTY` to the three ioctls, homogeneous and in fallback; a
+  tmpfs over the layer root (above the domain) leaves no domain to open (`ENOENT`); a tmpfs over
+  `own` hides `own` (`ENOTTY`) while `dom` answers whole: the documented workaround.
+
+## Alternatives
+
+- Change `mounthide` so that it passes: rejected; its meaning (the exception as a failure, and
+  the test of a later fix) stays, as the maintainer recorded in journal 0312.
+- Extend `sandboxquery`: rejected for the same reason as in journal 0349; that step is the
+  documented-behavior test of ADR-0053, and this one the H4 pin with its own marker.
+- A real systemd unit with `InaccessiblePaths=`: not used; the KASAN guest boots the host's root
+  under virtme-ng without systemd as its init. The stand-in follows `MOUNT_INACCESSIBLE` in
+  systemd's `src/core/namespace.c` (references §94).
+- A negative round for part (3): the `ENOTTY` comes from the VFS (`vfs_ioctl()` on a tmpfs file,
+  references §94), not from the layer, so no throwaway layer patch can make it fail.
+
+## Evidence
+
+Test host: IBM LinuxONE s390x VM, the cached Linux 7.3.4 KASAN build, guest under
+`vm/kasan-local.sh` (KASAN, UBSAN, lockdep), the tree of commit `f88dd3dc` (`vm/suite.sh`
+checked equal by sha256 to the shipped tree). Command, per round:
+`MOOB_KASAN_KERNEL=7.3.4 KCACHE=<cache> MOOB_ONLY=hidingmount sh vm/kasan-local.sh`.
+
+- Positive round, 16:06:11–16:10:52, rc=0: `HIDINGMOUNT_PASS: on ext4, btrfs and XFS, in a
+  private mount namespace, a tmpfs and a read-only mode-000 bind (InaccessiblePaths=) over
+  dom/sec made its files unopenable, yet QUERY2, QUERY2_BATCH and QUERY3 of the homogeneous
+  domain named sec/s0, sec/s1 and sec/deep/s2 with their values (R1); in fallback both mounts
+  left them out; a tmpfs over dom (homogeneous and fallback) gave ENOTTY, one over the layer
+  root left no domain to open, one over the domain own hid own while dom answered whole (H4)`,
+  then `MOOBFS_KASAN_ONLY_PASS: steps hidingmount under KASAN, UBSAN and lockdep with no kernel
+  diagnostics (not a complete run)`.
+- Negative rounds, each a throwaway patch of `layer/index.c` in the run tree only:
+  - `neg-homog` (`sc.check` forced on: every domain answered with per-result checks, as a fix
+    of R1 would make a domain under a hiding mount), 16:10:53–16:13:44, rc=1:
+    `MOOBFS_VM_FAIL: hm-ext4-homogeneous-tmpfs-q2 (answer: pub/p0 pub/p1 )`.
+  - `neg-check` (the fallback per-result check ignored, every candidate a result),
+    16:13:44–16:16:38, rc=1: `MOOBFS_VM_FAIL: hm-ext4-fallback-tmpfs-q2 (answer: pub/p0 pub/p1
+    sec/deep/s2 sec/s0 sec/s1 )`.
+- The console's first line also holds a `mount: /tmp/moob-layer: wrong fs type` message from
+  the harness before the step; journal 0349's positive round has the same line.
+- `make lint` (shellcheck, SPDX, steps filter) passed on the Mac. No C was added or changed, so
+  no checkpatch run applies.
+
+## Limitations
+
+- One kernel (7.3.4), one architecture (s390x), one run per round, under KASAN only; not in a
+  full `make vm-test` nor on x86-64 yet. In the `vm-test` initramfs, `unshare` and `mount` are
+  busybox's; the step uses only `-m`, `--propagation private` and `-o bind`/`remount` for that
+  reason, but it has not run there.
+- `InaccessiblePaths=` is emulated, not run through systemd; `/dev/null` bound over a file is
+  covered by `sandboxquery`, not here.
+- One user (uid 1001) owns every file; a process that opened the domain directory before the
+  hiding mount is not tested here (the inherited-descriptor case of ADR-0053 is Landlock's).
+
+## Recommendation on `mounthide`
+
+Keep it opt-in and unchanged. It asserts the opposite of what `hidingmount` pins, so in a full
+run one of the two would always fail. Its stated role is to show the limit and to test a later
+fix of R1: when such a fix lands, `mounthide` should join full runs and part (1) of
+`hidingmount` must change in the same commit (the `neg-homog` round shows that it fails then).
+
+## Next steps
+
+- The evidence table row for H4 and roadmap E12 in documents not on this branch (text given to
+  the maintainer).
+- Run the step in the batch's full `make vm-test` and full KASAN run.

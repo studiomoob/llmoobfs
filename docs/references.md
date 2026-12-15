@@ -1863,3 +1863,24 @@ local branches may use §92).
   run while the domain directory itself is refused.
 - The guest's `.config` of the same build (`# CONFIG_SECURITY_APPARMOR is not set`,
   `CONFIG_LSM="landlock"`, from `vm/kasan.config`): why the AppArmor part was not run.
+
+## 94. Hypothesis H4 pinned: hiding mounts and queries (journal 0350)
+
+Read on 2026-12-15 for the step `hidingmount`. Section number confirmed at batch integration
+(other local branches may use another number).
+
+- Linux v7.3.4 (<https://github.com/gregkh/linux/tree/v7.3.4>), from the cached build of the
+  test host: `Documentation/filesystems/sharedsubtree.rst` (a private mount neither forwards nor
+  receives propagation: the step's hiding mounts, made after `unshare -m --propagation private`,
+  stay in the step's namespace, which the step also checks in `/proc/self/mountinfo`);
+  `fs/ioctl.c`, `vfs_ioctl()` (`-ENOTTY` when the file has no `unlocked_ioctl`: a descriptor of
+  a tmpfs mounted over the domain directory is not on the layer, so the three query ioctls give
+  `ENOTTY`).
+- util-linux `unshare(1)`, option `--propagation private`, and `mount_namespaces(7)` (man-pages):
+  the tool and semantics the step uses for a namespace of its own, as the opt-in step
+  `mounthide` already did.
+- systemd, `src/core/namespace.c` (`MOUNT_INACCESSIBLE`: everything below the path is unmounted,
+  then the path is overmounted with an inaccessible node of its file type)
+  (<https://github.com/systemd/systemd>, main branch, through Context7, already cited in §91).
+  The step's stand-in is an empty mode-000 directory bound over the subdirectory and made
+  read-only; systemd itself is not run in the guest.

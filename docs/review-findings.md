@@ -217,7 +217,7 @@ maintainer, no human reviewer. Handled through the private path of `SECURITY.md`
 
 | ID | Finding | Triage | Fix | Regression test | Notes |
 | --- | --- | --- | --- | --- | --- |
-| R1 | A homogeneous `QUERY2` answer names a file under a directory the caller's mount namespace hides | recorded exception (maintainer, 2026-11-19), ADR-0011 note to non-promise 3 | none | step `mounthide` [opt-in], fails on this code | The fix tried cost 4.4 times a query on 1 000 cached files (journal 0312) |
+| R1 | A homogeneous `QUERY2` answer names a file under a directory the caller's mount namespace hides | recorded exception (maintainer, 2026-11-19), ADR-0011 note to non-promise 3 | none | step `mounthide` [opt-in], fails on this code; step `hidingmount` pins the exception as today's behavior, passing (journal 0350) | The fix tried cost 4.4 times a query on 1 000 cached files (journal 0312) |
 | R2 | `E2BIG` of the build allowance counts entries the caller cannot list | recorded exception (maintainer, 2026-11-19) | none | none | Reason in journal 0312 and the ADR-0011 note |
 | R3, C3 (a) | `domain_records` and `selfcheck_counts` readable by every user | fixed | journal 0312 | step `paramperm`, `PARAMPERM_PASS` [suite] | Found by both reviews |
 | R4, C3 (b) | `PATHS_STALE` given to every user | fixed (administrators only with domains on) | journal 0312 | step `stalebit`, `STALEBIT_PASS` [suite] | Found by both reviews |

@@ -343,3 +343,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0325 — Batch b53 merged, the fuzzing snapshot moved, and the DKMS kernel-upgrade step](0325-b53-merge-and-dkms-upgrade.md)
 - [0346 — ADR-0053: queries under path-based security modules (proposed, then accepted; option A documented and tested)](0346-adr-queries-under-path-lsms.md)
 - [0349 — Hypothesis H5 pinned on the kernel interface: step `pathlsm`](0349-h5-path-lsm-step.md)
+- [0350 — Hypothesis H4 pinned: step `hidingmount`](0350-h4-hiding-mount-step.md)
