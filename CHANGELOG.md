@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Roadmap item E12: tests that pin the security property's hypotheses H3 (changes behind the
+  layer), H4 (a mount hiding part of a domain) and H5 (path-based LSMs), H3 first (journal 0342).
+- `docs/security-property.md`: the query interface's security property in one statement (every
+  file a `QUERY2`, `QUERY2_BATCH` or `QUERY3` answer names is one the caller could list, open and
+  read with `getxattr` through the layer when the call began; every projected value is one
+  `getxattr` would give it), with hypotheses H1 to H7, what it does not promise, the evidence for
+  each part (tested, model-checked or argued) and what would falsify it. Nothing in the module
+  changes. The README in both languages, `site/index.html` and the FAQ now state the narrower
+  claim and link it; the broader wordings are in `docs/retired-claims.txt` (journal 0342).
 - Query forms in the Python library (roadmap E11 step 2, journal 0341): `Domain.find` takes
   `In(name, values)`, `Or(...)` of conjunctions, more than four ANDed terms and `Not(term)`, over
   `QUERY2_BATCH` and `QUERY3`. With an order it merges one ordered stream per conjunction and

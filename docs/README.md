@@ -56,7 +56,9 @@ accepted but may be only partly implemented, and only the journals and
 Key decisions for newcomers: [ADR-0007](decisions/0007-stacked-memory-layer.md) (a stacked layer
 over a mature filesystem) and [ADR-0009](decisions/0009-query-role-and-user-space-index.md)
 (the in-kernel index partitioned by permission domain); for security,
-[ADR-0011](decisions/0011-threat-and-credential-model.md) (threat and credential model).
+[ADR-0011](decisions/0011-threat-and-credential-model.md) (threat and credential model) and
+[security-property.md](security-property.md) (what the query interface promises, under which
+hypotheses, and the evidence for each part).
 
 ## Benchmarks (M4)
 
@@ -89,6 +91,7 @@ over a mature filesystem) and [ADR-0009](decisions/0009-query-role-and-user-spac
 
 | Document | Lang | What it covers |
 | --- | --- | --- |
+| [security-property.md](security-property.md) | EN | The query interface's security property: statement, hypotheses H1–H7, non-promises, evidence map, what would falsify it |
 | [security-roadmap.md](security-roadmap.md) | EN | Security and robustness items S1–S11 (threat model, syzkaller, fuzzing, hardening) |
 | [research-stacked-fs-kernel-rules.md](research-stacked-fs-kernel-rules.md) | EN | Stacked-FS rules from kernel v6.12 primary sources (credentials, locking, lifetime, ioctl/UAPI, xattrs, hostile lower, memory), each with source and MoobFS compliance status |
 | [distribution-strategy.md](distribution-strategy.md) | EN | Proposed deployment model, DKMS packaging, kernel matrix and release stages |

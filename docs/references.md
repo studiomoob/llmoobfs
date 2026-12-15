@@ -2186,3 +2186,19 @@ v7.3 and v7.4-rc6 tags.
   Results", <https://use-the-index-luke.com/no-offset>; the project's own `QUERY2` cursor is one
   (docs/spec-query-v2.md §4.1). The library's composite cursor applies the same rule to the
   merged stream: continue after the last (value, inode) returned.
+
+## 88. The security property of the query interface (journal 0342)
+
+Used on 2026-12-14 for the form of `docs/security-property.md`; the substance comes from the
+project's own ADR-0011, `docs/spec-query-v2.md` and journal 0312.
+
+- Gerwin Klein, Kevin Elphinstone, Gernot Heiser, June Andronick, David Cock, Philip Derrin,
+  Dhammika Elkaduwe, Kai Engelhardt, Rafal Kolanski, Michael Norrish, Thomas Sewell, Harvey Tuch,
+  Simon Winwood. "seL4: Formal Verification of an OS Kernel". *Proceedings of the 22nd ACM
+  Symposium on Operating Systems Principles (SOSP '09)*, 2009, pp. 207–220,
+  [doi:10.1145/1629575.1629596](https://doi.org/10.1145/1629575.1629596). Its statement of what
+  the proof assumes (the compiler, the assembly code, the boot code, cache management and the
+  hardware) and what it shows is the model for separating hypotheses from the property; MoobFS
+  has no proof, and the document says which parts are tested, model-checked or only argued.
+- The TLA+ model and its tools are those of §47; the tests cited as evidence are the project's
+  own, described in `docs/testing.md`.

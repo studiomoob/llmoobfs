@@ -40,8 +40,9 @@ tem três partes:
    parte do índice daquele diretório, que é liberada de novo quando falta memória.
 3. **Uma consulta limitada por diretório e autorizada pelas permissões de arquivo.** Um `ioctl`
    (`QUERY2`) num diretório responde a até quatro comparações unidas por E, opcionalmente
-   ordenadas por um atributo. Ele devolve só os arquivos que todos os que podem entrar naquele
-   diretório conseguem ler.
+   ordenadas por um atributo. Ele responde só arquivos que quem chama pode ler, como as permissões
+   decidem quando a consulta roda ([propriedade de segurança](#propriedade-de-segurança), com suas
+   hipóteses).
 
 Ele guarda e encontra memórias. Escolher o que é relevante, embeddings, ranqueamento e montagem do
 prompt ficam na aplicação.
@@ -49,6 +50,21 @@ prompt ficam na aplicação.
 Nas consultas em lote, use as saídas somente após sucesso; descarte todos os resultados
 e cursores de saída em caso de erro ([contrato do cliente](docs/client-contract.md#6-writing-and-querying),
 [escopo do teste](docs/testing.md), diário 0173).
+
+## Propriedade de segurança
+
+Para todo chamador e toda resposta de `QUERY2`, `QUERY2_BATCH` ou `QUERY3` num diretório de
+domínio, cada arquivo nomeado é um que o chamador poderia, no início da chamada, alcançar listando
+os diretórios a partir daquele, abrir para leitura e ler com `getxattr` através da camada, e cada
+valor projetado é um que o `getxattr` lhe daria. As hipóteses fazem parte da afirmação: nada foi
+mudado por trás da camada desde que o domínio foi construído; nenhuma montagem dentro do domínio
+esconde parte dele do chamador; LSMs baseados em caminho (AppArmor, Landlock) não são consultados;
+a autorização vale quando a chamada roda, não depois; o root e quem monta são confiáveis; a camada é
+montada com `CAP_SYS_ADMIN`, e montagens em user namespace e idmapped são recusadas. Ela promete o
+que uma resposta pode conter, não que contenha todo resultado legível, e não cobre códigos de erro
+nem tempo como canais: um canal de contagem pelo `E2BIG` e a admissão de construção pelo uid real
+são exceções registradas. Cada parte está marcada como testada, verificada num modelo limitado ou
+argumentada e não testada: [docs/security-property.md](docs/security-property.md) (em inglês).
 
 ## É para você?
 
@@ -285,8 +301,8 @@ sobre um diretório de um sistema de arquivos maduro (ext4, btrfs ou XFS). Memó
 comuns; seus metadados são atributos estendidos tipados (`user.moob.*`) que o módulo valida na
 escrita e indexa em RAM, particionados por domínio de permissão (por padrão, cada diretório de
 primeiro nível). Um ioctl `QUERY2` num diretório de domínio responde a predicados de atributo em
-conjunção a partir do kernel, devolvendo só arquivos que todos que podem entrar no domínio
-conseguem ler; o `QUERY` antigo, da montagem inteira, verifica cada resultado contra as permissões
+conjunção a partir do kernel, devolvendo só arquivos que quem chama pode ler
+([propriedade de segurança](#propriedade-de-segurança)); o `QUERY` antigo, da montagem inteira, verifica cada resultado contra as permissões
 POSIX e as ACLs e, com domínios ligados (o padrão desde a fase Q2a), é só para administradores.
 Tudo continua legível com ferramentas Unix comuns sem a camada. Um formato de imagem somente
 leitura do M1, com conteúdo físico compartilhado, é mantido como regressão.

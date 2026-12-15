@@ -36,7 +36,8 @@ directory of ext4, btrfs or XFS and moves those two jobs into the filesystem. It
    builds that directory's part of the index, which is released again when memory is short.
 3. **A query scoped by directory and authorized by file permissions.** One `ioctl` (`QUERY2`) on
    a directory answers up to four comparisons joined by AND, optionally ordered by one
-   attribute. It returns only files that everyone allowed into that directory may read.
+   attribute. It answers only files the caller may read, as their permissions decide when the
+   query runs ([security property](#security-property), with its hypotheses).
 
 It stores and finds memories. Choosing what is relevant, embeddings, ranking and building the
 prompt stay in the application.
@@ -44,6 +45,21 @@ prompt stay in the application.
 For batch queries, use output only after success; discard every result and output
 cursor on error ([client contract](docs/client-contract.md#6-writing-and-querying),
 [regression scope](docs/testing.md), journal 0173).
+
+## Security property
+
+For every caller and every `QUERY2`, `QUERY2_BATCH` or `QUERY3` answer on a domain directory,
+each file named is one the caller could, when the call began, list its way to from that
+directory, open for reading and read with `getxattr` through the layer, and each projected value
+is one `getxattr` would give it. The hypotheses are part of the statement: nothing was changed
+behind the layer since the domain was built; no mount inside the domain hides part of it from the
+caller; path-based LSMs (AppArmor, Landlock) are not consulted; authorization holds when the call
+runs, not after; root and the mounter are trusted; the layer is mounted with `CAP_SYS_ADMIN`, and
+user-namespace and idmapped mounts are refused. It promises what an answer may contain, not that it
+contains every readable match, and it does not cover error codes or time as channels: a count
+channel through `E2BIG` and build admission by real uid are recorded exceptions. Each part is marked
+as tested, model-checked in a bounded model, or argued and not tested:
+[docs/security-property.md](docs/security-property.md).
 
 ## Is it for you?
 
@@ -268,7 +284,7 @@ over a directory of a mature filesystem (ext4, btrfs or XFS). Memories are ordin
 their metadata are typed extended attributes (`user.moob.*`) that the module validates on
 write and indexes in RAM, partitioned by permission domain (by default, each top-level
 directory). A `QUERY2` ioctl on a domain directory answers conjunctive attribute predicates from
-the kernel, returning only files that everyone who can enter the domain may read; the older
+the kernel, returning only files the caller may read ([security property](#security-property)); the older
 whole-mount `QUERY` checks each result against POSIX permissions and ACLs and, with domains on
 (the default since phase Q2a), is for administrators only. Everything stays readable with plain
 Unix tools without the layer. A read-only M1 image format with shared physical payloads is kept
