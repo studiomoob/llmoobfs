@@ -47,7 +47,9 @@ decide. This ADR designs that option.
 ### Prior art (Linux v7.3.4 sources, read, not run)
 
 Read from the upstream v7.3.4 tree (the newest pin of `.github/workflows/kasan.yml`). The 6.12
-and 7.0 trees were not read. References: `docs/references.md` §92.
+and 7.0 trees were not read. References: `docs/references.md` §92. (Dated note, 2026-12-15: the
+6.12 and 7.0 trees were read afterwards; see
+[Sources checked in 6.12 and 7.0](#sources-checked-in-612-and-70-2026-12-15).)
 
 - **`openat2(2)` scoped resolution** (`fs/namei.c`, `include/uapi/linux/openat2.h`).
   - `RESOLVE_BENEATH` (`LOOKUP_BENEATH`) refuses a walk that leaves the starting directory:
@@ -575,6 +577,62 @@ The maintainer accepted the proposal as written:
    v0.6.3-experimental (ADR-0042, one feature at a time). Before implementation, the 6.12 and
    7.0 sources are checked as the 7.3.4 ones were.
 
+## Sources checked in 6.12 and 7.0 (2026-12-15)
+
+Added after the proposal, before any implementation. The interfaces above were read again in
+the two other series of the matrix, at the versions `.github/workflows/kasan.yml` pins: upstream
+**6.12.116** and **7.0.14** (the base of Ubuntu 26.04's 7.0.0-43, journal 0281), against
+**7.3.4**. The tarballs were fetched from cdn.kernel.org on the LinuxONE VM, their SHA-256 sums
+matched the pins, and the function bodies were compared with `diff`. Read, not run. References:
+`docs/references.md` §92.
+
+7.4-rc was not read: the E9 port to 7.4 (journal 0338) is not on this branch.
+
+| Interface the ADR relies on | 6.12.116 | 7.0.14 | Effect on the design or on `layer/moobl_compat.h` |
+| --- | --- | --- | --- |
+| `vfs_path_lookup(dentry, mnt, name, flags, path)`, exported; the given directory becomes the walk's preset root (`ND_ROOT_PRESET` in `path_init()`) | Same signature and behavior. It calls `getname_kernel()` and `putname()` itself where 7.x uses `CLASS(filename_kernel)`. | Identical to 7.3.4. | None. One form; no shim. |
+| `..` at the root and scoped walks: `follow_dotdot()`, `follow_dotdot_rcu()`, `nd_jump_root()`, `handle_dots()`, `path_connected()` | Bodies identical, except `unlikely()` hints. `handle_dots()` takes an `int` where 7.x takes `enum last_type`. | Identical, except that `enum`. | None. The index never yields `..`, and a preset root stops it in every series. |
+| `LOOKUP_NO_XDEV`, `LOOKUP_NO_SYMLINKS`, `LOOKUP_BENEATH`, `LOOKUP_IN_ROOT`, `LOOKUP_IS_SCOPED` | All present. Their values differ (`0x040000` and so on, against `BIT(26)` and so on in 7.x). | Same values as 7.3.4. | None. The layer uses the names, and the module is built per kernel. |
+| Mount crossing under `LOOKUP_NO_XDEV` | `handle_mounts()` returns `EXDEV` after `traverse_mounts()` when the walk jumped onto a mount; the RCU walk drops to ref-walk first; an automount point gives `EXDEV`. | The `EXDEV` moved into `__traverse_mounts()`, where a mounted dentry is followed; same RCU and automount behavior. | None. The outcome is `EXDEV` in every series, which `caller_may_read()` and the proof treat as "not a result". |
+| Search permission per component (`may_lookup()`) | `inode_permission(MAY_EXEC)`. | `lookup_inode_permission_may_exec()`: a fast path for inodes flagged `IOP_FASTPERM` or `IOP_FASTPERM_MAY_EXEC` with mode `0111` and no ACL, still calling `security_inode_permission()`; otherwise `inode_permission()`. | None. Layer inodes have `->permission` (`moobl_permission()`) and do not set `IOP_FASTPERM_MAY_EXEC`, so each component reaches the layer's check in every series. |
+| `inode_permission(idmap, inode, mask)` for section 2's checks | Same signature. | Same signature. | None. |
+| `rename_lock` with `read_seqbegin()` / `read_seqretry()`; `dget_parent()`, `d_unlinked()`, `dentry_path_raw(const struct dentry *, char *, int)` | Same. | Same. | None. |
+| The rename sequence: `vfs_rename()` calls `->rename()`, then `d_move()` or `d_exchange()`, which take `rename_lock` for writing | Same order and locking. | Same order and locking (7.x also breaks directory delegations first). | None. The window of section 4, between the layer's `->rename()` returning and the dentry move, exists identically in all three series; the race test of section 12 applies to each. |
+| How the layer locks the lower parents for a rename | `lock_rename()` and `lookup_one_len()`. | `start_renaming_dentry()` and `end_renaming()`, as on 7.3. 7.0 still exports `lock_rename()`, but `layer/moobl_compat.h` pins the 7.0/7.3 form with a `static_assert`. | None. The proof by lookup does not depend on how the lower is locked. |
+| Lower lookups by component (`lookup_one*()`) | `lookup_one_len()`; `lookup_one(idmap, const char *, base, len)`. | `lookup_one(idmap, struct qstr *, base)`; `lookup_noperm()`. | None for the ADR, which resolves through `vfs_path_lookup()`. Code that looks up a component itself must use the existing `moobl_lookup_one()`. |
+| `is_subdir()` and `d_ancestor()` (rejected alternative) | Bodies identical; `is_subdir()` exported. | Identical. | None. |
+| `path_is_under()`, `is_path_reachable()`, `path_has_submounts()` (rejected alternatives) | Same semantics, with explicit `read_seqlock_excl(&mount_lock)` where 7.3.4 uses `guard(mount_locked_reader)`. Exported. | Identical to 7.3.4. | None. |
+| `may_decode_fh()` and `vfs_dentry_acceptable()` (prior art) | `may_decode_fh()` returns `bool` and open-codes `is_mounted() && capable_wrt_mount() && !has_locked_children()`. The "racy" and "approximation" comment is there. | Returns `int`, with a `CAP_DAC_READ_SEARCH` shortcut, and the same open-coded test; 7.3.4 moves it into `subtree_unobstructed()`. | None. The precedent holds in all three series. |
+| fanotify mark scope (prior art) | Mount and filesystem marks need `capable(CAP_SYS_ADMIN)` (the initial user namespace) and a group not flagged `FANOTIFY_UNPRIV`. There are no mount-namespace marks. | `ns_capable(group->user_ns, CAP_SYS_ADMIN)`, as on 7.3.4. | None. The prior-art sentence about "the group's user namespace" is true of 7.0 and 7.3 only. On 6.12 the rule is stricter. No series offers a subtree mark. |
+| Landlock (prior art and section 7) | `get_inode_object(d_backing_inode())`; `is_access_to_paths_allowed()` walks `dget_parent()` and crosses mounts with `follow_up()`. `file_open` and `file_ioctl` hooks, no `inode_permission` hook. | Same. | None. Section 2's reasoning about Landlock holds in every series. |
+| `O_PATH` and `ioctl(2)` | `do_dentry_open()` returns before `security_file_open()` for `O_PATH`. `ioctl(2)` gets `EBADF` from `CLASS(fd)` for an `O_PATH` descriptor. | Same. | None. Test 1's `EBADF` case holds in every series. |
+| `FS_ALLOW_IDMAP` | Present (value 32) and checked when an idmapped mount is set up. | Same. | None. Section 6's "no idmapped layer mount" holds. |
+
+**Design consequence: none.** Every helper the decision uses exists in 6.12.116 and 7.0.14 with
+the same signature and the same meaning as in 7.3.4: `vfs_path_lookup()` with
+`LOOKUP_NO_XDEV | LOOKUP_NO_SYMLINKS`, `inode_permission()`, `rename_lock`,
+`dentry_path_raw()`, `dget_parent()` and `d_unlinked()`. So the implementation needs **no new
+shim** in `layer/moobl_compat.h`. The rename window that section 4 rejects the name-only test
+for has the same shape in all three series.
+
+Two precisions to the text above, valid in every series and with no change to the decision:
+
+- The prior-art bullet on fanotify describes 7.0 and 7.3. On 6.12, non-inode marks need
+  `CAP_SYS_ADMIN` in the initial user namespace.
+- "A mount inside `S` in the caller's namespace" (sections 3, 6 and 7) is, more precisely,
+  a mount attached below the scope descriptor's own mount. `__traverse_mounts()` looks up
+  `lookup_mnt()` children of the descriptor's mount, so it is the namespace where the descriptor
+  was opened. For a descriptor received from another namespace, it is the sender's. Section 7
+  already treats received descriptors as carrying their scope with them, and test 7 opens `S` in
+  the namespace it tests.
+
+Limits of this check:
+
+- 6.12.116 was read, not the Debian 6.12.113 and 6.12.115 of the native-VM jobs.
+- Upstream 7.0.14 was read, not Ubuntu's patched 7.0.0-43 tree.
+- 7.4-rc was not read (see above).
+- Nothing was built or run.
+
 ## Status of the evidence
 
 - **Accepted, not implemented:** everything in the Decision section.
@@ -582,6 +640,7 @@ The maintainer accepted the proposal as written:
 - **Tested:** nothing. No VM, host or remote machine was used for this ADR.
 - **Read, not run:** the Linux v7.3.4 sources listed in the prior-art section, Recoll's sources
   at commit `33b12bcd` (`master`, 2026-12-15), and the layer's `layer/index.c` and
-  `include/moobfs_ioctl.h` on this branch.
+  `include/moobfs_ioctl.h` on this branch. Added on 2026-12-15: the same interfaces in upstream
+  Linux 6.12.116 and 7.0.14 (section "Sources checked in 6.12 and 7.0").
 - **Measured elsewhere and cited:** journals 0030 (timing per hidden match), 0312 (mount
   detection cost, R1), 0319 (query costs), 0344 and 0346 (Landlock behavior).

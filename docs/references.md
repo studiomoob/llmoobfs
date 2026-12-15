@@ -2378,3 +2378,26 @@ at batch integration (§93 onwards is reserved for parallel work).
 - plocate's per-result `access()` filter, already in §16 (read on 2026-10-27; its host refused a
   connection on 2026-12-15, so it was not read again). Prior art for filtering a whole scan per
   result.
+- Added on 2026-12-15 (ADR-0054, section "Sources checked in 6.12 and 7.0"; journal 0347
+  addendum): the same interfaces in the other series of the matrix, read, not run, and compared
+  function by function with 7.3.4. Tarballs from cdn.kernel.org, SHA-256 equal to the pins of
+  `.github/workflows/kasan.yml`:
+  - Linux 6.12.116 (<https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.12.116.tar.xz>,
+    `cb3ed3dfdd47e6ade49dc933db334fd86e24cadee920da612c262b0e9b6a511b`);
+  - Linux 7.0.14 (<https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.0.14.tar.xz>,
+    `de9999b784d2293f00d39c62d8f92a08ab8a54bc4e80ffd250a0c09cb07a0f98`);
+  - Linux 7.3.4 again, as the baseline
+    (`b11b6df8295e8e991ff040b71aaa4994a8b55caa23b6b092907f195b5840fd1f`).
+
+  Files: `fs/namei.c` (`vfs_path_lookup()`, `filename_lookup()`, `path_init()`,
+  `handle_dots()`, `follow_dotdot()`, `follow_dotdot_rcu()`, `nd_jump_root()`,
+  `path_connected()`, `handle_mounts()`, `__traverse_mounts()`, `may_lookup()`,
+  `lookup_inode_permission_may_exec()` in 7.x, `inode_permission()`, `vfs_rename()`),
+  `include/linux/namei.h` (`LOOKUP_*` flags, `lookup_one*()`, `lock_rename()`,
+  `start_renaming_dentry()`), `fs/dcache.c` (`is_subdir()`, `d_ancestor()`,
+  `path_has_submounts()`, `d_move()`, `d_exchange()`), `fs/namespace.c` (`path_is_under()`,
+  `is_path_reachable()`), `fs/fhandle.c` (`may_decode_fh()`, `vfs_dentry_acceptable()`),
+  `fs/notify/fanotify/fanotify_user.c` (mark permissions), `security/landlock/fs.c`
+  (`get_inode_object()`, `is_access_to_paths_allowed()`, hook list), `fs/open.c`
+  (`do_dentry_open()` and `O_PATH`), `fs/ioctl.c`, and `include/linux/fs.h` (`IOP_FASTPERM*`,
+  `FS_ALLOW_IDMAP`).
