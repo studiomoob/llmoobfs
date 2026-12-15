@@ -2167,3 +2167,22 @@ v7.3 and v7.4-rc6 tags.
   6.12.116, 7.0.14, 7.3.4 and v7.4-rc6; the upstream report, linux-btrfs, July 2026, "Lockdep
   circular dependency: btrfs_swap_activate() calls sysfs_notify()":
   <https://ratatoskr.run/linux-btrfs/2026/07/17348489/t>.
+## 87. Query forms in the Python library: OR, IN, more than four terms (journal 0341)
+
+- Haiku, the Be File System's query evaluation, MIT:
+  [`headers/private/file_systems/QueryParser.h`](https://github.com/haiku/haiku/blob/master/headers/private/file_systems/QueryParser.h)
+  (`Query::Rewind` pushes both children of an OR, so each OR leaf is scanned with its own index;
+  for an AND it keeps the side with the better `Score`; `Equation::GetNextMatching` checks each
+  entry of the chosen index against the rest of the expression; nothing removes an entry that
+  two OR branches both return, and the branches are not merged into one order) and
+  `src/add-ons/kernel/file_systems/bfs/Query.cpp` (the BFS side of that template). Used for the
+  shape of `moobfs.forms`: one index run per disjunct, the rest checked per result, and what it
+  adds (deduplication and an ordered merge).
+- D. E. Knuth, *The Art of Computer Programming*, vol. 3, *Sorting and Searching*, 2nd ed.,
+  Addison-Wesley, 1998, §5.4.1 "Multiway merging and replacement selection": a k-way merge keeps
+  the k heads in a priority queue (Knuth's tree of losers; here Python's `heapq`,
+  <https://docs.python.org/3/library/heapq.html>, a binary heap).
+- Keyset pagination ("seek method"): M. Winand, *SQL Performance Explained*, "Paging Through
+  Results", <https://use-the-index-luke.com/no-offset>; the project's own `QUERY2` cursor is one
+  (docs/spec-query-v2.md §4.1). The library's composite cursor applies the same rule to the
+  merged stream: continue after the last (value, inode) returned.

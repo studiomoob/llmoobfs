@@ -17,6 +17,11 @@ repository is GPL-2.0-only.
   answer (a `Valued`: `path`, `ino`, `values` as a dict, `None` when absent), from `QUERY3`.
   Those values are the index's; the walk, a module without `QUERY3` and a value the kernel is
   not sure of read the file with `getxattr` instead.
+- **Forms the kernel does not have** (roadmap E11 step 2, journal 0341): `Domain.find` takes
+  `In(name, values)` ("any of these values", up to 64), `Or(conjunction, ...)` (each a term or a
+  list of terms), more than four ANDed terms and `Not(term)`, and returns a `Page` (`results`,
+  `cursor`). Every result is one the kernel returned; the library only drops, deduplicates and
+  orders (below).
 - **Detection**: `layer_mounted(path)`, `get_info(mount_root)`, `usable_info(info)`.
 - **LangGraph**: `moobfs.langgraph.MoobStore`, a `BaseStore` on the same files as the G1
   adapter, with filters pushed into `QUERY2` where they can be and checked again after the read.
@@ -44,3 +49,45 @@ relative to its directory's descriptor with `O_NOFOLLOW` and read through it, so
 shared domain who swaps a name for a link during the walk cannot make it report a file outside
 the domain (journal 0231). Full-text
 and vector search stay in the client (contract section 8).
+
+## Query forms: `Domain.find`
+
+```python
+from moobfs import Domain, In, Not, Or, Order, Term
+
+d = Domain("/srv/memory/alice")
+newest = Order("updated_at", "time", descending=True)
+page = d.find(In("kind", ["rule", "decision", "fact"]), Term("project", "==", "p1"),
+              order=newest, limit=20)
+for m in page.results:                 # Match(path, ino), newest first
+    ...
+more = d.find(In("kind", ["rule", "decision", "fact"]), Term("project", "==", "p1"),
+              order=newest, limit=20, cursor=page.cursor)    # cursor None: nothing follows
+d.find(Or([Term("kind", "==", "task"), Term("state", "==", "open")],
+          Term("pinned", "==", True)))                        # (task and open) or pinned
+d.find(Term("a", "==", 1), Term("b", "==", 2), Term("c", ">", 0), Term("d", "exists"),
+       Term("e", "<", 9), Not(Term("archived", "==", True)))  # six conditions
+```
+
+- The expression becomes an OR of conjunctions: an `In` is one conjunction per value (two `In`s
+  in one conjunction, their product), at most 64. Without an order, conjunctions go eight to a
+  `QUERY2_BATCH` call and the union holds each inode once, in inode order; `limit` needs an order.
+- A conjunction sends at most four terms to the kernel: equalities first, then prefixes, ranges,
+  `exists`, and terms with `missing_ok` last, in the caller's order within a class. The rest, and
+  every `Not`, are checked on each result with the index's values from `QUERY3` (by `getxattr`
+  for a fifth attribute and beyond, and on a module without `QUERY3`). A conjunction of `Not`s
+  alone needs an order: `Not` filters results, it is not a query (the index cannot list what lacks
+  a value).
+- With an order: one ordered `QUERY3` stream per conjunction, merged by (value, inode), the
+  kernel's own order, so a file reached by two conjunctions comes out once. "First N by
+  `updated_at` where `kind` is one of a, b, c" is exact.
+- The cursor is a string. It holds the last answer's (value, inode) and, per conjunction, the
+  kernel cursor of the page that holds its next answer. Resuming drops what is not after the last
+  answer, so it continues as the kernel's own keyset cursor does: files changed between pages may
+  appear twice or not at all, the others exactly once. A kernel cursor refused (`ESTALE`: a
+  remount, a domain gone to per-result checks) restarts that conjunction from its start, with the
+  same answer at a higher cost. A cursor of another expression raises `ValueError`. It is not
+  secret and carries no authority: the kernel checks the caller on every call.
+- The cost: one `QUERY3` call per conjunction for each page, so many values with a small `limit`
+  cost many calls; a kernel `IN` on one term would make it one call (to be measured, E11 step 3).
+- The scan backend gives the same answers from the walk.

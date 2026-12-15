@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Query forms in the Python library (roadmap E11 step 2, journal 0341): `Domain.find` takes
+  `In(name, values)`, `Or(...)` of conjunctions, more than four ANDed terms and `Not(term)`, over
+  `QUERY2_BATCH` and `QUERY3`. With an order it merges one ordered stream per conjunction and
+  returns a page and a cursor of its own, so "first N by `updated_at` where `kind` is one of a, b,
+  c" is exact and pageable. Terms past the four the kernel takes, and `Not`, filter the kernel's
+  results with the index's values; every result is one the kernel returned. New tests:
+  `python/tests/test_forms.py` and `python/tests/forms_equal.py` (a brute-force oracle on a mounted
+  layer for root, the owner, a team member and another uid, in the `pylib` step), with negative
+  rounds. No change to `layer/` or the UAPI.
 - The `PT_FADVISE` check of `tests/passthrough.c` gives `POSIX_FADV_DONTNEED` again, up to 40
   times 50 ms apart, until at most a tenth of the pages stay cached, and prints the tries
   (journal 0339). On a two-CPU s390x KASAN guest one advice left whole large folios cached and

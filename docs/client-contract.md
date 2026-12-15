@@ -139,6 +139,10 @@ not atomic as a group; rewrite the file when that matters.
   results per call and a cursor to continue;
 - up to eight requests in one `MOOB_IOC_QUERY2_BATCH`, each with its own answer. "Attribute in a
   set" is one request per value; the union is the client's.
+  The Python library's `Domain.find` (journal 0341) does it: "any of these values", OR of
+  conjunctions, more than four terms (the rest checked on the results) and, with an order, a
+  merge of the ordered answers with a cursor of its own; every result is still one the kernel
+  returned.
 - `MOOB_IOC_QUERY3` (spec-query-v2 §4.6, journal 0318) returns the same results with the
   index's values of up to four named attributes of each. A value is the index's: a change made
   behind the layer reaches it at the next build. An absent value has type 0; on a result flagged
