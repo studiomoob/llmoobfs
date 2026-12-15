@@ -208,3 +208,8 @@ a correction when the two meet.
 - After 2026-12-17 11:21 BRT: the ADR for option E, with its specification in
   `docs/spec-query-v2.md` and a compatibility decision, under ADR-0042.
 - When the agent-trials branch (journal 0344) is integrated: correct its mount-hiding sentence.
+
+Note, 2026-12-15: the correction named above is made. On the batch integration, journal 0344,
+`docs/agent-trials-results.md` and the agent-trials site pages now say that the mount hiding seen
+there came from a domain in fallback, and that in a homogeneous domain only a mount over the domain
+directory or above it hides it (R1); see the addendum of journal 0345.
