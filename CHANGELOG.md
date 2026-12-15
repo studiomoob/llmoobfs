@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- ADR-0054 proposed on 2026-12-15 (journal 0347), not accepted: ADR-0053's option E designed.
+  A request flag (`MOOB_QUERY2_F_SCOPED`) would let `QUERY2`, `QUERY2_BATCH` and `QUERY3` run on
+  a directory below a domain directory. It would answer only for files below it, with paths
+  relative to it, for a caller who may also traverse the domain directory. Each result would be
+  proven by a lookup from the scope, so mounts inside the scope would hide what they cover.
+  Estimated effort M. No change to `layer/`, `include/` or the UAPI; references §92.
 - ADR-0053 accepted on 2026-12-15 (journal 0346): queries under path-based security modules
   (Landlock, AppArmor, TOMOYO) keep their behavior, now documented for sandbox authors as one
   rule (`docs/container-integration.md` section 6, `docs/client-contract.md` section 3, FAQ

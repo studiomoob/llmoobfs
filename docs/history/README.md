@@ -362,4 +362,5 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0344 — Agent-tool trials: MCP with two uids, Letta Code's layout, agent sandboxes](0344-agent-tool-trials.md)
 - [0345 — Batch integration of E9, fadvise, E11, property, E10, E13](0345-batch-integration-e9-to-e13.md)
 - [0346 — ADR-0053: queries under path-based security modules (proposed, then accepted; option A documented and tested)](0346-adr-queries-under-path-lsms.md)
+- [0347 — Proposed ADR-0054: a query scoped to a directory the caller opened (ADR-0053 option E)](0347-adr-scoped-query.md)
 - [0348 — E12, first test: a change behind the layer pinned (H3)](0348-e12-h3-behind-the-layer.md)
