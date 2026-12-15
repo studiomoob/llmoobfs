@@ -99,6 +99,15 @@ not go to the shared s390x host, since it holds the private fixes.
   suite on this branch (the first run of `forms_equal.py`'s reduced mode, and of E9's port and the
   `PT_FADVISE` retry together with the private fixes).
 - E11 on x86_64 and Linux 6.12 (journal 0341 ran only on s390x, 7.3.4).
-- The independent review of `forms.py`, in progress separately.
+- The independent review of `forms.py`: done; its fixes passed the mounted s390x run under KASAN and were merged as a second merge of the E11 branch (journal 0341, addenda of 2026-12-15; addendum below).
 - The maintainer's signatures (`sign-batch.sh`), then the batch's pull request, whose timing
   depends on the coordinated disclosure of journal 0334.
+
+## Addendum, 2026-12-15: second merge of the E11 branch
+
+At 11:14 Brasília time the branch `claudiofp/e11-library` was merged again, bringing the fixes
+of the independent review of `forms.py` (commits c603d71b, 4d9dfbd1, 9bd224eb, 97b4f5a2,
+d532e772; journal 0341). Conflicts in `CHANGELOG.md` and journal 0341 were both additions and
+were resolved by keeping both sides, the reduced-mode addendum before the review addendum. The
+Python unit tests pass on the merged tree. The reduced mode of `forms_equal.py` still has not
+run in a VM. Done by Claude Code (an AI assistant).
