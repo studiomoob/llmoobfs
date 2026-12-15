@@ -74,20 +74,34 @@ d.find(Term("a", "==", 1), Term("b", "==", 2), Term("c", ">", 0), Term("d", "exi
   `QUERY2_BATCH` call and the union holds each inode once, in inode order; `limit` needs an order.
 - A conjunction sends at most four terms to the kernel: equalities first, then prefixes, ranges,
   `exists`, and terms with `missing_ok` last, in the caller's order within a class. The rest, and
-  every `Not`, are checked on each result with the index's values from `QUERY3` (by `getxattr`
-  for a fifth attribute and beyond, and on a module without `QUERY3`). A conjunction of `Not`s
-  alone needs an order: `Not` filters results, it is not a query (the index cannot list what lacks
-  a value).
+  every `Not`, are checked on each result with the index's values exactly as `QUERY3` returns
+  them, which is what the kernel compares a term it is sent against (an absent value flagged
+  `MOOB_RES_VALUES_INCOMPLETE` is absent here too). A fifth attribute and beyond, and every
+  attribute on a module without `QUERY3`, is read from the file through a descriptor whose inode
+  is the kernel's; a path that now names another file is a changed file and is left out. A result
+  the kernel gave no path for (no name known, or longer than 256 bytes) whose check needs such a
+  value raises `forms.PathUnknown`, a `QueryRefused`, so `on_refusal="scan"` answers from the
+  walk. A conjunction of `Not`s alone needs an order: `Not` filters results, it is not a query
+  (the index cannot list what lacks a value). `In` takes a list: `In("kind", "rule")` is a
+  `TypeError`.
+- `values=` works as in `query()`: the index's values, read from the file when absent and
+  flagged incomplete; a value that cannot be read (no path) is `None` and the result's
+  `incomplete` is `True`.
 - With an order: one ordered `QUERY3` stream per conjunction, merged by (value, inode), the
   kernel's own order, so a file reached by two conjunctions comes out once. "First N by
   `updated_at` where `kind` is one of a, b, c" is exact.
 - The cursor is a string. It holds the last answer's (value, inode) and, per conjunction, the
   kernel cursor of the page that holds its next answer. Resuming drops what is not after the last
   answer, so it continues as the kernel's own keyset cursor does: files changed between pages may
-  appear twice or not at all, the others exactly once. A kernel cursor refused (`ESTALE`: a
-  remount, a domain gone to per-result checks) restarts that conjunction from its start, with the
-  same answer at a higher cost. A cursor of another expression raises `ValueError`. It is not
+  appear twice or not at all, the others exactly once. The cursor is `None` exactly when nothing
+  follows, so no page after the first is empty. A kernel cursor refused (`ESTALE`: a remount, a
+  domain gone to per-result checks) restarts that conjunction from its start, reading pages of
+  4 096 until past the last answer, with the same answer at a higher cost. A cursor needs an
+  order; a cursor of another expression, or a damaged one, raises `ValueError`. It is not
   secret and carries no authority: the kernel checks the caller on every call.
+- On a module without `QUERY3` the order's value is read from the file, not the index: a file
+  changed behind the layer since the domain's build can then come out of order, and files
+  between its old and new positions can be missed or repeated across pages.
 - The cost: one `QUERY3` call per conjunction for each page, so many values with a small `limit`
   cost many calls; a kernel `IN` on one term would make it one call (to be measured, E11 step 3).
 - The scan backend gives the same answers from the walk.
