@@ -15,6 +15,14 @@
  *       per call (EFAULT when the layer is reached, EPERM when a filter refuses).
  *   sandbox_run open <file>...
  *       Open each file O_RDONLY, read one byte, print "<file> ok" or "<file> <errno>".
+ *   sandbox_run landlock-query <domain> <read-dir> <attr> <value> <proj> <path>...
+ *       Step pathlsm (hypothesis H5, journal 0349). Open <domain> first, then confine this
+ *       process with Landlock (READ_FILE and READ_DIR handled, both allowed beneath <read-dir>
+ *       only; "-" leaves it unconfined). Then print, per <path>, "open <path> ok|<errno>" (a
+ *       directory is also listed), and issue on the descriptor opened before the confinement
+ *       QUERY2 (<attr> eq string <value>), QUERY2_BATCH (that request and <proj> exists) and
+ *       QUERY3 (QUERY2's request projecting <proj>), printing "q2 <path>", "batch<i> <path>"
+ *       and "q3 <path> <value>" per result, or "<ioctl> error <errno>".
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -28,7 +36,9 @@
 #include <sys/syscall.h>
 #include <linux/audit.h>
 #include <linux/filter.h>
+#include <linux/landlock.h>
 #include <linux/seccomp.h>
+#include "../include/moobfs_attr.h"
 #include "../include/moobfs_ioctl.h"
 
 #if defined(__x86_64__)
@@ -146,6 +156,149 @@ static int opens(int n, char **files)
 	return 0;
 }
 
+#define LQ_LIMIT 64U
+
+static struct moob_query2 lq2;
+static struct moob_query2 lqb[2];
+static struct moob_query3 lq3;
+static struct moob_query_result lres[3][LQ_LIMIT];
+static struct moob_query3_result lres3[LQ_LIMIT];
+static unsigned char lvals[LQ_LIMIT * MOOB_PROJ_RESULT_MAX / 16];
+
+static int lq_term(struct moob_query_term *t, const char *name, const char *value)
+{
+	memset(t, 0, sizeof(*t));
+	if (strlen(name) > MOOB_QUERY_NAME_MAX || (value && strlen(value) > MOOB_QUERY_VALUE_MAX))
+		return -1;
+	strcpy(t->name, name);
+	if (value) {
+		t->op = MOOB_OP_EQ;
+		t->type = MOOB_T_STRING;
+		t->len = (__u16)strlen(value);
+		memcpy(t->value, value, t->len);
+	} else {
+		t->op = MOOB_OP_EXISTS;
+	}
+	return 0;
+}
+
+static void lq_print(const char *tag, const struct moob_query_result *r, __u32 n, __u32 trunc)
+{
+	__u32 i;
+
+	for (i = 0; i < n; i++)
+		printf("%s %.*s\n", tag, (int)r[i].path_len, r[i].path);
+	if (trunc)
+		printf("%s truncated\n", tag);
+}
+
+static int landlock_query(char **argv, int npaths, char **paths)
+{
+	struct landlock_ruleset_attr ra = {
+		.handled_access_fs = LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_READ_DIR,
+	};
+	struct moob_query2_batch b;
+	int fd = open(argv[0], O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+	__u32 i;
+	int k;
+
+	if (fd < 0) {
+		printf("domain %s\n", ename(errno));
+		return 1;
+	}
+	if (strcmp(argv[1], "-")) {
+		struct landlock_path_beneath_attr pb = { .allowed_access = ra.handled_access_fs };
+		int abi = (int)syscall(SYS_landlock_create_ruleset, NULL, 0,
+				       LANDLOCK_CREATE_RULESET_VERSION);
+		int rs;
+
+		if (abi < 1) {
+			perror("landlock unavailable");
+			return 2;
+		}
+		rs = (int)syscall(SYS_landlock_create_ruleset, &ra, sizeof(ra), 0);
+		pb.parent_fd = open(argv[1], O_PATH | O_CLOEXEC);
+		if (rs < 0 || pb.parent_fd < 0 ||
+		    syscall(SYS_landlock_add_rule, rs, LANDLOCK_RULE_PATH_BENEATH, &pb, 0) ||
+		    prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) || syscall(SYS_landlock_restrict_self, rs, 0)) {
+			perror("landlock setup");
+			return 2;
+		}
+		close(pb.parent_fd);
+		close(rs);
+		fprintf(stderr, "landlock ABI %d: read beneath %s only\n", abi, argv[1]);
+	}
+	for (k = 0; k < npaths; k++) {
+		int pf = open(paths[k], O_RDONLY | O_CLOEXEC);
+		char buf[512];
+		long r = 0;
+
+		if (pf >= 0) {
+			r = syscall(SYS_getdents64, pf, buf, sizeof(buf));
+			if (r < 0 && errno == ENOTDIR)
+				r = read(pf, buf, 1);
+			close(pf);
+		}
+		printf("open %s %s\n", paths[k], pf < 0 || r < 0 ? ename(errno) : "ok");
+	}
+	/* lq2 stays the pristine request: each ioctl gets its own copy */
+	if (lq_term(&lq2.terms[0], argv[2], argv[3]))
+		return 64;
+	lq2.version = MOOB_QUERY2_VERSION;
+	lq2.nterms = 1;
+	lq2.limit = LQ_LIMIT;
+	lqb[0] = lq2;
+	lqb[0].results = (__u64)(uintptr_t)lres[0];
+	if (ioctl(fd, MOOB_IOC_QUERY2, &lqb[0]))
+		printf("q2 error %s\n", ename(errno));
+	else
+		lq_print("q2", lres[0], lqb[0].count, lqb[0].truncated);
+
+	lqb[0] = lq2;
+	lqb[0].results = (__u64)(uintptr_t)lres[1];
+	lqb[1] = lq2;
+	lqb[1].results = (__u64)(uintptr_t)lres[2];
+	if (lq_term(&lqb[1].terms[0], argv[4], NULL))
+		return 64;
+	memset(&b, 0, sizeof(b));
+	b.version = MOOB_QUERY2_VERSION;
+	b.nqueries = 2;
+	b.queries = (__u64)(uintptr_t)lqb;
+	if (ioctl(fd, MOOB_IOC_QUERY2_BATCH, &b)) {
+		printf("batch error %s\n", ename(errno));
+	} else {
+		lq_print("batch0", lres[1], lqb[0].count, lqb[0].truncated);
+		lq_print("batch1", lres[2], lqb[1].count, lqb[1].truncated);
+	}
+
+	lq3.base = lq2;
+	lq3.base.version = MOOB_QUERY3_VERSION;
+	lq3.base.results = (__u64)(uintptr_t)lres3;
+	lq3.values = (__u64)(uintptr_t)lvals;
+	lq3.values_size = sizeof(lvals);
+	lq3.nproj = 1;
+	strcpy(lq3.proj[0], argv[4]);
+	if (ioctl(fd, MOOB_IOC_QUERY3, &lq3)) {
+		printf("q3 error %s\n", ename(errno));
+	} else {
+		for (i = 0; i < lq3.base.count; i++) {
+			const struct moob_query3_result *r = &lres3[i];
+			struct moob_value_head h;
+
+			memcpy(&h, lvals + r->values_off, sizeof(h));
+			printf("q3 %.*s ", (int)r->path_len, r->path);
+			if (h.type == MOOB_T_STRING)
+				printf("%.*s\n", (int)h.len, (const char *)lvals + r->values_off + sizeof(h));
+			else
+				printf("type=%u\n", h.type);
+		}
+		if (lq3.base.truncated)
+			printf("q3 truncated\n");
+	}
+	close(fd);
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
 	if (argc >= 3 && !strcmp(argv[1], "seccomp-noquery"))
@@ -154,6 +307,9 @@ int main(int argc, char **argv)
 		return ioctls(argv[2]);
 	if (argc >= 3 && !strcmp(argv[1], "open"))
 		return opens(argc - 2, argv + 2);
-	fprintf(stderr, "usage: sandbox_run seccomp-noquery <command> [args...] | ioctls <dir> | open <file>...\n");
+	if (argc >= 8 && !strcmp(argv[1], "landlock-query"))
+		return landlock_query(argv + 2, argc - 7, argv + 7);
+	fprintf(stderr, "usage: sandbox_run seccomp-noquery <command> [args...] | ioctls <dir> | open <file>... |\n"
+		"       landlock-query <domain> <read-dir> <attr> <value> <proj> <path>...\n");
 	return 64;
 }

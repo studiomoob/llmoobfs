@@ -88,6 +88,10 @@
 #                       0346): QUERY2 and QUERY3 name and give values of files Landlock refuses
 #                       to open; mounts inside a domain hide files only from per-result answers;
 #                       a seccomp filter refuses the query ioctls with EPERM
+#   pathlsm             hypothesis H5 (journal 0349): on ext4, btrfs and XFS, QUERY2, QUERY2_BATCH
+#                       and QUERY3 name, with their values, files below a subdirectory Landlock
+#                       denies (neither listable nor readable), homogeneous and in fallback;
+#                       mode bits do remove a file
 #   pylib               the Python library's kernel and scan backends give equal answers (C5);
 #                       needs python3 in the guest, so it runs under KASAN and not in vm-test
 #   crossmachine        only when named: lower trees and an M1 image written on another machine
@@ -114,7 +118,7 @@ want() {
     return 1
 }
 for step in ${MOOB_ONLY:-}; do
-    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|sandboxquery|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
+    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|sandboxquery|pathlsm|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
 done
 LOWER=${LOWER:-/lower}
 LAYER=${LAYER:-/mnt/layer}
@@ -3725,6 +3729,89 @@ umount "$LAYER/dom" || fail sq-unhide-domain
 umount "$LAYER" && rm -rf "$LOWER/sq" && umount "$LOWER" || fail sq-cleanup
 rm -rf "$sq_bin"
 echo "SANDBOXQUERY_PASS: $sq_ll; $sq_sc; a tmpfs over sec/ and /dev/null over pub/p1 left a homogeneous answer whole (R1) and hid both from a fallback one; a tmpfs over the domain left nothing to query (ENOTTY)"
+fi
+if want pathlsm; then
+# Hypothesis H5 (journal 0349): path-based security modules are not consulted by queries; what a
+# query names is decided by mode bits, ACLs, capabilities and labelling modules. Pinned on the
+# kernel interface (tests/sandbox_run.c landlock-query), on ext4, btrfs and XFS: uid 1001 owns a
+# domain dom with pub/p0, pub/p1, sec/s0, sec/s1 and sec/deep/s2 (attributes kind and codename).
+# The helper opens dom, then confines itself with Landlock to dom/pub (READ_FILE and READ_DIR
+# handled), so it can neither list nor read sec/, nor open dom again; on the descriptor opened
+# before, QUERY2, QUERY2_BATCH and QUERY3 must still name the three files of sec/ and give their
+# values, byte for byte as unconfined: in a homogeneous domain and in fallback (per-result checks
+# do not consult Landlock either). Then mode 000 on sec/deep removes s2 from both answers: the
+# per-result check does decide by mode bits. The step sandboxquery covers the CLI, hiding mounts
+# and seccomp; this one the ioctls, three lowers, a denied directory and the fallback answer.
+pl_bin=/tmp/pl-bin
+pl_all='pub/p0 pub/p1 sec/deep/s2 sec/s0 sec/s1 '
+pl_vals='pub/p0 code-p0|pub/p1 code-p1|sec/deep/s2 code-s2|sec/s0 code-s0|sec/s1 code-s1|'
+pl_less='pub/p0 pub/p1 sec/s0 sec/s1 '
+pl_lessv='pub/p0 code-p0|pub/p1 code-p1|sec/s0 code-s0|sec/s1 code-s1|'
+pl_open="open $LAYER/dom EACCES|open $LAYER/dom/pub ok|open $LAYER/dom/pub/p0 ok|open $LAYER/dom/sec EACCES|open $LAYER/dom/sec/s0 EACCES|open $LAYER/dom/sec/deep EACCES|open $LAYER/dom/sec/deep/s2 EACCES|"
+rm -rf "$pl_bin" && mkdir -m 755 "$pl_bin" && cp "$BIN/sandbox_run" "$pl_bin/" || fail pl-bin
+# plr <read-dir or -> <tag>: the helper's output in /tmp/pl-<tag>.txt
+plr() {
+    "$BIN/asuid" 1001 "$pl_bin/sandbox_run" landlock-query "$LAYER/dom" "$1" kind note codename "$LAYER/dom" \
+        "$LAYER/dom/pub" "$LAYER/dom/pub/p0" "$LAYER/dom/sec" "$LAYER/dom/sec/s0" "$LAYER/dom/sec/deep" \
+        "$LAYER/dom/sec/deep/s2" > "/tmp/pl-$2.txt" 2> /tmp/pl-e.txt
+}
+# pla <ioctl tag> <tag>: the paths that ioctl answered, sorted; plv <tag>: QUERY3's paths and values
+pla() { grep "^$1 " "/tmp/pl-$2.txt" | cut -d' ' -f2 | LC_ALL=C sort | tr '\n' ' '; }
+plv() { grep '^q3 ' "/tmp/pl-$1.txt" | cut -d' ' -f2- | LC_ALL=C sort | tr '\n' '|'; }
+# plq <tag> <expected paths> <expected values> <what>: the three ioctls give that answer
+plq() {
+    for t in q2 batch0 batch1; do
+        [ "$(pla $t "$1")" = "$2" ] || { cat "/tmp/pl-$1.txt" /tmp/pl-e.txt; fail "pl-$fs-$4-$t (answer changed: $(pla $t "$1"))"; }
+    done
+    [ "$(plv "$1")" = "$3" ] || { cat "/tmp/pl-$1.txt"; fail "pl-$fs-$4-q3 (values changed: $(plv "$1"))"; }
+}
+pl_note=
+for fs in ext4 btrfs xfs; do
+    case $fs in ext4) dev=$DEV_EXT4 ;; btrfs) dev=$DEV_BTRFS ;; xfs) dev=$DEV_XFS ;; esac
+    mount -t "$fs" "$dev" "$LOWER" || fail "pl-$fs-lower-mount"
+    rm -rf "$LOWER/pl" && mkdir -p "$LOWER/pl/dom/pub" "$LOWER/pl/dom/sec/deep" || fail "pl-$fs-mkdir"
+    for f in pub/p0 pub/p1 sec/s0 sec/s1 sec/deep/s2; do
+        echo "$f" > "$LOWER/pl/dom/$f" && "$BIN/moobfs-attr" set "$LOWER/pl/dom/$f" kind string note > /dev/null &&
+            "$BIN/moobfs-attr" set "$LOWER/pl/dom/$f" codename string "code-${f##*/}" > /dev/null || fail "pl-$fs-file-$f"
+    done
+    chown -R 1001:1001 "$LOWER/pl/dom" && find "$LOWER/pl/dom" -type d -exec chmod 700 {} + &&
+        find "$LOWER/pl/dom" -type f -exec chmod 600 {} + || fail "pl-$fs-modes"
+    mount -t moobfs_layer -o lower="$LOWER/pl",domain_depth=1 none "$LAYER" || fail "pl-$fs-mount"
+    "$BIN/query" "$LAYER" info | grep -q 'fallback_domains=0' || fail "pl-$fs-not-homogeneous"
+    plr - free || { cat /tmp/pl-free.txt /tmp/pl-e.txt; fail "pl-$fs-free"; }
+    [ "$(grep '^open ' /tmp/pl-free.txt | grep -vc ' ok$')" -eq 0 ] || { cat /tmp/pl-free.txt; fail "pl-$fs-free-open"; }
+    plq free "$pl_all" "$pl_vals" free
+    plr "$LAYER/dom/pub" ll; rc=$?
+    if [ $rc -eq 2 ] && grep -q 'landlock unavailable' /tmp/pl-e.txt; then
+        umount "$LAYER" && rm -rf "$LOWER/pl" && umount "$LOWER" || fail pl-cleanup
+        pl_note=skipped
+        break
+    fi
+    [ $rc -eq 0 ] || { cat /tmp/pl-ll.txt /tmp/pl-e.txt; fail "pl-$fs-landlock"; }
+    [ "$(grep '^open ' /tmp/pl-ll.txt | tr '\n' '|')" = "$pl_open" ] ||
+        { cat /tmp/pl-ll.txt; fail "pl-$fs-landlock-open (the sandbox is not the one the step assumes)"; }
+    plq ll "$pl_all" "$pl_vals" homogeneous
+    grep -v '^open ' /tmp/pl-free.txt > /tmp/pl-freeq.txt && grep -v '^open ' /tmp/pl-ll.txt > /tmp/pl-llq.txt &&
+        cmp -s /tmp/pl-freeq.txt /tmp/pl-llq.txt || { cat /tmp/pl-ll.txt /tmp/pl-free.txt; fail "pl-$fs-homogeneous-differs (the confined answer is not the unconfined one)"; }
+    # fallback: per-result checks
+    chmod 750 "$LAYER/dom/pub" || fail "pl-$fs-chmod"
+    "$BIN/query" "$LAYER" info | grep -q 'fallback_domains=1' || fail "pl-$fs-no-fallback"
+    plr "$LAYER/dom/pub" ll || { cat /tmp/pl-ll.txt /tmp/pl-e.txt; fail "pl-$fs-fallback-landlock"; }
+    plq ll "$pl_all" "$pl_vals" fallback
+    # mode bits do decide: sec/deep closed to its owner
+    chmod 000 "$LAYER/dom/sec/deep" || fail "pl-$fs-chmod-deep"
+    plr - free || { cat /tmp/pl-free.txt /tmp/pl-e.txt; fail "pl-$fs-modebits-free"; }
+    plq free "$pl_less" "$pl_lessv" modebits-free
+    plr "$LAYER/dom/pub" ll || { cat /tmp/pl-ll.txt /tmp/pl-e.txt; fail "pl-$fs-modebits-landlock"; }
+    plq ll "$pl_less" "$pl_lessv" modebits-landlock
+    umount "$LAYER" && rm -rf "$LOWER/pl" && umount "$LOWER" || fail "pl-$fs-cleanup"
+done
+rm -rf "$pl_bin" /tmp/pl-*.txt
+if [ "$pl_note" = skipped ]; then
+    echo "PATHLSM_SKIPPED: this kernel has no Landlock"
+else
+    echo "PATHLSM_PASS: on ext4, btrfs and XFS, a process Landlock confines to dom/pub could neither list nor read sec/ nor open dom (EACCES), yet QUERY2, QUERY2_BATCH and QUERY3 on its descriptor of dom named sec/s0, sec/s1 and sec/deep/s2 with their values, as unconfined, in a homogeneous domain and in fallback; mode 000 on sec/deep removed s2 from both answers (H5)"
+fi
 fi
 if want pylib && ! command -v python3 > /dev/null 2>&1; then
     echo "PYLIB_SKIPPED: no python3 in this guest (the KASAN harness boots the host's root)"
