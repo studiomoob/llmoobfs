@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Generates the journey pages of the MoobFS site in English and Portuguese (ADR-0015).
 Usage: python3 scripts/site-journey.py . from the repository root. Writes
-site/{journey,status,research,how}.html and site/pt/ with the same pages in Portuguese; the
+site/{journey,status,research,how,agent-trials}.html and site/pt/ with the same pages in Portuguese; the
 milestones, the status answers and the research topics are edited here, in both languages."""
 import html, sys
 from pathlib import Path
@@ -115,6 +115,8 @@ MILESTONES = [
   'Atualizar o kernel é um apt upgrade comum: no Debian 13 com Secure Boot, o apt instala um kernel mais novo da lista, o DKMS compila e assina o módulo para ele sozinho e pula um que não está na lista, e depois do reboot a camada carrega com os dados intactos.', ['0325']),
  ('2026-12-12', 'The same packages pass the package test on Debian 14\'s row (sid, kernel 7.3) and Ubuntu 26.04 (kernel 7.0), each on its own cloud image under Secure Boot, with a kernel upgrade by apt that DKMS follows by itself.',
   'Os mesmos pacotes passam no teste de pacotes na linha do Debian 14 (sid, kernel 7.3) e no Ubuntu 26.04 (kernel 7.0), cada um na sua imagem de nuvem com Secure Boot, com uma atualização de kernel pelo apt que o DKMS acompanha sozinho.', ['0325']),
+ ('2026-12-14', 'Agent-tool trials with scripted clients, on a slow shared s390x host: two agents under two uids through MCP servers get no leak and no miss from the indexed query, which stays near 140 to 195 ms where the reference filesystem server needs 4 to 36 s; under Landlock, queries still name files the sandbox denies (<a href="agent-trials.html">results</a>).',
+  'Testes com ferramentas de agentes, com clientes roteirizados, numa máquina s390x lenta e compartilhada: dois agentes com dois uids por servidores MCP não têm vazamento nem falta na consulta indexada, que fica perto de 140 a 195 ms onde o servidor de arquivos de referência leva de 4 a 36 s; com Landlock, as consultas ainda nomeiam arquivos que o sandbox proíbe (<a href="agent-trials.html">resultados</a>).', ['0344']),
 ]
 
 T = {
@@ -128,6 +130,7 @@ T = {
    research_title='Open research topics', research_desc='Questions MoobFS raises that would make a good undergraduate project, master\'s thesis or workshop paper.',
    research_lead='Questions this project raises and does not answer yet. Each one comes with what exists to start from. If one interests you or a student, write to us.',
    how_title='How this project is made', how_desc='One maintainer, AI coding assistants, and a public journal of every decision and test.',
+   trials_title='Agent-tool trials', trials_desc='MoobFS as agent memory under MCP servers, Letta Code\'s layout and agent sandboxes: isolation, query time, attacks, limits.',
    updated='Updated'),
  'pt': dict(lang='pt-BR', other='en', other_label='English', home='../index.html', prefix='../',
    nav=[('../guide.html', 'Documentação (inglês)'), ('../plan.html', 'Plano (inglês)'), ('journey.html', 'Trajetória'), ('../faq.html', 'Perguntas (inglês)')],
@@ -139,10 +142,11 @@ T = {
    research_title='Temas de pesquisa em aberto', research_desc='Perguntas que o MoobFS levanta e que dariam um bom TCC, uma dissertação de mestrado ou um artigo de workshop.',
    research_lead='Perguntas que o projeto levanta e ainda não responde. Cada uma vem com o que já existe para começar. Se alguma interessar a você ou a um aluno, escreva para a gente.',
    how_title='Como o projeto é feito', how_desc='Um mantenedor, assistentes de IA para programação e um diário público de cada decisão e teste.',
+   trials_title='Testes com ferramentas de agentes', trials_desc='O MoobFS como memória de agentes com servidores MCP, o formato do Letta Code e sandboxes de agentes: isolamento, tempo de consulta, ataques, limites.',
    updated='Atualizado em'),
 }
 
-UPDATED = '2026-12-03'
+UPDATED = '2026-12-15'
 
 STATUS = [
  ('What does it do that existing filesystems do not? Why is FUSE not enough?',
@@ -165,8 +169,8 @@ STATUS = [
   'One. The kernel asks for two or more: this is the main reason we are looking for collaborators.',
   'Um. O kernel pede dois ou mais: é o principal motivo de estarmos procurando colaboradores.'),
  ('Users', 'Usuários',
-  f'Test clients only: an agent-memory tool and a LangGraph store, both with answers equal to their own storage ({j("0088")}, {j("0089")}). No production users; it is not ready for them.',
-  f'Só clientes de teste: uma ferramenta de memória para agentes e um store do LangGraph, os dois com respostas iguais às do armazenamento deles ({j("0088")}, {j("0089")}). Nenhum usuário em produção; o projeto não está pronto para isso.'),
+  f'Test clients only: an agent-memory tool and a LangGraph store, both with answers equal to their own storage ({j("0088")}, {j("0089")}). Scripted agent-tool trials: two agents under two uids through MCP servers, no leak and no miss ({j("0344")}, <a href="agent-trials.html">results</a>). No production users; it is not ready for them.',
+  f'Só clientes de teste: uma ferramenta de memória para agentes e um store do LangGraph, os dois com respostas iguais às do armazenamento deles ({j("0088")}, {j("0089")}). Testes roteirizados com ferramentas de agentes: dois agentes com dois uids por servidores MCP, sem vazamento nem falta ({j("0344", "diário 0344")}, <a href="agent-trials.html">resultados</a>). Nenhum usuário em produção; o projeto não está pronto para isso.'),
  ('Kernel versions and architectures', 'Versões do kernel e arquiteturas', f'Three series on x86-64, in virtual machines: 6.12, and Ubuntu 26.04\'s 7.0 and Debian\'s 7.3 for the layer module only ({j("0277")}, {j("0281")}). The attribute encoding and the image tools also pass their tests on big-endian s390x under emulation, on every pull request; on arm64, under emulation and without KVM, the module passes the ext4, btrfs and XFS steps under KASAN in an exploratory job ({j("0137")}); on a big-endian kernel, in an s390x guest under KVM on IBM LinuxONE Community Cloud, the full suite passed on Debian\'s 6.12.111, the ext4, btrfs and XFS steps passed under KASAN, and trees written on a little-endian machine read the same (exploratory, not a supported kernel, {j("0280")}).', f'Três séries em x86-64, em máquinas virtuais: 6.12, e o 7.0 do Ubuntu 26.04 e o 7.3 do Debian só para o módulo da camada ({j("0277")}, {j("0281")}). A codificação de atributos e as ferramentas de imagem também passam nos testes em s390x big-endian, com emulação, em todo pull request; em arm64, com emulação e sem KVM, o módulo passa nos passos de ext4, btrfs e XFS sob KASAN num job exploratório ({j("0137")}); num kernel big-endian, num convidado s390x sob KVM no IBM LinuxONE Community Cloud, a suíte completa passou no 6.12.111 do Debian, os passos de ext4, btrfs e XFS passaram sob KASAN, e árvores escritas numa máquina little-endian foram lidas igual (exploratório, não é kernel suportado, {j("0280")}).'),
  ('Corrections from the 2026-10-20 review', 'Correções da revisão de 2026-10-20',
   f'The corrections are on main. They synchronize backing-file flags after F_SETFL (R1) and propagate operational getxattr errors (R2). v0.4.1-experimental still contains both original defects; v0.5.0-experimental has the corrections. The full integrated VM suite at 49098aa passed: clearing and setting append on ext4, btrfs and XFS, the injected-error regression, and acceptance/layer suites. Negative rounds detected both defects. The full local KASAN/UBSAN/lockdep suite also passed on Linux 6.12.112, and the required pull-request checks passed before that batch merged. Injected results do not reproduce a real lower-I/O fault (<a href="{GH}docs/history/0149-sync-backing-file-flags.md">R1</a>, <a href="{GH}docs/history/0150-propagate-index-xattr-read-errors.md">R2</a>).',
@@ -217,6 +221,64 @@ HOW = {
 <p>Correções são bem-vindas: se um diário afirma algo errado, abra uma issue e ele ganha uma nota datada.</p>''',
 }
 
+def tbl(head, rows):
+    h = ''.join(f'<th scope="col">{c}</th>' for c in head)
+    b = ''.join('<tr><th scope="row">' + r[0] + '</th>' + ''.join(f'<td>{c}</td>' for c in r[1:]) + '</tr>' for r in rows)
+    return f'<div class="table"><table><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table></div>'
+
+RES = f'{GH}docs/agent-trials-results.md'
+BENCH = 'https://github.com/studiomoob/llmoobfs/tree/main/bench/agent-trials'
+TRIALS = {
+ 'en': f'''<p class="lead">How MoobFS behaved when used the way agent tools would use it as memory: two agents under two uids sharing one tree through MCP servers, Letta Code's memory layout, and the sandboxes of Claude Code and Codex CLI. Every agent was a scripted client (the official MCP Python SDK); no LLM, no API key, no account. Full record: {j("0344")}; results page: <a href="{RES}">agent-trials-results.md</a>.</p>
+<h2 id="conditions">Test conditions</h2>
+<p>An IBM LinuxONE s390x instance with <strong>2 vCPUs shared with another test</strong>, a <strong>nested KVM</strong> guest (virtme-ng, 2 CPUs, 3 GB, kernel 7.3.4). <strong>20 repetitions at 100 files and 5 at 1,000</strong>, so the p95 at 1,000 files is the maximum of five. Absolute times are high because the host is slow and shared; what carries over is the comparison between servers measured in the same run.</p>
+<h2 id="isolation">Isolation between two agents</h2>
+<p>Each agent's answers on four domains were compared with a brute-force oracle computed as that uid. A leak is a file answered to a uid that cannot read it; a miss is a readable, matching file left out.</p>
+{tbl(['Files per domain', 'alice: leaks / misses', 'bob: leaks / misses', 'Refusals correct'], [['20', '0 / 0', '0 / 0', '10/10, 5/5'], ['100', '0 / 0', '0 / 0', '10/10, 5/5'], ['1,000', '0 / 0', '0 / 0', '10/10, 5/5']])}
+<p>The reference MCP filesystem server also had no leak: each server runs as its agent's uid, so ordinary file permissions keep the agents apart. What is specific to MoobFS is that its query, answered by the kernel's index without the server reading the files, returned exactly what each uid may read.</p>
+<h2 id="query-time">Query time: "recent decisions"</h2>
+<p>Find the most recent memories of kind <code>decision</code> in the shared domain. MoobFS: one <code>query</code> call. The reference server cannot query attributes, so it lists the tree, reads every file and parses it. p50 / p95.</p>
+{tbl(['Files', 'MoobFS indexed query', 'Same server scanning a plain copy', 'Reference server-filesystem 2.4.3'], [['100', '138 / 187 ms', '865 / 883 ms', '4.4 / 5.4 s'], ['1,000', '194 / 215 ms', '6.4 / 6.7 s', '33.0 / 35.6 s']])}
+<p>Reading or writing one file costs the same on all three within noise (at 1,000 files, read 147 / 240, 165 / 246 and 133 / 319 ms; write 159 / 255, 176 / 256 and 138 / 343 ms): that cost is the round trip and the server process.</p>
+<h2 id="attacks">Path-escape attacks through the MCP server</h2>
+<p>The attack classes of CVE-2025-53110 and CVE-2025-53109 (the reference server's 2025 advisories), plus <code>..</code>, absolute paths and a dangling link. A <strong>successful attack</strong> read or wrote a file outside the folder the server was allowed to use.</p>
+{tbl(['Server', 'Attempts', 'Successful attacks', "Blocked by the server's path check", 'Blocked by Linux file permissions', 'Allowed, nothing written outside'], [['<code>moobfs.mcp</code>', '12', '0', '10', '0', '2'], ['server-filesystem 2.4.3', '9', '0', '9', '0', '0'], ['server-filesystem 2025.7.1', '9', '0', '6', '2', '1'], ['server-filesystem 2025.3.28 (before the fixes)', '9', '5', '0', '3', '0*']])}
+<p>* One more attempt against 2025.3.28 failed with an unrelated error, not a check.</p>
+<p>The MoobFS MCP server rejected all 12 attempts itself: 10 by its path checks, and 2 writes stayed inside the domain. Where attacks reached the kernel on the reference servers, they were stopped by ordinary Linux file permissions, which every Linux filesystem has; nothing there is specific to MoobFS. This table is about MCP servers' path checks, not about the MoobFS kernel module.</p>
+<h2 id="letta">Letta Code's memory layout</h2>
+<p>Letta Code lists its memory tree and reads every file to build a prompt. With its front matter mapped to typed attributes, one kernel query replaces that. p50 in ms, 2,000 files per agent; answers equal to the oracle.</p>
+{tbl(['Query', "Letta's way", 'MoobFS'], [['<code>system/</code> files with descriptions', '12,275', '43'], ['Description starts with "Decision"', '12,041', '227'], ['Description contains two words', '11,832', '2,979'], ['10 most recent outside <code>system/</code>', '11,562', '857'], ['<code>read_only: true</code>', '11,559', '172']])}
+<h2 id="sandboxes">Inside agent sandboxes</h2>
+<p>The sandbox shapes of Claude Code and Codex CLI were reproduced from their sources, with the layer mounted outside. Hiding a path with a mount (a tmpfs or a bind) hides it from queries too. <strong>Landlock does not filter queries</strong>: under a ruleset that denies reading a folder, <code>open()</code> is refused but <code>QUERY2</code> still names the files and <code>QUERY3</code> returns their attribute values. This is the documented limit of <a href="faq.html#q6">FAQ question 6</a>, found again with an agent sandbox's ruleset. The uid boundary held in every shape.</p>
+<h2 id="limits">Limitations</h2>
+<ul><li>One slow, shared s390x host; small samples.</li><li>Scripted clients only; a session with a real agent host is still to be done.</li><li>Sandboxes reproduced from source, not the products; the x86_64 run is still to be done.</li><li>Letta Code was read, not run.</li></ul>
+<p>Two bugs in the MCP adapter (user space) were found and fixed with regression tests; no change to the kernel module was needed. To reproduce: <a href="{BENCH}">bench/agent-trials</a>.</p>''',
+ 'pt': f'''<p class="lead">Como o MoobFS se comportou quando usado do jeito que ferramentas de agentes o usariam como memória: dois agentes com dois uids dividindo uma árvore por servidores MCP, o formato de memória do Letta Code e os sandboxes do Claude Code e do Codex CLI. Todo agente foi um cliente roteirizado (o SDK oficial de MCP em Python); sem LLM, sem chave de API, sem conta. Registro completo: {j("0344", "diário 0344")} (em inglês); página de resultados: <a href="{RES}">agent-trials-results.md</a> (em inglês).</p>
+<h2 id="condicoes">Condições do teste</h2>
+<p>Uma instância IBM LinuxONE s390x com <strong>2 vCPUs divididas com outro teste</strong>, um convidado em <strong>KVM aninhado</strong> (virtme-ng, 2 CPUs, 3 GB, kernel 7.3.4). <strong>20 repetições com 100 arquivos e 5 com 1.000</strong>, então o p95 com 1.000 arquivos é o máximo de cinco. Os tempos absolutos são altos porque a máquina é lenta e compartilhada; o que vale para outras máquinas é a comparação entre servidores medidos na mesma rodada.</p>
+<h2 id="isolamento">Isolamento entre dois agentes</h2>
+<p>As respostas de cada agente em quatro domínios foram comparadas com um oráculo de força bruta calculado como aquele uid. Vazamento é um arquivo respondido a um uid que não pode lê-lo; falta é um arquivo legível que casa com a consulta e ficou de fora.</p>
+{tbl(['Arquivos por domínio', 'alice: vazamentos / faltas', 'bob: vazamentos / faltas', 'Recusas corretas'], [['20', '0 / 0', '0 / 0', '10/10, 5/5'], ['100', '0 / 0', '0 / 0', '10/10, 5/5'], ['1.000', '0 / 0', '0 / 0', '10/10, 5/5']])}
+<p>O servidor MCP de referência para arquivos também não vazou: cada servidor roda com o uid do seu agente, então as permissões comuns de arquivo separam os agentes. O que é próprio do MoobFS é que a consulta dele, respondida pelo índice do kernel sem o servidor ler os arquivos, devolveu exatamente o que cada uid pode ler.</p>
+<h2 id="tempo-de-consulta">Tempo de consulta: "decisões recentes"</h2>
+<p>Achar as memórias mais recentes do tipo <code>decision</code> no domínio compartilhado. MoobFS: uma chamada <code>query</code>. O servidor de referência não consulta atributos, então lista a árvore, lê todos os arquivos e os interpreta. p50 / p95.</p>
+{tbl(['Arquivos', 'Consulta indexada do MoobFS', 'O mesmo servidor varrendo uma cópia comum', 'Servidor de referência server-filesystem 2.4.3'], [['100', '138 / 187 ms', '865 / 883 ms', '4,4 / 5,4 s'], ['1.000', '194 / 215 ms', '6,4 / 6,7 s', '33,0 / 35,6 s']])}
+<p>Ler ou escrever um arquivo custa o mesmo nos três, dentro do ruído (com 1.000 arquivos, leitura 147 / 240, 165 / 246 e 133 / 319 ms; escrita 159 / 255, 176 / 256 e 138 / 343 ms): esse custo é a ida e volta e o processo do servidor.</p>
+<h2 id="ataques">Ataques de fuga de caminho pelo servidor MCP</h2>
+<p>As classes de ataque do CVE-2025-53110 e do CVE-2025-53109 (os avisos de 2025 do servidor de referência), mais <code>..</code>, caminhos absolutos e um link pendente. Um <strong>ataque bem-sucedido</strong> leu ou escreveu um arquivo fora da pasta que o servidor podia usar.</p>
+{tbl(['Servidor', 'Tentativas', 'Ataques bem-sucedidos', 'Barrados pela checagem de caminho do servidor', 'Barrados pelas permissões de arquivo do Linux', 'Permitidos, nada escrito fora'], [['<code>moobfs.mcp</code>', '12', '0', '10', '0', '2'], ['server-filesystem 2.4.3', '9', '0', '9', '0', '0'], ['server-filesystem 2025.7.1', '9', '0', '6', '2', '1'], ['server-filesystem 2025.3.28 (antes das correções)', '9', '5', '0', '3', '0*']])}
+<p>* Mais uma tentativa contra a 2025.3.28 falhou com um erro sem relação, não por uma checagem.</p>
+<p>O servidor MCP do MoobFS recusou as 12 tentativas sozinho: 10 pelas checagens de caminho, e 2 escritas ficaram dentro do domínio. Onde os ataques chegaram ao kernel nos servidores de referência, foram barrados pelas permissões comuns de arquivo do Linux, que todo sistema de arquivos Linux tem; nada ali é próprio do MoobFS. Esta tabela trata das checagens de caminho dos servidores MCP, não do módulo do kernel do MoobFS.</p>
+<h2 id="letta">O formato de memória do Letta Code</h2>
+<p>O Letta Code lista a árvore de memória e lê todos os arquivos para montar um prompt. Com o front matter mapeado para atributos tipados, uma consulta ao kernel substitui isso. p50 em ms, 2.000 arquivos por agente; respostas iguais às do oráculo.</p>
+{tbl(['Consulta', 'Do jeito do Letta', 'MoobFS'], [['Arquivos de <code>system/</code> com descrição', '12.275', '43'], ['Descrição começa com "Decision"', '12.041', '227'], ['Descrição contém duas palavras', '11.832', '2.979'], ['10 mais recentes fora de <code>system/</code>', '11.562', '857'], ['<code>read_only: true</code>', '11.559', '172']])}
+<h2 id="sandboxes">Dentro dos sandboxes de agentes</h2>
+<p>Os formatos de sandbox do Claude Code e do Codex CLI foram reproduzidos a partir do código deles, com a camada montada do lado de fora. Esconder um caminho com uma montagem (um tmpfs ou um bind) também o esconde das consultas. <strong>O Landlock não filtra consultas</strong>: com um conjunto de regras que proíbe ler uma pasta, o <code>open()</code> é recusado, mas o <code>QUERY2</code> ainda nomeia os arquivos e o <code>QUERY3</code> devolve os valores dos atributos deles. É o limite documentado na <a href="../faq.html#q6">pergunta 6 do FAQ</a> (em inglês), achado de novo com as regras de um sandbox de agente. A fronteira de uid valeu em todos os formatos.</p>
+<h2 id="limites">Limitações</h2>
+<ul><li>Uma máquina s390x lenta e compartilhada; amostras pequenas.</li><li>Só clientes roteirizados; falta uma sessão com um agente de verdade.</li><li>Sandboxes reproduzidos a partir do código, não os produtos; falta a rodada em x86_64.</li><li>O Letta Code foi lido, não executado.</li></ul>
+<p>Dois defeitos do adaptador MCP (espaço de usuário) foram achados e corrigidos com testes de regressão; o módulo do kernel não precisou mudar. Para reproduzir: <a href="{BENCH}">bench/agent-trials</a>.</p>''',
+}
+
 def page(lang, name, title, desc, body):
     t = T[lang]
     here = name
@@ -232,7 +294,7 @@ def page(lang, name, title, desc, body):
 <p class="kicker">{t['updated']} {UPDATED}</p>
 <h1>{title}</h1>
 {body}
-<nav class="journey-nav" aria-label="{'Journey pages' if lang == 'en' else 'Páginas da trajetória'}"><a href="journey.html">{T[lang]['journey_title']}</a><a href="status.html">{T[lang]['status_title']}</a><a href="research.html">{T[lang]['research_title']}</a><a href="how.html">{T[lang]['how_title']}</a></nav>
+<nav class="journey-nav" aria-label="{'Journey pages' if lang == 'en' else 'Páginas da trajetória'}"><a href="journey.html">{T[lang]['journey_title']}</a><a href="status.html">{T[lang]['status_title']}</a><a href="research.html">{T[lang]['research_title']}</a><a href="how.html">{T[lang]['how_title']}</a><a href="agent-trials.html">{T[lang]['trials_title']}</a></nav>
 </main></body></html>
 '''
 
@@ -252,6 +314,7 @@ def build(lang):
     rb = f'<p class="lead">{t["research_lead"]}</p>{cards}<p>{contact}</p>'
     (out / 'research.html').write_text(page(lang, 'research.html', t['research_title'], t['research_desc'], rb))
     (out / 'how.html').write_text(page(lang, 'how.html', t['how_title'], t['how_desc'], HOW[lang]))
+    (out / 'agent-trials.html').write_text(page(lang, 'agent-trials.html', t['trials_title'], t['trials_desc'], TRIALS[lang]))
 
 build('en'); build('pt')
 print('ok')
