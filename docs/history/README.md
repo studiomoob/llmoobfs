@@ -358,3 +358,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0340 — Query coverage: what six clients' queries need of today's interface (roadmap E11, step 1)](0340-query-coverage-matrix.md)
 - [0341 — Query forms in the Python library: IN, OR, more than four terms, an ordered merge (E11 step 2)](0341-e11-library-forms.md)
 - [0342 — The security property of the query interface, stated with its hypotheses](0342-security-property-statement.md)
+- [0343 — E10 prepared: the FUSE opponent, the property test and the measurement plan](0343-e10-fuse-comparison-plan.md)

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Roadmap item E10 prepared, not run (journal 0343): `docs/e10-fuse-comparison-plan.md` fixes the
+  hypotheses, the +10 % margin and what would make ADR-0052 wrong; `bench/e10/` holds a FUSE opponent
+  (`e10fs`: libfuse low-level, passthrough, io_uring, the layer's index design and four ways to
+  authorize an answer), its query client, a multi-user property test against an oracle on the lower,
+  and a driver with `--dry-run` and `--smoke` modes (`make e10-tools`); a one-trip query channel
+  (one `getxattr`, falling back above 64 KiB) as a separate configuration. E10 runs on a 7.3.y
+  kernel with the layer measured again on it, after an outside review of the opponent.
+  Smoke-tested on a test host for function only; no number measured.
 - Roadmap item E12: tests that pin the security property's hypotheses H3 (changes behind the
   layer), H4 (a mount hiding part of a domain) and H5 (path-based LSMs), H3 first (journal 0342).
 - `docs/security-property.md`: the query interface's security property in one statement (every

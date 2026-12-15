@@ -2202,3 +2202,57 @@ project's own ADR-0011, `docs/spec-query-v2.md` and journal 0312.
   has no proof, and the document says which parts are tested, model-checked or only argued.
 - The TLA+ model and its tools are those of §47; the tests cited as evidence are the project's
   own, described in `docs/testing.md`.
+
+## 89. E10: the FUSE opponent and its measurement plan (journal 0343)
+
+Read on 2026-12-14. Kernel sources from the mainline tree's GitHub mirror at the `v7.3` and
+`v6.12` tags (`raw.githubusercontent.com/torvalds/linux`); the stable 7.3.y and 6.12.y releases of
+the lab hosts were not read file by file, and the run records the exact kernel. libfuse from its
+3.18.3 release tarball (SHA-256 `bcd19582c5e30f7fe45dd86a5540e998590aa01903afc7ebcbeea6c8ac5421ee`).
+Context7 has no entry for libfuse's C library (only Python bindings), so its sources were read.
+
+- `include/uapi/linux/fuse.h`, v7.3: `struct fuse_in_header` (uid, gid, pid and nothing else of
+  the caller); `FUSE_PASSTHROUGH`, `FUSE_OVER_IO_URING`, `FUSE_DEV_IOC_BACKING_OPEN`, the
+  `FUSE_IO_URING_CMD_*` commands, `FUSE_EXT_GROUPS`. At v6.12, `FUSE_DEV_IOC_BACKING_OPEN` is
+  present and `FUSE_OVER_IO_URING` absent: passthrough without io_uring.
+- `fs/fuse/backing.c`, v7.3: opening a backing file for passthrough requires `CAP_SYS_ADMIN`
+  ("TODO: relax CAP_SYS_ADMIN once backing files are visible to lsof"), so a per-user daemon has
+  no passthrough.
+- `fs/fuse/dev_uring.c`, v7.3: the `enable_uring` module parameter, off by default, and
+  `FUSE_URING_ZERO_COPY` limited to `CAP_SYS_ADMIN`; `fs/fuse/Kconfig`: `FUSE_PASSTHROUGH` and
+  `FUSE_IO_URING` ("also adds request core affinity").
+- `fs/fuse/dir.c`, v7.3: `get_create_supp_group()` sends at most one supplementary group, on
+  creation in a set-group-ID directory; `fuse_permission()` applies `generic_permission()` with
+  `default_permissions`; `fuse_allow_current_process()` and `allow_other`.
+- `fs/fuse/ioctl.c`, v7.3: without `FUSE_IOCTL_UNRESTRICTED` (CUSE only) an ioctl carries the size
+  encoded in its number and follows no pointer, so `QUERY2` cannot go to a daemon as one ioctl.
+- `fs/fuse/acl.c`, v7.3: `__fuse_get_acl()` fails the permission check on any `getxattr` error
+  other than `ENODATA` or `ENOSYS`; the opponent answers `ENODATA` for its control file.
+- `fs/fuse/xattr.c` and `fs/xattr.c`, v7.3: `fuse_getxattr()` sends the name and the caller's
+  buffer size and nothing of the open file; the VFS caps a value at `XATTR_SIZE_MAX` (64 KiB) and
+  reports a file system's `ERANGE` at that size as `E2BIG` (lines 812 to 815), which the
+  opponent's one-trip query channel treats as "answer too large".
+- libfuse 3.18.3: `example/passthrough_ll.c` and `example/passthrough_hp.cc` (the structure of the
+  opponent: `O_PATH` descriptors, `default_permissions`, cache timeouts, writeback cache, shared
+  backing ids), `lib/fuse_lowlevel.c` (`-o io_uring`, `fuse_req_getgroups()` reading
+  `/proc/<pid>/task/<pid>/status`), `lib/fuse_uring.c` (one queue per CPU, its thread pinned with
+  `sched_setaffinity()`), `meson.build` (io_uring off without liburing and libnuma),
+  `ChangeLog.rst` (passthrough API in 3.17, io_uring in 3.18.0 of 2025-12-18).
+  <https://github.com/libfuse/libfuse/releases/tag/fuse-3.18.3>
+- B. K. R. Vangoor, V. Tarasov, E. Zadok, "To FUSE or Not to FUSE: Performance of User-Space File
+  Systems", FAST 2017: slowdown from imperceptible to 83 % even when optimized, relative CPU use up
+  to 31 % more (the abstract's figures).
+  <https://www.usenix.org/conference/fast17/technical-sessions/presentation/vangoor>
+- K.-J. Cho, J. Choi, H. Kwon, J.-S. Kim, "RFUSE: Modernizing Userspace Filesystem Framework
+  through Scalable Kernel-Userspace Communication", FAST 2024: per-core ring buffers between the
+  kernel and the daemon, the idea upstream's io_uring transport follows.
+  <https://www.usenix.org/conference/fast24/presentation/cho>
+- B. Schubert, "fuse: fuse-over-io-uring" (RFC v2, 2024-05-29), as reproduced by LWN: creates per
+  second 2.57 times /dev/fuse's with one thread, the gain falling to 1.21 at eight; reads 1.02 to
+  3.58 times in the rows quoted. <https://lwn.net/Articles/976031/>
+- D. Manno et al., "GUFI: Fast, Secure File System Metadata Search for Both Privileged and
+  Unprivileged Users", SC22: "We also developed a FUSE interface for GUFI but were unable to achieve
+  satisfactory query performance", and the search-bit hierarchy "requires a careful reproduction of
+  the kernel-enforced file access controls by a privileged process".
+  <https://zhengqmark.github.io/papers/gufi-sc22.pdf>
+- `setpriv(1)` (util-linux): the callers of the property test, with groups and ambient capabilities.
