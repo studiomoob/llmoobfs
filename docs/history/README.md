@@ -364,3 +364,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0346 — ADR-0053: queries under path-based security modules (proposed, then accepted; option A documented and tested)](0346-adr-queries-under-path-lsms.md)
 - [0347 — ADR-0054: a query scoped to a directory the caller opened (ADR-0053 option E; proposed, then accepted)](0347-adr-scoped-query.md)
 - [0348 — E12, first test: a change behind the layer pinned (H3)](0348-e12-h3-behind-the-layer.md)
+- [0349 — Hypothesis H5 pinned on the kernel interface: step `pathlsm`](0349-h5-path-lsm-step.md)

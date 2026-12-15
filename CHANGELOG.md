@@ -9,6 +9,14 @@
   relative to it, for a caller who may also traverse the domain directory. Each result would be
   proven by a lookup from the scope, so mounts inside the scope would hide what they cover.
   Estimated effort M. No change to `layer/`, `include/` or the UAPI; references §92.
+- New VM step `pathlsm` (hypothesis H5, journal 0349): pins on the kernel interface that
+  path-based security modules do not filter query answers. On ext4, btrfs and XFS, a process
+  that Landlock confines to `pub/` of a domain, after opening the domain directory, can neither
+  list nor read `sec/` (`EACCES`), yet `QUERY2`, `QUERY2_BATCH` and `QUERY3` on its descriptor
+  name `sec/s0`, `sec/s1` and `sec/deep/s2` with their values, as unconfined, in a homogeneous
+  domain and in fallback; mode `000` on `sec/deep` does remove `s2`. Helper mode
+  `tests/sandbox_run.c landlock-query`. Run under KASAN on s390x, Linux 7.3.4, with three negative
+  rounds; AppArmor not run (no AppArmor in that guest kernel). No change to `layer/` or the UAPI.
 - ADR-0053 accepted on 2026-12-15 (journal 0346): queries under path-based security modules
   (Landlock, AppArmor, TOMOYO) keep their behavior, now documented for sandbox authors as one
   rule (`docs/container-integration.md` section 6, `docs/client-contract.md` section 3, FAQ

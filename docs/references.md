@@ -2401,3 +2401,18 @@ at batch integration (§93 onwards is reserved for parallel work).
   (`get_inode_object()`, `is_access_to_paths_allowed()`, hook list), `fs/open.c`
   (`do_dentry_open()` and `O_PATH`), `fs/ioctl.c`, and `include/linux/fs.h` (`IOP_FASTPERM*`,
   `FS_ALLOW_IDMAP`).
+## 93. Hypothesis H5 pinned on the kernel interface (journal 0349)
+
+Read on 2026-12-15 for the step `pathlsm`. Section number confirmed at batch integration (other
+local branches may use §92).
+
+- Linux v7.3.4 (<https://github.com/gregkh/linux/tree/v7.3.4>), from the cached build of the
+  test host: `Documentation/userspace-api/landlock.rst`, section "Rights associated with file
+  descriptors" (rights are checked at `open(2)`; a process keeps the descriptors it opened before
+  the ruleset was enforced) and section "IOCTL support" (`LANDLOCK_ACCESS_FS_IOCTL_DEV` applies
+  to newly opened device files only); `security/landlock/fs.c` (`landlock_hooks[]`: `file_open`,
+  `file_ioctl` and path hooks for changes; nothing a query reaches). The step's helper opens the
+  domain directory before it confines itself, as that section describes, so that the queries
+  run while the domain directory itself is refused.
+- The guest's `.config` of the same build (`# CONFIG_SECURITY_APPARMOR is not set`,
+  `CONFIG_LSM="landlock"`, from `vm/kasan.config`): why the AppArmor part was not run.
