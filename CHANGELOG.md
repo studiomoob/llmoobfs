@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Proposed ADR-0053 (not accepted, journal 0346): whether queries should follow path-based
+  security modules (Landlock, AppArmor, TOMOYO). Recommends documenting the current behavior now
+  and a query bounded by a directory the caller opened after the kernel freeze. No code change.
 - Kernel upgrade with DKMS in a VM (ADR-0049 item 4, journal 0325): `make package-test` has a
   phase 2. With the package and the layer's data in place, apt installs a listed kernel
   (6.12.113 to 6.12.115) and Debian's newest; DKMS builds and signs the module for the listed
