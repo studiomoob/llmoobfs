@@ -165,10 +165,10 @@ through a private advisory.
 > B2 and C are rejected. AppArmor with a denied subdirectory and TOMOYO stay untested.
 >
 > Note from 2026-12-15, later (journal 0347): [ADR-0054](decisions/0054-query-scoped-to-an-opened-directory.md),
-> **proposed, not accepted**, designs option E: a request flag lets a query run on a directory
+> **accepted the same day, not implemented** (first kernel feature after v0.6.3-experimental), designs option E: a request flag lets a query run on a directory
 > below the domain directory and answer only for files below it, with paths relative to it.
 > Each result is proven by a lookup from that directory, so mounts inside it also hide what they
-> cover. Estimated effort M. Nothing is implemented; the decision is the maintainer's.
+> cover. Estimated effort M. Nothing is implemented yet.
 
 Precedent: the `override_creds=off` discussion in overlayfs showed that, without a written
 model, reviewers cannot tell whether the credentials scheme is exploitable.

@@ -1,7 +1,9 @@
 # ADR-0054 — A query scoped to a directory the caller opened (ADR-0053 option E)
 
-Date: 2026-12-15. Status: **proposed**. It is not accepted, and nothing in it is implemented or
-tested. The decision is the maintainer's. Estimated effort: S (hours) for this proposal; **M**
+Date: 2026-12-15. Status: **accepted** on 2026-12-15 by the maintainer, with the answers to the
+open questions below (journal 0347). Nothing in it is implemented or tested; implementation
+waits for the batch released as v0.6.3-experimental (see "Decisions on the open questions").
+The status line first read "proposed" on the same day. Estimated effort: S (hours) for this proposal; **M**
 (one to three days) for the implementation, its specification and its tests, if accepted. These
 are estimates, not labor time.
 
@@ -560,9 +562,22 @@ ADR-0042. A new suite step, provisionally `scopedquery`, runs on ext4, btrfs and
 5. **Order among kernel features.** Under ADR-0042 this would be the next feature after the
    freeze. Does it come before or after any feature already waiting?
 
+## Decisions on the open questions (2026-12-15)
+
+The maintainer accepted the proposal as written:
+
+1. The scope needs `MOOB_QUERY2_F_SCOPED`; a directory below `D` is not accepted silently.
+2. Paths are relative to the scope.
+3. A flagged query on `D` respects mounts inside `D` (R1 closed for scoped answers), and the
+   documents present it as the way to get such answers; unscoped answers keep R1.
+4. A caller that holds `S` but cannot traverse `D` is refused.
+5. Order: the first kernel feature after the current batch is released as
+   v0.6.3-experimental (ADR-0042, one feature at a time). Before implementation, the 6.12 and
+   7.0 sources are checked as the 7.3.4 ones were.
+
 ## Status of the evidence
 
-- **Proposed:** everything in the Decision section.
+- **Accepted, not implemented:** everything in the Decision section.
 - **Implemented:** nothing.
 - **Tested:** nothing. No VM, host or remote machine was used for this ADR.
 - **Read, not run:** the Linux v7.3.4 sources listed in the prior-art section, Recoll's sources

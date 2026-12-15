@@ -130,3 +130,13 @@ after 2026-12-17 11:21 BRT, under ADR-0042, is:
 - the kernel change;
 - the suite step `scopedquery` with its negative rounds, and KASAN and lockdep;
 - the AI-assisted review before the pull request.
+
+## Addendum, 2026-12-15: accepted
+
+The maintainer accepted ADR-0054 with the proposed answer to each open question: the flag is
+required, paths are relative to the scope, a flagged query on the domain directory is the
+documented way to get answers that respect mounts, a caller that cannot traverse the domain is
+refused, and the implementation is the first kernel feature after the batch is released as
+v0.6.3-experimental (ROADMAP E14). The ADR's status line, CHANGELOG and the security roadmap's
+note now say accepted, not implemented. Before implementation, the 6.12 and 7.0 sources are to be
+checked as the 7.3.4 ones were.

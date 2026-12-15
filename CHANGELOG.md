@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- ADR-0054 proposed on 2026-12-15 (journal 0347), not accepted: ADR-0053's option E designed.
+- ADR-0054 accepted on 2026-12-15 (journal 0347), not implemented: ADR-0053's option E designed;
+  implementation is the first kernel feature after v0.6.3-experimental.
   A request flag (`MOOB_QUERY2_F_SCOPED`) would let `QUERY2`, `QUERY2_BATCH` and `QUERY3` run on
   a directory below a domain directory. It would answer only for files below it, with paths
   relative to it, for a caller who may also traverse the domain directory. Each result would be
