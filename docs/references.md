@@ -2151,3 +2151,19 @@ v7.3 and v7.4-rc6 tags.
   and the note that prototype checks spelling the old type fail on 7.4 too
   (`include/os/linux/kernel/linux/idmap_compat.h`, `config/kernel-idmap.m4`):
   <https://github.com/openzfs/zfs/commit/d73c359cd8c265a44121305aea9367ea00a41cbb>.
+## 86. A retry for the `PT_FADVISE` check (journal 0339)
+
+- Linux `mm/fadvise.c`, `generic_fadvise()`, `POSIX_FADV_DONTNEED` (one local LRU drain, one
+  invalidation, one retry after `lru_add_drain_all()`), and `mm/truncate.c`,
+  `mapping_evict_folio()` (a folio that is referenced, dirty, under writeback or locked is
+  kept), read in v7.4-rc6 and 7.3.4 (the same `fadvise.c`):
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/mm/fadvise.c?h=v7.4-rc6>,
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/mm/truncate.c?h=v7.4-rc6>.
+- The model for the loop is the test's own readahead check (`tests/passthrough.c`,
+  `t_fadvise()`, journal 0224), which polls `mincore` 40 times 50 ms apart for its reads.
+- The btrfs lockdep report seen under `PT_SWAPFLAG` on 7.3.4: Linux `fs/btrfs/inode.c`
+  `btrfs_swap_activate()` (`i_mmap_lock` held across `btrfs_exclop_start()` and
+  `btrfs_exclop_finish()`) and `fs/btrfs/fs.c` `btrfs_exclop_finish()` (`sysfs_notify()`), read in
+  6.12.116, 7.0.14, 7.3.4 and v7.4-rc6; the upstream report, linux-btrfs, July 2026, "Lockdep
+  circular dependency: btrfs_swap_activate() calls sysfs_notify()":
+  <https://ratatoskr.run/linux-btrfs/2026/07/17348489/t>.

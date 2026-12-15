@@ -354,4 +354,5 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0336 — Technical grounds for not using FUSE (ADR-0052)](0336-why-not-fuse.md)
 - [0337 — Query expressiveness: measure first, then the client library (roadmap E11)](0337-query-expressiveness-item.md)
 - [0338 — E9: the layer module on Linux 7.4 (const idmap)](0338-e9-linux-7-4.md)
+- [0339 — `PT_FADVISE` advises again before it judges](0339-fadvise-retry.md)
 - [0340 — Query coverage: what six clients' queries need of today's interface (roadmap E11, step 1)](0340-query-coverage-matrix.md)

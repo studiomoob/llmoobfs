@@ -152,7 +152,7 @@ static int t_fadvise(void)
 	const size_t size = 16 << 20;
 	static char buf[1 << 16];
 	const int pages = (int)(size / (size_t)sysconf(_SC_PAGESIZE));
-	int fd, lfd, before, after, ra = -1, i, ok = 1;
+	int fd, lfd, before, after, ra = -1, i, tries, ok = 1;
 
 	paths("pt-fadvise");
 	if (fill(up, size))
@@ -163,15 +163,27 @@ static int t_fadvise(void)
 	while (read(fd, buf, sizeof(buf)) > 0)
 		;
 	before = resident(size);
-	if (posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED))
-		perror("posix_fadvise");
-	after = resident(size);
-	printf("PT_FADVISE pages=%d resident_before=%d after_dontneed=%d\n", pages, before, after);
+	/*
+	 * DONTNEED is best effort: a folio still referenced, locked or under writeback when it runs
+	 * stays cached (mapping_evict_folio(), mm/truncate.c). On a slow debug guest whole large
+	 * folios were left (journal 0338), so advise again, up to 2 s, as the readahead check below
+	 * waits for its reads; without the forwarding to the lower every try leaves all the pages.
+	 */
+	for (tries = 1; ; tries++) {
+		if (posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED))
+			perror("posix_fadvise");
+		after = resident(size);
+		if ((after >= 0 && after <= pages / 10) || tries == 40)
+			break;
+		usleep(50000);
+	}
+	printf("PT_FADVISE pages=%d resident_before=%d after_dontneed=%d tries=%d\n", pages, before,
+	       after, tries);
 	if (before < pages / 2 || after < 0 || after > pages / 10) {
-		puts("PT_FADVISE_FAIL");
+		printf("PT_FADVISE_FAIL tries=%d\n", tries);
 		ok = 0;
 	} else {
-		puts("PT_FADVISE_PASS");
+		printf("PT_FADVISE_PASS tries=%d\n", tries);
 	}
 	/* empty the lower cache through the lower itself, so that readahead starts from nothing */
 	lfd = open(lp, O_RDONLY);

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- The `PT_FADVISE` check of `tests/passthrough.c` gives `POSIX_FADV_DONTNEED` again, up to 40
+  times 50 ms apart, until at most a tenth of the pages stay cached, and prints the tries
+  (journal 0339). On a two-CPU s390x KASAN guest one advice left whole large folios cached and
+  the check failed once in five runs (journal 0338); without the layer's forwarding every try
+  still leaves all the pages.
+- Known upstream report (journal 0339): on 7.3.4 on s390x, `PT_SWAPFLAG`'s `swapon` on the btrfs
+  lower raises a lockdep circular-locking report in btrfs (`btrfs_swap_activate()` calls
+  `sysfs_notify()` under `i_mmap_lock`), in three runs out of three, with no layer frame. The
+  suite keeps failing on it rather than filtering lockdep; already reported on linux-btrfs.
 - The layer module builds on Linux 7.4 (roadmap item E9, journal 0338). 7.4 hands filesystems a
   `const struct mnt_idmap *` in every inode operation and in the xattr `->set`; `moobl_idmap`
   in `layer/moobl_compat.h` is that type from 7.4 on and the old one before, as OpenZFS's
