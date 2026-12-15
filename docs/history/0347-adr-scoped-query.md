@@ -115,7 +115,8 @@ macOS before the commit:
 
 - Only the Linux v7.3.4 tree was read. The 6.12 and 7.0 trees of the matrix were not, so the
   helpers named (`vfs_path_lookup()` taking the directory as root, `is_subdir()`,
-  `path_has_submounts()`) must be checked there before implementation.
+  `path_has_submounts()`) must be checked there before implementation. (Dated note,
+  2026-12-15: checked; see the addendum below.)
 - The cost of the proof by lookup is argued from journal 0319's figures, not measured.
 - plocate's source could not be fetched again (its host refused the connection); the ADR relies
   on the reading recorded in references §16.
@@ -130,3 +131,45 @@ after 2026-12-17 11:21 BRT, under ADR-0042, is:
 - the kernel change;
 - the suite step `scopedquery` with its negative rounds, and KASAN and lockdep;
 - the AI-assisted review before the pull request.
+
+## Addendum, 2026-12-15: sources checked in 6.12 and 7.0
+
+Started: 2026-12-15, 13:50 Brasília time. Ended: 2026-12-15, 14:10 Brasília time. Effort
+recorded: calendar time. Written by Claude Code (an AI assistant, a subagent of the session) for
+the maintainer. Read-only research: no code, and no change to `layer/`, `include/` or the UAPI.
+The ADR's status line was not touched; its acceptance is recorded on another branch.
+
+- **Goal.** Close the first limitation above before implementation: read, in the other series of
+  the matrix, the kernel interfaces that ADR-0054 relies on.
+- **Sources.** Upstream 6.12.116 and 7.0.14, the pins of `.github/workflows/kasan.yml`, with
+  7.3.4 again as the baseline. The tarballs were fetched from cdn.kernel.org on the LinuxONE VM
+  and their SHA-256 sums matched the pins. Only the needed files were extracted, and function
+  bodies were compared with `diff`. The sources were removed from the VM afterwards. The Mac
+  mini was not used. 7.4-rc was not read, because the E9 port (journal 0338) is not on this
+  branch.
+- **Findings.**
+  - `vfs_path_lookup()`, its preset root, `LOOKUP_NO_XDEV` / `LOOKUP_NO_SYMLINKS`,
+    `inode_permission()`, `rename_lock`, `dentry_path_raw()`, `dget_parent()` and `d_unlinked()`
+    have the same signature and meaning in 6.12.116, 7.0.14 and 7.3.4.
+  - Mount crossing gives `EXDEV` in all three; the check moved from `handle_mounts()` (6.12)
+    into `__traverse_mounts()` (7.x).
+  - 7.x adds a search-permission fast path (`lookup_inode_permission_may_exec()`). It does not
+    apply to layer inodes, which have `->permission`.
+  - `vfs_rename()` calls `->rename()` and then `d_move()` / `d_exchange()` under `rename_lock`
+    in all three, so section 4's rename window has the same shape everywhere.
+  - Prior-art differences only:
+    - fanotify on 6.12 requires `CAP_SYS_ADMIN` in the initial user namespace for non-inode
+      marks, not in the group's namespace;
+    - `may_decode_fh()` open-codes `subtree_unobstructed()` on 6.12 and 7.0.
+- **Decision.** No design change, and no new shim in `layer/moobl_compat.h`. The ADR gains the
+  section "Sources checked in 6.12 and 7.0 (2026-12-15)" with the table, and two precisions:
+  - the fanotify bullet describes 7.x;
+  - "a mount in the caller's namespace" means mounts below the scope descriptor's own mount.
+  `docs/references.md` §92 gains the tarballs and files as sub-items.
+- **Tests.** None run: read, not run. Before the commit, on macOS: `make lint` (exit 0), `sh scripts/check-retired-claims.sh` (`RETIRED_CLAIMS_OK`), `git diff --check` (clean).
+- **Limitations.**
+  - The Debian 6.12.113 and 6.12.115 and Ubuntu 7.0.0-43 trees themselves were not read, only
+    their upstream pins.
+  - 7.4-rc was not read.
+- **Next step.** Unchanged. If the maintainer has accepted ADR-0054, implement it after the
+  freeze. The implementation uses the single form of each helper on all three series.
