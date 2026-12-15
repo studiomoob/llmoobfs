@@ -1,8 +1,13 @@
 # ADR-0053 — Queries under path-based security modules (Landlock, AppArmor, TOMOYO)
 
-Date: 2026-12-15. Status: **proposed**. It is not accepted and nothing in it is implemented. The decision
-is the maintainer's. Estimated effort: S (hours) for this proposal. The options carry their own
-estimates below. These are estimates, not labor time.
+Date: 2026-12-15. Status: **accepted** on 2026-12-15 by the maintainer, as recommended: option A
+now; option E is the next kernel-feature candidate, with its own ADR; option D is tracked; B2 and
+C are rejected. See [Decision](#decision-2026-12-15). The proposal below is kept as it was
+written. Estimated effort: S (hours) for this proposal. The options carry their own estimates
+below. These are estimates, not labor time.
+
+*Status as first written, 2026-12-15:* "proposed. It is not accepted and nothing in it is
+implemented. The decision is the maintainer's."
 
 Numbering: `main` ends at ADR-0049 and other local branches use numbers up to ADR-0052, so this
 proposal takes 0053. The number is confirmed when the batch is integrated.
@@ -335,6 +340,34 @@ scope directory is checked by path too.
 
 The AppArmor gap (a denied subdirectory inside a listable domain) is not closed by A, D or E.
 Closing it needs B1 on every result for confined callers, which is an open question below.
+
+## Decision (2026-12-15)
+
+The maintainer accepted the recommendation on 2026-12-15:
+
+1. **A, now.** The behavior stays. It is documented for sandbox authors as one rule, in
+   [container-integration.md, section 6](../container-integration.md#6-agent-sandboxes-what-a-query-reveals),
+   with one sentence in [client-contract.md](../client-contract.md) and in FAQ question 6. The
+   step `sandboxquery` of `vm/suite.sh` asserts the documented behavior (journal 0346). No change
+   to `layer/`, `include/` or the UAPI.
+2. **E, the next kernel-feature candidate** once the `layer/` freeze ends (2026-12-17 11:21 BRT).
+   It needs its own ADR under ADR-0042, with a UAPI specification and a compatibility decision.
+   This ADR does not accept E's design.
+3. **D, tracked.** When Landlock's `READ_METADATA` reaches a release that the project builds
+   against, it is paired with B1, and whether such callers force per-result checking is decided
+   then, with measurements.
+4. **B2 and C, rejected**, for the reasons given in the recommendation.
+
+The open questions below stay open.
+
+*Note, 2026-12-15 (journal 0346):* the section "What is observed" above repeats journal 0344:
+mount-based hiding hid the files. The step `sandboxquery` found that this holds only for a
+domain answered with per-result checks. A homogeneous answer still names files under a tmpfs or
+a `/dev/null` bind inside the domain, with their values: that is recorded exception R1 (ADR-0011
+item 3, journal 0312, step `mounthide`). The likely reason for journal 0344's result, not rerun:
+its fixture created the domain directory through the layer and then changed its owner and mode
+there, which puts a domain in fallback until the next mount (spec-query-v2 §3, Q2a). The documentation of option A says so: a mount hides a
+domain from queries only when it covers the domain directory or a directory above it.
 
 ## Open questions for the maintainer
 
