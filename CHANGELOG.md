@@ -45,6 +45,17 @@
   each part (tested, model-checked or argued) and what would falsify it. Nothing in the module
   changes. The README in both languages, `site/index.html` and the FAQ now state the narrower
   claim and link it; the broader wordings are in `docs/retired-claims.txt` (journal 0342).
+
+- `Domain.find` after an independent AI review (journal 0341, addendum of 2026-12-15): residual
+  terms and `Not` are checked on `QUERY3`'s values exactly as returned, also on a result flagged
+  `MOOB_RES_VALUES_INCOMPLETE`, so the answer no longer depends on which four terms went to the
+  kernel; a value read from a file (a fifth name, a module without `QUERY3`) is read through a
+  descriptor whose inode is the kernel's; a result without a path whose check needs such a value
+  raises `forms.PathUnknown` (a `QueryRefused`) instead of being dropped or kept on a value never
+  read. The cursor is `None` exactly when nothing follows (no empty last page); a cursor without
+  an order, and a crafted cursor, are `ValueError`; `In(name, "rule")` is a `TypeError`. A stream
+  restarted from its start reads 4 096-result pages until past the last answer. Each fix has an
+  offline test that fails without it.
 - Query forms in the Python library (roadmap E11 step 2, journal 0341): `Domain.find` takes
   `In(name, values)`, `Or(...)` of conjunctions, more than four ANDed terms and `Not(term)`, over
   `QUERY2_BATCH` and `QUERY3`. With an order it merges one ordered stream per conjunction and
