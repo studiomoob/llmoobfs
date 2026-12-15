@@ -31,7 +31,10 @@ repository is GPL-2.0-only.
   refuses root, setuid and capabilities, offers no network transport, and keeps every path inside the root,
   opening it one component at a time without following links;
   `--read-only` leaves out `write` and `delete`. Optional: `pip install "./python[mcp]"`. An
-  agent host starts it like any stdio MCP server, under the agent's uid.
+  agent host starts it like any stdio MCP server, under the agent's uid. A directory it makes
+  in a domain the agent does not own (a shared `2770` domain) is group- and world-searchable
+  and readable, since the index leaves out files under a directory that is not (homogeneity,
+  journal 0344); the root itself need only be searchable.
 
 ```sh
 python3 -m venv venv && venv/bin/pip install ./python       # from the repository root

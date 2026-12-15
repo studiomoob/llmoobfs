@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Agent-tool trials (journal 0344, proposed as roadmap E13): `bench/agent-trials/` drives
+  `moobfs.mcp` and the reference MCP filesystem server with a scripted MCP client as two uids,
+  maps Letta Code's memory layout to typed attributes, and runs the server and `QUERY2` inside
+  the bubblewrap, seccomp and Landlock shapes of Claude Code's and Codex's sandboxes, in a
+  virtme-ng guest on s390x. No LLM and no key. No change to `layer/` or the UAPI.
+- `moobfs.mcp` fixes found by those trials (journal 0344): a directory the server makes in a
+  domain the caller does not own is now group- and world-searchable and readable, as the index's
+  homogeneity rule requires, so its files are no longer left out of query answers; and the
+  server opens the root with `O_PATH`, so a root the agent may traverse but not list no longer
+  fails every tool. Each has a regression test with a negative round.
+- The agent-tool trials' results are published (journal 0344): `docs/agent-trials-results.md`
+  and the site page `agent-trials.html` (English and Portuguese, with a journey milestone), with
+  the test conditions (one slow s390x host, 2 shared vCPUs, nested KVM, 20 repetitions at 100
+  files and 5 at 1,000). The attack table's column "Escaped" is renamed "Successful attacks" in
+  journal 0344, with a dated note: those attacks were stopped by the MCP servers' checks and by
+  ordinary Linux permissions, not by the module. FAQ 6 notes the Landlock limit found again with
+  an agent sandbox's ruleset. README, status, testing and the docs index point to the page.
 - Roadmap item E10 prepared, not run (journal 0343): `docs/e10-fuse-comparison-plan.md` fixes the
   hypotheses, the +10 % margin and what would make ADR-0052 wrong; `bench/e10/` holds a FUSE opponent
   (`e10fs`: libfuse low-level, passthrough, io_uring, the layer's index design and four ways to

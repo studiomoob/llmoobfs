@@ -182,3 +182,14 @@ quatro exceções reabertas, o item S11 do roadmap de segurança (diário 0324) 
 (a linha do Debian 14) e no Ubuntu 26.04 (diário 0325). Falta: uma campanha contínua de 72 horas de syzkaller sem relato aberto e com a cobertura
 estabilizada (ADR-0051, que trocou as quatro rodadas semanais em 2026-12-12), rodando desde
 2026-12-14 (recomeçou depois de uma queda de energia e de novo para rodar sem as pausas do kmemleak), com fim por volta de 2026-12-17. Nada disso está numa tag ainda.
+
+*Atualização, 2026-12-15 ([diário 0344](history/0344-agent-tool-trials.md)), depois da
+`v0.6.2-experimental`, fora de tag:* testes com ferramentas de agentes, com clientes MCP roteirizados, numa máquina s390x
+lenta (2 vCPUs divididas com outro teste, KVM aninhado; 20 repetições com 100 arquivos, 5 com
+1.000): nenhum vazamento nem falta entre dois agentes com dois uids; "decisões recentes" no domínio
+compartilhado levou 138 / 194 ms (p50, 100 / 1.000 arquivos) pela consulta indexada e 4,4 /
+33,0 s pelo servidor MCP de arquivos de referência; os ataques
+foram barrados pelas checagens dos servidores MCP e pelas permissões comuns do Linux, não pelo
+módulo; com Landlock, as consultas ainda nomeiam arquivos proibidos. Dois defeitos do
+`moobfs.mcp` corrigidos; nenhuma mudança no `layer/`. Resultados (em inglês):
+[agent-trials-results.md](agent-trials-results.md).

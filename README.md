@@ -447,6 +447,14 @@ Earlier measurements, kept as history and not rerun on the current module:
   layer does not make writes cheaper; what it removes is the second copy of the fields. The
   first interface (v1 `QUERY`, on the mount root) was 18 times slower than SQLite at 60 000
   memories in one campaign ([journal 0029](docs/history/0029-query-scale-series.md)).
+- **Agent-tool trials, [results](docs/agent-trials-results.md)** (journal
+  [0344](docs/history/0344-agent-tool-trials.md); scripted MCP clients, no LLM; one slow s390x
+  host with 2 vCPUs shared with another test, nested KVM, 20 repetitions at 100 files and 5 at
+  1,000): two agents under two uids got no leak and no miss from the indexed query; "recent
+  decisions" took 138 / 194 ms (p50, 100 / 1,000 files) through `moobfs.mcp`, against 4.4 / 33.0 s
+  through the reference MCP filesystem server. Path-escape attacks were stopped by the MCP
+  servers' own checks and by ordinary Linux permissions, not by the module; under Landlock,
+  queries still name files the sandbox denies (FAQ 6).
 
 Still missing: a rerun on a second physical machine, CPU per query, a comparison of the order of
 ordered answers, `QUERY2` on one domain under concurrent writes, and any comparison with FUSE.

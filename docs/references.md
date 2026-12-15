@@ -2256,3 +2256,41 @@ Context7 has no entry for libfuse's C library (only Python bindings), so its sou
   the kernel-enforced file access controls by a privileged process".
   <https://zhengqmark.github.io/papers/gufi-sc22.pdf>
 - `setpriv(1)` (util-linux): the callers of the property test, with groups and ambient capabilities.
+## 90. Agent-tool trials: MCP, Letta Code, agent sandboxes (journal 0344)
+
+- Model Context Protocol, official Python SDK `mcp` 2.3.0 (`Client`, `StdioServerParameters`,
+  `call_tool`), the scripted client of the trials: <https://github.com/modelcontextprotocol/python-sdk>.
+- The reference MCP filesystem server, `@modelcontextprotocol/server-filesystem` 2.4.3,
+  2025.7.1 and 2025.3.28 from npm, read in their `dist/` (`validatePath` of 2025.3.28: a
+  `startsWith` comparison, and a `catch` that answers a failed symlink check with the parent
+  directory's check; 2.4.3: `resolveAllowedPath`, `MAX_WALK_ENTRIES`, no delete tool):
+  <https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem>.
+- GHSA-hc55-p739-j48w (CVE-2025-53110, path prefix comparison) and GHSA-q66q-fx2p-7w4m
+  (CVE-2025-53109, symbolic links), patched in 0.6.3 and 2025.7.1:
+  <https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-hc55-p739-j48w>,
+  <https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-q66q-fx2p-7w4m>.
+- Letta Code (letta-ai/letta-code, commit `fdd5a40`, 2026-12-14): `src/memory-frontmatter.ts`
+  (front matter keys of memfs-v1 and memfs-v2), `src/agent/memory-filesystem.ts`
+  (`~/.letta/agents/<id>/memory`), `src/agent/memory-format.ts` (`isCoreMemoryPath`, the
+  `system/` prefix), `src/backend/local/system-prompt-compilation.ts`
+  (`collectCommittedMemoryFiles`, every file read through `git show` in memfs-v1),
+  `src/utils/local-backend-paths.ts`: <https://github.com/letta-ai/letta-code>.
+- Claude Code's sandbox runtime (anthropic-experimental/sandbox-runtime, commit `0bbebed`,
+  2026-11-12): `src/sandbox/linux-sandbox-utils.ts` (bubblewrap arguments: `--ro-bind / /`,
+  writable binds, `--tmpfs` over a denied directory, `--unshare-net/pid/user`,
+  `--cap-drop ALL`, `--disable-userns`), `README.md` (the AF_UNIX seccomp filter, x64 and arm64
+  only): <https://github.com/anthropic-experimental/sandbox-runtime>. Claude Code's
+  documentation, through Context7 (`/websites/code_claude`), pages "Sandboxing" and "Choose a
+  sandbox environment": the sandbox covers Bash commands; file tools, MCP servers and hooks run
+  outside it unless the whole process is started under `srt`:
+  <https://code.claude.com/docs/en/sandboxing>, <https://code.claude.com/docs/en/sandbox-environments>.
+- Codex CLI (openai/codex, commit `815ab53`, 2026-12-14): `codex-rs/linux-sandbox/README.md`
+  and `src/bwrap.rs` (bubblewrap is the default filesystem sandbox), `src/seccomp.rs` (the
+  network filter, and `install_filesystem_landlock_rules_on_current_thread`, the legacy
+  Landlock rules: ABI 5, read on `/`, write on `/dev/null` and the writable roots):
+  <https://github.com/openai/codex>.
+- Landlock: the kernel's `Documentation/userspace-api/landlock.rst` and
+  `include/uapi/linux/landlock.h` of 7.3.4 (access rights up to ABI 5, `LANDLOCK_ACCESS_FS_IOCTL_DEV`
+  applies to device files only, so an `ioctl` on a directory is not filtered).
+- bubblewrap 0.9.0 (`bwrap(1)`): <https://github.com/containers/bubblewrap>; libseccomp's Python
+  binding (`python3-seccomp`): <https://github.com/seccomp/libseccomp>.

@@ -185,14 +185,29 @@ class Memory:
         """Descriptors of the domain and of the directory that holds path, and its last name.
         Each component is opened relative to the one before with O_NOFOLLOW, so a component
         that someone sharing the domain swaps for a symbolic link is refused, not followed.
-        With create, missing directories are made with the domain's mode, setgid included."""
+        With create, missing directories are made with the domain's mode, setgid included;
+        made by someone other than the domain's owner (a member of a shared domain), they also
+        get read and search for every class, as publish() gives such a file read for every
+        class: the homogeneity rule takes a directory of another owner only when it grants
+        read and search to owner, group and others (reach_ok() in layer/index.c), and without
+        that every file below it is left out of QUERY2 answers, for everyone (journal 0344)."""
         self.domain_dir(domain)
         parts = self._parts(domain, path)
-        root = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        # O_PATH: the root is only a starting point for the domain's openat, which needs no
+        # read permission on it. Opened for reading, a root the agent may traverse but not
+        # list (mode 0711, or a Landlock ruleset that grants only the domain) failed every
+        # read, write and delete with a bare PermissionError and no reason (journal 0344).
+        try:
+            root = os.open(self.root, os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+        except OSError as err:
+            raise ToolError(f"{self.root}: {os.strerror(err.errno)}") from None
         stack.callback(os.close, root)
         dom = self._open_dir(domain, root, repr(domain))
         stack.callback(os.close, dom)
-        mode = stat.S_IMODE(os.fstat(dom).st_mode)
+        dst = os.fstat(dom)
+        mode = stat.S_IMODE(dst.st_mode)
+        if os.geteuid() not in (0, dst.st_uid):
+            mode |= 0o555
         cur = dom
         for part in parts[:-1]:
             if create:

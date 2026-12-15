@@ -175,3 +175,13 @@ exceptions, security roadmap item S11 (journal 0324), and the package test with 
 (ADR-0051, which replaced four weekly rounds on 2026-12-12), running since 2026-12-14 (restarted after a
 power loss and again to fuzz without kmemleak's pauses) and ending about 2026-12-17. None of
 this is in a tag yet.
+
+*Update, 2026-12-15 ([journal 0344](history/0344-agent-tool-trials.md)), after
+`v0.6.2-experimental`, not in a tag:* agent-tool trials with scripted MCP clients on one slow s390x host (2 vCPUs shared with
+another test, nested KVM; 20 repetitions at 100 files, 5 at 1,000): no leak and no miss between
+two agents under two uids; "recent decisions" in the shared domain took 138 / 194 ms (p50, 100 /
+1,000 files) through the indexed query and 4.4 / 33.0 s through the reference MCP filesystem
+server; attacks were stopped by the MCP servers' checks and
+ordinary Linux permissions, not by the module; under Landlock, queries still name denied files.
+Two bugs of `moobfs.mcp` fixed; no change to `layer/`. Results:
+[agent-trials-results.md](agent-trials-results.md).

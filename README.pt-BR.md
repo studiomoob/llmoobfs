@@ -475,6 +475,15 @@ Medições anteriores, mantidas como histórico e não repetidas no módulo atua
   deixa as escritas mais baratas; o que ela remove é a segunda cópia dos campos. A primeira
   interface (`QUERY` v1, na raiz da montagem) foi 18 vezes mais lenta que o SQLite com 60 000
   memórias numa campanha ([diário 0029](docs/history/0029-query-scale-series.md)).
+- **Testes com ferramentas de agentes, [resultados](docs/agent-trials-results.md)** (em inglês;
+  diário [0344](docs/history/0344-agent-tool-trials.md); clientes MCP roteirizados, sem LLM; uma
+  máquina s390x lenta, com 2 vCPUs divididas com outro teste, KVM aninhado, 20 repetições com 100
+  arquivos e 5 com 1.000): dois agentes com dois uids não tiveram vazamento nem falta na consulta
+  indexada; "decisões recentes" levou 138 / 194 ms (p50, 100 / 1.000 arquivos) pelo
+  `moobfs.mcp`, contra 4,4 / 33,0 s pelo servidor MCP de arquivos de referência. Os ataques de
+  fuga de caminho foram barrados pelas checagens dos próprios servidores MCP e pelas permissões
+  comuns do Linux, não pelo módulo; com Landlock, as consultas ainda nomeiam arquivos que o
+  sandbox proíbe (FAQ 6).
 
 Ainda faltam: uma repetição numa segunda máquina física, CPU por consulta, uma comparação da
 ordem das respostas ordenadas, o `QUERY2` num domínio sob escritas concorrentes e qualquer

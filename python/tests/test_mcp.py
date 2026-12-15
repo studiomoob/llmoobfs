@@ -117,6 +117,41 @@ class Server(unittest.TestCase):
             err, _, _ = call(self.server, "query", {"domain": "alice", "terms": terms})
             self.assertTrue(err, terms)
 
+    def test_directory_made_in_a_shared_domain(self):
+        """A directory the server makes in a domain someone else owns grants read and search to
+        every class, else the homogeneity rule hides every file below it (journal 0344)."""
+        os.mkdir(os.path.join(self.root, "team"), 0o770)
+        os.chmod(os.path.join(self.root, "team"), 0o2770)
+        err, _, text = call(self.server, "write", {"domain": "team", "path": "own/a.md",
+                                                   "content": "x"})
+        self.assertFalse(err, text)
+        own = os.stat(os.path.join(self.root, "team", "own")).st_mode
+        self.assertEqual(own & 0o7777, 0o2770)          # the owner: the domain's mode
+        with mock.patch.object(srv.os, "geteuid", return_value=os.geteuid() + 1):
+            err, _, text = call(self.server, "write", {"domain": "team", "path": "member/a.md",
+                                                       "content": "x"})
+        self.assertFalse(err, text)
+        member = os.stat(os.path.join(self.root, "team", "member")).st_mode
+        self.assertEqual(member & 0o7777, 0o2775)
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads a 0300 directory anyway")
+    def test_root_that_cannot_be_listed(self):
+        """A root the agent may traverse but not list (journal 0344): the tools still work in
+        its domain, and info lists no domain instead of failing."""
+        err, _, text = call(self.server, "write", {"domain": "alice", "path": "a.md",
+                                                   "content": "x"})
+        self.assertFalse(err, text)
+        os.chmod(self.root, 0o300)
+        try:
+            err, out, text = call(self.server, "read", {"domain": "alice", "path": "a.md"})
+            self.assertFalse(err, text)
+            self.assertEqual(out["content"], "x")
+            err, out, _ = call(self.server, "info", {})
+            self.assertFalse(err)
+            self.assertEqual(out["domains"], [])
+        finally:
+            os.chmod(self.root, 0o700)
+
     def test_read_only(self):
         ro = srv.build_server(srv.Memory(self.root, read_only=True))
         self.assertEqual(tools(ro), ["info", "query", "read"])
