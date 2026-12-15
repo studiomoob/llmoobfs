@@ -180,8 +180,8 @@ someone other than its author.
 
 ## Addendum, 2026-12-15: an independent review of `forms.py` and its fixes
 
-Started: 2026-12-15, 08:07 Brasília time. In progress at 11:00: the code, tests and documents are
-done (effort about 1 h 30 min); the mounted run below had not ended when this was written.
+Started: 2026-12-15, 08:07 Brasília time. Ended: 11:15. Effort about 1 h 30 min of work; calendar
+time about 3 h 10 min, most of it waiting for the VM run.
 
 **Who reviewed.** An independent reviewer: an AI assistant (Claude Code), a separate agent given
 only the code and the specifications, not this journal's reasoning. Not a person. The fixes were
@@ -259,14 +259,17 @@ passes a cursor without an order.
   `test_in_refuses_one_value` fails; cursor without order accepted: `test_limits` fails; the
   cursor's type and length check removed: `test_crafted_last_value` fails.
 - `make lint`: passes (`STEPS_FILTER_PASS: ...`).
-- Mounted (in progress): the IBM LinuxONE s390x host, `git archive` of this branch at `4d9dfbd1`
-  (the code of this addendum; later commits change documents only) in `~/e11/src-r2`, Linux 7.3.4
-  with KASAN, UBSAN and lockdep: `MOOB_KASAN_KERNEL=7.3.4 KCACHE=~/e11/kcache-734 MOOB_ONLY=pylib
-  sh vm/kasan-local.sh` (script `~/e11/run-r2.sh`, log `~/e11/r2.log`, result in
-  `~/e11/summary-r2.txt`), started 08:16 Brasília time. At 11:00 the guest was still running (2 h
-  43 min) with no marker yet; its only kernel line so far, `building the index of a domain failed
-  (-7)`, is the same expected line as in the passing run of 2026-12-14. Result to be recorded
-  here: `MOOBFS_PYLIB_PASS`, `MOOBFS_FORMS_PASS`, `MOOBFS_KASAN_ONLY_PASS` expected.
+- Mounted: the IBM LinuxONE s390x host, `git archive` of this branch at `4d9dfbd1` (the code of
+  this addendum; later commits change documents only) in `~/e11/src-r2`, Linux 7.3.4 with KASAN,
+  UBSAN and lockdep: `MOOB_KASAN_KERNEL=7.3.4 KCACHE=~/e11/kcache-734 MOOB_ONLY=pylib sh
+  vm/kasan-local.sh`. 11:16 to 14:12 UTC (08:16 to 11:12 Brasília time), exit 0. Results:
+  `MOOBFS_PYLIB_PASS: 400 requests (255 with answers in alice) x 2 domains x pages 7 and 4096, 60
+  batches: kernel = scan through the mount = scan of the lower; ...`; `MOOBFS_FORMS_PASS: 149 +
+  149 expressions (In, Or, up to 7 terms, Not; 106 + 106 with answers, 5900 + 5816 results, 2549 +
+  2467 pages) ...` (the same counts as on 2026-12-14); `MOOBFS_KASAN_ONLY_PASS: steps pylib under
+  KASAN, UBSAN and lockdep with no kernel diagnostics (not a complete run)`. The one kernel line
+  `building the index of a domain failed (-7)` is the expected one, also in the run of
+  2026-12-14. No mounted negative round in this addendum (the negatives are the offline ones).
 
 **Limitations.** As item 7: ordering on a module without `QUERY3` is exact only for files not
 changed behind the layer. `PathUnknown` makes a query with a deep path and more than four deciding
