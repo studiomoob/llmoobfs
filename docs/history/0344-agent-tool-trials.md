@@ -198,8 +198,10 @@ session (`moobfs.mcp` started inside the same shape). The layer is always mounte
 | Landlock, read only under `alice/public` | **10** | **5 returned** | 5/10 (secret/ EACCES) | after fix 2: reads public, refused secret and every write |
 | bind-in (minimal root, only alice bound in) | 10 | 5 | 10/10 | works; `team` absent; `info` says `mounted: false` |
 
-- Mount-based hiding works for `QUERY2`: a tmpfs or a `/dev/null` bind over a path covers it,
-  and the walk does not cross into another mount, so what the sandbox hides is not named.
+- Mount-based hiding worked for `QUERY2` in this fixture: a tmpfs or a `/dev/null` bind over a
+  path covered it, and what the sandbox hid was not named. This holds only because alice's domain
+  was answered with per-result checks (see the correction below); in a homogeneous domain a mount
+  inside the domain does not filter the answer (recorded exception R1).
 - Path-LSM hiding does not: under a Landlock ruleset that refuses reading `secret/`, `QUERY2`
   still names the five files and `QUERY3` returns their `codename` values, though `open()`
   is refused. This is the documented limit (Landlock has no hook on this ioctl on a directory;
@@ -214,6 +216,20 @@ session (`moobfs.mcp` started inside the same shape). The layer is always mounte
   `mounted: false` (its root is a bind of a domain, not the layer's root) while the queries
   still go through the kernel.
 
+*Correction, 2026-12-15:* the first bullet under the sandbox table originally said that mount-based hiding works
+for `QUERY2` in general. That is true only for a domain in fallback, answered with per-result
+checks. The fixture (`bench/agent-trials/sandbox_trial.py`, `fixture()`) creates `alice` through
+the layer as root and then runs `os.chown` and `os.chmod` on it through the layer; that setattr
+calls `moobl_index_perm_changed()` (`layer/main.c`, `layer/index.c`), which marks the domain as
+in fallback until the next mount, and the trial mounts once. Every sandbox row above was
+therefore a fallback answer; the trial was not rerun with a homogeneous domain. In a homogeneous
+domain a tmpfs or a `/dev/null` bind inside the domain leaves the answer whole: `QUERY2` still
+names the files under it and `QUERY3` returns their values. That is recorded exception R1
+(ADR-0011 item 3, journal 0312, step `mounthide`), shown again by the step `sandboxquery` of
+journal 0346 and ADR-0053 (queries under path-based security modules; both land with the same
+batch as this journal). A mount hides a domain from queries only when it covers the domain
+directory or a directory above it. A sandbox that must hide part of a domain also refuses the
+query ioctls, with a seccomp filter or a TOMOYO policy.
 
 ## Bugs found and fixed (in `python/`, with regression tests)
 

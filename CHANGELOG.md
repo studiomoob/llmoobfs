@@ -28,6 +28,12 @@
   journal 0344, with a dated note: those attacks were stopped by the MCP servers' checks and by
   ordinary Linux permissions, not by the module. FAQ 6 notes the Landlock limit found again with
   an agent sandbox's ruleset. README, status, testing and the docs index point to the page.
+- Correction to the agent-trials results (journal 0344, dated note of 2026-12-15): a tmpfs or a
+  `/dev/null` bind inside a domain hid files from `QUERY2`/`QUERY3` in that trial only because
+  its fixture left the domain in fallback (per-result checks); in a homogeneous domain such a
+  mount does not filter the answer (recorded exception R1). Only a mount over the domain
+  directory or above it hides a domain; to hide part of one, refuse the query ioctls. Fixed in
+  the journal, `docs/agent-trials-results.md` and both `agent-trials.html` pages.
 - Roadmap item E10 prepared, not run (journal 0343): `docs/e10-fuse-comparison-plan.md` fixes the
   hypotheses, the +10 % margin and what would make ADR-0052 wrong; `bench/e10/` holds a FUSE opponent
   (`e10fs`: libfuse low-level, passthrough, io_uring, the layer's index design and four ways to
