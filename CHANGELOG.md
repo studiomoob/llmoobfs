@@ -159,6 +159,15 @@
 - `CONTRIBUTING.md`: the rules for AI tools follow the kernel's `coding-assistants.rst` and
   `generated-content.rst` (only a person signs; an agent never submits; disclosure in the pull
   request; credit for tools that find bugs; a reproducer for bug reports) (journal 0326).
+- New suite step `behindchange` (ROADMAP E12, journal 0348): pins hypothesis H3 of the
+  security property, changes made on the lower behind the layer (ADR-0011 non-promise 2). On
+  ext4, btrfs and XFS, after a `chmod 600` and a new value set directly on the lower in a built
+  domain, another user's `QUERY2` still names the private file (it cannot open it) and `QUERY3`
+  still returns the old value, until a remount builds the domain again; a later `chmod 644`
+  behind the layer stays out of the answer until a directory rename in the domain. `moobfs-check`
+  does not read the index: it exits 0 and names the file only in `left_out`. Passed under the
+  KASAN/lockdep harness on s390x; two negative rounds with throwaway layer patches fail it. No
+  change to `layer/`.
 - Kernel upgrade with DKMS in a VM (ADR-0049 item 4, journal 0325): `make package-test` has a
   phase 2. With the package and the layer's data in place, apt installs a listed kernel
   (6.12.113 to 6.12.115) and Debian's newest; DKMS builds and signs the module for the listed
