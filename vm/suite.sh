@@ -86,6 +86,9 @@
 #                       /proc/self/mountinfo answers as without it (issue #167)
 #   pylib               the Python library's kernel and scan backends give equal answers (C5);
 #                       needs python3 in the guest, so it runs under KASAN and not in vm-test
+#   behindchange        a chmod and a value change made on the lower behind the layer do not reach
+#                       a built domain's answers until a remount or a directory rename builds it
+#                       again (H3 of the security property, ROADMAP E12, journal 0348)
 #   crossmachine        only when named: lower trees and an M1 image written on another machine
 #                       (vm/cross-machine.sh, MOOB_CROSS in vm/run.sh) read the same here
 #                       (journal 0280); never part of the full suite
@@ -110,7 +113,7 @@ want() {
     return 1
 }
 for step in ${MOOB_ONLY:-}; do
-    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
+    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|behindchange|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
 done
 LOWER=${LOWER:-/lower}
 LAYER=${LAYER:-/mnt/layer}
@@ -3476,6 +3479,66 @@ for mh_fs in ext4 btrfs xfs; do
     umount "$LAYER" && rm -rf "$LOWER/mh" && umount "$LOWER" || fail "mh-cleanup-$mh_fs"
 done
 echo "MOUNTHIDE_PASS: a file under a directory the caller's mount namespace hides is not answered on ext4, btrfs and XFS"
+fi
+if want behindchange; then
+# H3 of the security property (ROADMAP E12, journal 0348; ADR-0011 non-promise 2; spec §4.6 and
+# §9): a change made on the lower directly, not through the layer, reaches a built domain's
+# index only when the domain is next built. This pins that behavior so that a change to it is
+# noticed. After a chmod 600 of a and a new value of b made behind the layer, uid 1001's QUERY2
+# still names a (which it cannot open) and QUERY3 still gives b's old value, while getxattr and
+# the user-space oracle (moobfs-index --domain) do not. moobfs-check reads the lower, not the
+# index: it exits 0, and only its left_out list names a. A remount builds the domain again;
+# after a chmod 644 of a behind the layer, the answer leaves a out until a directory rename made
+# through the layer in the domain builds it again.
+bc_bin=/tmp/bc-bin
+rm -rf "$bc_bin" && mkdir -m 755 "$bc_bin" && cp "$BIN/moobfs" "$bc_bin/" || fail bc-bin
+bcq() { "$BIN/asuid" 1001 "$bc_bin/moobfs" query "$@"; }
+bc_names() { bcq "$LAYER/dom" kind eq string note > /tmp/bc-q.txt 2>&1 || { cat /tmp/bc-q.txt; return 1; }; sort /tmp/bc-q.txt | tr '\n' ' '; }
+bc_oracle() {   # the kernel's answer with inode numbers against the oracle's
+    bcq --ino "$LAYER/dom" kind eq string note > /tmp/bc-k.txt || return 1
+    "$BIN/moobfs-index" --domain "$LOWER/bc/dom" kind eq string note > /tmp/bc-r.txt || return 1
+    cmp -s /tmp/bc-k.txt /tmp/bc-r.txt
+}
+for bc_fs in ext4 btrfs xfs; do
+    case $bc_fs in ext4) bc_dev=$DEV_EXT4 ;; btrfs) bc_dev=$DEV_BTRFS ;; xfs) bc_dev=$DEV_XFS ;; esac
+    mount -t "$bc_fs" "$bc_dev" "$LOWER" || fail "bc-lower-mount-$bc_fs"
+    rm -rf "$LOWER/bc" && mkdir -p "$LOWER/bc/dom/d1" && chmod -R 755 "$LOWER/bc" || fail "bc-mkdir-$bc_fs"
+    for f in a b; do
+        echo "$f" > "$LOWER/bc/dom/$f" && chmod 644 "$LOWER/bc/dom/$f" &&
+            "$BIN/moobfs-attr" set "$LOWER/bc/dom/$f" kind string note > /dev/null &&
+            "$BIN/moobfs-attr" set "$LOWER/bc/dom/$f" title string old > /dev/null || fail "bc-file-$f-$bc_fs"
+    done
+    mount -t moobfs_layer -o lower="$LOWER/bc",domain_depth=1 none "$LAYER" || fail "bc-mount-$bc_fs"
+    [ "$(bc_names)" = "a b " ] || fail "bc-first-answer-$bc_fs"
+    bc_oracle || { cat /tmp/bc-k.txt /tmp/bc-r.txt; fail "bc-first-oracle-$bc_fs"; }
+    # behind the layer: a made private, b given a new value
+    chmod 600 "$LOWER/bc/dom/a" && "$BIN/moobfs-attr" set "$LOWER/bc/dom/b" title string new > /dev/null || fail "bc-behind-$bc_fs"
+    [ "$(bc_names)" = "a b " ] || fail "bc-stale-name-gone-$bc_fs (a chmod behind the layer reached the built index: revise H3)"
+    bcq --values title "$LAYER/dom" kind eq string note > /tmp/bc-v.txt || fail "bc-values-$bc_fs"
+    grep -qx "b$(printf '\t')old" /tmp/bc-v.txt || { cat /tmp/bc-v.txt; fail "bc-stale-value-gone-$bc_fs (a value set behind the layer reached the built index: revise H3)"; }
+    bcq "$LAYER/dom" title eq string old > /tmp/bc-t.txt && grep -qx b /tmp/bc-t.txt || { cat /tmp/bc-t.txt; fail "bc-stale-term-$bc_fs"; }
+    bcq "$LAYER/dom" title eq string new > /tmp/bc-t.txt && [ ! -s /tmp/bc-t.txt ] || { cat /tmp/bc-t.txt; fail "bc-new-term-answered-$bc_fs"; }
+    [ "$("$BIN/moobfs-attr" get "$LAYER/dom/b" title | cut -f3)" = new ] || fail "bc-getxattr-$bc_fs"
+    "$BIN/asuid" 1001 /bin/cat "$LAYER/dom/a" > /dev/null 2>&1 && fail "bc-private-file-opened-by-uid-1001-$bc_fs"
+    ! bc_oracle && [ "$(wc -l < /tmp/bc-k.txt)" -eq 2 ] && [ "$(cut -f2 /tmp/bc-r.txt)" = b ] || { cat /tmp/bc-k.txt /tmp/bc-r.txt; fail "bc-oracle-stale-$bc_fs"; }
+    "$BIN/moobfs-check" --domain-depth 1 "$LOWER/bc" > /tmp/bc-c.json || { cat /tmp/bc-c.json; fail "bc-check-status-$bc_fs"; }
+    grep -q '"problem_count": 0' /tmp/bc-c.json && grep -q '"left_out_count": 1' /tmp/bc-c.json &&
+        grep -q '"path": "dom/a", "reason": "more private than the domain directory"' /tmp/bc-c.json || { cat /tmp/bc-c.json; fail "bc-check-$bc_fs"; }
+    # a remount builds the domain again
+    umount "$LAYER" && mount -t moobfs_layer -o lower="$LOWER/bc",domain_depth=1 none "$LAYER" || fail "bc-remount-$bc_fs"
+    [ "$(bc_names)" = "b " ] || fail "bc-remount-answer-$bc_fs"
+    bc_oracle || { cat /tmp/bc-k.txt /tmp/bc-r.txt; fail "bc-remount-oracle-$bc_fs"; }
+    bcq --values title "$LAYER/dom" kind eq string note > /tmp/bc-v.txt && grep -qx "b$(printf '\t')new" /tmp/bc-v.txt || { cat /tmp/bc-v.txt; fail "bc-remount-value-$bc_fs"; }
+    # behind the layer again: a made public is left out until a directory rename in the domain
+    chmod 644 "$LOWER/bc/dom/a" || fail "bc-behind-2-$bc_fs"
+    [ "$(bc_names)" = "b " ] || fail "bc-stale-absence-gone-$bc_fs (a chmod behind the layer reached the built index: revise H3)"
+    mv "$LAYER/dom/d1" "$LAYER/dom/d2" || fail "bc-rename-$bc_fs"
+    [ "$(bc_names)" = "a b " ] || fail "bc-rename-answer-$bc_fs (a directory rename no longer builds the domain again)"
+    bc_oracle || { cat /tmp/bc-k.txt /tmp/bc-r.txt; fail "bc-rename-oracle-$bc_fs"; }
+    umount "$LAYER" && rm -rf "$LOWER/bc" && umount "$LOWER" || fail "bc-cleanup-$bc_fs"
+done
+rm -rf "$bc_bin"
+echo "BEHINDCHANGE_PASS: on ext4, btrfs and XFS a chmod 600 and a value set behind the layer stayed in a built domain's QUERY2 and QUERY3 answers (the file not openable by uid 1001; moobfs-check: only left_out) until a remount; a chmod 644 behind it stayed out until a directory rename in the domain"
 fi
 if want paramperm; then
 # Stage-3 review #1, R3 (journal 0312): no module parameter that counts every user's activity
