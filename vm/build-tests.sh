@@ -56,6 +56,7 @@ t idmap      tests/idmap.c
 t stackcve   tests/stackcve.c
 cp vm/suite-stackcve.sh "$out/suite-stackcve.sh"   # sourced by vm/suite.sh from $BIN (journal 0330)
 t landlock_run tests/landlock_run.c
+t sandbox_run -Iinclude tests/sandbox_run.c
 t multimode -Iinclude tests/multimode.c
 t e5-private tests/e5-private.c
 cp vm/suite-e5fix.sh "$out/suite-e5fix.sh"   # sourced by vm/suite.sh from $BIN (journal 0334; private)

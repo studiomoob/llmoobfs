@@ -522,6 +522,8 @@ Read these coverage exclusions even when the aggregate marker passes:
 | `IXLOCK_PASS` | `MOOB_ONLY=ixlock`: on ext4, while one domain build and then another hold the index lock for writing (test parameter `scan_hold_us`, 2.5 s per file, 3 files each, measured from 1 s into the build), 8 layer inodes of a third domain, which have no index record, are instantiated during the first build and evicted with `drop_caches` during the second, each in under 1 s; then, during a third and a fourth build, the same for the 8 files of a domain built first, which have a record; each build is still running when its measurement ends, and the built domain's answer is unchanged after (issue #117, journals 0223 and 0295) |
 | `DCNAME_PASS` | Every run, after `ixlock`: on ext4, on a mount without domains (a linked file is left out of a domain), a file with two hard links, built once; with the layer's caches dropped and only the name the build did not record looked up through the layer, the mount-wide `QUERY` names the file by that name, from the dentry cache (journal 0295, ADR-0038) |
 | `LANDLOCK_PASS` | Every run, after `ixlock`: on ext4, as uid 1001 under `tests/landlock_run.c` (directory listing beneath one tree, file reads beneath a subdirectory and the program's directory; `/proc/self/mountinfo` checked to be unreadable), `moobfs query` on a domain gives the same answer as without the sandbox and as `moobfs-index --domain`, in text and JSON; a directory that is not a domain and a path off the layer give exit 69 as without it; `moobfs info --json` on the mount root equals the unconfined output with `index_build_work` and `index_idle` `null`, and `info` from a domain directory finds the mount root; on a mount without domains the root still answers the mount-wide `QUERY` (issue #167, journal 0230) |
+| `SANDBOXQUERY_PASS` | Every run, after `landlock` (ADR-0053 option A, journal 0346): documented behavior, asserted so that a change is noticed. On ext4, uid 1001's homogeneous domain with `pub/` and `sec/`: under `tests/landlock_run.c` (listing beneath the domain, file reads beneath `pub/`) `open()` of `sec/s0` fails with `EACCES`, yet `moobfs query --values` (`QUERY3`) names both files of `sec/` with their values; under `tests/sandbox_run.c`'s seccomp filter `QUERY2`, `QUERY2_BATCH` and `QUERY3` fail with `EPERM`, also with bit 32 of the command set, while both files are read; a tmpfs over `sec/` and `/dev/null` bound over `pub/p1` leave the homogeneous answer whole (recorded exception R1) and, after a `chmod` puts the domain in fallback, are left out; a tmpfs over the domain directory leaves nothing to query (`ENOTTY`). Run so far only under KASAN on s390x, Linux 7.3.4 |
+| `SANDBOXQUERY_LANDLOCK_SKIPPED`, `SANDBOXQUERY_SECCOMP_SKIPPED` | That part of `sandboxquery` not tested: the kernel has no Landlock, or the helper has no architecture check for this build (x86-64, arm64, s390x and riscv64 have one) |
 | `CROSS_MACHINE_PASS` | Only with `MOOB_CROSS=DIR MOOB_ONLY=crossmachine`, never in a full run: the lower disks are ext4, btrfs and XFS images written on another machine by `vm/cross-machine.sh` (with its hashes, checked first, and `CROSS_FSCK_PASS` from `vm/in-container.sh` for the M1 image's `fsck.moobfs` report); the kernel's QUERY2 and v1 answers, this machine's `moobfs-index` and `moobfs-attr list` through the layer equal the writing machine's, and the M1 image's files their hashes there (journal 0280: written on x86-64, read on s390x) |
 | `LANDLOCK_SKIPPED` | No CLI-under-Landlock test: the guest kernel has no Landlock (the KASAN kernels printed it until journal 0280 enabled Landlock in `vm/kasan.config`) |
 | `PYLIB_SKIPPED` | No Python library test: the guest has no `python3` (the `vm-test` initramfs); the KASAN guest boots the host's root and runs it, ending in `MOOBFS_PYLIB_PASS` (since journal 0322 also the values of `QUERY3`, raw and through `Domain.query(values=...)`, equal to `getxattr` on the lower); since journal 0209 the KASAN job runs only for kernel-side changes, so a change to `python/` alone is checked by `make pylib-test` and not by this step |
@@ -530,7 +532,8 @@ Read these coverage exclusions even when the aggregate marker passes:
 
 `tests/notify.c` is a standalone investigation helper, not built by
 `vm/build-tests.sh` or invoked by this suite; `tests/landlock_run.c` is built and
-run by the step `landlock` since journal 0230. `faults` is exclusive
+run by the step `landlock` since journal 0230, and with `tests/sandbox_run.c` by the step
+`sandboxquery` since journal 0346. `faults` is exclusive
 to the KASAN harness; a full Debian run does not execute `failnth`,
 `renamepath-fault` or `deadscan` scenarios merely because their binaries compile.
 
@@ -776,7 +779,8 @@ kernel versions are unverified.
 The matrix and the known limitations on one page: [matrix-and-limits.md](matrix-and-limits.md).
 
 - Linux security modules beyond the SELinux, AppArmor and Smack runs above (Landlock beyond
-  the CLI run of the step `landlock`).
+  the CLI run of the step `landlock` and the documented-behavior step `sandboxquery`; TOMOYO
+  never; AppArmor with a denied subdirectory inside a domain never, ADR-0053).
 - Inside `make vm-test`: fstests over the layer (only the vendored `fsx`; fstests
   runs separately, `vm/fstests/`, with `quick` passing and one `auto` run, journal
   0239), syzkaller over the ioctls and `setxattr` (run by hand, seven six-hour rounds,

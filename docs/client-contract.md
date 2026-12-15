@@ -62,6 +62,14 @@ Changing the mode, owner or ACL of a directory at or below the domain depth is a
 domain then answers with a permission check per result until the next mount (slower, still
 correct). Clients should set permissions when they create a domain and leave them.
 
+**Sandboxed agents.** A process that may open a domain directory learns from a query the names,
+matches and indexed values of the whole domain, as listing and `getxattr` would, whatever a
+path-based security module (Landlock, AppArmor, TOMOYO) lets it open; how to keep part of the
+memory from a sandboxed agent is in
+[container-integration.md, section 6](container-integration.md#6-agent-sandboxes-what-a-query-reveals)
+([ADR-0053](decisions/0053-queries-under-path-based-lsms.md)). *Kernel; documented behavior,
+tested in `vm/suite.sh`.*
+
 ## 4. Structured fields are typed attributes
 
 - Name: `user.moob.<name>`, `<name>` of 1 to 64 bytes from `[a-z0-9_.]`. *Kernel, on writes

@@ -96,6 +96,10 @@
 #                       reports the limits that apply, as a user and as root (journal 0243)
 #   landlock            the moobfs CLI under a Landlock sandbox that cannot read
 #                       /proc/self/mountinfo answers as without it (issue #167)
+#   sandboxquery        documented behavior for sandbox authors (ADR-0053 option A, journal
+#                       0346): QUERY2 and QUERY3 name and give values of files Landlock refuses
+#                       to open; mounts inside a domain hide files only from per-result answers;
+#                       a seccomp filter refuses the query ioctls with EPERM
 #   pylib               the Python library's kernel and scan backends give equal answers (C5),
 #                       and its query forms equal a brute-force oracle (E11, journal 0341;
 #                       its reduced mode under the sanitizer harness, MOOBFS_FORMS_MODE=full
@@ -136,7 +140,7 @@ want() {
     return 1
 }
 for step in ${MOOB_ONLY:-}; do
-    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro|e5p1|e5p2|setflcopy|walkname|longpath) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
+    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|sandboxquery|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro|e5p1|e5p2|setflcopy|walkname|longpath) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
 done
 LOWER=${LOWER:-/lower}
 LAYER=${LAYER:-/mnt/layer}
@@ -3798,6 +3802,88 @@ umount "$LAYER" && rm -rf "$LOWER/ll" && umount "$LOWER" || fail ll-cleanup
 echo "LANDLOCK_PASS: under Landlock without /proc/self/mountinfo the moobfs CLI gave the same QUERY2 and mount-wide QUERY answers and the same info as without it"
 fi
 rm -rf "$ll_bin"
+fi
+if want sandboxquery; then
+# ADR-0053 option A (journal 0346): what a sandboxed process learns from a domain through the
+# query ioctls, asserted as documented so that a change is noticed. uid 1001 owns a homogeneous
+# domain dom with pub/ and sec/, two files each, attributes kind and codename:
+# (a) under tests/landlock_run.c (listing beneath dom, file reads beneath dom/pub only), open()
+#     of sec/s0 is refused, yet QUERY2 names sec/s0 and sec/s1 and QUERY3 (moobfs query
+#     --values) returns their codename values;
+# (c) tests/sandbox_run.c's seccomp filter makes QUERY2, QUERY2_BATCH and QUERY3 fail with
+#     EPERM, also with bit 32 of the command set, while files still open and read;
+# (b) a tmpfs over sec/ and /dev/null bound over pub/p1 do not change a homogeneous answer
+#     (recorded exception R1, ADR-0011 item 3, step mounthide); once the domain answers with
+#     per-result checks (fallback, after a chmod of pub/) they leave both out; a tmpfs over the
+#     domain directory itself leaves no domain to query (ENOTTY).
+sq_bin=/tmp/sq-bin
+sq_all='pub/p0 pub/p1 sec/s0 sec/s1 '
+rm -rf "$sq_bin" && mkdir -m 755 "$sq_bin" && cp "$BIN/moobfs" "$BIN/query" "$BIN/landlock_run" "$BIN/sandbox_run" "$sq_bin/" || fail sq-bin
+mount -t ext4 "$DEV_EXT4" "$LOWER" || fail sq-lower-mount
+rm -rf "$LOWER/sq" && mkdir -p "$LOWER/sq/dom/pub" "$LOWER/sq/dom/sec" || fail sq-mkdir
+for f in pub/p0 pub/p1 sec/s0 sec/s1; do
+    echo "$f" > "$LOWER/sq/dom/$f" && "$BIN/moobfs-attr" set "$LOWER/sq/dom/$f" kind string note > /dev/null &&
+        "$BIN/moobfs-attr" set "$LOWER/sq/dom/$f" codename string "code-${f#*/}" > /dev/null || fail "sq-file-$f"
+done
+chown -R 1001:1001 "$LOWER/sq/dom" && chmod 700 "$LOWER/sq/dom" "$LOWER/sq/dom/pub" "$LOWER/sq/dom/sec" &&
+    chmod 600 "$LOWER/sq/dom/pub/p0" "$LOWER/sq/dom/pub/p1" "$LOWER/sq/dom/sec/s0" "$LOWER/sq/dom/sec/s1" || fail sq-modes
+mount -t moobfs_layer -o lower="$LOWER/sq",domain_depth=1 none "$LAYER" || fail sq-mount
+sqq() { "$BIN/asuid" 1001 "$sq_bin/query" "$LAYER/dom" q2 kind eq string note > /tmp/sq-q.txt 2>&1; sqr=$?; cut -f2 /tmp/sq-q.txt | sort | tr '\n' ' '; return $sqr; }
+[ "$(sqq)" = "$sq_all" ] || { cat /tmp/sq-q.txt; fail sq-free-answer; }
+"$BIN/query" "$LAYER" info | grep -q 'fallback_domains=0' || fail sq-not-homogeneous
+# (a) Landlock
+sql() { "$BIN/asuid" 1001 "$sq_bin/landlock_run" "$LAYER/dom" "$LAYER/dom/pub" "$@"; }
+sql "$sq_bin/sandbox_run" open "$LAYER/dom/pub/p0" "$LAYER/dom/sec/s0" > /tmp/sq-o.txt 2> /tmp/sq-e.txt; rc=$?
+if [ $rc -eq 2 ] && grep -q 'landlock unavailable' /tmp/sq-e.txt; then
+    sq_ll="Landlock: not tested (SANDBOXQUERY_LANDLOCK_SKIPPED, no Landlock in this kernel)"
+    echo "SANDBOXQUERY_LANDLOCK_SKIPPED: this kernel has no Landlock"
+else
+    [ $rc -eq 0 ] && grep -qx "$LAYER/dom/pub/p0 ok" /tmp/sq-o.txt && grep -qx "$LAYER/dom/sec/s0 EACCES" /tmp/sq-o.txt ||
+        { cat /tmp/sq-o.txt /tmp/sq-e.txt; fail "sq-landlock-open (sec/s0 not refused, or pub/p0 refused)"; }
+    sql "$sq_bin/moobfs" query --values codename "$LAYER/dom" kind eq string note > /tmp/sq-k.txt 2> /tmp/sq-e.txt ||
+        { cat /tmp/sq-k.txt /tmp/sq-e.txt; fail sq-landlock-query; }
+    for f in pub/p0 pub/p1 sec/s0 sec/s1; do
+        grep -qx "$f	code-${f#*/}" /tmp/sq-k.txt || { cat /tmp/sq-k.txt; fail "sq-landlock-answer-changed ($f and its value not answered)"; }
+    done
+    sq_ll="Landlock (list beneath the domain, read beneath pub/): open of sec/s0 EACCES, QUERY2 and QUERY3 named sec/s0 and sec/s1 with their values"
+fi
+# (c) seccomp
+"$BIN/asuid" 1001 "$sq_bin/sandbox_run" ioctls "$LAYER/dom" > /tmp/sq-i0.txt || fail sq-ioctls-free
+grep -qx 'QUERY2 EFAULT' /tmp/sq-i0.txt && ! grep -q ' EPERM$' /tmp/sq-i0.txt || { cat /tmp/sq-i0.txt; fail sq-ioctls-free-answer; }
+"$BIN/asuid" 1001 "$sq_bin/sandbox_run" seccomp-noquery "$sq_bin/sandbox_run" ioctls "$LAYER/dom" > /tmp/sq-i.txt 2> /tmp/sq-e.txt; rc=$?
+if [ $rc -eq 2 ] && grep -q 'seccomp unavailable' /tmp/sq-e.txt; then
+    sq_sc="seccomp: not tested (SANDBOXQUERY_SECCOMP_SKIPPED)"
+    echo "SANDBOXQUERY_SECCOMP_SKIPPED: $(cat /tmp/sq-e.txt)"
+else
+    [ $rc -eq 0 ] && [ "$(grep -c ' EPERM$' /tmp/sq-i.txt)" -eq "$(wc -l < /tmp/sq-i.txt)" ] && [ "$(wc -l < /tmp/sq-i.txt)" -ge 3 ] ||
+        { cat /tmp/sq-i.txt /tmp/sq-e.txt; fail "sq-seccomp-ioctls (a query ioctl not refused with EPERM)"; }
+    [ "$("$BIN/asuid" 1001 "$sq_bin/sandbox_run" seccomp-noquery "$sq_bin/query" "$LAYER/dom" q2errno kind eq string note)" = "q2 1" ] ||
+        fail "sq-seccomp-query (QUERY2 not refused with EPERM)"
+    "$BIN/asuid" 1001 "$sq_bin/sandbox_run" seccomp-noquery "$sq_bin/sandbox_run" open "$LAYER/dom/pub/p0" "$LAYER/dom/sec/s0" > /tmp/sq-o.txt 2>&1 &&
+        grep -qx "$LAYER/dom/pub/p0 ok" /tmp/sq-o.txt && grep -qx "$LAYER/dom/sec/s0 ok" /tmp/sq-o.txt || { cat /tmp/sq-o.txt; fail sq-seccomp-reads; }
+    sq_sc="seccomp: $(wc -l < /tmp/sq-i.txt) query ioctl calls EPERM, files read"
+fi
+# (b) mounts, in the guest's own namespace, removed after each query
+sq_hide() { mount -t tmpfs none "$LAYER/dom/sec" && mount -o bind /dev/null "$LAYER/dom/pub/p1" || fail sq-hide-mount; }
+sq_unhide() { umount "$LAYER/dom/pub/p1" && umount "$LAYER/dom/sec" || fail sq-hide-umount; }
+sq_hide
+sq_m=$(sqq) || { sq_unhide; cat /tmp/sq-q.txt; fail sq-hidden-query-homogeneous; }
+sq_unhide
+[ "$sq_m" = "$sq_all" ] || fail "sq-homogeneous-answer-changed (answer under hiding mounts: $sq_m; R1 says a homogeneous answer names them)"
+chmod 750 "$LAYER/dom/pub" || fail sq-chmod
+"$BIN/query" "$LAYER" info | grep -q 'fallback_domains=1' || fail sq-no-fallback
+[ "$(sqq)" = "$sq_all" ] || { cat /tmp/sq-q.txt; fail sq-fallback-free-answer; }
+sq_hide
+sq_m=$(sqq) || { sq_unhide; cat /tmp/sq-q.txt; fail sq-hidden-query-fallback; }
+sq_unhide
+[ "$sq_m" = "pub/p0 " ] || fail "sq-fallback-mounts-not-hidden (answer under hiding mounts: $sq_m)"
+mount -t tmpfs none "$LAYER/dom" || fail sq-hide-domain
+sq_d=$("$BIN/asuid" 1001 "$sq_bin/query" "$LAYER/dom" q2errno kind eq string note)
+umount "$LAYER/dom" || fail sq-unhide-domain
+[ "$sq_d" = "q2 25" ] || fail "sq-hidden-domain ($sq_d, not ENOTTY)"
+umount "$LAYER" && rm -rf "$LOWER/sq" && umount "$LOWER" || fail sq-cleanup
+rm -rf "$sq_bin"
+echo "SANDBOXQUERY_PASS: $sq_ll; $sq_sc; a tmpfs over sec/ and /dev/null over pub/p1 left a homogeneous answer whole (R1) and hid both from a fallback one; a tmpfs over the domain left nothing to query (ENOTTY)"
 fi
 if want pylib && ! command -v python3 > /dev/null 2>&1; then
     echo "PYLIB_SKIPPED: no python3 in this guest (the KASAN harness boots the host's root)"

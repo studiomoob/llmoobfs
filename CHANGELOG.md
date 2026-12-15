@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- ADR-0053 accepted on 2026-12-15 (journal 0346): queries under path-based security modules
+  (Landlock, AppArmor, TOMOYO) keep their behavior, now documented for sandbox authors as one
+  rule (`docs/container-integration.md` section 6, `docs/client-contract.md` section 3, FAQ
+  question 6): a process that may open a domain directory learns from a query the names,
+  matches and indexed values of the whole domain, as listing and `getxattr` would. Hiding is
+  done by a mount over the domain directory or above it, by not granting Landlock `READ_DIR` on
+  it, or by refusing the query ioctls with seccomp or TOMOYO; a mount inside a homogeneous
+  domain does not hide files from queries (recorded exception R1). A query bounded by a
+  directory the caller opened (option E) is the next kernel-feature candidate after the freeze,
+  with its own ADR; Landlock's metadata right (D) is tracked; B2 and C are rejected. No change
+  to `layer/`, `include/` or the UAPI.
+- New VM step `sandboxquery` and helper `tests/sandbox_run.c` (journal 0346): asserts that
+  behavior (Landlock, hiding mounts in a homogeneous domain and in fallback, a tmpfs over the
+  domain, and a seccomp filter refusing `QUERY2`, `QUERY2_BATCH` and `QUERY3` with `EPERM`,
+  compared on the command's low 32 bits). Run under KASAN on s390x, Linux 7.3.4; not yet in a
+  full `make vm-test`.
 - The E9, `PT_FADVISE`, E11 step 2, security property, E10 plan and agent-trials branches merged
   into the batch, locally, for its full run after the syzkaller campaign (journal 0345). Roadmap
   E11 marks steps 1 and 2 done and step 3 next; new item E13, the agent-tool trials (path A done,

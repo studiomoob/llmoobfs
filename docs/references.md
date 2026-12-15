@@ -2294,3 +2294,51 @@ Context7 has no entry for libfuse's C library (only Python bindings), so its sou
   applies to device files only, so an `ioctl` on a directory is not filtered).
 - bubblewrap 0.9.0 (`bwrap(1)`): <https://github.com/containers/bubblewrap>; libseccomp's Python
   binding (`python3-seccomp`): <https://github.com/seccomp/libseccomp>.
+
+## 91. Queries under path-based security modules (journal 0346, ADR-0053)
+
+Read on 2026-12-15 for the proposed ADR-0053; sources read, not run. Section number confirmed
+at batch integration (other local branches use §73 to §90).
+
+- Linux v7.3.4 (<https://github.com/gregkh/linux/tree/v7.3.4>):
+  `security/landlock/fs.c` (the `landlock_hooks[]` list: `file_open`, `file_ioctl` limited to
+  device files, path hooks for changes only; no `inode_permission`, `inode_getattr`,
+  `inode_getxattr`, `file_permission` or `path_notify` hook), `security/landlock/cred.h`
+  (`landlocked()` and `landlock_get_current_domain()`, static inline in a private header) and
+  `security/landlock/cred.c`, `include/uapi/linux/landlock.h` (access rights up to
+  `LANDLOCK_ACCESS_FS_RESOLVE_UNIX`, the "beneath" scope of `READ_DIR`, and the warning on
+  actions not yet restrictable), `security/apparmor/lsm.c` (`inode_getattr`, `file_open`,
+  `getselfattr`; no `inode_getxattr`), `security/tomoyo/tomoyo.c` (`inode_getattr`, `file_open`,
+  `file_ioctl` by path and command), `security/security.c` (which `security_path_*` hooks are
+  exported), `fs/open.c` (`O_PATH` returns before `security_file_open()`; `dentry_open()`
+  exported), `fs/ioctl.c` (`ioctl(2)` refuses `O_PATH` descriptors), `fs/stat.c`
+  (`vfs_getattr()` calls `security_inode_getattr()`), `fs/xattr.c`, `fs/readdir.c`,
+  `fs/notify/fanotify/fanotify_user.c` and `fs/notify/inotify/inotify_user.c`
+  (`path_permission()` and `security_path_notify()` at mark time).
+- [landlock-lsm/linux issue 11](https://github.com/landlock-lsm/linux/issues/11), "File metadata
+  control": open on 2026-12-15, with series of 2022, April 2026 and September 2026.
+- Cai Xinchen, "[PATCH v2 -next 00/18] landlock: Add READ_METADATA and WRITE_METADATA access
+  rights", 2026-10-15, as indexed by LWN: <https://lwn.net/Articles/1100842/>. Scope of
+  `READ_METADATA` (stat, xattr and ACL reads, `FS_IOC_GETFLAGS`, `FS_IOC_FSGETXATTR`,
+  `file_getattr(2)`) and the rename of `inode_getattr` to `path_getattr`; not merged.
+- Jeffrey Bencteux, "landlock: Add support for chmod and chown system calls families", April
+  2026: <https://kernsec.org/pipermail/linux-security-module-archive/2026-April/056811.html>
+  (listed from the issue and a search; not read in full).
+- Journal 0344's sandbox trial (`bench/agent-trials/sbx_exec.py`, the `landlock-subtree` shape),
+  the measurement this ADR starts from.
+- Added for option A (journal 0346, after the decision), read on 2026-12-15:
+  - Linux v7.3.4 `fs/ioctl.c`: `SYSCALL_DEFINE3(ioctl, unsigned int, fd, unsigned int, cmd,
+    unsigned long, arg)`, so the command is truncated to 32 bits after a seccomp filter has seen
+    the full 64-bit register; `include/uapi/linux/seccomp.h` (`struct seccomp_data`, 64-bit
+    `args[6]`, `SECCOMP_RET_ERRNO`, `SECCOMP_RET_KILL_PROCESS`); `include/uapi/linux/filter.h`
+    and `include/uapi/linux/audit.h` (`AUDIT_ARCH_*`); `arch/s390/kernel/syscalls/syscall.tbl`
+    (`ioctl` is system call 54 of its own; `socketcall` is 102). The filter of
+    `tests/sandbox_run.c` is written from these and from `seccomp(2)` and
+    `Documentation/userspace-api/seccomp_filter.rst` (architecture check first).
+  - libseccomp v2.5.6, `include/seccomp.h.in`: `SCMP_CMP_MASKED_EQ` tests
+    `(arg & datum_a) == datum_b`; `SCMP_CMP32` masks only the data, not the argument
+    (<https://github.com/seccomp/libseccomp>, through Context7).
+  - systemd, `man/systemd.exec.xml` (`InaccessiblePaths=`: the paths and everything below them
+    are made inaccessible in the unit's mount namespace) and `src/core/namespace.c`
+    (`MOUNT_INACCESSIBLE` overmounts the path with an inaccessible node)
+    (<https://github.com/systemd/systemd>, main branch, through Context7).

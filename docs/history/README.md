@@ -361,3 +361,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0343 — E10 prepared: the FUSE opponent, the property test and the measurement plan](0343-e10-fuse-comparison-plan.md)
 - [0344 — Agent-tool trials: MCP with two uids, Letta Code's layout, agent sandboxes](0344-agent-tool-trials.md)
 - [0345 — Batch integration of E9, fadvise, E11, property, E10, E13](0345-batch-integration-e9-to-e13.md)
+- [0346 — ADR-0053: queries under path-based security modules (proposed, then accepted; option A documented and tested)](0346-adr-queries-under-path-lsms.md)
