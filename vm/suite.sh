@@ -120,6 +120,10 @@
 #                       and QUERY3 name, with their values, files below a subdirectory Landlock
 #                       denies (neither listable nor readable), homogeneous and in fallback;
 #                       mode bits do remove a file
+#   hidingmount         hypothesis H4 (journal 0350): on ext4, btrfs and XFS, in a private mount
+#                       namespace, a tmpfs or an InaccessiblePaths=-like bind over a subdirectory
+#                       of a domain does not bound a homogeneous answer (R1) and does bound a
+#                       fallback one; a mount over the domain directory or above it hides it
 #   pylib               the Python library's kernel and scan backends give equal answers (C5);
 #                       needs python3 in the guest, so it runs under KASAN and not in vm-test
 #   behindchange        a chmod and a value change made on the lower behind the layer do not reach
@@ -149,7 +153,7 @@ want() {
     return 1
 }
 for step in ${MOOB_ONLY:-}; do
-    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|sandboxquery|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro|e5p1|e5p2|setflcopy|walkname|behindchange|pathlsm|longpath) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
+    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|sandboxquery|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro|e5p1|e5p2|setflcopy|walkname|behindchange|pathlsm|hidingmount|longpath) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
 done
 LOWER=${LOWER:-/lower}
 LAYER=${LAYER:-/mnt/layer}
@@ -4036,6 +4040,117 @@ if [ "$pl_note" = skipped ]; then
 else
     echo "PATHLSM_PASS: on ext4, btrfs and XFS, a process Landlock confines to dom/pub could neither list nor read sec/ nor open dom (EACCES), yet QUERY2, QUERY2_BATCH and QUERY3 on its descriptor of dom named sec/s0, sec/s1 and sec/deep/s2 with their values, as unconfined, in a homogeneous domain and in fallback; mode 000 on sec/deep removed s2 from both answers (H5)"
 fi
+fi
+if want hidingmount; then
+# Hypothesis H4 of the security property (journal 0350): what C's mount namespace hides inside a
+# domain does not bound a homogeneous answer, which is judged on the layer's tree (recorded
+# exception R1, journal 0312, ADR-0011 item 3); per-result checks, which do not cross a mount,
+# leave the covered files out; only a mount over the domain directory, or above it, hides a
+# homogeneous domain (ADR-0053, note of 2026-12-15). This step pins today's behavior as passing;
+# the opt-in step mounthide states the same exception as a failure. On ext4, btrfs and XFS, uid
+# 1001 owns two domains made on the lower before the mount (a chmod through the layer would put
+# them in fallback, spec-query-v2 §3): dom (pub/p0, pub/p1, sec/s0, sec/s1, sec/deep/s2;
+# attributes kind and codename) and own (own/o0), the documented way to hide part of a tree.
+# Each query runs in a private mount namespace (unshare -m) where root first mounts the hiding
+# mount, then tests/sandbox_run.c landlock-query, unconfined, as uid 1001, opens the domain,
+# tries three files and issues QUERY2, QUERY2_BATCH and QUERY3 (projecting codename):
+# (1) homogeneous, a tmpfs over dom/sec (the first query of the mount, so the domain is built
+#     under it), and an empty root-owned mode-000 directory of the lower bound over dom/sec and
+#     made read-only (a stand-in for systemd's InaccessiblePaths=, which overmounts the path
+#     with an inaccessible node): the files of sec/ cannot be opened (ENOENT, EACCES), yet all
+#     three ioctls name them with their values, as without the mount;
+# (2) the same domain in fallback (after a chmod of pub/): both mounts leave sec/ out;
+# (3) a tmpfs over dom gives ENOTTY to the three ioctls, homogeneous and in fallback; a tmpfs
+#     over the layer root (above the domain) leaves no domain to open; a tmpfs over own hides
+#     own (ENOTTY) while dom answers whole. No hiding mount is left in the guest's namespace.
+hm_bin=/tmp/hm-bin
+hm_inacc=$LOWER/hm-inaccessible
+hm_all='pub/p0 pub/p1 sec/deep/s2 sec/s0 sec/s1 '
+hm_vals='pub/p0 code-p0|pub/p1 code-p1|sec/deep/s2 code-s2|sec/s0 code-s0|sec/s1 code-s1|'
+hm_pub='pub/p0 pub/p1 '
+hm_pubv='pub/p0 code-p0|pub/p1 code-p1|'
+hm_tmpfs="mount -t tmpfs none '$LAYER/dom/sec'"
+hm_inaccm="mount -o bind '$hm_inacc' '$LAYER/dom/sec' && mount -o remount,bind,ro,nosuid,nodev,noexec '$LAYER/dom/sec'"
+rm -rf "$hm_bin" && mkdir -m 755 "$hm_bin" && cp "$BIN/sandbox_run" "$hm_bin/" || fail hm-bin
+# hmr <tag> <hiding mount command> <domain>: the helper's output, in its own mount namespace,
+# in /tmp/hm-<tag>.txt; the guest's namespace must keep no mount below the layer
+hmr() {
+    unshare -m --propagation private sh -c "$2 && exec '$BIN/asuid' 1001 '$hm_bin/sandbox_run' landlock-query '$3' - kind note codename '$LAYER/dom/pub/p0' '$LAYER/dom/sec/s0' '$LAYER/dom/sec/deep/s2'" > "/tmp/hm-$1.txt" 2> /tmp/hm-e.txt
+    hm_rc=$?
+    ! awk '{print $5}' /proc/self/mountinfo | grep -q "^$LAYER/" || fail "hm-$fs-$1-mount-leaked (the hiding mount is in the guest's namespace)"
+    return $hm_rc
+}
+hma() { grep "^$1 " "/tmp/hm-$2.txt" | cut -d' ' -f2 | LC_ALL=C sort | tr '\n' ' '; }
+hmv() { grep '^q3 ' "/tmp/hm-$1.txt" | cut -d' ' -f2- | LC_ALL=C sort | tr '\n' '|'; }
+# hmo <tag> <p0> <s0> <s2>: what the three opens gave
+hmo() {
+    [ "$(grep '^open ' "/tmp/hm-$1.txt" | cut -d' ' -f3 | tr '\n' ' ')" = "$2 $3 $4 " ] ||
+        { cat "/tmp/hm-$1.txt" /tmp/hm-e.txt; fail "hm-$fs-$1-open (the namespace is not the one the step assumes)"; }
+}
+# hmq <tag> <expected paths> <expected values>: QUERY2, both batch requests and QUERY3
+hmq() {
+    for t in q2 batch0 batch1; do
+        [ "$(hma $t "$1")" = "$2" ] || { cat "/tmp/hm-$1.txt" /tmp/hm-e.txt; fail "hm-$fs-$1-$t (answer: $(hma $t "$1"))"; }
+    done
+    [ "$(hmv "$1")" = "$3" ] || { cat "/tmp/hm-$1.txt"; fail "hm-$fs-$1-q3 (values: $(hmv "$1"))"; }
+}
+# hmn <tag>: the three ioctls refused with ENOTTY (the descriptor is not on the layer)
+hmn() {
+    [ "$(grep -v '^open ' "/tmp/hm-$1.txt" | tr '\n' '|')" = 'q2 error ENOTTY|batch error ENOTTY|q3 error ENOTTY|' ] ||
+        { cat "/tmp/hm-$1.txt" /tmp/hm-e.txt; fail "hm-$fs-$1 (a hidden domain answered)"; }
+}
+for fs in ext4 btrfs xfs; do
+    case $fs in ext4) dev=$DEV_EXT4 ;; btrfs) dev=$DEV_BTRFS ;; xfs) dev=$DEV_XFS ;; esac
+    mount -t "$fs" "$dev" "$LOWER" || fail "hm-$fs-lower-mount"
+    rm -rf "$LOWER/hm" "$hm_inacc" && mkdir -p "$LOWER/hm/dom/pub" "$LOWER/hm/dom/sec/deep" "$LOWER/hm/own" && chmod 755 "$LOWER/hm" &&
+        mkdir -m 000 "$hm_inacc" || fail "hm-$fs-mkdir"
+    for f in dom/pub/p0 dom/pub/p1 dom/sec/s0 dom/sec/s1 dom/sec/deep/s2 own/o0; do
+        echo "$f" > "$LOWER/hm/$f" && "$BIN/moobfs-attr" set "$LOWER/hm/$f" kind string note > /dev/null &&
+            "$BIN/moobfs-attr" set "$LOWER/hm/$f" codename string "code-${f##*/}" > /dev/null || fail "hm-$fs-file-$f"
+    done
+    chown -R 1001:1001 "$LOWER/hm/dom" "$LOWER/hm/own" && find "$LOWER/hm/dom" "$LOWER/hm/own" -type d -exec chmod 700 {} + &&
+        find "$LOWER/hm/dom" "$LOWER/hm/own" -type f -exec chmod 600 {} + || fail "hm-$fs-modes"
+    mount -t moobfs_layer -o lower="$LOWER/hm",domain_depth=1 none "$LAYER" || fail "hm-$fs-mount"
+    "$BIN/query" "$LAYER" info | grep -q 'fallback_domains=0' || fail "hm-$fs-not-homogeneous"
+    # (1) homogeneous: the hiding mounts do not bound the answer
+    hmr homogeneous-tmpfs "$hm_tmpfs" "$LAYER/dom" || { cat /tmp/hm-homogeneous-tmpfs.txt /tmp/hm-e.txt; fail "hm-$fs-homogeneous-tmpfs-run"; }
+    hmo homogeneous-tmpfs ok ENOENT ENOENT
+    hmq homogeneous-tmpfs "$hm_all" "$hm_vals"
+    hmr homogeneous-free true "$LAYER/dom" || fail "hm-$fs-homogeneous-free-run"
+    hmo homogeneous-free ok ok ok
+    hmq homogeneous-free "$hm_all" "$hm_vals"
+    hmr homogeneous-inaccessible "$hm_inaccm" "$LAYER/dom" || { cat /tmp/hm-homogeneous-inaccessible.txt /tmp/hm-e.txt; fail "hm-$fs-homogeneous-inaccessible-run"; }
+    hmo homogeneous-inaccessible ok EACCES EACCES
+    hmq homogeneous-inaccessible "$hm_all" "$hm_vals"
+    # (3) a mount over the domain directory, or above it, hides the domain
+    hmr homogeneous-domain "mount -t tmpfs none '$LAYER/dom'" "$LAYER/dom" || fail "hm-$fs-homogeneous-domain-run"
+    hmo homogeneous-domain ENOENT ENOENT ENOENT
+    hmn homogeneous-domain
+    hmr above "mount -t tmpfs none '$LAYER'" "$LAYER/dom"
+    [ "$(cat /tmp/hm-above.txt)" = "domain ENOENT" ] || { cat /tmp/hm-above.txt /tmp/hm-e.txt; fail "hm-$fs-above (the domain stayed reachable under a mount above it)"; }
+    hmr own-free true "$LAYER/own" || fail "hm-$fs-own-free-run"
+    [ "$(hma q2 own-free)" = "o0 " ] || { cat /tmp/hm-own-free.txt; fail "hm-$fs-own-free (answer: $(hma q2 own-free))"; }
+    hmr own-hidden "mount -t tmpfs none '$LAYER/own'" "$LAYER/own" || fail "hm-$fs-own-hidden-run"
+    hmn own-hidden
+    hmr own-dom "mount -t tmpfs none '$LAYER/own'" "$LAYER/dom" || fail "hm-$fs-own-dom-run"
+    hmq own-dom "$hm_all" "$hm_vals"
+    # (2) fallback: per-result checks do not cross the hiding mounts
+    chmod 750 "$LAYER/dom/pub" || fail "hm-$fs-chmod"
+    "$BIN/query" "$LAYER" info | grep -q 'fallback_domains=1' || fail "hm-$fs-no-fallback"
+    hmr fallback-free true "$LAYER/dom" || fail "hm-$fs-fallback-free-run"
+    hmq fallback-free "$hm_all" "$hm_vals"
+    hmr fallback-tmpfs "$hm_tmpfs" "$LAYER/dom" || fail "hm-$fs-fallback-tmpfs-run"
+    hmo fallback-tmpfs ok ENOENT ENOENT
+    hmq fallback-tmpfs "$hm_pub" "$hm_pubv"
+    hmr fallback-inaccessible "$hm_inaccm" "$LAYER/dom" || fail "hm-$fs-fallback-inaccessible-run"
+    hmo fallback-inaccessible ok EACCES EACCES
+    hmq fallback-inaccessible "$hm_pub" "$hm_pubv"
+    hmr fallback-domain "mount -t tmpfs none '$LAYER/dom'" "$LAYER/dom" || fail "hm-$fs-fallback-domain-run"
+    hmn fallback-domain
+    umount "$LAYER" && rm -rf "$LOWER/hm" "$hm_inacc" && umount "$LOWER" || fail "hm-$fs-cleanup"
+done
+rm -rf "$hm_bin" /tmp/hm-*.txt
+echo "HIDINGMOUNT_PASS: on ext4, btrfs and XFS, in a private mount namespace, a tmpfs and a read-only mode-000 bind (InaccessiblePaths=) over dom/sec made its files unopenable, yet QUERY2, QUERY2_BATCH and QUERY3 of the homogeneous domain named sec/s0, sec/s1 and sec/deep/s2 with their values (R1); in fallback both mounts left them out; a tmpfs over dom (homogeneous and fallback) gave ENOTTY, one over the layer root left no domain to open, one over the domain own hid own while dom answered whole (H4)"
 fi
 if want pylib && ! command -v python3 > /dev/null 2>&1; then
     echo "PYLIB_SKIPPED: no python3 in this guest (the KASAN harness boots the host's root)"

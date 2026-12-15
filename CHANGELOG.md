@@ -9,6 +9,15 @@
   relative to it, for a caller who may also traverse the domain directory. Each result would be
   proven by a lookup from the scope, so mounts inside the scope would hide what they cover.
   Estimated effort M. No change to `layer/`, `include/` or the UAPI; references §92.
+- New VM step `hidingmount` (hypothesis H4, journal 0350): pins today's behavior of hiding
+  mounts as a passing step. On ext4, btrfs and XFS, in a private mount namespace, a tmpfs and a
+  read-only mode-000 bind (a stand-in for `InaccessiblePaths=`) over a subdirectory of a domain
+  make its files unopenable, yet `QUERY2`, `QUERY2_BATCH` and `QUERY3` of the homogeneous domain
+  name them with their values (recorded exception R1); in fallback both mounts leave them out; a
+  tmpfs over the domain directory gives `ENOTTY`, one above it leaves no domain to open, and a
+  domain of its own hidden by a tmpfs is hidden while its neighbor answers whole. The opt-in
+  step `mounthide` is unchanged. Run under KASAN on s390x, Linux 7.3.4, with two negative
+  rounds. No change to `layer/` or the UAPI.
 - New VM step `pathlsm` (hypothesis H5, journal 0349): pins on the kernel interface that
   path-based security modules do not filter query answers. On ext4, btrfs and XFS, a process
   that Landlock confines to `pub/` of a domain, after opening the domain directory, can neither
