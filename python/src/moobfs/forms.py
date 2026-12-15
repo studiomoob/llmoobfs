@@ -17,15 +17,28 @@ return.
   (docs/spec-query-v2.md section 4.4), and every term kept in the kernel is one fewer result to
   copy and filter; without statistics the operator class is the selectivity estimate, as BFS's
   Equation::Score ranks equality above ranges. The other terms, and every Not, are checked on
-  each result with the index's values from QUERY3 (getxattr for a fifth name and beyond, for an
-  absent value the kernel is not sure of, and on a module without QUERY3).
+  each result with the index's values exactly as QUERY3 returns them, which is what the kernel
+  compares a term it was sent against, so the answer does not depend on which four terms were
+  sent; an absent value flagged MOOB_RES_VALUES_INCOMPLETE is absent here too. A name beyond
+  QUERY3's four, and every name on a module without QUERY3, is read from the file through a
+  descriptor whose inode is checked against the kernel's (a path that now names another inode
+  is a file changed since the answer, left out). A result without a path whose check needs
+  such a value raises PathUnknown: the library never decides on a value it could not read.
+  The values shown to the caller (values=) are QUERY3's, read from the file when absent and
+  flagged incomplete, as in Domain.query.
 - Without an order, the union of the conjunctions' answers, each inode once, in inode order;
   conjunctions without residual terms go eight to a QUERY2_BATCH call.
 - With an order, a k-way merge of one ordered QUERY3 stream per conjunction (a heap of the
   streams' heads, Knuth TAOCP vol. 3 section 5.4.1), each stream paged by its own kernel cursor.
   The merge key is (value, inode), the kernel's order (layer/index.c value_cmp, ties by inode in
   the same direction), so one file reached by several conjunctions comes out once, adjacent.
-  With a limit the answer is a page, and its cursor (FormCursor) continues it.
+  With a limit the answer is a page, and its cursor (FormCursor) continues it; the cursor is
+  None exactly when nothing follows. A stream that starts again with answers already returned
+  (a cursor made by the scan, an ESTALE restart) reads pages of MAX_LIMIT until past them.
+- Without QUERY3 (an older module) the merge key is read from the file, not the index: a file
+  changed behind the layer since the domain's build may then come out of the kernel's order,
+  and the files between its two positions may be missed or repeated across pages. QUERY3
+  removes this.
 
 Not expressible as an index query, and not offered beyond Not: NOT/<> as a query of its own (it
 would have to list every file the positive part does not), substring, counts. Not(term) is only
@@ -308,19 +321,35 @@ def _last_key(last):
     return (sort_key(Value(t, payload)), ino)
 
 
+class PathUnknown(q.QueryRefused):
+    """A result the library must check has no path (the kernel had no name for its inode, or
+    the name is longer than 256 bytes: MOOB_RES_PATH_UNKNOWN, MOOB_RES_PATH_TRUNCATED) and a
+    value the check needs is not in QUERY3's projection (a fifth name, or a module without
+    QUERY3), so that value cannot be read. find refuses rather than decide on a value it could
+    not read; a QueryRefused, so on_refusal="scan" answers from the walk, which has every
+    path."""
+
+
 class Reader:
-    """Values of a domain's results: QUERY3 when the module serves it, else (or for what
-    QUERY3 cannot carry) getxattr through the domain, as Domain.query(values=...) does."""
+    """Values of a domain's results. The values a decision needs (the order and the residual
+    terms and Nots) are the index's, from QUERY3, exactly as the kernel compares them; a name
+    beyond the projection's four, and every name on a module without QUERY3, is read from the
+    file. The values shown to the caller are QUERY3's, read from the file when absent and
+    flagged MOOB_RES_VALUES_INCOMPLETE, as Domain.query(values=...) does."""
 
     def __init__(self, domain, fd):
         self.domain, self.fd = domain, fd
 
-    def page(self, kernel, names, order, cursor, limit):
-        """One page of kernel's answers with names' values: ([(path, ino, values)], next)."""
+    def page(self, kernel, decide, show, order, cursor, limit):
+        """One page of kernel's answers: ([(path, ino, vals, shown, unsure)], next). vals holds
+        decide's values; shown, show's (None when show is None); unsure, a shown value could not
+        be read. A result whose path no longer names its inode when the file must be read for
+        a decision is left out, as a file changed after the kernel's answer."""
         d = self.domain
-        names = list(names)
-        proj = names[:u.PROJ_MAX]     # fill() reads the names past these with getxattr
-        rows = None
+        decide = list(decide)
+        names = decide + [n for n in show or () if n not in decide]
+        proj = names[:u.PROJ_MAX]
+        got = None
         if proj and d.query3 is not False:
             try:
                 got, nxt = q.kernel_page3(self.fd, kernel, proj, order, cursor or None, limit,
@@ -329,39 +358,65 @@ class Reader:
                 d.query3 = False
             else:
                 d.query3 = True
-                rows = [(r.path, r.ino, self.fill(r.path, dict(r.values), names, r.incomplete))
-                        for r in got]
-        if rows is None:
+        if got is None:
             got, nxt = q.kernel_page(self.fd, kernel, order, cursor or None, limit, stats=d.stats)
-            rows = [(m.path, m.ino, self.fill(m.path, {}, names, True)) for m in got]
+            got = [q.Valued(m.path, m.ino, {}, True) for m in got]
+            proj = []
+        rows = []
+        for r in got:
+            row = self._row(r, proj, decide, show)
+            if row is not None:
+                rows.append(row)
         return rows, nxt
 
-    def fill(self, path, known, names, unsure):
-        """known completed for names: a name QUERY3 did not carry, or an absent one when the
-        kernel was not sure (unsure), is read with getxattr."""
-        out = dict(known)
-        for n in names:
-            if n in out and (out[n] is not None or not unsure):
-                continue
-            out[n] = self.domain._read_values(path, 0, [n]).values[n]
-        return out
+    def _row(self, r, proj, decide, show):
+        index = r.values
+        need = [n for n in decide if n not in proj]
+        extra = [n for n in show or () if n not in need
+                 and (n not in proj or (index[n] is None and r.incomplete))]
+        fresh = {}
+        if need:
+            if r.path is None:
+                raise PathUnknown(errno.ENAMETOOLONG,
+                                  f"result inode {r.ino} has no path, and the value of {need[0]!r} "
+                                  "is not among QUERY3's (a fifth name, or a module without "
+                                  "QUERY3): it cannot be read to check the result")
+            fresh = self.domain._file_values(r.path, r.ino, need + extra)
+            if fresh is None:
+                return None
+        elif extra:
+            try:
+                fresh = None if r.path is None else \
+                    self.domain._file_values(r.path, r.ino, extra)
+            except OSError:
+                fresh = None
+        vals = {n: index[n] if n in proj else fresh[n] for n in decide}
+        if show is None:
+            return r.path, r.ino, vals, None, False
+        shown, unsure = {}, False
+        for n in show:
+            if n in proj and not (index[n] is None and r.incomplete):
+                shown[n] = index[n]
+            elif fresh is not None:
+                shown[n] = fresh[n]
+            else:
+                shown[n], unsure = None, True
+        return r.path, r.ino, vals, shown, unsure
 
 
-def _names(conj, order, values):
+def _decide(conj, order):
+    """The names whose values decide a result: the order's, then the residual terms'."""
     names = [] if order is None else [order.name]
     for t in conj.rest:
         if t.name not in names:
             names.append(t.name)
-    for n in values or ():
-        if n not in names:
-            names.append(n)
     return names
 
 
-def _result(path, ino, vals, values):
+def _result(path, ino, shown, unsure, values):
     if values is None:
         return Match(path, ino)
-    return Valued(path, ino, {n: vals.get(n) for n in values}, False)
+    return Valued(path, ino, {n: shown.get(n) for n in values}, unsure)
 
 
 def kernel_find(domain, fd, conjs, order, limit, cursor, values, page=None):
@@ -383,13 +438,13 @@ def _kernel_union(domain, fd, conjs, values):
     for c in conjs:
         if not c.rest and values is None:
             continue
-        names = _names(c, None, values)
+        decide = _decide(c, None)
         cursor = None
         while True:
-            rows, cursor = reader.page(c.kernel, names, None, cursor, u.MAX_LIMIT)
-            for path, ino, vals in rows:
+            rows, cursor = reader.page(c.kernel, decide, values, None, cursor, u.MAX_LIMIT)
+            for path, ino, vals, shown, unsure in rows:
                 if ino not in found and c.accepts(vals):
-                    found[ino] = _result(path, ino, vals, values)
+                    found[ino] = _result(path, ino, shown, unsure, values)
             if cursor is None:
                 break
     return [found[i] for i in sorted(found)]
@@ -398,13 +453,16 @@ def _kernel_union(domain, fd, conjs, values):
 class _Stream:
     """One conjunction's ordered answers, a page at a time from its kernel cursor."""
 
-    def __init__(self, conj, names, state):
-        self.conj, self.names = conj, names
+    def __init__(self, conj, decide, show, state, last):
+        self.conj, self.decide, self.show = conj, decide, show
         self.next = state         # b"" start, bytes kernel cursor, None done
         self.page_start = state   # the cursor that fetched the rows in buf
         self.restarts = 0
         self.buf = []
         self.pos = 0
+        # from the start with answers already returned (a cursor made by the scan, or an
+        # ESTALE restart): large pages until past them
+        self.seeking = state == b"" and last is not None
 
     def head(self):
         return self.buf[self.pos] if self.pos < len(self.buf) else None
@@ -414,7 +472,8 @@ class _Stream:
         while self.head() is None and self.next is not None:
             start = self.next
             try:
-                rows, nxt = reader.page(self.conj.kernel, self.names, order, start, size)
+                rows, nxt = reader.page(self.conj.kernel, self.decide, self.show, order, start,
+                                        u.MAX_LIMIT if self.seeking else size)
             except OSError as err:
                 # a kernel cursor refused (a remount, a domain gone to fallback): start the
                 # stream again; the filter on last keeps the answer exact
@@ -422,16 +481,20 @@ class _Stream:
                     raise
                 self.restarts += 1
                 self.next = b""
+                self.seeking = last is not None
                 continue
             self.page_start, self.next = start, nxt
             self.buf, self.pos = [], 0
-            for path, ino, vals in rows:
+            for path, ino, vals, shown, unsure in rows:
                 v = vals.get(order.name)
                 if v is None or v.type != order.type:
                     continue    # only without QUERY3: the file changed after the kernel's answer
                 key = (sort_key(v), ino)
-                if _after(key, last, order.descending) and self.conj.accepts(vals):
-                    self.buf.append((key, path, ino, vals))
+                if not _after(key, last, order.descending):
+                    continue
+                self.seeking = False
+                if self.conj.accepts(vals):
+                    self.buf.append((key, path, ino, shown, unsure, v))
 
     def state(self):
         """Where this stream resumes: the page holding its next answer, or the next page."""
@@ -449,7 +512,7 @@ def _kernel_merge(domain, fd, conjs, order, limit, cursor, values, page):
     last = _last_key(last_raw)
     size = page or (u.MAX_LIMIT if limit is None else min(u.MAX_LIMIT, max(16, limit)))
     reader = Reader(domain, fd)
-    streams = [_Stream(c, _names(c, order, values), s) for c, s in zip(conjs, states)]
+    streams = [_Stream(c, _decide(c, order), values, s, last) for c, s in zip(conjs, states)]
     wrap = _Desc if order.descending else (lambda k: k)
     heap = []
     for i, s in enumerate(streams):
@@ -461,14 +524,20 @@ def _kernel_merge(domain, fd, conjs, order, limit, cursor, values, page):
     while heap and (limit is None or len(out) < limit):
         _, i = heapq.heappop(heap)
         s = streams[i]
-        key, path, ino, vals = s.head()
+        key, path, ino, shown, unsure, v = s.head()
         s.pos += 1
         if last is None or key != last:          # the same file from another conjunction
-            out.append(_result(path, ino, vals, values))
-            last, last_val = key, vals[order.name]
+            out.append(_result(path, ino, shown, unsure, values))
+            last, last_val = key, v
         s.fill(reader, order, last, size)
         if s.head() is not None:
             heapq.heappush(heap, (wrap(s.head()[0]), i))
+    for s in streams:
+        # the page is full: drop the last answer's copies in other conjunctions, so that the
+        # cursor is None exactly when nothing follows
+        while s.head() is not None and s.head()[0] == last:
+            s.pos += 1
+            s.fill(reader, order, last, size)
     states = [s.state() for s in streams]
     if all(st is None for st in states):
         return Page(out, None)
