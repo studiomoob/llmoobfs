@@ -1847,3 +1847,19 @@ at batch integration (other local branches use §73 to §90).
     are made inaccessible in the unit's mount namespace) and `src/core/namespace.c`
     (`MOUNT_INACCESSIBLE` overmounts the path with an inaccessible node)
     (<https://github.com/systemd/systemd>, main branch, through Context7).
+
+## 93. Hypothesis H5 pinned on the kernel interface (journal 0349)
+
+Read on 2026-12-15 for the step `pathlsm`. Section number confirmed at batch integration (other
+local branches may use §92).
+
+- Linux v7.3.4 (<https://github.com/gregkh/linux/tree/v7.3.4>), from the cached build of the
+  test host: `Documentation/userspace-api/landlock.rst`, section "Rights associated with file
+  descriptors" (rights are checked at `open(2)`; a process keeps the descriptors it opened before
+  the ruleset was enforced) and section "IOCTL support" (`LANDLOCK_ACCESS_FS_IOCTL_DEV` applies
+  to newly opened device files only); `security/landlock/fs.c` (`landlock_hooks[]`: `file_open`,
+  `file_ioctl` and path hooks for changes; nothing a query reaches). The step's helper opens the
+  domain directory before it confines itself, as that section describes, so that the queries
+  run while the domain directory itself is refused.
+- The guest's `.config` of the same build (`# CONFIG_SECURITY_APPARMOR is not set`,
+  `CONFIG_LSM="landlock"`, from `vm/kasan.config`): why the AppArmor part was not run.
