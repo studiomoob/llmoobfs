@@ -181,3 +181,14 @@ assistida por IA do `QUERY3` e do ADR-0048, cujo único achado está corrigido (
 quatro exceções reabertas, o item S11 do roadmap de segurança (diário 0324) e o teste de pacotes com a atualização de kernel pelo DKMS, sob Secure Boot, no Debian 13, no sid
 (a linha do Debian 14) e no Ubuntu 26.04 (diário 0325). Falta: quatro rodadas semanais seguidas de syzkaller sem relato aberto, a
 primeira em 2026-12-13. Nada disso está numa tag ainda.
+
+*Atualização, 2026-12-15 ([diário 0344](history/0344-agent-tool-trials.md)), depois da
+`v0.6.2-experimental`, fora de tag:* testes com ferramentas de agentes, com clientes MCP roteirizados, numa máquina s390x
+lenta (2 vCPUs divididas com outro teste, KVM aninhado; 20 repetições com 100 arquivos, 5 com
+1.000): nenhum vazamento nem falta entre dois agentes com dois uids; "decisões recentes" no domínio
+compartilhado levou 138 / 194 ms (p50, 100 / 1.000 arquivos) pela consulta indexada e 4,4 /
+33,0 s pelo servidor MCP de arquivos de referência; os ataques
+foram barrados pelas checagens dos servidores MCP e pelas permissões comuns do Linux, não pelo
+módulo; com Landlock, as consultas ainda nomeiam arquivos proibidos. Dois defeitos do
+`moobfs.mcp` corrigidos; nenhuma mudança no `layer/`. Resultados (em inglês):
+[agent-trials-results.md](agent-trials-results.md).

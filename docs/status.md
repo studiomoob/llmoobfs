@@ -173,3 +173,13 @@ review of `QUERY3` and ADR-0048, whose one finding is fixed (journal 0323), the 
 exceptions, security roadmap item S11 (journal 0324), and the package test with the kernel upgrade by DKMS, under Secure Boot, on Debian 13, sid
 (Debian 14's row) and Ubuntu 26.04 (journal 0325). Left: four consecutive weekly syzkaller rounds with no open report, the first on 2026-12-13. None of
 this is in a tag yet.
+
+*Update, 2026-12-15 ([journal 0344](history/0344-agent-tool-trials.md)), after
+`v0.6.2-experimental`, not in a tag:* agent-tool trials with scripted MCP clients on one slow s390x host (2 vCPUs shared with
+another test, nested KVM; 20 repetitions at 100 files, 5 at 1,000): no leak and no miss between
+two agents under two uids; "recent decisions" in the shared domain took 138 / 194 ms (p50, 100 /
+1,000 files) through the indexed query and 4.4 / 33.0 s through the reference MCP filesystem
+server; attacks were stopped by the MCP servers' checks and
+ordinary Linux permissions, not by the module; under Landlock, queries still name denied files.
+Two bugs of `moobfs.mcp` fixed; no change to `layer/`. Results:
+[agent-trials-results.md](agent-trials-results.md).
