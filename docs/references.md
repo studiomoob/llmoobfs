@@ -1847,3 +1847,39 @@ at batch integration (other local branches use §73 to §90).
     are made inaccessible in the unit's mount namespace) and `src/core/namespace.c`
     (`MOUNT_INACCESSIBLE` overmounts the path with an inaccessible node)
     (<https://github.com/systemd/systemd>, main branch, through Context7).
+
+## 92. A query scoped to a directory the caller opened (journal 0347, ADR-0054)
+
+Read on 2026-12-15 for the proposed ADR-0054; sources read, not run. Section number confirmed
+at batch integration (§93 onwards is reserved for parallel work).
+
+- Linux v7.3.4 (<https://github.com/gregkh/linux/tree/v7.3.4>):
+  - `include/uapi/linux/openat2.h` (`RESOLVE_BENEATH`, `RESOLVE_IN_ROOT`, `RESOLVE_NO_XDEV`) and
+    `fs/namei.c`: `nd_jump_root()` and `follow_dotdot()` refuse to leave the start under
+    `LOOKUP_BENEATH`; `handle_dots()` returns `EAGAIN` for a scoped walk when `rename_lock` or
+    `mount_lock` moved; `path_connected()` uses `is_subdir()` against a bind mount's root;
+    `vfs_path_lookup()` passes the given directory as the walk's root to `filename_lookup()`.
+  - `fs/dcache.c`: `is_subdir()` (lockless `d_ancestor()` under a `rename_lock` sequence, then
+    with the lock held; exported), `d_ancestor()`, and `path_has_submounts()` (a `d_walk()` of
+    the cached subtree under `mount_lock`; exported).
+  - `fs/namespace.c`: `path_is_under()` and `is_path_reachable()` (exported), and
+    `has_locked_children()`.
+  - `fs/fhandle.c`: `may_decode_fh()`, `subtree_unobstructed()` and `vfs_dentry_acceptable()`
+    (`HANDLE_CHECK_SUBTREE`: a `dget_parent()` walk to the mount descriptor's root, described in
+    the source as racy and an approximation; refusal when a locked mount lies below).
+  - `fs/notify/fanotify/fanotify_user.c`: only `FAN_MARK_INODE` without `CAP_SYS_ADMIN` in the
+    group's user namespace; mount, filesystem and mount-namespace marks need it; no subtree mark.
+  - `security/landlock/fs.c`: `get_inode_object()` ties rules to inodes;
+    `is_access_to_paths_allowed()` walks `dget_parent()` up to the real root, crossing mounts
+    with `follow_up()`.
+- The layer on this branch: `moobl_rename()` in `layer/main.c` (lower `vfs_rename()`, then the
+  index hook, then the VFS's move of the layer dentries after it returns; the test parameter
+  `rename_end_delay_us`), and in `layer/index.c` `query2_target()`, `add_candidate()`,
+  `result_path()`, `caller_may_read()`, `query_hash()` and `moobl_rename_crosses_domain()`.
+- Recoll, `src/rcldb/rcldb.cpp` (`pathelt_prefix = "XP"`) and `src/rcldb/searchdatatox.cpp`
+  (`SearchDataClausePath::toNativeQuery()`: a `dir:` clause as a phrase query over path-element
+  terms), at commit `33b12bcdfa1b3a437a7c87a6846ee8bbd6246188` of
+  <https://framagit.org/medoc92/recoll>. Prior art for an index partitioned by subtree.
+- plocate's per-result `access()` filter, already in §16 (read on 2026-10-27; its host refused a
+  connection on 2026-12-15, so it was not read again). Prior art for filtering a whole scan per
+  result.
