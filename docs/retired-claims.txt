@@ -705,3 +705,5 @@ returning only files that everyone who can enter the domain may read
 Ele devolve só os arquivos que todos os que podem entrar naquele
 devolvendo só arquivos que todos que podem entrar no domínio
 so it cannot lag behind the files
+`moobfs-check` detects the divergence
+reach the index only at the next mount

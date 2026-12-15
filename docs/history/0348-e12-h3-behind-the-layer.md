@@ -108,3 +108,13 @@ bundle of `f3b5a57`. No C changed, so `make checkpatch` does not apply.
   when they are integrated (both not on `main`), and decides whether H3 and ADR-0011
   non-promise 2 should say that `moobfs-check` shows the lower's view, not the index's.
 - The remaining E12 tests.
+
+## Addendum, 2026-12-15: integration
+
+On the integration branch the step's result is linked where it is stated: `docs/security-property.md`
+(H3's status now says nothing detects the divergence, and its evidence row names the step),
+ROADMAP E12 (H3 done). ADR-0011 non-promise 2 gets a dated note: a change behind the layer reaches
+the index at the domain's next build, not only at the next mount, and `moobfs-check` does not
+detect the divergence. `docs/operations.md` is reworded to match, and both old wordings join
+`docs/retired-claims.txt`. The merge first left `behindchange` out of the `MOOB_ONLY` list; fixed in
+a separate commit.
