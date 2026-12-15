@@ -341,3 +341,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0323 — Batch b52 merged, and what stage 3 still needs](0323-stage-3-audit.md)
 - [0324 — S11: the surfaces M3 and M4 added](0324-s11-m3-m4-surfaces.md)
 - [0325 — Batch b53 merged, the fuzzing snapshot moved, and the DKMS kernel-upgrade step](0325-b53-merge-and-dkms-upgrade.md)
+- [0348 — E12, first test: a change behind the layer pinned (H3)](0348-e12-h3-behind-the-layer.md)
