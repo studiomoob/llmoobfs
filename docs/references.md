@@ -1831,3 +1831,19 @@ at batch integration (other local branches use §73 to §90).
   (listed from the issue and a search; not read in full).
 - Journal 0344's sandbox trial (`bench/agent-trials/sbx_exec.py`, the `landlock-subtree` shape),
   the measurement this ADR starts from.
+- Added for option A (journal 0346, after the decision), read on 2026-12-15:
+  - Linux v7.3.4 `fs/ioctl.c`: `SYSCALL_DEFINE3(ioctl, unsigned int, fd, unsigned int, cmd,
+    unsigned long, arg)`, so the command is truncated to 32 bits after a seccomp filter has seen
+    the full 64-bit register; `include/uapi/linux/seccomp.h` (`struct seccomp_data`, 64-bit
+    `args[6]`, `SECCOMP_RET_ERRNO`, `SECCOMP_RET_KILL_PROCESS`); `include/uapi/linux/filter.h`
+    and `include/uapi/linux/audit.h` (`AUDIT_ARCH_*`); `arch/s390/kernel/syscalls/syscall.tbl`
+    (`ioctl` is system call 54 of its own; `socketcall` is 102). The filter of
+    `tests/sandbox_run.c` is written from these and from `seccomp(2)` and
+    `Documentation/userspace-api/seccomp_filter.rst` (architecture check first).
+  - libseccomp v2.5.6, `include/seccomp.h.in`: `SCMP_CMP_MASKED_EQ` tests
+    `(arg & datum_a) == datum_b`; `SCMP_CMP32` masks only the data, not the argument
+    (<https://github.com/seccomp/libseccomp>, through Context7).
+  - systemd, `man/systemd.exec.xml` (`InaccessiblePaths=`: the paths and everything below them
+    are made inaccessible in the unit's mount namespace) and `src/core/namespace.c`
+    (`MOUNT_INACCESSIBLE` overmounts the path with an inaccessible node)
+    (<https://github.com/systemd/systemd>, main branch, through Context7).
