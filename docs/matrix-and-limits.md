@@ -25,7 +25,7 @@ checks in CI that the releases below match `scripts/supported-kernels` and the K
 <!-- /kasan-pins -->
 | upstream 6.12.112 (the earlier pin) | x86-64 | test build, past runs | KCSAN ([0274](history/0274-kcsan-corrected-code.md)); syzkaller rounds ([0143](history/0143-syzkaller-fifth-run-threshold-met.md), [0239](history/0239-s2-auto-and-s3-round.md)) |
 | upstream 6.12 KASAN, emulated | arm64 | exploratory | weekly and on demand, ext4 step by default ([0124](history/0124-big-endian-pass-arm64-without-kvm.md), [0137](history/0137-arm64-guest-boots-under-emulation.md)) |
-| Debian 6.12.111 and upstream 6.12.116 KASAN, KVM | s390x | exploratory, one host, by hand | full suite twice; KASAN step by step; trees from little-endian read the same ([0280](history/0280-first-s390x-run.md)) |
+| Debian 6.12.111 and upstream 6.12.116 KASAN, KVM | s390x | exploratory, one host, by hand | full suite twice; KASAN step by step; trees from little-endian read the same ([0280](history/0280-first-s390x-run.md)); upstream v7.4-rc6 KASAN: 15 steps by name, not supported ([0338](history/0338-e9-linux-7-4.md)) |
 | anything else | — | not supported | `make install` and DKMS refuse it; `make layer` refuses only by API series |
 
 **Lower filesystems:** ext4, btrfs and XFS on a local block device, on every row marked

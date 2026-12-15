@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The layer module builds on Linux 7.4 (roadmap item E9, journal 0338). 7.4 hands filesystems a
+  `const struct mnt_idmap *` in every inode operation and in the xattr `->set`; `moobl_idmap`
+  in `layer/moobl_compat.h` is that type from 7.4 on and the old one before, as OpenZFS's
+  `MNTIDMAP_CONST`. Checked against v7.4-rc6; on 6.12.116, 7.0.14 and 7.3.4 the module's code
+  and data sections are the same, byte for byte, as before. 7.4 is not a supported kernel:
+  `make install` and DKMS still refuse it.
 - `stat` through the layer reports the size the lower's own `getattr` reports, as overlayfs
   does: over XFS a directory showed the size it had when its inode was set up, since XFS keeps a
   directory's size in `i_disk_size` (journal 0331; the `multimode` step on XFS is its regression
