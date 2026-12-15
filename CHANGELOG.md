@@ -19,6 +19,12 @@
   journal 0344, with a dated note: those attacks were stopped by the MCP servers' checks and by
   ordinary Linux permissions, not by the module. FAQ 6 notes the Landlock limit found again with
   an agent sandbox's ruleset. README, status, testing and the docs index point to the page.
+- Correction to the agent-trials results (journal 0344, dated note of 2026-12-15): a tmpfs or a
+  `/dev/null` bind inside a domain hid files from `QUERY2`/`QUERY3` in that trial only because
+  its fixture left the domain in fallback (per-result checks); in a homogeneous domain such a
+  mount does not filter the answer (recorded exception R1). Only a mount over the domain
+  directory or above it hides a domain; to hide part of one, refuse the query ioctls. Fixed in
+  the journal, `docs/agent-trials-results.md` and both `agent-trials.html` pages.
 - Kernel upgrade with DKMS in a VM (ADR-0049 item 4, journal 0325): `make package-test` has a
   phase 2. With the package and the layer's data in place, apt installs a listed kernel
   (6.12.113 to 6.12.115) and Debian's newest; DKMS builds and signs the module for the listed

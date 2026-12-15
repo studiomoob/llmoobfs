@@ -163,9 +163,18 @@ Codex CLI (bubblewrap, its legacy Landlock mode) were reproduced from their sour
 running the products. The layer is always mounted outside the sandbox; inside, a probe runs
 `QUERY2`, `QUERY3` and `open()`, and `moobfs.mcp` runs a session.
 
-- **Mount-based hiding works for queries.** When the sandbox hides `secret/` with a tmpfs, or one
-  file with a `/dev/null` bind, `QUERY2` does not name what was hidden and `QUERY3` returns none
-  of its values.
+- **Mount-based hiding inside a domain hid files here only because the domain was in
+  fallback.** When the sandbox hid `secret/` with a tmpfs, or one file with a `/dev/null` bind,
+  `QUERY2` did not name what was hidden and `QUERY3` returned none of its values. The fixture
+  changed the owner and mode of the domain directory through the layer, which makes the domain
+  answer with per-result checks until the next mount. In a homogeneous domain, a mount inside the
+  domain does not filter the answer: the files under it are still named, with their values
+  (recorded exception R1, [ADR-0011](decisions/0011-threat-and-credential-model.md) item 3,
+  journal 0312). Only a mount over the domain directory or a directory above it hides a domain
+  from queries; to hide part of a domain, a sandbox also refuses the query ioctls with a seccomp
+  filter or a TOMOYO policy (journal 0346 and ADR-0053, queries under path-based security
+  modules). *Corrected 2026-12-15; the first version said that mount-based hiding works for
+  queries in general.*
 - **Landlock does not filter queries.** Under a Landlock ruleset that allows reading only
   `alice/public`, `open()` of the five secret files is refused, but `QUERY2` still names them and
   `QUERY3` returns their attribute values. This is the documented limit of [FAQ question
