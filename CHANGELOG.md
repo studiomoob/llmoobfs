@@ -12,6 +12,13 @@
   homogeneity rule requires, so its files are no longer left out of query answers; and the
   server opens the root with `O_PATH`, so a root the agent may traverse but not list no longer
   fails every tool. Each has a regression test with a negative round.
+- The agent-tool trials' results are published (journal 0344): `docs/agent-trials-results.md`
+  and the site page `agent-trials.html` (English and Portuguese, with a journey milestone), with
+  the test conditions (one slow s390x host, 2 shared vCPUs, nested KVM, 20 repetitions at 100
+  files and 5 at 1,000). The attack table's column "Escaped" is renamed "Successful attacks" in
+  journal 0344, with a dated note: those attacks were stopped by the MCP servers' checks and by
+  ordinary Linux permissions, not by the module. FAQ 6 notes the Landlock limit found again with
+  an agent sandbox's ruleset. README, status, testing and the docs index point to the page.
 - Kernel upgrade with DKMS in a VM (ADR-0049 item 4, journal 0325): `make package-test` has a
   phase 2. With the package and the layer's data in place, apt installs a listed kernel
   (6.12.113 to 6.12.115) and Debian's newest; DKMS builds and signs the module for the listed
