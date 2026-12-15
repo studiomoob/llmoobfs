@@ -186,6 +186,16 @@ class Normalize(unittest.TestCase):
             Not(In("kind", ["a"]))
         with self.assertRaises(ValueError):
             forms.check_find(None, 5, None)
+        with self.assertRaises(ValueError):          # review finding 6
+            forms.check_find(None, None, None, "MQF1")
+        forms.check_find(Order("t", "time"), None, None, "MQF1")
+
+    def test_in_refuses_one_value(self):
+        """In("kind", "rule") is not In("kind", ["r", "u", "l", "e"]) (review finding 3)."""
+        for one in ("rule", b"rule", bytearray(b"r"), Value.of("rule")):
+            with self.assertRaises(TypeError, msg=repr(one)):
+                In("kind", one)
+        self.assertEqual(len(In("kind", ("rule", "fact")).terms), 2)
 
     def test_four_terms_by_operator_class(self):
         ts = [Term("a", ">", 1, missing_ok=True), Term("b", "exists"), Term("c", "<", 3),
@@ -200,17 +210,37 @@ class Cursor(unittest.TestCase):
         dig = bytes(range(16))
         states = [b"", None, bytes(range(128))]
         text = forms.encode_cursor(dig, (u.T_STRING, "é".encode(), 77), states)
-        self.assertEqual(forms.decode_cursor(text, dig, 3),
+        S = u.T_STRING
+        self.assertEqual(forms.decode_cursor(text, dig, 3, S),
                          ((u.T_STRING, "é".encode(), 77), states))
         with self.assertRaises(ValueError):
-            forms.decode_cursor(text, bytes(16), 3)
+            forms.decode_cursor(text, bytes(16), 3, S)
         with self.assertRaises(ValueError):
-            forms.decode_cursor(text, dig, 2)
+            forms.decode_cursor(text, dig, 2, S)
         for bad in (text[:-8], text + "AAAA", "@@", ""):
             with self.assertRaises(ValueError, msg=bad):
-                forms.decode_cursor(bad, dig, 3)
-        self.assertEqual(forms.decode_cursor(forms.encode_cursor(dig, None, [None]), dig, 1),
+                forms.decode_cursor(bad, dig, 3, S)
+        self.assertEqual(forms.decode_cursor(forms.encode_cursor(dig, None, [None]), dig, 1, S),
                          (None, [None]))
+
+    def test_crafted_last_value(self):
+        """A cursor whose last value does not fit the order's type is a ValueError, not a
+        struct.error from sort_key (review finding 8)."""
+        order = Order("n", "int64")
+        conjs = forms.normalize([Term("kind", "exists")], order)
+        dig = forms.digest(conjs, order)
+        good = forms.encode_cursor(dig, (u.T_INT64, struct.pack("<q", 3), 5), [b""])
+        self.assertEqual(forms.decode_cursor(good, dig, 1, u.T_INT64)[0][2], 5)
+        k = FakeKernel([(b"a", 1, {"kind": Value.of("x"), "n": Value.of(1)})])
+        for last in ((u.T_INT64, b"\x01", 5), (u.T_STRING, b"x" * 8, 5),
+                     (u.T_INT64, b"\x01" * 9, 5)):
+            bad = forms.encode_cursor(dig, last, [b""])
+            with self.assertRaises(ValueError, msg=last):
+                forms.decode_cursor(bad, dig, 1, u.T_INT64)
+            with mock.patch.object(qm, "kernel_page3", k.page3), self.assertRaises(ValueError):
+                forms.kernel_find(FakeDomain(k), -1, conjs, order, 1, bad, None)
+            with self.assertRaises(ValueError):
+                forms.scan_find(None, k.cands, conjs, order, 1, bad, None)
 
 
 class Merge(unittest.TestCase):

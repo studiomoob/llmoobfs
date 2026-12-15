@@ -182,7 +182,7 @@ class Domain:
         order, and cursor None. With order: in that order, at most limit of them, and a cursor
         to pass back for the next ones (None when nothing follows); "first N by updated_at
         where kind is one of a, b, c" is exact. values: as in query()."""
-        values = forms.check_find(order, limit, values)
+        values = forms.check_find(order, limit, values, cursor)
         conjs = forms.normalize(where, order)
         return self._answer(
             lambda fd: forms.kernel_find(self, fd, conjs, order, limit, cursor, values),

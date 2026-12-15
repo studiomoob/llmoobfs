@@ -64,6 +64,9 @@ class In:
 
     def __init__(self, name, values):
         check_name(name)
+        if isinstance(values, (str, bytes, bytearray, memoryview, Value)):
+            # a str is iterable, and In("kind", "rule") would be "r", "u", "l" or "e"
+            raise TypeError("In takes a list of values, not one value")
         values = list(values)
         if not 0 < len(values) <= MAX_IN:
             raise ValueError(f"In takes 1 to {MAX_IN} values")
@@ -231,8 +234,9 @@ def encode_cursor(dig, last, streams):
     return base64.urlsafe_b64encode(bytes(b)).decode()
 
 
-def decode_cursor(text, dig, n):
-    """(last, streams) of a cursor from the same query; ValueError otherwise."""
+def decode_cursor(text, dig, n, order_type):
+    """(last, streams) of a cursor from the same query, whose order has order_type; ValueError
+    otherwise."""
     try:
         b = base64.urlsafe_b64decode(text.encode())
         if b[:4] != _CURSOR_MAGIC or b[4:20] != dig:
@@ -242,6 +246,10 @@ def decode_cursor(text, dig, n):
             t, ln = struct.unpack_from("<BH", b, 21)
             pos = 24 + ln
             if ln > u.VALUE_MAX or len(b) < pos + 8 or b[20] != 1:
+                raise ValueError("a corrupt cursor")
+            # the last answer's value is the order's: its type, and 8 bytes unless a string
+            # (sort_key unpacks it)
+            if t != order_type or (t != u.T_STRING and ln != 8):
                 raise ValueError("a corrupt cursor")
             last = (t, bytes(b[24:pos]), struct.unpack_from("<Q", b, pos)[0])
             pos += 8
@@ -437,7 +445,7 @@ def _kernel_merge(domain, fd, conjs, order, limit, cursor, values, page):
     if cursor is None:
         last_raw, states = None, [b""] * len(conjs)
     else:
-        last_raw, states = decode_cursor(cursor, dig, len(conjs))
+        last_raw, states = decode_cursor(cursor, dig, len(conjs), order.type)
     last = _last_key(last_raw)
     size = page or (u.MAX_LIMIT if limit is None else min(u.MAX_LIMIT, max(16, limit)))
     reader = Reader(domain, fd)
@@ -477,7 +485,8 @@ def scan_find(domain, cands, conjs, order, limit, cursor, values):
         hits.sort(key=lambda c: c[1])
         return Page([_scan_result(domain, c, values) for c in hits], None)
     dig = digest(conjs, order)
-    last = None if cursor is None else _last_key(decode_cursor(cursor, dig, len(conjs))[0])
+    last = None if cursor is None else \
+        _last_key(decode_cursor(cursor, dig, len(conjs), order.type)[0])
     hits = [c for c in hits if c[2].get(order.name) is not None
             and c[2][order.name].type == order.type]
     hits.sort(key=lambda c: (sort_key(c[2][order.name]), c[1]), reverse=order.descending)
@@ -498,9 +507,13 @@ def _scan_result(domain, c, values):
     return domain._read_values(path, c[1], values)
 
 
-def check_find(order, limit, values):
+def check_find(order, limit, values, cursor=None):
     if order is not None and not isinstance(order, Order):
         raise TypeError("order is an Order")
+    if cursor is not None and order is None:
+        raise ValueError("a cursor needs an order: without one find returns every answer at once")
+    if cursor is not None and not isinstance(cursor, str):
+        raise TypeError("cursor is the str of a Page")
     if limit is not None and (not isinstance(limit, int) or limit < 1):
         raise ValueError("limit is a positive integer")
     if limit is not None and order is None:
