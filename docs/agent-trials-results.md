@@ -4,7 +4,7 @@ What happened when MoobFS was used the way agent tools would use it as memory: t
 under two uids sharing one tree through MCP servers, Letta Code's memory layout, and the
 sandboxes that Claude Code and Codex CLI put around commands. The full record, with every
 command, the bugs found and the decisions, is [journal 0344](history/0344-agent-tool-trials.md)
-(2026-12-14; proposed as roadmap item E13). This page collects its results. The harness is
+(2026-12-14; roadmap item E13). This page collects its results. The harness is
 [bench/agent-trials/](../bench/agent-trials/README.md).
 
 Every "agent" here is a scripted client: a fixed sequence of MCP tool calls made with the
