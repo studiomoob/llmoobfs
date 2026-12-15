@@ -99,6 +99,9 @@ not go to the shared s390x host, since it holds the private fixes.
   suite on this branch (the first run of `forms_equal.py`'s reduced mode, and of E9's port and the
   `PT_FADVISE` retry together with the private fixes).
 - E11 on x86_64 and Linux 6.12 (journal 0341 ran only on s390x, 7.3.4).
+- With the same full run: the first full-suite run of the step `sandboxquery` (journal 0346)
+  together with the batch's steps, on x86_64 under KVM; until now it ran only alone
+  (`MOOB_ONLY=sandboxquery`) under KASAN on s390x, Linux 7.3.4, from its own branch.
 - The independent review of `forms.py`: done; its fixes passed the mounted s390x run under KASAN and were merged as a second merge of the E11 branch (journal 0341, addenda of 2026-12-15; addendum below).
 - The maintainer's signatures (`sign-batch.sh`), then the batch's pull request, whose timing
   depends on the coordinated disclosure of journal 0334.
@@ -111,3 +114,45 @@ d532e772; journal 0341). Conflicts in `CHANGELOG.md` and journal 0341 were both 
 were resolved by keeping both sides, the reduced-mode addendum before the review addendum. The
 Python unit tests pass on the merged tree. The reduced mode of `forms_equal.py` still has not
 run in a VM. Done by Claude Code (an AI assistant).
+
+## Addendum, 2026-12-15: the agent-trials correction and ADR-0053 merged
+
+Started 11:22 Brasília time, ended 11:27 (read from `date`; calendar time, about the effort).
+Done by Claude Code (an AI assistant, a subagent for the maintainer); no person reviewed it yet.
+
+- `claudiofp/agent-trials` merged again (`56431f1d`), bringing the dated correction of journal
+  0344 (commit `36957304`): a tmpfs or a `/dev/null` bind inside a domain hid files from
+  `QUERY2`/`QUERY3` in its sandbox scenario only because the fixture left alice's domain in
+  fallback. `bench/agent-trials/sandbox_trial.py` creates the domain directory through the layer
+  as root and then calls `os.chown` and `os.chmod` on it (`fixture()`); that setattr reaches
+  `moobl_index_perm_changed()`, which marks the domain as in fallback until the next mount, and
+  the trial mounts once. Inferred from the code; the trial was not rerun. In a homogeneous
+  domain such a mount leaves the answer whole (recorded exception R1). The correction also
+  changed `docs/agent-trials-results.md`, both `agent-trials.html` pages (from
+  `scripts/site-journey.py`) and `CHANGELOG.md`. One conflict, `CHANGELOG.md`, both additions:
+  the correction entry placed right after the agent-trials results entry.
+- `claudiofp/adr-path-lsm` merged (`ef3bc958`): ADR-0053 (accepted, option A), journal 0346,
+  the rule for sandbox authors, step `sandboxquery` and `tests/sandbox_run.c`. Conflicts, all
+  resolved by keeping both sides:
+  - `CHANGELOG.md`: the two journal 0346 entries first, above this batch's entries.
+  - `docs/history/README.md`: 0346 after 0345.
+  - `docs/references.md`: §91 after §90; §85 to §91 are unique (§75 still absent, as above).
+  - `docs/faq.md` question 6: one paragraph with ADR-0053's rule for sandbox authors, the
+    agent-trials Landlock finding (journal 0344) and the pointer to `docs/security-property.md`
+    (journal 0342); its source line lists both ADRs' documents and journals 0344 and 0346.
+    `site/faq.html` regenerated with `scripts/site-faq.py`, not merged by hand.
+  - `vm/build-tests.sh`: `sandbox_run` after `landlock_run`, then the batch's `multimode` and
+    private `e5-private`.
+  - `vm/suite.sh`: the step list of `MOOB_ONLY` has the batch's steps and `sandboxquery` after
+    `landlock`; in the header, `sandboxquery`'s description followed by the batch's `pylib`
+    (with E11's forms), `e5repro`, `setflcopy`, `e5p1` and `e5p2`.
+  - `docs/security-roadmap.md`, `docs/testing.md`, `docs/container-integration.md` and
+    `docs/client-contract.md` merged without conflict.
+- Numbering: ADR-0053 is unique; journals 0326 to 0346 are unique and each is in the index.
+- Checks on the merged tree (macOS, nothing in a VM): `make lint` exit 0
+  (`STEPS_FILTER_PASS`; the requirements check warns, as before, of markers no requirement
+  claims), `scripts/check-retired-claims.sh` `RETIRED_CLAIMS_OK`, `scripts/site-faq.py --check`
+  matched, `scripts/check-site.py` passed (14 pages), `scripts/site-journey.py` with no drift,
+  `git diff --check` clean, `sh -n` on `vm/suite.sh` and `vm/build-tests.sh`, the Python unit
+  tests (83 run, 27 skipped, OK), `make checkpatch` exit 0. `sandboxquery` has not run on this
+  tree.
