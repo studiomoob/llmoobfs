@@ -147,4 +147,3 @@ shipped (`git archive main` at `3f6fb87` and the new `bench/e10/` files only), f
 - `run.sh --dry-run` with the defaults: 6 802 steps. `shellcheck`, `make lint` and
   `scripts/check-retired-claims.sh`: pass.
 - Test host left clean: the temporary files and users were removed; `libfuse3-dev` stays.
-
