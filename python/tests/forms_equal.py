@@ -19,6 +19,17 @@ once, and every result must be in the kernel's own answer to one of the conjunct
 terms (the library only removes). The scan backend over the lower must agree too. Repeated as the
 domain's owner, as a team member (who gets PermissionError on the owner's domain), and as another
 uid (refused on both). Prints MOOBFS_FORMS_PASS, or MOOBFS_FORMS_FAIL and the first difference.
+
+Two modes (journal 0341, addendum of 2026-12-15). "full" is the run above: 150 expressions, the
+first 60 again as the owner and as the team member, limits none, 1 (first 40), 3 and 10, kernel
+pages of 3 for every ordered expression, the scan backend paged by 5 (it walks the lower again
+for every page). Under a sanitizer kernel that took about 2.5 hours. "reduced" keeps the oracle
+comparison of every result, the uid refusals and paged ordered runs, and drops what multiplied
+the time: 40 expressions, the first 15 as the owner and the member, limits none and 10 (no
+limit 1), kernel pages of 3 for the first 10 ordered expressions, and one unpaged scan per
+expression. MOOBFS_FORMS_MODE=full or reduced chooses; without it the mode is reduced when the
+running kernel's /proc/config.gz enables KASAN, KMSAN or KCSAN, and full otherwise. vm/suite.sh
+sets reduced under the sanitizer harness (vm/kasan-guest.sh) unless the variable is already set.
 """
 import os
 import random
@@ -38,7 +49,37 @@ from moobfs import scan  # noqa: E402
 from kernel_equal import as_uid  # noqa: E402
 
 OWNER, MEMBER, OTHER, GROUP = 2001, 2003, 2002, 2100
-SEED, FILES, EXPRESSIONS = 3, 500, 150
+SEED, FILES = 3, 500
+# per mode: expressions as root, of which the first uid_exprs again as the owner and the member;
+# limits of every ordered expression; limit 1 for the first limit1 of them; kernel pages of 3 for
+# the first kpage3 ordered ones; the scan backend's page (None: one walk per expression)
+PLANS = {
+    "full": {"exprs": 150, "uid_exprs": 60, "limits": (None, 3, 10), "limit1": 40,
+             "kpage3": 150, "scan_limit": 5},
+    "reduced": {"exprs": 40, "uid_exprs": 15, "limits": (None, 10), "limit1": 0,
+                "kpage3": 10, "scan_limit": None},
+}
+SANITIZERS = ("CONFIG_KASAN=y", "CONFIG_KMSAN=y", "CONFIG_KCSAN=y")
+
+
+def sanitizer_kernel(config="/proc/config.gz"):
+    """Whether the running kernel's configuration enables a sanitizer; False if unreadable."""
+    import gzip
+    try:
+        with gzip.open(config, "rt") as f:
+            return any(line.strip() in SANITIZERS for line in f)
+    except OSError:
+        return False
+
+
+def mode(environ=os.environ, sanitized=sanitizer_kernel):
+    """The run's mode: MOOBFS_FORMS_MODE if set, else reduced on a sanitizer kernel."""
+    m = environ.get("MOOBFS_FORMS_MODE", "")
+    if m:
+        if m not in PLANS:
+            raise ValueError(f"MOOBFS_FORMS_MODE must be one of {sorted(PLANS)}, not {m!r}")
+        return m
+    return "reduced" if sanitized() else "full"
 KINDS = ["rule", "decision", "fact", "note", "task", "é"]
 
 
@@ -61,6 +102,16 @@ def attrs_for(rng):
     return a or {"kind": "note"}
 
 
+def corpus_plan(rng):
+    """What build makes, drawn from rng in build's order: (domain 0 or 1, i, attrs, action), the
+    action None (an indexed file), "chmod" (heterogeneous) or "link" (a second name)."""
+    for d in (0, 1):
+        for i in range(FILES // 2):
+            attrs = attrs_for(rng)
+            r = rng.random()
+            yield d, i, attrs, "chmod" if r < 0.04 else "link" if r < 0.07 else None
+
+
 def build(rng, mnt):
     dom = os.path.join(mnt, "forms-a")
     os.mkdir(dom, 0o700)
@@ -71,15 +122,14 @@ def build(rng, mnt):
     os.mkdir(team)
     os.chown(team, 0, GROUP)
     os.chmod(team, 0o2770)
-    for d in (dom, team):
-        for i in range(FILES // 2):
-            where = os.path.join(d, "sub") if d == dom and i % 4 == 0 else d
-            p = moobfs.publish(where, f"m{i:04d}", b"", attrs_for(rng), domain=d)
-            r = rng.random()
-            if r < 0.04:
-                os.chmod(p, 0o200 if d == dom else 0o604)     # heterogeneous: not indexed
-            elif r < 0.07:
-                os.link(p, os.path.join(d, f"link{i:04d}"))    # two names: not indexed
+    for k, i, attrs, action in corpus_plan(rng):
+        d = (dom, team)[k]
+        where = os.path.join(d, "sub") if d == dom and i % 4 == 0 else d
+        p = moobfs.publish(where, f"m{i:04d}", b"", attrs, domain=d)
+        if action == "chmod":
+            os.chmod(p, 0o200 if d == dom else 0o604)     # heterogeneous: not indexed
+        elif action == "link":
+            os.link(p, os.path.join(d, f"link{i:04d}"))    # two names: not indexed
     return [dom, team]
 
 
@@ -148,7 +198,7 @@ def follow(call, limit):
     raise AssertionError("the cursor did not end")
 
 
-def compare(dom, low, exprs):
+def compare(dom, low, exprs, plan=PLANS["full"]):
     """None, or the first difference; also counts what was checked."""
     cands = scan.candidates(low)
     d = moobfs.Domain(dom, backend="kernel")
@@ -162,19 +212,20 @@ def compare(dom, low, exprs):
             except ValueError:
                 continue
             want = oracle(cands, exp, order)
-            limits = [None] if order is None else [None, 3, 10] + ([1] if i < 40 else [])
+            limits = [None] if order is None else \
+                list(plan["limits"]) + ([1] if i < plan["limit1"] else [])
             for limit in limits:
                 got = follow(lambda c: d.find(*where, order=order, limit=limit, cursor=c), limit)
                 if got != want:
                     return f"{dom}: {where} {q.describe([], order) if order else ''} limit {limit}: " \
                            f"kernel {got[:4]}... ({len(got)}) oracle {want[:4]}... ({len(want)})", stats
                 stats["pages"] += 1 if limit is None else max(1, -(-len(want) // limit))
-            if order is not None:
+            if order is not None and i < plan["kpage3"]:
                 got = follow(lambda c: forms.kernel_find(d, fd, conjs, order, 4, c, None, 3), 4)
                 if got != want:
                     return f"{dom}: {where} kernel pages of 3: {got[:4]} oracle {want[:4]}", stats
-            got = follow(lambda c: s.find(*where, order=order, limit=None if order is None else 5,
-                                          cursor=c), None)
+            scan_limit = None if order is None else plan["scan_limit"]
+            got = follow(lambda c: s.find(*where, order=order, limit=scan_limit, cursor=c), None)
             if got != want:
                 return f"{dom}: {where}: scan {got[:4]} oracle {want[:4]}", stats
             if len({ino for _, ino in want}) != len(want):
@@ -211,26 +262,32 @@ def main():
     if os.geteuid() != 0 or not moobfs.layer_mounted(mnt):
         print(f"MOOBFS_FORMS_FAIL: run as root with the layer mounted at {mnt}")
         return 1
+    try:
+        name = mode()
+    except ValueError as e:
+        print(f"MOOBFS_FORMS_FAIL: {e}")
+        return 1
+    plan = PLANS[name]
     rng = random.Random(SEED)
     doms = build(rng, mnt)
     lows = [os.path.join(lower, os.path.basename(x)) for x in doms]
-    exprs = [rand_expression(rng) for _ in range(EXPRESSIONS)]
+    exprs = [rand_expression(rng) for _ in range(plan["exprs"])]
     totals = []
     for dom, low in zip(doms, lows):
-        diff, stats = compare(dom, low, exprs)
+        diff, stats = compare(dom, low, exprs, plan)
         if diff:
             print(f"MOOBFS_FORMS_FAIL: as root: {diff}")
             return 1
         totals.append(stats)
-    if totals[0]["exprs"] < EXPRESSIONS * 2 // 3 or totals[0]["nonempty"] < totals[0]["exprs"] // 2:
+    if totals[0]["exprs"] < plan["exprs"] * 2 // 3 or totals[0]["nonempty"] < totals[0]["exprs"] // 2:
         print(f"MOOBFS_FORMS_FAIL: too weak: {totals[0]}")
         return 1
 
     def as_owner():
-        return compare(doms[0], lows[0], exprs[:60])[0]
+        return compare(doms[0], lows[0], exprs[:plan["uid_exprs"]], plan)[0]
 
     def as_member():
-        diff = compare(doms[1], lows[1], exprs[:60])[0]
+        diff = compare(doms[1], lows[1], exprs[:plan["uid_exprs"]], plan)[0]
         return diff or denied(doms[:1])
 
     for who, uid, gids, fn in (("owner", OWNER, [OWNER], as_owner),
@@ -241,10 +298,13 @@ def main():
             print(f"MOOBFS_FORMS_FAIL: as {who}: {got}")
             return 1
     a, t = totals
-    print(f"MOOBFS_FORMS_PASS: {a['exprs']} + {t['exprs']} expressions (In, Or, up to 7 terms, Not;"
-          f" {a['nonempty']} + {t['nonempty']} with answers, {a['results']} + {t['results']}"
-          f" results, {a['pages']} + {t['pages']} pages) x limits none, 1, 3, 10 and kernel pages"
-          " of 3: kernel = scan of the lower = brute-force oracle, each file once, every result in"
+    limits = ", ".join("none" if x is None else str(x)
+                       for x in sorted(set(plan["limits"]) | ({1} if plan["limit1"] else set()),
+                                       key=lambda x: -1 if x is None else x))
+    print(f"MOOBFS_FORMS_PASS: {name} mode: {a['exprs']} + {t['exprs']} expressions (In, Or, up to"
+          f" 7 terms, Not; {a['nonempty']} + {t['nonempty']} with answers, {a['results']} +"
+          f" {t['results']} results, {a['pages']} + {t['pages']} pages) x limits {limits} and kernel"
+          f" pages of 3 (first {min(plan['kpage3'], plan['exprs'])}): kernel = scan of the lower = brute-force oracle, each file once, every result in"
           " the kernel's own answer; owner and team member agree; the member and another uid"
           " refused where they have no access")
     return 0

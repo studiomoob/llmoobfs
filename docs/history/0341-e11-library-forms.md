@@ -177,3 +177,47 @@ All run on 2026-12-14.
 
 Measure the library forms against a kernel IN on one term (E11 step 3). Review of `forms.py` by
 someone other than its author.
+
+## Addendum, 2026-12-15: a reduced mode of the mounted test for sanitizer runs
+
+Written by Claude Code (an AI assistant) during the batch integration of journal 0345; not
+reviewed by a person.
+
+The mounted test above added about 2 h 30 min to the `pylib` step under KASAN, against about
+56 min for `kernel_equal.py`. `python/tests/forms_equal.py` now has two modes:
+
+- `full`: unchanged (150 expressions, the first 60 again as the owner and as the team member,
+  limits none, 1 for the first 40, 3 and 10, kernel pages of 3 for every ordered expression, the
+  scan backend paged by 5);
+- `reduced`: the first 40 of the same seeded expressions (the corpus and the expressions are drawn
+  in the same order, so they are a prefix of the full run's), the first 15 as the owner and the
+  member, limits none and 10, no limit 1, kernel pages of 3 for the first 10 ordered expressions,
+  and one unpaged scan of the lower per expression. Every answer is still compared with the
+  brute-force oracle, each file once, every result in the kernel's own answer; the member and
+  another uid are still refused where they have no access; ordered expressions with more than 10
+  answers are still paged by the library's cursor, as root and as both uids.
+
+`MOOBFS_FORMS_MODE=full|reduced` chooses; without it the test reads `/proc/config.gz` and takes
+`reduced` when the kernel enables KASAN, KMSAN or KCSAN. `vm/suite.sh` sets `reduced` when `SAN`
+is set (the sanitizer harness, `vm/kasan-guest.sh`) unless the variable is already given, so
+`MOOBFS_FORMS_MODE=full` keeps the whole run under KASAN. The markers are the same
+(`MOOBFS_FORMS_PASS`, `MOOBFS_FORMS_FAIL`); the pass line now names the mode and the limits run.
+`build()` now draws its corpus through `corpus_plan()`, in the same order as before, so the full
+run's corpus and expressions are unchanged.
+
+Unit-level check, new `python/tests/test_forms_equal.py` (no Linux, no module): the mode choice
+(variable, invalid value, a gzip'd config with and without a sanitizer); that the reduced
+expressions are a prefix of the full ones; and, over the same seeded corpus computed without a
+filesystem, that the reduced run covers `Or`, `In`, `Not`, more than four terms and unordered
+expressions in both domains, has ordered expressions paged at limit 10 (11 and 12 of 40 in the two
+domains; 5 and 6 of the 15 run as the uids) and passes the test's own weakness gate (40 valid, 26
+with answers). Counted the same way, the reduced run makes 110 walks of the lower by the scan
+backend and about 560 library pages, against 2,304 and 11,130 for the full run, about a twentieth;
+if time scales with these counts, the step's forms part would take under 10 minutes on the host
+of the run above. That is an estimate, not a measurement.
+
+Run on 2026-12-15, locally (macOS): `cd python && python3 -m unittest discover -s tests`: 68
+tests, OK, 27 skipped (Linux-only); `make lint` and shellcheck of `vm/suite.sh` (see journal
+0345). **The reduced mode has not been run in a VM yet**; its first run is the batch's full KASAN
+run on the dedicated host (journal 0345). The roadmap's E11 row, missing on `main` when this
+journal was written (Limitations above), is updated at the integration (journal 0345).

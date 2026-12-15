@@ -97,8 +97,10 @@
 #   landlock            the moobfs CLI under a Landlock sandbox that cannot read
 #                       /proc/self/mountinfo answers as without it (issue #167)
 #   pylib               the Python library's kernel and scan backends give equal answers (C5),
-#                       and its query forms equal a brute-force oracle (E11, journal 0341);
-#                       needs python3 in the guest, so it runs under KASAN and not in vm-test
+#                       and its query forms equal a brute-force oracle (E11, journal 0341;
+#                       its reduced mode under the sanitizer harness, MOOBFS_FORMS_MODE=full
+#                       for the whole run); needs python3 in the guest, so it runs under KASAN
+#                       and not in vm-test
 #   e5repro             only when named: the reproducers of the E5 pilot's candidates (journal
 #                       0332), control on the lower and the same operation through the layer,
 #                       one E5_<ID>_(NOT_)REPRODUCED line each (vm/suite-e5repro.sh; private
@@ -3812,8 +3814,13 @@ python3 -B "${REPO:-.}/python/tests/kernel_equal.py" "$LAYER" "$LOWER/py" > /tmp
 cat /tmp/pylib.txt
 grep -q '^MOOBFS_PYLIB_PASS:' /tmp/pylib.txt && [ $rc -eq 0 ] || fail "pylib (python/tests/kernel_equal.py)"
 # Roadmap E11 step 2 (journal 0341): the library's query forms (In, Or, more than four terms,
-# Not, the ordered merge and its cursor) against a brute-force oracle, on the same mount.
-python3 -B "${REPO:-.}/python/tests/forms_equal.py" "$LAYER" "$LOWER/py" > /tmp/pyforms.txt 2>&1; rc=$?
+# Not, the ordered merge and its cursor) against a brute-force oracle, on the same mount. Under
+# the sanitizer harness (SAN set by vm/kasan-guest.sh) the reduced mode: the full one added about
+# 2.5 hours to this step under KASAN (journal 0341, addendum of 2026-12-15); MOOBFS_FORMS_MODE=full
+# in the environment keeps the full run.
+forms_mode=${MOOBFS_FORMS_MODE:-}
+if [ -z "$forms_mode" ] && [ -n "${SAN:-}" ]; then forms_mode=reduced; fi
+MOOBFS_FORMS_MODE=$forms_mode python3 -B "${REPO:-.}/python/tests/forms_equal.py" "$LAYER" "$LOWER/py" > /tmp/pyforms.txt 2>&1; rc=$?
 cat /tmp/pyforms.txt
 grep -q '^MOOBFS_FORMS_PASS:' /tmp/pyforms.txt && [ $rc -eq 0 ] || fail "pylib (python/tests/forms_equal.py)"
 umount "$LAYER" && rm -rf "$LOWER/py" "$LOWER/py-refusal" && umount "$LOWER" || fail "py-cleanup"
