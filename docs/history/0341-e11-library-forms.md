@@ -177,3 +177,99 @@ All run on 2026-12-14.
 
 Measure the library forms against a kernel IN on one term (E11 step 3). Review of `forms.py` by
 someone other than its author.
+
+## Addendum, 2026-12-15: an independent review of `forms.py` and its fixes
+
+Started: 2026-12-15, 08:07 Brasília time. In progress at 11:00: the code, tests and documents are
+done (effort about 1 h 30 min); the mounted run below had not ended when this was written.
+
+**Who reviewed.** An independent reviewer: an AI assistant (Claude Code), a separate agent given
+only the code and the specifications, not this journal's reasoning. Not a person. The fixes were
+made by another Claude Code agent for the maintainer; not reviewed by a person.
+
+**Findings and outcome.** Each fix has an offline test in `python/tests/test_forms.py` (class
+`Review`, and `Normalize`/`Cursor` for 3, 6 and 8) that fails without it (negatives below).
+
+1. *Bug: a result without a path* (`MOOB_RES_PATH_UNKNOWN`, or a path over 256 bytes) had every
+   value read by `getxattr` as absent, so residual terms, `Not`s and the order key were decided on
+   values never read: silently dropped (ordered, no `QUERY3`) or wrongly kept (`Not(j == 1)` with
+   `j` past the projection). Fixed: values a decision needs come from `QUERY3` whenever they are
+   in its projection (the order name and the residual names are projected first, the caller's
+   `values=` after); when a deciding value is not there (a fifth name, a module without `QUERY3`)
+   and the result has no path, `find` raises `forms.PathUnknown`, a `QueryRefused`, so
+   `on_refusal="scan"` answers from the walk. Chosen over dropping (loses a true answer) and
+   keeping (returns a false one): the library never decides on a value it could not read and
+   still only removes results that truly fail. A value shown to the caller that cannot be read is
+   `None` and the `Valued` is marked `incomplete`.
+2. *Risk: residual terms on `getxattr` under `MOOB_RES_VALUES_INCOMPLETE`*, while the terms sent
+   to the kernel are tested on the index, so the answer depended on which four terms were sent.
+   Fixed: residual terms and `Not`s use `QUERY3`'s values exactly as returned (an absent value is
+   absent, as for a term the kernel runs); `getxattr` only for names past the projection and for
+   values shown to the caller (as `Domain.query(values=...)`). Docstrings, README and module text
+   corrected.
+3. *Bug: `In("kind", "rule")` split the string into characters.* Fixed: `str`, `bytes`,
+   `bytearray`, `memoryview` and `Value` as `values` are a `TypeError`.
+4. *Risk: an empty last page.* A full page whose last answer was also the head of another
+   conjunction's stream returned a cursor, and the next page was empty with cursor `None`. Fixed:
+   before encoding the cursor, the last answer's copies are dropped from every stream (which is
+   refilled), so the cursor is `None` exactly when nothing follows. Tested on the reviewer's
+   two-file `Or` and on 40 random expressions (no page of a paged answer is empty).
+5. *Performance: a restart re-read from the start at `max(16, limit)` per call* (after `ESTALE`,
+   or resuming a cursor made by the scan). Fixed: a stream that starts from its start with a last
+   answer set reads pages of 4 096 until the first row after it, then its normal size. Tested by
+   counting kernel calls (at most two per stream).
+6. *Risk: a cursor without an order was ignored.* Fixed: `ValueError` in `check_find` (and
+   `TypeError` for a cursor that is not a `str`).
+7. *Risk, modules without `QUERY3`:* values read by path with inode 0, without checking that the
+   path still names the kernel's inode; merge keys from `getxattr` can be out of the kernel's
+   order. Fixed: `Domain._file_values` opens the path (`O_NOFOLLOW`), compares `fstat`'s inode
+   with the kernel's and reads the values through that descriptor (`fgetxattr`); another inode,
+   or a path gone, is a file changed since the answer and is left out when a decision needs it.
+   An open error other than gone is raised, not read as absent. Not fixed, documented (README,
+   module docstring): without `QUERY3` the order key is the file's, so a file changed behind the
+   layer can come out of order and the files between its two positions can be missed or repeated
+   across pages; enforcing monotonic keys per stream was tried and rejected, because it drops
+   unchanged files after one that moved ahead. `QUERY3` removes the problem.
+8. *Minor: a crafted cursor raised `struct.error`.* Fixed: `decode_cursor` takes the order's
+   type and refuses a last value of another type, or not 8 bytes for a number or time
+   (`ValueError`), checked through `kernel_find` and `scan_find` too.
+9. *Test gaps.* `FakeKernel` gained a keyset cursor ((value, inode) of the last result, as the
+   kernel's, spec-query-v2 Q2b; chosen at random in the 300-expression test), results without a
+   path, `MOOB_RES_VALUES_INCOMPLETE`, and file values that differ from the index's. New tests:
+   files changed between pages (20 seeds: every unchanged file exactly once and in order),
+   `ESTALE` restart and `MAX_RESTARTS` exhaustion, `-0.0`/`0.0` (two values, `-0.0` first, a
+   cursor between them), `values=` against the index with and without `QUERY3`, paths `None`, the
+   empty trailing page. The corpus generator now gives each file its own inode (two files shared
+   one by chance, which the keyset fake exposed).
+
+`forms_equal.py` needed no change: it calls `kernel_find` with the same arguments, and never
+passes a cursor without an order.
+
+**Tests.**
+
+- Local (macOS, Python 3.15): `cd python && python3 -m unittest discover -s tests`: 75 tests, OK,
+  25 skipped (Linux-only); `test_forms.py` 24 tests.
+- Negative round, each fix reverted alone in `forms.py` or `domain.py` and restored: path `None`
+  decided as absent: `test_no_path_and_a_value_to_read_is_refused` fails; residual read by
+  `getxattr` when incomplete: `test_values_incomplete_decided_on_the_index` fails; no drop of the
+  last answer's copies: `test_no_empty_trailing_page` and `test_cursor_none_exactly_at_the_end`
+  fail; no large pages when seeking: `test_resume_from_the_start_pages_large` fails; no inode
+  check in `_file_values`: `test_file_values_checks_the_inode` fails; a replaced file read as
+  absent instead of left out: `test_replaced_file_without_query3` fails; `In` accepting a string:
+  `test_in_refuses_one_value` fails; cursor without order accepted: `test_limits` fails; the
+  cursor's type and length check removed: `test_crafted_last_value` fails.
+- `make lint`: passes (`STEPS_FILTER_PASS: ...`).
+- Mounted (in progress): the IBM LinuxONE s390x host, `git archive` of this branch at `4d9dfbd1`
+  (the code of this addendum; later commits change documents only) in `~/e11/src-r2`, Linux 7.3.4
+  with KASAN, UBSAN and lockdep: `MOOB_KASAN_KERNEL=7.3.4 KCACHE=~/e11/kcache-734 MOOB_ONLY=pylib
+  sh vm/kasan-local.sh` (script `~/e11/run-r2.sh`, log `~/e11/r2.log`, result in
+  `~/e11/summary-r2.txt`), started 08:16 Brasília time. At 11:00 the guest was still running (2 h
+  43 min) with no marker yet; its only kernel line so far, `building the index of a domain failed
+  (-7)`, is the same expected line as in the passing run of 2026-12-14. Result to be recorded
+  here: `MOOBFS_PYLIB_PASS`, `MOOBFS_FORMS_PASS`, `MOOBFS_KASAN_ONLY_PASS` expected.
+
+**Limitations.** As item 7: ordering on a module without `QUERY3` is exact only for files not
+changed behind the layer. `PathUnknown` makes a query with a deep path and more than four deciding
+names (or no `QUERY3`) fail rather than answer; `on_refusal="scan"` answers it. `_file_values` is
+tested offline with a faked `getxattr`; on Linux only through `forms_equal.py` (a fifth deciding
+name), not with a replaced file.
