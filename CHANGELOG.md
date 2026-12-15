@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- The E9, `PT_FADVISE`, E11 step 2, security property, E10 plan and agent-trials branches merged
+  into the batch, locally, for its full run after the syzkaller campaign (journal 0345). Roadmap
+  E11 marks steps 1 and 2 done and step 3 next; new item E13, the agent-tool trials (path A done,
+  journal 0344; path B and x86_64 pending).
+- `python/tests/forms_equal.py` has a reduced mode for sanitizer runs (40 expressions, no limit 1,
+  one scan of the lower per expression; the oracle comparison, the uid refusals and paged ordered
+  runs kept), chosen by `MOOBFS_FORMS_MODE` or a sanitizer in the kernel's config and set by
+  `vm/suite.sh` under the KASAN harness; the full run took about 2.5 hours there. A unit check of
+  its coverage, `python/tests/test_forms_equal.py`. Not yet run in a VM (journal 0341 addendum).
 - Agent-tool trials (journal 0344, proposed as roadmap E13): `bench/agent-trials/` drives
   `moobfs.mcp` and the reference MCP filesystem server with a scripted MCP client as two uids,
   maps Letta Code's memory layout to typed attributes, and runs the server and `QUERY2` inside
