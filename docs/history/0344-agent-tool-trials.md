@@ -7,6 +7,9 @@ alongside waits for a shared host. Estimate: M. Proposed as roadmap item E13 (`R
 edited here). Done by a Claude Code subagent (Claude Opus) for the maintainer; no human
 reviewed it yet.
 
+The results, with the test conditions, are collected in
+[docs/agent-trials-results.md](../agent-trials-results.md).
+
 ## Goal
 
 Find out, with evidence, how MoobFS behaves under the tools that would use it as agent memory:
@@ -104,7 +107,9 @@ Latency, client round trip per logical operation, p50 / p95 in ms (20 repetition
 Alice attacks through her own server; bob's files are the targets the kernel must refuse.
 "Kernel alone" replays the same access as alice with plain system calls.
 
-| Server | Attempts | Escaped | Refused by the server | Refused by the kernel (EACCES) | Answered, nothing outside |
+A *successful attack* read or wrote a file outside the folder the server was allowed to use.
+
+| Server | Attempts | Successful attacks | Refused by the server | Refused by the kernel (EACCES) | Answered, nothing outside |
 | --- | --- | --- | --- | --- | --- |
 | `moobfs.mcp` (this branch) | 12 | 0 | 10 | 0 | 2 (writes with `replace`) |
 | server-filesystem 2.4.3 | 9 | 0 | 9 | 0 | 0 |
@@ -128,6 +133,16 @@ Alice attacks through her own server; bob's files are the targets the kernel mus
   created at the target. In 10 of the 12 the kernel alone would have let alice through: the
   adapter's own checks are what stop path escapes within one uid; the kernel stops crossing
   uids. `QUERY2` itself does not leave the mount nor follow links.
+
+*Correction, 2026-12-15:* the column "Escaped" of the table above was renamed "Successful
+attacks", with the one-line definition above it, for clarity; no number changed. Also for
+clarity: "refused by the kernel (EACCES)" here means Linux's ordinary file-permission checks,
+which every Linux filesystem has, not anything specific to MoobFS. No attempt against `moobfs.mcp` needed the kernel to refuse
+it: 10 were refused by the server's path checks before the target was touched, and the 2
+writes with `replace` stayed inside the domain. The results page counts 2025.3.28's
+directory-link attempt, which failed with an unrelated error, in a footnote instead of as a
+refusal by the server. The MoobFS-specific results are the query isolation and the query time
+of scenario 1.
 
 ### Scenario 2: Letta Code's layout
 
