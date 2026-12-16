@@ -118,3 +118,17 @@ On the integration branch the step is linked where H4 is stated: `docs/security-
 (H4's journals and its evidence row) and ROADMAP E12 (H4 done; the item's three tests are done).
 The step has not yet run in the initramfs of the full `make vm-test`, whose `unshare` and `mount`
 are busybox's; that run is part of the batch's validation.
+
+## Addendum, 2026-12-16: the initramfs harness
+
+The steps `behindchange`, `pathlsm`, `hidingmount` and `sandboxquery` were run once under
+`make vm-test`'s initramfs harness, whose `unshare`, `mount` and `chmod` are busybox's, on the
+LinuxONE VM: `MOOB_ARCH=s390x MOOB_VM_KVM=1 MOOB_ONLY="behindchange pathlsm hidingmount
+sandboxquery pylib" make vm-test`, guest kernel Debian 6.12.111+deb13-s390x, QEMU 10.0.13, KVM,
+13:05:52–13:06:23 Brasília time. The tree was a scratch merge of `main` with the public branches
+of this batch only (E9, `PT_FADVISE`, E11, E13, ADR-0053, E12), not this integration branch.
+Result: exit 0, `BEHINDCHANGE_PASS`, `SANDBOXQUERY_PASS` (Landlock and seccomp both active),
+`PATHLSM_PASS`, `HIDINGMOUNT_PASS`, `PYLIB_SKIPPED: no python3 in this guest`,
+`MOOBFS_ONLY_PASS`; no BUG, Oops, WARNING or KASAN line in the end-of-run dmesg check. No change
+to any test was needed. The full `make vm-test` on the integrated tree remains part of the
+batch's validation.
