@@ -159,3 +159,8 @@ run, at guest time 1756 s, lockdep printed the btrfs `PT_SWAPFLAG` cycle of jour
 upstream report, which turns lockdep off for the rest of the run. No KASAN, UBSAN or kmemleak
 report, BUG or Oops. Neither the test nor the limit was changed. The full KASAN suite for the batch
 remains to run on the x86-64 host; this s390x run is not counted as a pass.
+
+Decision (maintainer, 2026-12-16): the `ixyield` failure on s390x under KASAN is recorded as a
+limit of this host's size (2 vCPUs), not as a layer defect: the build limits of ADR-0031 are
+deliberate and stay unchanged, and `ixyield` under KASAN is judged on the x86-64 host. The full
+KASAN suite is not run again on this VM; single steps under KASAN may still run here.
