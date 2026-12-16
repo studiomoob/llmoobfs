@@ -141,3 +141,21 @@ the 334 of journal 0325's full x86 run, one for each new default step (`BEHINDCH
 `MOOBFS_ACCEPTANCE_PASS`; one skip, `PYLIB_SKIPPED` (no python3 in that guest, by design); no
 `MOOBFS_VM_FAIL` line; the end-of-run dmesg check passed. This is evidence on s390x for the public
 part of the batch, not the batch's validation on the integrated tree.
+
+## Addendum, 2026-12-16: the full KASAN suite on s390x does not complete
+
+The full local KASAN/lockdep suite ran once on the same kind of public scratch tree (identical to
+the tree of the full run above) on the LinuxONE VM: `MOOB_KASAN_KERNEL=7.3.4 sh
+vm/kasan-local.sh`, the cached 7.3.4 KASAN kernel of journal 0338 (config unchanged), 2 vCPUs,
+13:58–15:32 Brasília time. Exit 1: 105 `_PASS` markers, then `MOOBFS_VM_FAIL: iy-query-v1-1` in
+the `ixyield` step; the suite stops at its first failure, so the steps after `ixyield`, among them
+`behindchange`, `sandboxquery`, `pathlsm`, `hidingmount` and `pylib`, did not run under KASAN in
+this run. `MOOB_ONLY=ixyield` alone, 15:38–16:00, failed the same way; its dmesg has `moobfs_layer:
+building the index of a domain failed (-110)`, the `-ETIMEDOUT` of ADR-0031's build limits in
+`scan_check()`: the 4000-note build exceeded them under KASAN and lockdep on this 2-vCPU guest. The
+same step passed under KASAN on x86-64 (journal 0323) and without KASAN on this VM. Earlier in the
+run, at guest time 1756 s, lockdep printed the btrfs `PT_SWAPFLAG` cycle of journal 0339
+(`btrfs_swap_activate`, `kernfs_rwsem`, `btrfs_page_mkwrite`; no `moobfs_layer` frame), the known
+upstream report, which turns lockdep off for the rest of the run. No KASAN, UBSAN or kmemleak
+report, BUG or Oops. Neither the test nor the limit was changed. The full KASAN suite for the batch
+remains to run on the x86-64 host; this s390x run is not counted as a pass.
