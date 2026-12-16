@@ -132,3 +132,12 @@ Result: exit 0, `BEHINDCHANGE_PASS`, `SANDBOXQUERY_PASS` (Landlock and seccomp b
 `MOOBFS_ONLY_PASS`; no BUG, Oops, WARNING or KASAN line in the end-of-run dmesg check. No change
 to any test was needed. The full `make vm-test` on the integrated tree remains part of the
 batch's validation.
+
+Later the same day, the full `make vm-test` (every default step) ran on the same kind of public
+scratch tree on the LinuxONE VM: `MOOB_ARCH=s390x MOOB_VM_KVM=1 make vm-test`, Debian 6.12.111
+guest, KVM, 13:33:28–13:49:56 Brasília time (988 s). Exit 0; 338 `_PASS` markers, four more than
+the 334 of journal 0325's full x86 run, one for each new default step (`BEHINDCHANGE_PASS`,
+`SANDBOXQUERY_PASS`, `PATHLSM_PASS`, `HIDINGMOUNT_PASS`); `MOOBFS_LAYER_PASS` and
+`MOOBFS_ACCEPTANCE_PASS`; one skip, `PYLIB_SKIPPED` (no python3 in that guest, by design); no
+`MOOBFS_VM_FAIL` line; the end-of-run dmesg check passed. This is evidence on s390x for the public
+part of the batch, not the batch's validation on the integrated tree.
