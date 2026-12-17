@@ -118,6 +118,28 @@ with its deadline (end of the replay) at 2026-12-15 15:28; results go to this jo
   - It started on 2026-12-14 at 06:51 Brasília time, with its deadline (end of the replay) on
     2026-12-17 at 11:21. The surfaces' end date moves to about 2026-12-17.
 
+## Result (2026-12-17)
+
+The campaign on snapshot `fix-99dc380b` ran to its end on the Mac mini (x86-64, Linux 6.12.116
+syzkaller kernel, kmemleak off as decided above, 2 fuzzing VMs); calendar time, not effort.
+
+- **Extended permissions.** 2026-12-14 06:51 to 07:34 Brasília time, exit 0.
+- **Fuzzing.** 2026-12-14 07:35:49 to 2026-12-17 07:35:50, the full 259,200 s, exit 0:
+  3,931,001 executions (about 15 per second), corpus 1,194 programs, coverage 15,681. Coverage
+  was 15,655 on 2026-12-15 at 13:53 and last grew on 2026-12-17 at 02:06, so it had reached a
+  plateau. **No crash directory** (`crash_dirs=0`): the reports of the stopped run did not come
+  back with kmemleak off, which explains them as stated above, not as a layer defect.
+- **Replay (ADR-0032).** 07:35 to 11:21, stopped by the deadline as designed: 952 of 1,211
+  programs replayed, 0 failed, 259 not reached; `replay_exit=1` means only "not complete". The
+  partial replay gives call sites 733/941 (77.9 %), manager handlers 740/958 (77.2 %), and per
+  file `attr.c` 54/60 PCs, `index.c` 1448/2534, `main.c` 499/889. The replay cache keeps the
+  952, so a later run replays only the rest. Its consoles have no BUG, Oops, KASAN, UBSAN,
+  lockdep or hung-task line; the only WARNING is the kernel's notice that the `mand` mount option
+  is deprecated, printed for a mount syzkaller tried.
+- **Reading.** ADR-0051's condition for the campaign is met: 72 hours of fuzzing on the
+  integrated tree without a report. The report and logs stay on the host under
+  `b11night/stage3-72h-fix2/reports/2026-12-13/`.
+
 ## Tests
 
 - `sh scripts/check-retired-claims.sh`, `make lint`.
