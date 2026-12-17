@@ -186,8 +186,11 @@ running the products. The layer is always mounted outside the sandbox; inside, a
   read-only bind or Landlock), not by MoobFS.
 - An unprivileged user namespace cannot mount the layer, and the server refuses to run as uid 0
   in one; a rootless container gets the layer mounted outside and bound in, which works.
-- Codex's bubblewrap shape with its network filter, as built on s390x, did not let the Python
-  server start (the filter is made for x86_64 and aarch64); untested on x86_64.
+- Codex's bubblewrap shape with its network filter did not let the Python server start, on
+  s390x (where the filter cannot be built faithfully) and on x86_64 (2026-12-17), where the
+  filter is built as Codex builds it: it denies `sendto(2)`, which glibc's `send()` uses, so the
+  wake-up byte asyncio sends between threads is lost and the server never answers
+  `initialize` (journal 0344, addendum).
 
 ## Bugs found
 
@@ -204,7 +207,9 @@ error. No change to the kernel module or its interface was needed.
 - Scripted clients only. What an LLM would actually ask for, and how it would build query terms,
   needs a real agent session (path B, not run).
 - The sandboxes are reproductions from source, not the products. On s390x, Codex's seccomp
-  filter could not be reproduced faithfully; the x86_64 run is still to be done.
+  filter could not be reproduced faithfully; the sandbox shapes were run again on x86_64 on
+  2026-12-17 (a different host, KVM on the hardware) with the same results in every shape
+  (journal 0344, addendum).
 - Letta Code was read, not run; the adapter covers its memfs-v1 layout and simple front matter.
 - The reference server has no attribute query; "recent decisions" is emulated with its
   directory and multi-file read tools, as a client would have to do.

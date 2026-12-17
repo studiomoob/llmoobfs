@@ -85,6 +85,8 @@ def shapes(mnt):
                "--ro-bind", RT, RT,
                "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--dir", "/memory",
                "--bind", dom, "/memory/alice", "--unshare-all", "--cap-drop", "ALL", "--"]
+    if os.path.isdir("/usr/lib64"):  # x86_64's ELF interpreter is /lib64/ld-linux-x86-64.so.2
+        bind_in[1:1] = ["--symlink", "usr/lib64", "/lib64"]
     runtime = ["/usr", "/etc", "/opt/e13", RT, "/proc", "/dev", HERE]
     return [
         ("none", [], mnt),

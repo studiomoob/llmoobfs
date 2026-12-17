@@ -389,3 +389,47 @@ yet.
 - Outside the repository, not changed here: the post on professional networks (a draft waits for
   the merge), the GitHub discussions that list results, and an issue for path B and the
   `QUERY3`-under-Landlock question, if the maintainer wants them tracked.
+
+## Addendum, 2026-12-17: the sandbox scenario on x86_64
+
+Goal: the open point above, the sandbox shapes on x86_64, where Codex's seccomp filter is built as
+the product builds it. Calendar time, not effort: 19:45 to 20:30 Brasília time.
+
+- Host: the Mac mini (x86-64, Debian 13, 8 CPUs, KVM on the hardware, no nested KVM), everything
+  pinned to CPUs 0-3. Tree: the batch's integration tree (journal 0345), exported with `git
+  archive`. Installed on that host only, as `bench/agent-trials/README.md` says: bubblewrap
+  0.12.0, python3-seccomp 2.6.0 (libseccomp 2.6.0), Python 3.13.5, Node 24.24.0 (checked against
+  the release's SHASUMS256.txt), the three `server-filesystem` versions with `--ignore-scripts`,
+  `mcp` 2.3.0. Guest kernel: 7.3.4 built by `kernel-build.sh` (`KERNEL_BUILD_PASS`), 2 CPUs,
+  3 GB, `lsm capability,landlock`.
+- Command: `REPS=20 REPS_BIG=5 LREPS=10 taskset -c 0-3 sh bench/agent-trials/host-run.sh
+  ~/e13/kcache/linux-7.3.4 ~/e13/out-x86 x86 sandbox`, about 4 minutes per run.
+- First run (20:16 to 20:20): `TRIAL_SANDBOX_DONE`, exit 0, but `bind-in` failed with `bwrap:
+  execvp /opt/e13/venv/bin/python: No such file or directory`. The shape linked `/bin`, `/lib` and
+  `/sbin` into its minimal root but not `/lib64`, where x86-64's ELF interpreter
+  (`/lib64/ld-linux-x86-64.so.2`) lives; s390x's is under `/lib`, so it passed there. A harness
+  defect, not a MoobFS one. Fix: `sandbox_trial.py` adds `--symlink usr/lib64 /lib64` to
+  `bind-in` when `/usr/lib64` exists.
+- Second run with the fix (20:25 to 20:28): exit 0, and every shape gave the same result as on
+  s390x (the table above): `QUERY2` named 10 paths in `none`, `claude-srt`, `claude-srt-seccomp`,
+  `codex-bwrap`, `codex-landlock`, `landlock-subtree` and `bind-in`, 5 in `claude-srt-denyread`
+  and 9 in `claude-srt-denyread-file`; under `landlock-subtree`, `open()` read 5 of 10 while
+  `QUERY2` named all 10 and `QUERY3` returned the five secret values (the path-LSM limit,
+  ADR-0053); `bind-in` worked with `team` absent and `info` reporting `mounted: false`; writes to
+  `team` were refused by the sandbox; the uid-0 refusal and the failed mount in a user namespace
+  (exit 32) were unchanged. The uid boundary held in every shape.
+- Codex's network filter (`codex-bwrap-seccomp-s390x`, a name kept from the first run): on x86_64
+  the filter allows `socketpair(AF_UNIX)`, unlike the s390x reproduction, but `moobfs.mcp` still
+  does not start under it. Cause, checked with probes under the filter: it denies the `sendto`
+  system call, which glibc's `send()` uses on x86-64 (`sendmsg` is allowed); asyncio wakes its
+  loop from another thread by sending one byte on a socket pair and ignores the error, so the
+  loop never wakes, and the MCP SDK's stdio transport reads in a worker thread, so `initialize`
+  is never answered (`asyncio.to_thread(time.sleep, 0.1)` alone hangs under the filter). Same
+  outcome as on s390x, different cause; it concerns any asyncio server under that filter, not
+  MoobFS. Whether `moobfs.mcp` should avoid that wake-up path is left for later; nothing changed.
+- Guest console: no BUG, Oops, WARNING or call trace; the kernel has no sanitizer by design.
+- Results and logs stay on the host in `~/e13/out-x86/` (second run) and `~/e13/out-x86-run1/`.
+
+Changes: the `bind-in` fix; `docs/agent-trials-results.md` and the site page (`site-journey.py`)
+state the x86_64 run; the old wordings are in `docs/retired-claims.txt`. Checks: `python3 -m
+py_compile` on the script, `make lint`, `scripts/check-retired-claims.sh`, `scripts/check-site.py`.

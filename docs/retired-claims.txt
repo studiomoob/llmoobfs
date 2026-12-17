@@ -699,6 +699,9 @@ running since 2026-12-13 (restarted after a power loss broke the first start's c
 rodando desde 2026-12-13 (recomeçou depois que uma queda de energia quebrou a continuidade do primeiro início), com fim por volta de 2026-12-16
 and again to fuzz without kmemleak's pauses) and ending about 2026-12-17
 e de novo para rodar sem as pausas do kmemleak), com fim por volta de 2026-12-17
+the x86_64 run is still to be done
+untested on x86_64
+falta a rodada em x86_64
 # Journal 0342, 2026-12-14: the query's one-line claims were broader than the security property
 # (docs/security-property.md): in fallback an answer is per caller, and changes behind the layer,
 # hiding mounts and path-based LSMs are hypotheses; the index lags changes made behind the layer.
