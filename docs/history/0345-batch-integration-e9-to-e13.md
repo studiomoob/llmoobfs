@@ -156,3 +156,29 @@ Done by Claude Code (an AI assistant, a subagent for the maintainer); no person 
   `git diff --check` clean, `sh -n` on `vm/suite.sh` and `vm/build-tests.sh`, the Python unit
   tests (83 run, 27 skipped, OK), `make checkpatch` exit 0. `sandboxquery` has not run on this
   tree.
+
+## Addendum, 2026-12-17: the batch's validation on the integrated tree
+
+After the 72-hour campaign ended clean (journal 0327), the integration branch at `c2a01b98` was
+exported with `git archive` to the Mac mini (x86-64, KVM) and validated there; times are
+Brasília time and calendar time, not effort.
+
+- **Full `MOOB_VM_KVM=1 make vm-test`.** 11:24 to 11:47, exit 0. 355 `_PASS` markers, among them
+  `MOOBFS_LAYER_PASS` and `MOOBFS_ACCEPTANCE_PASS`; no `MOOBFS_VM_FAIL`; one skip,
+  `PYLIB_SKIPPED` (no python3 in that guest, by design); the end-of-run dmesg check passed.
+- **Full `sh vm/kasan-local.sh`** (KASAN, UBSAN, lockdep, kmemleak), the cached 6.12.116 KASAN
+  kernel. A first launch failed at once with "vng (virtme-ng) not in PATH": the detached shell
+  lacked the virtme-ng environment; nothing ran, and it was relaunched with that on `PATH`. The
+  relaunch ran 11:47 to 14:03, exit 0: `MOOBFS_KASAN_PASS: layer suite under KASAN, UBSAN and
+  lockdep with no kernel diagnostics`, 347 `_PASS` markers in the console, `KMEMLEAK_PASS` (no
+  unreferenced object from the layer, 0 other reports). The steps added in this batch ran under
+  KASAN: `IXYIELD_PASS`, `BEHINDCHANGE_PASS`, `SANDBOXQUERY_PASS`, `PATHLSM_PASS`,
+  `HIDINGMOUNT_PASS`, `PT_FADVISE_PASS`, and `MOOBFS_PYLIB_PASS` with `MOOBFS_FORMS_PASS` (E11's
+  reduced forms equal to the scan and the brute-force oracle). Three skips, all for the memory
+  controller the KASAN kernel is built without: `MEMCG_SKIPPED`, `LIMITS_MEMCG_SKIPPED`,
+  `DIAG_MEMCG_SKIPPED`. No circular-locking report: the btrfs `PT_SWAPFLAG` cycle of journal
+  0339 is a 7.3.4 report and does not appear on 6.12.116.
+
+This closes the per-batch full `make vm-test` and full KASAN/lockdep run that `AGENTS.md`
+requires before publication. Left before the pull request: the remaining x86-64 runs of E13,
+the preflight at the signed head, and the maintainer's signature.
