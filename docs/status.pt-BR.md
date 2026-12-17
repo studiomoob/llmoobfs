@@ -179,9 +179,9 @@ foram corrigidos. Os critérios da etapa 3 estão fixados pelo
 [ADR-0049](decisions/0049-stage-3-criteria-defined.md). Feito para ela: uma revisão independente
 assistida por IA do `QUERY3` e do ADR-0048, cujo único achado está corrigido (diário 0323), as
 quatro exceções reabertas, o item S11 do roadmap de segurança (diário 0324) e o teste de pacotes com a atualização de kernel pelo DKMS, sob Secure Boot, no Debian 13, no sid
-(a linha do Debian 14) e no Ubuntu 26.04 (diário 0325). Falta: uma campanha contínua de 72 horas de syzkaller sem relato aberto e com a cobertura
-estabilizada (ADR-0051, que trocou as quatro rodadas semanais em 2026-12-12), rodando desde
-2026-12-14 (recomeçou depois de uma queda de energia e de novo para rodar sem as pausas do kmemleak), com fim por volta de 2026-12-17. Nada disso está numa tag ainda.
+(a linha do Debian 14) e no Ubuntu 26.04 (diário 0325). Feito em 2026-12-17: a campanha contínua de 72 horas de syzkaller (ADR-0051, que trocou as
+quatro rodadas semanais em 2026-12-12), de 2026-12-14 a 2026-12-17 na árvore integrada, terminou
+sem crash e com a cobertura estabilizada (diário 0327). Nada disso está numa tag ainda.
 
 *Atualização, 2026-12-15 ([diário 0344](history/0344-agent-tool-trials.md)), depois da
 `v0.6.2-experimental`, fora de tag:* testes com ferramentas de agentes, com clientes MCP roteirizados, numa máquina s390x

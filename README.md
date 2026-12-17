@@ -178,9 +178,10 @@ Facts as of 2026-11-12:
   `QUERY3` and ADR-0048 (one finding fixed), the four reopened exceptions, security roadmap item
   S11 ([0324](docs/history/0324-s11-m3-m4-surfaces.md)), and the package test with the kernel upgrade by DKMS, under Secure Boot, on Debian 13, sid
   (Debian 14's row, 7.3) and Ubuntu 26.04 (7.0)
-  ([0325](docs/history/0325-b53-merge-and-dkms-upgrade.md)). Left: one continuous 72-hour
-  syzkaller campaign with no open report and a coverage plateau
-  ([ADR-0051](docs/decisions/0051-continuous-syzkaller-campaign.md)), running since 2026-12-14 (restarted after a power loss and again to fuzz without kmemleak's pauses) and ending about 2026-12-17.
+  ([0325](docs/history/0325-b53-merge-and-dkms-upgrade.md)). Done on 2026-12-17: the continuous 72-hour
+  syzkaller campaign ([ADR-0051](docs/decisions/0051-continuous-syzkaller-campaign.md)), from
+  2026-12-14 to 2026-12-17 on the integrated tree, ended with no crash and a coverage plateau
+  ([0327](docs/history/0327-stage3-syzkaller-campaign.md)).
 - **Kernels**, in VMs, on every pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 and 7.3.4
   and Ubuntu 26.04's 7.0.0-43 in QEMU, and upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 under
   KASAN/UBSAN/lockdep; on 7.0 and 7.3 the layer module only; x86-64; lower filesystems ext4,

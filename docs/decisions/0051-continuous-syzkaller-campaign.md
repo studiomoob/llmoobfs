@@ -62,7 +62,9 @@ of four weeks.
 - The earliest stage-3 tag moves from after 2027-01-03 to after the campaign, about 2026-12-15
   if `layer/` does not change and the campaign ends clean. *Note, 2026-12-13: restarted on
   2026-12-13 after a power loss; about 2026-12-16 (journal 0327).* *Note, 2026-12-14: restarted
-  again with kmemleak off in the syzkaller kernel; about 2026-12-17 (journal 0327).*
+  again with kmemleak off in the syzkaller kernel; about 2026-12-17 (journal 0327).* *Note, 2026-12-17: the campaign ended on 2026-12-17 with no
+  crash and a coverage plateau; the earliest tag now waits only for the batch's validation and
+  publication (journal 0327).*
 - Every surface that stated four weekly rounds states the 72-hour campaign (journal 0327); the
   old wording is in `docs/retired-claims.txt`.
 - The host fuzzes most of the time. Benchmark campaigns, which must not overlap a syzkaller run

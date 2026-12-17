@@ -171,10 +171,9 @@ corrected. Stage 3's criteria are fixed by
 [ADR-0049](decisions/0049-stage-3-criteria-defined.md). Done for it: an independent AI-assisted
 review of `QUERY3` and ADR-0048, whose one finding is fixed (journal 0323), the four reopened
 exceptions, security roadmap item S11 (journal 0324), and the package test with the kernel upgrade by DKMS, under Secure Boot, on Debian 13, sid
-(Debian 14's row) and Ubuntu 26.04 (journal 0325). Left: one continuous 72-hour syzkaller campaign with no open report and a coverage plateau
-(ADR-0051, which replaced four weekly rounds on 2026-12-12), running since 2026-12-14 (restarted after a
-power loss and again to fuzz without kmemleak's pauses) and ending about 2026-12-17. None of
-this is in a tag yet.
+(Debian 14's row) and Ubuntu 26.04 (journal 0325). Done on 2026-12-17: the continuous 72-hour syzkaller campaign (ADR-0051, which replaced four
+weekly rounds on 2026-12-12), from 2026-12-14 to 2026-12-17 on the integrated tree, ended with no
+crash and a coverage plateau (journal 0327). None of this is in a tag yet.
 
 *Update, 2026-12-15 ([journal 0344](history/0344-agent-tool-trials.md)), after
 `v0.6.2-experimental`, not in a tag:* agent-tool trials with scripted MCP clients on one slow s390x host (2 vCPUs shared with

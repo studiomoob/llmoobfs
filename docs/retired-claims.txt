@@ -697,6 +697,8 @@ running since 2026-12-12 and ending about 2026-12-15
 rodando desde 2026-12-12, com fim por volta de 2026-12-15
 running since 2026-12-13 (restarted after a power loss broke the first start's continuity) and ending about 2026-12-16
 rodando desde 2026-12-13 (recomeçou depois que uma queda de energia quebrou a continuidade do primeiro início), com fim por volta de 2026-12-16
+and again to fuzz without kmemleak's pauses) and ending about 2026-12-17
+e de novo para rodar sem as pausas do kmemleak), com fim por volta de 2026-12-17
 # Journal 0342, 2026-12-14: the query's one-line claims were broader than the security property
 # (docs/security-property.md): in fallback an answer is per caller, and changes behind the layer,
 # hiding mounts and path-based LSMs are hypotheses; the index lags changes made behind the layer.
