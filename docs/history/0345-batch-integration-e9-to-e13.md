@@ -182,3 +182,22 @@ Brasília time and calendar time, not effort.
 This closes the per-batch full `make vm-test` and full KASAN/lockdep run that `AGENTS.md`
 requires before publication. Left before the pull request: the remaining x86-64 runs of E13,
 the preflight at the signed head, and the maintainer's signature.
+
+## Addendum, 2026-12-17: preflight at the signed head
+
+The maintainer asked for the branch to be signed. `MoobFS-local`'s `rebase --signoff` would have
+flattened or redone the branch's merge commits, so the sign-off was added to the messages only
+(`git filter-branch --msg-filter` with `git interpret-trailers`): every commit since `main` keeps
+its tree, author, date and parents. The validated tree of `c2a01b98`/`4d2f173a` is unchanged;
+the E13 commit (journal 0344) was added after it.
+
+Preflight at the signed head `7e8652eb`, exported with `git archive` to the Mac mini (Debian 13,
+gcc 14, clang), 20:30 to 20:35 Brasília time: `make lint`, `scripts/check-pins.sh`,
+`scripts/check-retired-claims.sh`, `scripts/site-faq.py --check`, `scripts/check-matrix-page.sh`,
+`scripts/check-site.py`, `make checkpatch`, `make test`, `make test` with clang under ASan and
+UBSan (the CI's flags), `make bench-smoke` with clang under ASan and UBSan, `make tools
+attr-tools bench-tools` with gcc and with clang, `vm/build-tests.sh` (49 binaries) and `make
+pylib-test`: all exit 0. Two first attempts failed on the invocation, not the tree: `make lint`
+lists files with `git ls-files`, so it was rerun in a `git init` of the export, and
+`vm/build-tests.sh` was first called without its output directory. `make man-lint` passed in a
+`debian:trixie` container with mandoc, since the host has none.
