@@ -20,6 +20,11 @@ earlier numbering note remains as a record of the first local adjustment.
 2026-11-03); renumbered 0307/0308 when the branch was rebased onto main, since those numbers
 had been taken.
 
+*Note, 2026-12-18:* merged with the G6 branch in PR #225 (`6c8f24fe`, 2026-12-01). Status, which
+read "in progress": **closed**. What this journal left (the cgroup calibration, the mounted smoke
+and the three fresh gate runs) was done in journals 0311 and 0314: G6 passed in three gate runs
+(gate1c, gate2c, gate3d).
+
 ## Goal and decision
 
 Begin implementing the accepted G6 protocol (section 15) in an isolated

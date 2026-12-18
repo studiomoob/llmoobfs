@@ -6,6 +6,10 @@ whole item; this journal is its preparation, not its run. Written by Claude Code
 for the maintainer. Status: **plan and harness ready; nothing measured.** Branch
 `claudiofp/e10-plan`.
 
+*Note, 2026-12-18:* merged in PR #235 (`3c30c66d`, 2026-12-18 at 11:19 Brasília time, journal 0351).
+Status unchanged: **plan and harness ready; nothing measured**. Left: the outside review of `e10fs`
+(or the maintainer's decision to proceed without it) and the run itself on the dedicated host.
+
 ## Goal
 
 Prepare, without running it, the measured comparison against FUSE that ADR-0052 asks for (journal

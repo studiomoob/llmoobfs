@@ -7,6 +7,11 @@ Status: **in progress: fixes and regression tests pass in a VM and their negativ
 and must not be published before the disclosure decision of `SECURITY.md`). Written by Claude
 Code (an AI assistant), as an AI agent launched by the coordinating session.
 
+*Note, 2026-12-18:* merged in PR #235 (`3c30c66d`, 2026-12-18 at 11:19 Brasília time, journal 0351);
+the branch was published with the batch after the disclosure decision. Status, which read "in
+progress ... not pushed": **done**. The advisories GHSA-vv68-5wvq-3c3q and GHSA-hprj-f5m6-vr5j were
+published with `v0.7.0-experimental` (journal 0351).
+
 ## Who reviewed
 
 No person reviewed the fixes. The code was written and checked by an AI assistant, Claude Code;

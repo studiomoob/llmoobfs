@@ -7,6 +7,14 @@ Effort recorded: calendar time, about 40 minutes of one AI agent's session (one 
 compaction in between), against the M estimate of ROADMAP item E5 for the whole pilot, which also
 includes reproduction on the dedicated host.
 
+*Note, 2026-12-18:* merged in PR #235 (`3c30c66d`, 2026-12-18 at 11:19 Brasília time, journal 0351).
+Status, which read "candidates and reproducer proposals written; nothing run": **candidates
+reproduced and fixed; E5's record open**. The coordinator ran the reproducers on the dedicated host
+under KVM over ext4, btrfs and XFS (journals 0334 and 0335), and the candidates were
+confirmed and fixed there (V1 and the private one in journal 0334, V2 and V3 in journal 0335). Left
+open: E5's count of reproduced findings and their cost recorded against this journal, and
+`docs/review-findings.md` B9, which lists V2 and V3 only.
+
 ## Goal
 
 ROADMAP item E5: a pilot of execution-validated bug hunting with an LLM. It starts with variant

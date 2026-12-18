@@ -10,6 +10,10 @@ reviewed it yet.
 The results, with the test conditions, are collected in
 [docs/agent-trials-results.md](../agent-trials-results.md).
 
+*Note, 2026-12-18:* merged in PR #235 (`3c30c66d`, 2026-12-18 at 11:19 Brasília time, journal 0351).
+Status unchanged for path B: **path A done (s390x, then x86-64 on 2026-12-17, addendum); path B not
+run**. Path B needs the maintainer's own agent-host session.
+
 ## Goal
 
 Find out, with evidence, how MoobFS behaves under the tools that would use it as agent memory:

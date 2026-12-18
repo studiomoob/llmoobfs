@@ -4,6 +4,11 @@ Started: 2026-12-14, 06:39 Brasília time. Status: **done locally** on branch
 `claudiofp/fadvise-retry` (from `main` `3f6fb872`), not pushed. Written by Claude Code (an AI
 assistant) for the maintainer. Effort recorded: calendar time, with the effort noted at the end.
 
+*Note, 2026-12-18:* merged in PR #235 (`3c30c66d`, 2026-12-18 at 11:19 Brasília time, journal 0351).
+Status, which read "done locally ... not pushed": **done and merged**. The pull request's four KASAN
+legs (6.12.116, 7.0.14, 7.3.3, 7.3.4) passed (journal 0351), so the btrfs lockdep report did not hit
+them.
+
 ## Goal
 
 Journal 0338 found the `PT_FADVISE` check of `tests/passthrough.c` failing once in five runs of

@@ -9,6 +9,14 @@ VM (section "Fix, 2026-12-12"). The status line above is kept as written. Writte
 Code (an AI assistant) for the maintainer. Effort recorded: calendar time, under one hour for
 this round; the roadmap estimate is M.
 
+*Note, 2026-12-18:* merged in PR #235 (`3c30c66d`, 2026-12-18 at 11:19 Brasília time, journal 0351).
+Status, which read "implemented, not yet run in a VM": **done**. The fix of section "Fix,
+2026-12-12" went into the integrated tree; the step `multimode`, part of the complete run, passed
+with it in the batch's full `make vm-test` and full KASAN/lockdep runs on x86-64 (2026-12-12,
+journal 0334; 2026-12-17, journal 0345) and in the pull request's four KASAN legs. The failing round
+is the first run without the fix (s390x, "VM run, 2026-12-12"); a separate round of the fixed tree
+with the one line removed is not recorded.
+
 ## Goal
 
 Roadmap item E4 (journal 0326): the same operations on the plain lower, through the layer and
