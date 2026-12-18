@@ -2,7 +2,7 @@
 
 Date: 2026-12-15. Status: **accepted** on 2026-12-15 by the maintainer, with the answers to the
 open questions below (journal 0347). Nothing in it is implemented or tested; implementation
-waits for the batch released as v0.6.3-experimental (see "Decisions on the open questions").
+waits for the batch released as v0.7.0-experimental (see "Decisions on the open questions").
 The status line first read "proposed" on the same day. Estimated effort: S (hours) for this proposal; **M**
 (one to three days) for the implementation, its specification and its tests, if accepted. These
 are estimates, not labor time.
@@ -574,7 +574,7 @@ The maintainer accepted the proposal as written:
    documents present it as the way to get such answers; unscoped answers keep R1.
 4. A caller that holds `S` but cannot traverse `D` is refused.
 5. Order: the first kernel feature after the current batch is released as
-   v0.6.3-experimental (ADR-0042, one feature at a time). Before implementation, the 6.12 and
+   v0.7.0-experimental (ADR-0042, one feature at a time). Before implementation, the 6.12 and
    7.0 sources are checked as the 7.3.4 ones were.
 
 ## Sources checked in 6.12 and 7.0 (2026-12-15)

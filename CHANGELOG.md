@@ -2,8 +2,30 @@
 
 ## Unreleased
 
+## v0.7.0-experimental — 2026-12-18
+
+A release of stage 2 (technical preview), named by the maintainer on 2026-12-13 (journal 0334)
+and prepared on 2026-12-18 (journal 0351); not the stage-3 tag. It carries the fix batch of
+journal 0334: four checks the layer made on its own inode now go to the lower inode, with the
+advisories GHSA-vv68-5wvq-3c3q (removal of file capabilities after an owner change behind the
+layer) and GHSA-hprj-f5m6-vr5j (truncation the lower denies, and three bypasses of its
+append-only flag), both severity low, each fix with a regression test and a negative round. It
+also carries the rest of batch b55 (journals 0326 to 0350): the index's scheduling point inside
+one name and names longer than a page (journal 0335), `stat`'s size from the lower's `getattr`
+(journal 0331), the build on Linux 7.4 (E9, journal 0338), the continuous 72-hour syzkaller
+campaign that ended with no crash (ADR-0051, journal 0327) and the work on roadmap items E1 to E14
+as those journals record it, and every change since `v0.6.2-experimental` listed below, `QUERY3`
+(journal 0318) and the fixes of GHSA-59qj-q6gj-8p72 (journal 0312) among them. E14, ADR-0054, is
+accepted and not implemented. The
+on-disk conventions did not change; the UAPI header gained `MOOB_IOC_QUERY3` and its structures,
+leaving the earlier commands unchanged; the module version is `0.7.0`. Only `main` is supported
+(`SECURITY.md`); this tag is a recorded exception, as `v0.6.1-experimental` was. Its source
+archive is to be signed with Sigstore and to carry SLSA provenance, as before; no binaries are
+attached, and its packages are a separate decision. No independent human review of the kernel
+code.
+
 - ADR-0054 accepted on 2026-12-15 (journal 0347), not implemented: ADR-0053's option E designed;
-  implementation is the first kernel feature after v0.6.3-experimental.
+  implementation is the first kernel feature after v0.7.0-experimental.
   A request flag (`MOOB_QUERY2_F_SCOPED`) would let `QUERY2`, `QUERY2_BATCH` and `QUERY3` run on
   a directory below a domain directory. It would answer only for files below it, with paths
   relative to it, for a caller who may also traverse the domain directory. Each result would be

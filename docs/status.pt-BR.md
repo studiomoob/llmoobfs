@@ -15,9 +15,9 @@ seção [Estado](../README.pt-BR.md#estado) do README mantém a lista-resumo, e
 revisão humana independente do código do kernel, só ferramentas automáticas e revisões assistidas por IA ([ADR-0030](decisions/0030-stage-2-review-criterion.md)): duas revisões do código, feitas por
 assistentes de IA, diários 0111 e 0114; as duas revisões da etapa 3 dos caminhos de credenciais e da autorização da `QUERY2`, pelo Claude Code e pelo Codex, cujos achados estão corrigidos com testes de regressão ou registrados como exceções, diário 0312; os relatos privados de um revisor externo, assistidos por IA e triados e reproduzidos por ele, acharam três defeitos do kernel, e o revisor
 escreveu a correção de um deles, F16, diários 0215, 0216 e 0218; um colaborador de fora revisou scripts,
-ferramentas e a biblioteca Python com um assistente de IA, pull requests 161 a 163. A tag mais recente, `v0.6.2-experimental` (2026-11-17), uma versão de correção da etapa 2 (prévia técnica,
+ferramentas e a biblioteca Python com um assistente de IA, pull requests 161 a 163. A tag mais recente, `v0.7.0-experimental` (2026-12-18), uma versão da etapa 2 (prévia técnica,
 [ADR-0039](decisions/0039-stage-2-declared-reproduction-pending.md)), contém as correções anteriores à tag; as mudanças posteriores abaixo indicam seu próprio estado de publicação. Tags anteriores:
-`v0.6.1-experimental` (2026-11-17), `v0.6.0-experimental` (2026-11-15), a primeira da etapa 2, `v0.5.0-experimental` (2026-10-28) e `v0.4.1-experimental` (2026-10-20), um retrato do
+`v0.6.2-experimental` (2026-11-17), `v0.6.1-experimental` (2026-11-17), `v0.6.0-experimental` (2026-11-15), a primeira da etapa 2, `v0.5.0-experimental` (2026-10-28) e `v0.4.1-experimental` (2026-10-20), um retrato do
 código anterior a elas. Os dois achados da
 [revisão independente](history/0144-independent-review.md) têm correções na
 `main`. Esse lote passou na suíte completa integrada em VM e na
@@ -181,10 +181,11 @@ assistida por IA do `QUERY3` e do ADR-0048, cujo único achado está corrigido (
 quatro exceções reabertas, o item S11 do roadmap de segurança (diário 0324) e o teste de pacotes com a atualização de kernel pelo DKMS, sob Secure Boot, no Debian 13, no sid
 (a linha do Debian 14) e no Ubuntu 26.04 (diário 0325). Feito em 2026-12-17: a campanha contínua de 72 horas de syzkaller (ADR-0051, que trocou as
 quatro rodadas semanais em 2026-12-12), de 2026-12-14 a 2026-12-17 na árvore integrada, terminou
-sem crash e com a cobertura estabilizada (diário 0327). Nada disso está numa tag ainda.
+sem crash e com a cobertura estabilizada (diário 0327). Nada disso estava numa tag nessa data; tudo isso está na `v0.7.0-experimental` (atualização de
+2026-12-18 abaixo).
 
 *Atualização, 2026-12-15 ([diário 0344](history/0344-agent-tool-trials.md)), depois da
-`v0.6.2-experimental`, fora de tag:* testes com ferramentas de agentes, com clientes MCP roteirizados, numa máquina s390x
+`v0.6.2-experimental`, na `v0.7.0-experimental`:* testes com ferramentas de agentes, com clientes MCP roteirizados, numa máquina s390x
 lenta (2 vCPUs divididas com outro teste, KVM aninhado; 20 repetições com 100 arquivos, 5 com
 1.000): nenhum vazamento nem falta entre dois agentes com dois uids; "decisões recentes" no domínio
 compartilhado levou 138 / 194 ms (p50, 100 / 1.000 arquivos) pela consulta indexada e 4,4 /
@@ -193,3 +194,12 @@ foram barrados pelas checagens dos servidores MCP e pelas permissões comuns do 
 módulo; com Landlock, as consultas ainda nomeiam arquivos proibidos. Dois defeitos do
 `moobfs.mcp` corrigidos; nenhuma mudança no `layer/`. Resultados (em inglês):
 [agent-trials-results.md](agent-trials-results.md).
+
+*Atualização, 2026-12-18 ([diário 0351](history/0351-v0-7-0-release-preparation.md)):* a
+`v0.7.0-experimental`, a tag de 2026-12-18, uma versão da etapa 2 e não a tag da etapa 3, traz
+todas as mudanças da `main` até o diário 0350: as correções dos GHSA-59qj-q6gj-8p72 (diário
+0312), GHSA-vv68-5wvq-3c3q e GHSA-hprj-f5m6-vr5j (ambos de severidade baixa, diário 0334), o ponto
+de escalonamento do índice dentro de um mesmo nome e os nomes maiores que uma página (diário 0335),
+o tamanho do `stat` tirado do `getattr` do sistema de baixo (diário 0331), o build no Linux 7.4
+(diário 0338) e o `QUERY3` (diário 0318). O ADR-0054 não está implementado nela. Só a `main` tem
+suporte (`SECURITY.md`); os pacotes desta versão são uma decisão à parte.

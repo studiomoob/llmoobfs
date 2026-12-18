@@ -252,3 +252,10 @@ newer one exists.
   text and the scripts of the apt repository (ADR-0041), so that its packages, the first
   published, do not say they are unpublished. The UAPI header and the on-disk conventions did not
   change; the module version is `0.6.2`.
+- 2026-12-18: `v0.7.0-experimental`, prepared that day (journal 0351). A minor version: the
+  maintainer had named the tag `v0.6.3-experimental` on 2026-12-13 (journal 0334) and changed it
+  to `0.7.0` on 2026-12-18, by journal 0284's rule, because of the addition below. It carries the fix batch of journal 0334 (GHSA-vv68-5wvq-3c3q,
+  GHSA-hprj-f5m6-vr5j) and every change on `main` since `v0.6.2-experimental`. Since that tag the
+  UAPI header gained `MOOB_IOC_QUERY3` and its structures (ADR-0047, journal 0318), an addition
+  that leaves the earlier commands' sizes, offsets and numbers unchanged; the on-disk conventions
+  did not change; the module version is `0.7.0`.

@@ -259,3 +259,8 @@ GHSA-vv68-5wvq-3c3q and B (P1, P2 and the `RWF_NOAPPEND` item) is GHSA-hprj-f5m6
 severity low, CVSS 3.1 as in the disclosure decisions. `SECURITY.md` (a row for
 `v0.6.3-experimental` and an update paragraph) and the `CHANGELOG.md` entries name them; they are
 published with the tag.
+
+*Note, 2026-12-18:* the tag is `v0.7.0-experimental`, not `v0.6.3-experimental`: since
+`v0.6.2-experimental` the UAPI gained `MOOB_IOC_QUERY3` (journal 0318), an addition of
+functionality, which journal 0284's rule marks with a minor version (journal 0351). The two
+advisories name `v0.7.0-experimental` as the patched version.

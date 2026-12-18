@@ -712,3 +712,19 @@ devolvendo só arquivos que todos que podem entrar no domínio
 so it cannot lag behind the files
 `moobfs-check` detects the divergence
 reach the index only at the next mount
+
+# Journal 0351, 2026-12-18: v0.7.0-experimental is the latest tag.
+the latest, `v0.6.2-experimental` (2026-11-17), is a
+a mais recente, `v0.6.2-experimental`
+the latest is `v0.6.2-experimental`
+`v0.6.2-experimental` has every fix up to 2026-11-17
+a `v0.6.2-experimental` tem todas as correções até 2026-11-17
+Source pre-release tags exist through v0.6.2-experimental
+The latest tag, <strong>v0.6.2-experimental</strong>
+tag, `v0.6.2-experimental` (2026-11-17), a patch release
+None of this is in a tag yet
+Nada disso está numa tag ainda
+`v0.6.2-experimental`, not in a tag
+`v0.6.2-experimental`, fora de tag
+Patch tag of the fix batch of journal 0334
+(fixed on `main`, journal 0312)
