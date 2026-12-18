@@ -2451,7 +2451,7 @@ Read on 2026-12-15 for the step `hidingmount`. Section number confirmed at batch
   `--local-user <fingerprint>!` and `--pinentry-mode loopback`, and `gpgconf --kill`, already
   cited in §70: <https://www.gnupg.org/documentation/manuals/gnupg/>.
 
-## §TBD-pypi. The Python library on PyPI (journal 0359, ADR-0059)
+## 96. The Python library on PyPI (journal 0359, ADR-0059)
 
 The section number is given when the batch is integrated (other local branches add sections).
 

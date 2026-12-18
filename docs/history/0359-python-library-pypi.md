@@ -77,7 +77,7 @@ GitHub or PyPI write, no upload to TestPyPI.
   the duplicated requirements paragraph folded into the opening.
 - `docs/security-operations.md` §1: a planned-change note. `docs/public-surfaces.md`: rows for
   the library's README and metadata, the environment `pypi` and the PyPI project, all marked
-  planned. `CHANGELOG.md` (Unreleased), `docs/references.md` (`## §TBD-pypi`), this journal and
+  planned. `CHANGELOG.md` (Unreleased), `docs/references.md` (`## §96`), this journal and
   its index line. `ROADMAP.md` is not touched (other agents edit it).
 
 ## Evidence
@@ -162,7 +162,7 @@ The maintainer's steps, in this order, after ADR-0059 is accepted and this branc
    attestations ("Provenance"), and compare the printed SHA-256 with the double build's.
 5. Then, in the same unit of work: the PyPI row of the access table, the public surfaces moved
    from planned to current, `docs/retired-claims.txt` for wordings that stop being true, the
-   section number of `## §TBD-pypi`, and this journal closed.
+   section number of `## §96`, and this journal closed.
 
 Can the name be reserved before the first upload? **No.** A pending publisher does not reserve
 it; only a first upload creates the project. To hold it sooner, the first tag must be pushed
