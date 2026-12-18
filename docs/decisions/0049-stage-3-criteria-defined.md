@@ -54,6 +54,12 @@ ADR-0042's own rule to work done since that rule was written.
    - Debian 14 on 7.3;
    - Ubuntu 26.04 on 7.0.
    `.rpm` leaves stage 3's deliverables until an RPM distribution enters the matrix.
+
+   *Note, 2026-12-18 (journal 0356):* [ADR-0057](0057-arch-aur-packages.md), proposed, adds
+   Arch Linux packages for the AUR and their install test in an Arch VM (`make arch-test`). An
+   Arch row enters this list only with its decision 3: an Arch `linux` entry in
+   `scripts/supported-kernels` with the evidence of `docs/compatibility.md` rule 3. Until then
+   the list above is unchanged.
 4. **Kernel upgrade with DKMS** is one VM step for each packaged distribution: install, upgrade
    to a newer kernel of the same series, reboot, and check that the module rebuilds, loads and
    mounts.

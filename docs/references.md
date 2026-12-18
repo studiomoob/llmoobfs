@@ -2642,3 +2642,44 @@ spec-query-v2 §4.7; the behaviour copied is the Python library's `moobfs.Scope`
   it walks one component at a time with `O_NOFOLLOW` and a device check, as §29 and §98 do.
 - `tests/fake-query2.c` (journal 0283), an `LD_PRELOAD` stand-in for the kernel, extended to
   answer as a module that serves (or predates) `MOOB_QUERY2_F_SCOPED`; dlsym(3) `RTLD_NEXT`.
+
+## §TBD-arch. Arch Linux packages for the AUR (journal 0356, ADR-0057)
+
+The section number is a placeholder, to be given at integration (other branches may take the
+next numbers).
+
+- Arch Linux developer manual, "DKMS package guidelines",
+  <https://manual.archlinux.page/package-guidelines/dkms/> (the ArchWiki's
+  `DKMS_package_guidelines` redirects there), read on 2026-12-18: the `-dkms` name, `dkms` as the
+  only dependency and no headers package, sources under `/usr/src/PACKAGE_NAME-PACKAGE_VERSION`,
+  no `dkms` call and no module loading in `.install`.
+- ArchWiki, "AUR submission guidelines", <https://wiki.archlinux.org/title/AUR_submission_guidelines>
+  (wikitext read through `index.php?action=raw` on 2026-12-18): x86_64 support, the `-git` and
+  `-bin` suffixes, the maintainer comment line, the package-source licence (0BSD encouraged),
+  SSH authentication as user `aur`, `git clone ssh://aur@aur.archlinux.org/<pkgbase>.git`,
+  `makepkg --printsrcinfo > .SRCINFO`, pushes to `master` only, automated updates at the
+  maintainer's risk.
+- The `dkms` package of Arch, 3.5.1-1, <https://gitlab.archlinux.org/archlinux/packaging/packages/dkms>
+  (cloned 2026-12-18): `hook.install` and `hook.remove` (triggers on `usr/src/*/dkms.conf`,
+  `usr/lib/modules/*/build/include/` and `modules.order`), `hook.sh` (`check_buildexclusive()`
+  drops a kernel that does not match `BUILD_EXCLUSIVE_KERNEL` with no message; missing headers
+  give "Missing ... kernel headers"), and the `optdepends` on each kernel's headers.
+- Example packages, cloned 2026-12-18: `v4l2loopback` (official, split `pkgbase` with a `-dkms`
+  package of `arch=(any)`), <https://gitlab.archlinux.org/archlinux/packaging/packages/v4l2loopback>;
+  `zfs-dkms` (AUR, release tarball pinned by SHA-256 and BLAKE2, `validpgpkeys`),
+  <https://aur.archlinux.org/packages/zfs-dkms>; `xone-dkms` (AUR, git tag source, `arch=(any)`),
+  <https://aur.archlinux.org/packages/xone-dkms>.
+- namcap 3.6.0 (Arch `extra`), <https://gitlab.archlinux.org/pacman/namcap>: the checks run by
+  `scripts/build-arch.sh` on the PKGBUILD and the packages.
+- pacman and makepkg 7.1.0 (`makepkg(8)`, `PKGBUILD(5)`), <https://gitlab.archlinux.org/pacman/pacman>:
+  split packages, `SOURCE_DATE_EPOCH`, `options=(!debug)`, OpenPGP-only source verification.
+- The Arch Linux Archive, <https://archive.archlinux.org/> (`repos/<YYYY>/<MM>/<DD>/` snapshots
+  and `packages/`): the build container's and the test guest's pacman read the snapshot of one
+  day, so both see fixed package versions.
+- The `archlinux` container image, <https://hub.docker.com/_/archlinux>, tag `base-devel`, pinned
+  by digest; the Arch Linux cloud image of 2026-12-15 (`Arch-Linux-x86_64-cloudimg-20261215.640028.qcow2`,
+  built by arch-boxes, <https://gitlab.archlinux.org/archlinux/arch-boxes>), from
+  <https://geo.mirror.pkgbuild.com/images/>, pinned by its published SHA-256.
+- Arch package search API, <https://archlinux.org/packages/search/json/>, and the AUR RPC
+  (`/rpc/v5/info`), read on 2026-12-18: the versions of `linux`, `linux-lts`, `dkms`, `namcap`,
+  `pacman`, and that the names `moobfs`, `moobfs-dkms` and `moobfs-tools` are free.

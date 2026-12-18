@@ -94,6 +94,12 @@
   against GitHub (S22), gains the organization's GitHub Apps, the Actions settings, the
   `github-pages` environment's administrator bypass and two rules of `main`; `GOVERNANCE.md` no
   longer says administrators keep a bypass (the ruleset has none).
+- Arch Linux packages proposed (ADR-0057, journal 0356): `packaging/arch/PKGBUILD` builds
+  `moobfs-dkms` and `moobfs-tools` from the `v0.7.0-experimental` release tarball pinned by
+  SHA-256; `make arch` (`scripts/build-arch.sh`) builds them reproducibly in a pinned `archlinux`
+  container, and `make arch-test` installs them with pacman in an Arch Linux VM. Not published on
+  the AUR: no Arch kernel is in `scripts/supported-kernels` yet, so DKMS builds nothing on Arch,
+  and `linux-lts` (6.18) is not ported.
 - **The apt repository's signing key changed; hosts that use it must replace the key**
   (ADR-0055, journal 0352). The passphrase of the key of 2026-11-17
   (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`) is lost, so it can no longer sign; it is
