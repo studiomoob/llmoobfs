@@ -295,7 +295,10 @@ answers on standard input) when neither is installed. Exit status: 0 done, 1 ref
 Dolphin service menus to `$PREFIX/share/kio/servicemenus`, the Thunar actions to
 `$PREFIX/share/moobfs/thunar/uca-moobfs.xml` (merge them into `~/.config/Thunar/uca.xml`) and the
 Python library to `$PREFIX/share/moobfs/python`, where the adapters look when `import moobfs`
-fails. It refuses to replace an existing file without `FORCE=1`. Restart the file manager
+fails. It refuses to replace an existing file without `FORCE=1`. Nemo (nemo-python 6.4) reads
+extensions only from `/usr/share/nemo-python/extensions` and `~/.local/share/nemo-python/extensions`,
+not from `$XDG_DATA_DIRS`: with another `PREFIX`, copy the file to the user's directory, as the
+script reminds. Restart the file manager
 afterwards (`nautilus -q`, `nemo -q`). Nautilus and Nemo then show the columns "User attributes",
 "Tags" and "Comment" (list view, "Visible columns"), and one column per name in
 `~/.config/moobfs/file-manager.conf` (`columns = kind, score`); Nautilus has a "User attributes"

@@ -80,7 +80,11 @@ if fi:
             if os.path.exists(rec): break
             GLib.MainContext.default().iteration(False); time.sleep(0.1)
         out["launched"] = open(rec).read().split("\n") if os.path.exists(rec) else None
-print(json.dumps(out))
+print(json.dumps(out), flush=True)
+# Nemo 6.4.5's nemo_column_finalize() frees its instance-private struct (g_free(details)), so
+# the last unref of a Nemo.Column aborts with "free(): double free" at interpreter teardown;
+# Nemo itself keeps its columns. Leave without finalizing (journal 0357, note of 2026-12-18).
+os._exit(0)
 '''
 
 

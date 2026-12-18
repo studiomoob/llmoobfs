@@ -46,6 +46,19 @@ shot nautilus-properties 5
 xdotool mousemove 240 695 click 1
 shot nautilus-properties-attributes 3
 nautilus -q 2>/dev/null; sleep 2
+# Nemo in list view with the same extension: its columns, and whether it is still running
+gsettings set org.nemo.preferences default-folder-viewer 'list-view' 2>/dev/null
+gsettings set org.nemo.list-view default-visible-columns "['name', 'MoobFS::summary', 'MoobFS::tags', 'MoobFS::comment', 'size']" 2>/dev/null
+gsettings set org.nemo.list-view default-column-order "['name', 'MoobFS::summary', 'MoobFS::tags', 'MoobFS::comment', 'size']" 2>/dev/null
+# nemo-python reads /usr/share/nemo-python/extensions and the user's directory only
+mkdir -p "$HOME/.local/share/nemo-python/extensions"
+cp /usr/local/share/nemo-python/extensions/moobfs_extension.py "$HOME/.local/share/nemo-python/extensions/"
+nemo --no-desktop "$dir" >"$out/nemo.log" 2>&1 &
+waitwin nemo
+big nemo
+shot nemo-list 8
+if pgrep -x nemo >/dev/null; then echo "NEMO_ALIVE: after listing the folder with the extension's columns"; else echo "NEMO_DIED: see nemo.log"; fi
+nemo -q 2>/dev/null; sleep 2; pkill -x nemo
 moobfs-fm --ui zenity show "$f" "$plain" & p=$!; shot zenity-show 4; kill $p 2>/dev/null; pkill -x zenity
 moobfs-fm --ui zenity find "$(dirname "$dir")" "kind = note" & p=$!; shot zenity-find 4; kill $p 2>/dev/null; pkill -x zenity
 moobfs-fm --ui zenity edit "$f" & p=$!; shot zenity-edit 4; kill $p 2>/dev/null; pkill -x zenity
@@ -62,7 +75,7 @@ xdotool key Escape Escape 2>/dev/null
 moobfs-fm --ui kdialog show "$f" & p=$!; shot kdialog-show 4; kill $p 2>/dev/null; pkill -x kdialog
 moobfs-fm --ui kdialog find "$(dirname "$dir")" "kind = note" & p=$!; shot kdialog-find 4; kill $p 2>/dev/null; pkill -x kdialog
 pkill -x dolphin
-grep -h 'moobfs' "$out/nautilus.log" "$out/dolphin.log" | sed 's/^/LOG: /' | head -n 20
+grep -h -i 'moobfs\|double free\|abort' "$out/nautilus.log" "$out/nemo.log" "$out/dolphin.log" | sed 's/^/LOG: /' | head -n 20
 INNER
 xvfb-run -a -s "-screen 0 1366x820x24" dbus-run-session -- sh "$out/inner.sh" "$dir" "$plain" "$out"
 rm -f "$out/inner.sh"

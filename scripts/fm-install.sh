@@ -41,6 +41,9 @@ install)
 		install -m 0644 "$f" "$D/$LIB/$(basename "$f")"
 	done
 	echo "installed under $D; restart the file manager (nautilus -q, nemo -q, or log in again)"
+	# nemo-python 6.4 reads only /usr/share/nemo-python/extensions and the user's
+	# ~/.local/share/nemo-python/extensions, not $XDG_DATA_DIRS (journal 0357)
+	[ "$PREFIX" = /usr ] || echo "Nemo: copy $PREFIX/share/nemo-python/extensions/moobfs_extension.py to ~/.local/share/nemo-python/extensions/"
 	;;
 uninstall)
 	for f in $FILES; do

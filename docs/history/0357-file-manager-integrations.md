@@ -127,3 +127,37 @@ Nothing below has been done.
 - **GNOME and Nemo**: no store; announce with the apt instructions and the per-user copy into
   `~/.local/share/nautilus-python/extensions`. Debian packaging later needs a sponsor.
 - **Thunar**: documentation only.
+
+*Note, 2026-12-18, 19:45 Brasília time: VM run 2 and the Nemo finding.* Run 2 (`make
+fm-vm-test` with the seed fix; Debian 13, kernel 6.12.113, 2 vCPUs, 4 GB, KVM) ended with
+`MOOBFS_FM_FAIL: checks.py` at 19:34. Every layer check before the failure printed `FM_OK`:
+`locate` (`domain='/srv/mem/alice'`), `file_info` on the layer, bob's file showing nothing to
+alice, find through the kernel (equality, range, prefix, five terms, `missing_ok`, below the
+domain), find in bob's domain refused to alice, edits through the layer (the set seen by the next
+query; an untyped value refused with `EINVAL`), the helper, and the extension under the real
+`Nautilus 4.0` typelib. It failed at the Nemo probe: the probe process aborted with
+`free(): double free detected in tcache 2`.
+
+- **Cause, upstream.** Reproduced in a Debian 13 container without any MoobFS code:
+  `import gi; gi.require_version('Nemo', '3.0'); from gi.repository import Nemo;
+  c = Nemo.Column(name='a::b', attribute='x', label='L', description='D')` aborts the same way at
+  exit (`Nemo.MenuItem` does not; `os._exit` before teardown does not). Nemo 6.4.5's
+  `nemo_column_finalize()` calls `g_free (column->details)` on instance-private memory; the
+  `master` branch no longer has that line (`docs/references.md` §TBD-fm). Nemo itself keeps its
+  columns, and a real Nemo 6.4.5 under Xvfb listed a folder with the extension's columns without
+  the abort in its log.
+- **What changed.** The probe of `checks.py` leaves with `os._exit(0)` after printing its result,
+  so it does not finalize the columns; the Nemo checks (columns, values, GTK 3 property page, menu,
+  launch) stay in the pass criterion. Nothing in the extension changed for it.
+- **Second finding, ours.** The real Nemo did not load the extension from
+  `/usr/local/share/nemo-python/extensions`: nemo-python 6.4.0 reads only
+  `/usr/share/nemo-python/extensions` and the user's `~/.local/share/nemo-python/extensions`, not
+  `$XDG_DATA_DIRS` (Nautilus does). `scripts/fm-install.sh` now says so when `PREFIX` is not
+  `/usr`, `docs/tools.md` documents it, and `screens.sh` copies the file into the tester's
+  directory before starting Nemo. In the container Nemo then logged `moobfs_extension: loaded in
+  Nemo, library found` and showed the columns filled (`nemo-list.png`).
+- **Run 3**, with both changes, was launched under `flock ~/hostvm.lock` (log `~/b57fm/vm3.log` on
+  the test host) and had not ended when this note was written; its result is not recorded here.
+  The on-layer screenshots come from that run (`build/fm-test/screens/`). The screenshots kept so
+  far are from the container, off a layer (`MoobFS-local/fm-screens/container-no-layer/`,
+  outside the repository), now including Nemo's list view.

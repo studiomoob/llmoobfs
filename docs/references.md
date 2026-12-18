@@ -2607,3 +2607,11 @@ Placeholder number: the section gets its number when the batch is integrated.
   <https://store.kde.org/browse/cat/102/>; the upload path from Dolphin's "Contribute" button,
   <https://discuss.kde.org/t/how-to-upload-to-kde-store/36690> (search results read on
   2026-12-18; the upload form itself not read).
+- Nemo, `libnemo-extension/nemo-column.c`, tag 6.4.5 (Debian 13's `libnemo-extension1
+  6.4.5-1`): `nemo_column_finalize()` calls `g_free (column->details)` on the struct that
+  `nemo_column_init()` takes from `G_TYPE_INSTANCE_GET_PRIVATE`, so the last unref of a
+  `Nemo.Column` aborts ("free(): double free detected in tcache 2"); the `master` branch no
+  longer has that line (<https://github.com/linuxmint/nemo>, both read on 2026-12-18). Found by
+  the VM test of journal 0357. nemo-python 6.4.0 loads extensions only from
+  `/usr/share/nemo-python/extensions` and the user's data directory (strings of
+  `libnemo-python.so` in Debian 13), unlike nautilus-python, which follows `$XDG_DATA_DIRS`.
