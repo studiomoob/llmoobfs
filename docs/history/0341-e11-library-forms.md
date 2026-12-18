@@ -320,3 +320,18 @@ changed behind the layer. `PathUnknown` makes a query with a deep path and more 
 names (or no `QUERY3`) fail rather than answer; `on_refusal="scan"` answers it. `_file_values` is
 tested offline with a faked `getxattr`; on Linux only through `forms_equal.py` (a fifth deciding
 name), not with a replaced file.
+
+## Addendum, 2026-12-18: a cursor with text after its padding
+
+The first CI run of the batch's pull request (#235) failed `make pylib-test` in "Tools and
+sanitizers" (Ubuntu 24.04, Python 3.12): `test_forms.Cursor.test_round_trip_and_refusals`
+expected a `ValueError` for a cursor with `AAAA` appended and got none. Before Python 3.13,
+`base64.urlsafe_b64decode()` drops what follows the padding, so the longer text decoded to the
+original bytes and was accepted; on 3.13 and later the extra bytes remain and the length check
+refused them, which is why the local runs (3.13 on the Mac mini, 3.15 on the Mac) passed. Not a
+leak: the decoded cursor is the caller's own, and its query digest is still checked. Fix:
+`decode_cursor()` accepts only the canonical text of the decoded bytes (it re-encodes them and
+compares), which works on every Python the package supports (3.9 and later). Checked in
+`python:3.9-slim` and `python:3.12-slim` containers: the test fails without the fix and the whole
+Python suite passes with it (16 skips that need Linux); `make pylib-test` passes on the Mac
+(Python 3.15).

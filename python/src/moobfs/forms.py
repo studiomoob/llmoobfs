@@ -252,6 +252,10 @@ def decode_cursor(text, dig, n, order_type):
     otherwise."""
     try:
         b = base64.urlsafe_b64decode(text.encode())
+        # only the canonical text of these bytes: before Python 3.13 the decoder drops what
+        # follows the padding, so a cursor with text appended would decode as the original
+        if base64.urlsafe_b64encode(b).decode() != text:
+            raise ValueError("a corrupt cursor")
         if b[:4] != _CURSOR_MAGIC or b[4:20] != dig:
             raise ValueError("a cursor of another query")
         pos, last = 21, None
