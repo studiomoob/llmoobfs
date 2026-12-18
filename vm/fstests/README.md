@@ -97,7 +97,7 @@ A run of fstests under the KASAN kernel and `make vm-test` integration. The stan
 
 ## Exclusion list
 
-[`exclude-quick.txt`](exclude-quick.txt) lists the 16 tests that fail for a reason that is a
+[`exclude-quick.txt`](exclude-quick.txt) lists the 17 tests that fail for a reason that is a
 property of the layer (by design, a documented limitation, or not applicable), each with its
 reason; one of them, `generic/607`, is listed without having been investigated. Passed to `./check` with `-E`, a `quick` run is then expected to end with no failure on
 the three lower filesystems.
@@ -186,7 +186,8 @@ had never run before.
 `sh vm/fstests-local.sh ~/fstests <lower> -g auto -E "$PWD/vm/fstests/exclude-quick.txt"` on
 Debian kernel `6.12.113+deb13-amd64` (`MOOB_KVER`), module built from `662ba7a`, fstests
 v2026.09.22, a guest of 2 vCPUs and 4 GiB (`MOOB_FSTESTS_CPUS=2`), 2026-10-29/30. The 16 tests
-of `exclude-quick.txt` are in `auto` and were not run.
+then in `exclude-quick.txt` (before `generic/798` was added on 2026-11-11) are in `auto` and were
+not run.
 
 | | ext4 | btrfs | XFS |
 | --- | --- | --- | --- |

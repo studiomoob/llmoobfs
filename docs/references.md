@@ -1799,3 +1799,641 @@ hand and carries the same code paths:
   its hook) and `/etc/kernel/header_postinst.d/`, run by the `linux-image-*` and
   `linux-headers-*` maintainer scripts: Debian Linux Kernel Handbook, "Packaging the kernel",
   hook scripts, <https://kernel-team.pages.debian.net/kernel-handbook/ch-packaging.html>.
+
+## 73. kmemleak, the kernel's rules for AI tools, and the mainline build canary (journal 0326)
+
+- kmemleak, the kernel's memory-leak detector: `CONFIG_DEBUG_KMEMLEAK`, the
+  `/sys/kernel/debug/kmemleak` file and its `scan` and `clear` commands (`clear` marks the
+  current suspects as seen, so later scans report only new ones), and why an object is reported
+  only after it is found unreferenced in more than one scan:
+  <https://docs.kernel.org/dev-tools/kmemleak.html>; source `mm/kmemleak.c` of the kernel the
+  harness builds.
+- The kernel's policy on AI coding assistants: `Documentation/process/coding-assistants.rst`
+  (only a human adds `Signed-off-by:`; the human submitter is responsible),
+  <https://docs.kernel.org/process/coding-assistants.html>, and
+  `Documentation/process/generated-content.rst` (disclose tool-generated content; maintainers
+  may reject it), <https://docs.kernel.org/process/generated-content.html>.
+- The 2026 Maintainers Summit: the room agreed that the `Assisted-by:` requirement, in the
+  documentation since 7.0, could be dropped, and suggested putting the information in the cover
+  letter (LWN's summary, "not any sort of official communication from the Summit"), J. Corbet,
+  "The 2026 Maintainers Summit", LWN, 2026-10-12, <https://lwn.net/Articles/1099594/>. The
+  7.4-rc6 `coding-assistants.rst` no longer mentions the tag (read on 2026-12-12).
+- The Linux Foundation's policy on generative AI in contributions:
+  <https://www.linuxfoundation.org/legal/generative-ai>.
+- bcachefs, the out-of-tree precedent for the mainline build canary: marked externally
+  maintained in 6.17 and removed in 6.18, "It's now a DKMS module, making the in-kernel code
+  stale" (Torvalds), LWN, 2025-09-30, <https://lwn.net/Articles/1040120/>.
+- The kernel's mainline tags, read by `vm/mainline-canary.sh` with `git ls-remote`:
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git>.
+
+## 74. Requirements and contracts (ADR-0050; journal 0326)
+
+Read on 2026-12-12: the "Adding New Filesystems" page. The others are cited as the research
+report of journal 0326 summarized them, not re-read for this entry.
+
+- "Adding New Filesystems", `Documentation/filesystems/adding-new-filesystems.rst`, as served at
+  <https://docs.kernel.org/filesystems/adding-new-filesystems.html> (sidebar 7.4.0-rc6, read on
+  2026-12-12): the source of `docs/adding-new-filesystems-checklist.md`. Its origin in the
+  LSFMM+BPF 2026 session: LWN, 2026-05-28, <https://lwn.net/Articles/1074557/>.
+- The kernel's ABI documentation: the fields `What`, `Date`, `KernelVersion`, `Contact`,
+  `Description`, `Users` and the levels `stable`, `testing`, `obsolete`, `removed`,
+  <https://docs.kernel.org/admin-guide/abi.html>; the model of `docs/abi/`.
+- ELISA's RFC "Add testable code specifications" (G. Paoloni, 2025-09-10),
+  <https://patchew.org/linux/20250910170000.6475-1-gpaoloni@redhat.com>, and its reception on
+  LKML, <https://lkml.iu.edu/2510.2/08095.html>; the reason ADR-0050 keeps requirements out of
+  the source.
+- ELISA's out-of-tree requirements and SPDX-based model at LPC 2026,
+  <https://lpc.events/event/20/contributions/2319/> and
+  <https://elisa.tech/blog/2026/12/02/elisa-at-open-source-summit-europe-2026-recap-from-prague/>;
+  drift between requirement and code as the open gap,
+  <https://elisa.tech/blog/2025/11/18/elisa-project-at-linux-plumbers-conference-tokyo-japan-2025/>.
+- BASIL, requirement-to-test traceability and SPDX export,
+  <https://basil-the-fusa-spice.readthedocs.io/en/latest/traceability_export.html>; an
+  alternative not taken now.
+- The Kubernetes KEP template,
+  <https://raw.githubusercontent.com/kubernetes/enhancements/master/keps/NNNN-kep-template/README.md>;
+  the source of `docs/proposals/TEMPLATE.md`.
+
+## 76. The AI review pass on each pull request (roadmap E2; journal 0329)
+
+Read on 2026-12-12 unless marked otherwise. The prompts in `tools/ai-review/` are this
+project's own; no text is copied from the sources below.
+
+- C. Mason, review-prompts, <https://github.com/masoncl/review-prompts>, MIT licence
+  ("Copyright (c) 2025 Chris Mason", `LICENSE`). Read: the README, `kernel/review-core.md`
+  (regression analysis that assumes the patch has bugs, a verification task, a report) and
+  `kernel/false-positive-guide.md` ("If you cannot prove an issue exists with concrete evidence
+  in at least one execution path, do not report it."). The source of the review prompt's shape
+  and of the "prove or drop" rule.
+- netdev's "NIPA AIR: Running AI Reviews Locally", the classic and Orc modes of review-prompts,
+  <https://netdev-ai.bots.linux.dev/ai-local.html> (as summarized by the research notes of
+  journal 0326, not re-read).
+- Sashiko, <https://github.com/sashiko-dev/sashiko>, Apache-2.0: parallel specialist stages
+  followed by verification stages that validate or disprove contested concerns. The source of
+  the single-focus passes and the separate verifier.
+- Google Cloud, "Lessons from building Sashiko, an agentic code review system", 2026-11-18,
+  <https://cloud.google.com/blog/products/application-development/lessons-from-building-sashiko-an-agentic-code-review-system>:
+  "Neither a bug claim nor a dismissal is accepted without concrete code proof across all call
+  sites"; per-tree notes. The source of `verify.md`'s symmetric rule and of `notes.md`.
+- BPF CI's AI review, `kernel-patches/vmtest`, `ci/claude/README.md`,
+  <https://github.com/kernel-patches/vmtest/blob/master/ci/claude/README.md> ("a LLM must never
+  make an Ack/Nack decision"; reviews posted as pull request comments), and a review's closing
+  line "Please fix the bug or email reply why it's not a bug.", LKML, June 2026,
+  <https://lkml.iu.edu/2606.3/01541.html> (as quoted by the research notes of journal 0326). The
+  source of "fix or explain" and of "never blocking".
+- S. Heelan, "How I used o3 to find CVE-2025-37899", 2025-05-22,
+  <https://sean.heelan.io/2025/05/22/how-i-used-o3-to-find-cve-2025-37899/> (8 of 100 runs found
+  the known bug on the small input; as summarized by the research notes of journal 0326). The
+  reason a kernel change gets two review runs.
+- GitHub, "Keeping your GitHub Actions and workflows secure: preventing pwn requests",
+  <https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/> (not
+  re-read for this entry): why no workflow runs an agent holding a secret on a fork's code.
+
+## 77. Regression tests for the CVE classes of stacked filesystems (roadmap E3, journal 0330)
+
+Kernel sources read on 2026-12-12 from the stable tree at tag `v6.12.116`
+(<https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/?h=v6.12.116>), the
+upstream kernel of the KASAN harness, to state what `tests/stackcve.c` expects:
+
+- `fs/xattr.c`: `xattr_permission()` (no VFS restriction for `security.*`; `trusted.*` needs
+  `CAP_SYS_ADMIN`) and `vfs_setxattr()`, which converts `security.capability` with
+  `cap_convert_nscap()` before calling the filesystem, so the layer's handler receives a value
+  already converted for the caller.
+- `security/commoncap.c`: `cap_convert_nscap()` (`capable_wrt_inode_uidgid(CAP_SETFCAP)`, the v2
+  shortcut for a caller privileged over the superblock's namespace, the v3 root id from the
+  caller's namespace), `cap_inode_setxattr()` and `cap_inode_removexattr()`.
+- `fs/posix_acl.c`: `vfs_set_acl()` and `set_posix_acl()` (the owner check);
+  `fs/ioctl.c`: `vfs_fileattr_set()` (the owner check).
+- `fs/proc/root.c`: `proc_fill_super()` sets `s_stack_depth = FILESYSTEM_MAX_STACK_DEPTH`, which
+  refuses any stacking filesystem that honours the cap; `fs/overlayfs/super.c` (`ovl_lower_dir()`
+  and the depth check of `ovl_get_lowerstack()`) and `fs/overlayfs/params.c`
+  (`ovl_mount_dir_check()`) for the overlay cases of the step.
+
+The CVEs are cited as the research of journal 0326 summarized them, not re-read for this entry:
+overlayfs CVE-2015-1328, CVE-2020-16120, CVE-2021-3493 (fix: `cap_convert_nscap()` moved into
+`vfs_setxattr()`, commit 7c03e2cda4a5), CVE-2023-0386, CVE-2023-2640 and CVE-2023-32629
+("GameOver(lay)"); eCryptfs CVE-2016-1583 (stacking on procfs). Their pages:
+<https://nvd.nist.gov/vuln/detail/CVE-2015-1328>, <https://nvd.nist.gov/vuln/detail/CVE-2020-16120>,
+<https://ubuntu.com/security/CVE-2021-3493>, <https://nvd.nist.gov/vuln/detail/CVE-2023-0386>,
+<https://www.wiz.io/blog/ubuntu-overlayfs-vulnerability>,
+<https://nvd.nist.gov/vuln/detail/CVE-2016-1583>. The model of one regression test per CVE class
+is LTP's `cve-*` tests (<https://github.com/linux-test-project/ltp>), also from that research.
+
+## 78. Multi-mode harness (roadmap E4, journal 0331)
+
+- unionmount-testsuite, originally by David Howells, maintained by Amir Goldstein,
+  <https://github.com/amir73il/unionmount-testsuite>: the same tests run with no union (`--no`,
+  a baseline on a plain filesystem), over an overlay (`--ov`), a nested overlay (`--ovov`) and a
+  read-only lower (`--squashfs`). The model of `tests/multimode.c` and `vm/suite-multimode.sh`:
+  plain, layer, read-only plain and layer over read-only; nested is refused by the layer.
+- The overlayfs documentation, <https://docs.kernel.org/filesystems/overlayfs.html>, which names
+  the testsuite and its `./run --ov --verify` invocation.
+- `fs/namei.c` of Linux v6.12: `vfs_mknod()` returns `EPERM` for a directory without `->mknod`
+  and `vfs_tmpfile()` returns `EOPNOTSUPP` without `->tmpfile` (the layer's `mkfifo` and
+  `O_TMPFILE` answers); `filename_create()` reports `EEXIST` for a positive name before the
+  `mnt_want_write()` error, and `do_unlinkat()` takes `mnt_want_write()` before the lookup of the
+  last name, so a read-only mount answers `EROFS` where the layer, whose own mount is writable,
+  first answers `ENOENT` (the read-only pair's expected differences).
+- Read on 2026-12-12 for the XFS directory-size finding of the first run (journal 0331), from the
+  stable tree at tag `v6.12.116`
+  (<https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/?h=v6.12.116>):
+  `fs/xfs/xfs_iops.c` (`xfs_vn_getattr()` reports `XFS_ISIZE()`; `xfs_setup_inode()` writes the
+  VFS `i_size` once), `fs/xfs/xfs_inode.h` (`XFS_ISIZE()`: `i_disk_size` for anything but a
+  regular file), `fs/xfs/xfs_inode.c` (`xfs_icreate()`), `fs/xfs/xfs_icache.c`,
+  `fs/xfs/libxfs/xfs_inode_util.c`, `fs/xfs/libxfs/xfs_dir2.c` and `fs/xfs/libxfs/xfs_dir2_sf.c`
+  (directory changes update `i_disk_size` only), `fs/xfs/xfs_symlink.c` (a symlink's `i_size` is
+  written); `fs/ext4/namei.c` (`ext4_append()`) and `fs/ext4/inode.c` (`ext4_getattr()`);
+  `fs/btrfs/inode.c` (`btrfs_i_size_write()` on directory changes, `btrfs_getattr()`); the prior
+  art `fs/overlayfs/inode.c` (`ovl_getattr()`, the whole answer from the real filesystem's
+  `getattr`) and `fs/ecryptfs/inode.c` (`ecryptfs_getattr()`, the size from its own inode, as
+  MoobFS does).
+- The fix of `moobl_getattr()` (journal 0331, section "Fix"), read in the same `v6.12.116` tree:
+  `ovl_getattr()` (`fs/overlayfs/inode.c:156`), whose answer is the real filesystem's `getattr`,
+  size included, the model of the fix; `xfs_vn_getattr()` (`fs/xfs/xfs_iops.c:574`, size at
+  line 592: `stat->size = XFS_ISIZE(ip)`, blocks at line 602 from `i_nblocks`);
+  `XFS_ISIZE()` (`fs/xfs/xfs_inode.h:189-194`); `xfs_setup_inode()` (`fs/xfs/xfs_iops.c:1287`,
+  `i_size_write(inode, ip->i_disk_size)` at line 1300); `vfs_getattr_nosec()` (`fs/stat.c:136-172`:
+  the answer is zeroed and `STATX_BASIC_STATS`, which holds `STATX_SIZE`, is set in its result
+  mask before the filesystem's `getattr` runs, whatever the caller's request mask).
+
+## 79. E5: variant analysis of past fixes with an LLM (journal 0332)
+
+The method of the pilot, and the kernel code its candidates were argued from. The two Project
+Zero posts are cited from the assistant's knowledge, not re-read in this session; the kernel
+sources were read in Linux 6.12.112 (the partial tree kept outside the repository for reviews).
+
+- Project Zero, "Project Naptime: Evaluating Offensive Security Capabilities of Large Language
+  Models" (2024-06), <https://googleprojectzero.blogspot.com/2024/06/project-naptime.html>: a
+  model with tools whose findings count only when a reproducer runs.
+- Project Zero and Google DeepMind, "From Naptime to Big Sleep: Using Large Language Models To
+  Catch Vulnerabilities In Real-World Code" (2024-11),
+  <https://googleprojectzero.blogspot.com/2024/10/from-naptime-to-big-sleep.html>: variant
+  analysis, starting from fixed bugs and looking for the same pattern left elsewhere; the model
+  of ROADMAP item E5.
+- `generic_file_rw_checks()`, `vfs_copy_file_range()` and `do_clone_file_range()`
+  (`fs/read_write.c`, `fs/remap_range.c`): the `O_APPEND` test on the output file, made by the
+  VFS on the layer's file and again on the backing file (`tests/setfl-copy.c`).
+- `dentry_path_raw()` (`fs/d_path.c`), whose buffer bounds the name it can build
+  (`tests/longpath.c`).
+- The VFS's open, attribute and permission paths (`fs/open.c`, `fs/namei.c`, `fs/attr.c`,
+  `include/linux/fs.h`) and overlayfs (`fs/overlayfs/`), the stacked filesystem each candidate
+  was compared with: which checks the VFS makes on the layer's own inode and which ones a
+  stacked filesystem must make on the lower inode itself.
+
+## 80. Can a commit show that an AI agent signed it off? (roadmap E6, journal 0333)
+
+Read on 2026-12-12 by AI research subagents (Claude Code), through a fetch tool that summarizes
+pages; items marked "search" were seen only in search results.
+
+- The kernel's `Documentation/process/coding-assistants.rst` (sidebar 7.4.0-rc6): "AI agents MUST
+  NOT add Signed-off-by tags", <https://docs.kernel.org/process/coding-assistants.html>; its git
+  history, including commit 1e035297ffda "docs: remove Assisted-by references" (2026-10-14: the
+  tag's "absence says nothing about how a patch was made"),
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/log/Documentation/process/coding-assistants.rst>.
+- S. Levin, "docs: add AGENTS.md as a symlink to README", posted 2026-09-24, mainline commit
+  90d9f76ccb72,
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=90d9f76ccb72ec024ef476b4229f3dd1957d7b26>;
+  its test of two agents, one of which added a Signed-off-by for the user without guidance.
+- The DCO GitHub App: sign-off regex, author/committer match, bot accounts skipped,
+  `Co-authored-by` ignored, <https://github.com/dcoapp/app> and `lib/dco.js` in it.
+- LFX EasyCLA co-author compliance (unknown co-authors fail when the check is on),
+  <https://docs.linuxfoundation.org/lfx/easycla/v2-current/easycla-and-co-author-compliance-guide>.
+- Tool attribution settings and markers: Claude Code `attribution` settings and child-shell
+  environment, <https://code.claude.com/docs/en/settings-reference#attribution>,
+  <https://code.claude.com/docs/en/env-vars>, and its self-hosted runner's git identity and
+  signing, <https://code.claude.com/docs/en/self-hosted-environments-deploy>; OpenAI Codex
+  attribution in source (`codex-rs/ext/git-attribution`), <https://github.com/openai/codex>;
+  GitHub Copilot cloud agent, <https://docs.github.com/en/copilot/responsible-use/copilot-coding-agent>,
+  <https://blog.github.com/changelog/2026-04-03-copilot-cloud-agent-signs-its-commits/>,
+  <https://blog.github.com/changelog/2026-03-20-trace-any-copilot-coding-agent-commit-to-its-session-logs/>;
+  Cursor's co-author trailer and opt-out (forum, no official page found),
+  <https://forum.cursor.com/t/disable-auto-co-authored-by-cursor-on-agent-commits-or-make-it-opt-in/168258>;
+  Aider, <https://aider.chat/docs/git.html>; Amp, <https://ampcode.com/docs/markdown/cli/settings>;
+  Gemini CLI's shell environment,
+  <https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/shell.md>.
+- Checks other projects run: ComfyUI's `check-ai-co-authors.sh`,
+  <https://raw.githubusercontent.com/Comfy-Org/ComfyUI/master/.github/scripts/check-ai-co-authors.sh>;
+  the NixOS discussion and pull request,
+  <https://discourse.nixos.org/t/should-we-add-ai-tool-co-authored-by-linting-to-ci/80177>,
+  <https://github.com/NixOS/nixpkgs/pull/566358>; commit-check's `--ai-attribution`,
+  <https://github.com/commit-check/commit-check>. Policy without a check: QEMU,
+  <https://patchew.org/QEMU/20250616092241.212898-1-armbru@redhat.com/20250616092241.212898-4-armbru@redhat.com>;
+  Gentoo, <https://lwn.net/Articles/970072/>.
+- Measurements of disclosure: A. Nesbitt, "A year of AI disclosure in critical packages",
+  2026-08-06, <https://nesbitt.io/2026/08/06/a-year-of-ai-disclosure-in-critical-packages.html>;
+  "The AI Attribution Paradox", <https://arxiv.org/html/2512.00867v1>.
+
+## 81. FUSE, as measured against the module's design (ADR-0052, journal 0336)
+
+Read on 2026-12-12; the pull requests through mailing-list archives, the documentation on
+docs.kernel.org.
+
+- M. Szeredi, "[GIT PULL] fuse update for 6.9" (2024-03-14), passthrough mode for regular file I/O,
+  <https://lkml.iu.edu/hypermail/linux/kernel/2403.1/07011.html>; the kernel's
+  `Documentation/filesystems/fuse-passthrough.rst` (setup requires `CAP_SYS_ADMIN` in the daemon),
+  <https://kernel.org/doc/html/v6.17/filesystems/fuse-passthrough.html>.
+- M. Szeredi, "[GIT PULL] fuse update for 6.14" (2025-01-29), FUSE over io_uring by B. Schubert,
+  <https://lkml.iu.edu/hypermail/linux/kernel/2501.3/05151.html>; its design document,
+  <https://docs.kernel.org/7.3/filesystems/fuse/fuse-io-uring.html>.
+- `struct fuse_in_header` (uid, gid, pid of the caller) in `include/uapi/linux/fuse.h` of the
+  kernel used by the build.
+- The kernel's `Documentation/filesystems/adding-new-filesystems.rst` ("why FUSE is not
+  sufficient"), already cited in §74.
+
+## 82. The lower decides: four checks the layer now leaves to the lower inode (journal 0334)
+
+Kernel sources read: Linux 6.12.112 (the partial tree kept outside the repository for reviews)
+and the v7.0 and v7.3 tags of the mainline tree (`raw.githubusercontent.com/torvalds/linux`),
+fetched on 2026-12-12 for the functions below; they have the same form in the three series.
+
+- `setattr_prepare()` and `notify_change()` (`fs/attr.c`): `ATTR_KILL_PRIV` ends in
+  `security_inode_killpriv()`, called by the filesystem's own setattr on its own inode, with no
+  permission check of its own; `__remove_privs()` (`fs/inode.c`) sends it with `ATTR_FORCE`.
+- `cap_inode_killpriv()` and `cap_inode_removexattr()` (`security/commoncap.c`): the kernel's
+  removal of file capabilities, and the `CAP_SETFCAP` check over the inode's owner that a
+  caller's removal must pass (`capable_wrt_inode_uidgid()`).
+- `ovl_xattr_set()` and `ovl_setattr()` (`fs/overlayfs/xattrs.c`, `fs/overlayfs/inode.c`):
+  overlayfs removes attributes with the mounter's credentials after the VFS checked its own
+  inode, whose attributes `ovl_copyattr()` keeps from the upper; the layer's inode can be stale
+  (the lower may change behind it), so the layer asks the lower with the caller's credentials.
+- `ovl_setattr()` (`fs/overlayfs/inode.c`, 6.12.112, v7.0, v7.3): `get_write_access()` on the
+  upper inode around the size change; `vfs_truncate()` and `handle_truncate()` (`fs/open.c`,
+  `fs/namei.c`) take it on the inode of the path they were given, the layer's;
+  `get_write_access()`, `put_write_access()` and `exe_file_deny_write_access()`
+  (`include/linux/fs.h`), the same inline helpers in the three series.
+- `may_open()` (`fs/namei.c`) and `do_mmap()` (`mm/mmap.c`), 6.12.112, v7.0, v7.3: the
+  append-only checks of an open for writing without `O_APPEND`, of `O_TRUNC` and of a shared
+  mapping of a writable file, all made on the inode of the file opened (the layer's);
+  `ovl_copyflags()` (`fs/overlayfs/overlayfs.h`) copies `S_APPEND` and `S_IMMUTABLE` from the
+  real inode, which the layer does in `moobl_copy_attr()` but not on an RCU-walk revalidation,
+  so the layer repeats the checks on the lower inode. `vma->vm_flags` keeps its read-only form
+  in the three series (`include/linux/mm_types.h`).
+- `ovl_copyfile()` and `ovl_real_fdget_meta()` (`fs/overlayfs/file.c`, 6.12.112): overlayfs
+  brings each real file's flags up to date (`ovl_change_flags()`) before a copy, a clone or a
+  dedupe; `generic_file_rw_checks()` (`fs/read_write.c`, v7.0, v7.3) still refuses an output
+  file open with `O_APPEND`.
+
+## 83. The index: a scheduling point inside one name, and names longer than a page (journal 0335)
+
+Read in Linux 6.12.112: `fs/inode.c` from the partial tree kept outside the repository for
+reviews, the other files from the stable tree's `v6.12.112` tag on git.kernel.org.
+
+- `cond_resched()` (`include/linux/sched.h`) and `__cond_resched()` (`kernel/sched/core.c`): a
+  scheduling point that may sleep, allowed under a semaphore, not under a spinlock or in an RCU
+  read section of a non-preemptible kernel; V2's `cond_resched()` between the entries of one
+  name in `domain_drop()`.
+- `evict_inodes()` and `invalidate_inodes()` (`fs/inode.c`): a walk under a spinlock drops it
+  before `cond_resched()`; the alternative not needed under the index's semaphore.
+- `dentry_path_raw()`, `__dentry_path()` and `prepend_name()` (`fs/d_path.c`): the name is built
+  from the end of the caller's buffer and `-ENAMETOOLONG` returned when it does not fit; V3's
+  `ix_dentry_path()` tries again in a larger buffer.
+- `tomoyo_realpath_from_path()` (`security/tomoyo/realpath.c`): the kernel's precedent for a
+  path of unknown length, a buffer doubled from one page until the name fits.
+- `kvmalloc()` and `__kvmalloc_node_noprof()` (`mm/util.c`): `kmalloc()` first, `vmalloc()` for
+  a larger buffer when the slab allocator cannot give it, as the buffers past two pages may need.
+
+## 84. Upstream's fix for the class of P2: backing files and append-only inodes (journal 0334)
+
+Read on 2026-12-12 from the mainline tree's GitHub mirror (git.kernel.org was behind a bot check)
+and the stable ChangeLogs on cdn.kernel.org; `fs/backing-file.c` and `include/linux/fs.h` of the
+v7.3 and v7.4-rc6 tags.
+
+- Linux commit 19b18e01d036, "backing-file: enforce append-only and immutable backing inodes"
+  (2026-10-29; Fixes 4a90451bbc7f, the FUSE passthrough open; Cc stable): `backing_file_open()`
+  refuses an open for writing of an immutable backing inode, or of an append-only one without
+  `O_APPEND` (`EPERM`); `backing_file_write_iter()` refuses a write on a backing file open with
+  `O_APPEND` whose kiocb lost `IOCB_APPEND` when the backing inode is append-only (`EPERM`);
+  `backing_file_splice_write()` refuses an `O_APPEND` output on an append-only backing inode
+  (`EPERM`); `backing_file_mmap()` refuses a shared mapping of one (`EACCES`). Backported to
+  6.12.119, 6.18.63 and 7.3.4.
+  [Commit](https://github.com/torvalds/linux/commit/19b18e01d0361ce495be153ecce80b581086ab3f).
+  The layer's `moobl_write_iter()` and `moobl_splice_write()` repeat its write and splice checks
+  (expression for expression), as `moobl_open()` and `moobl_mmap()` already repeated the open and
+  mmap ones, so the layer behaves the same on kernels without the backport.
+- Linux commit afa735786a89, "backing-file: pass RWF_NOAPPEND to synchronous writes"
+  (2026-11-01; Fixes 73fa7547c70b, which added `RWF_NOAPPEND`; Cc stable): adds `RWF_NOAPPEND`
+  to `BACKING_IOCB_MASK`, so that `vfs_iter_write()` on the backing file applies it and the
+  backing inode's append-only flag refuses it; before it, a synchronous `pwritev2()` with
+  `RWF_NOAPPEND` on an `O_APPEND` file silently appended. Backported to 6.12.120, 6.18.66 and
+  7.3.7. [Commit](https://github.com/torvalds/linux/commit/afa735786a89bde4959db52f20e3579de54ec740).
+- `do_backing_file_write_iter()` (`fs/backing-file.c`, v7.3, line 217): a synchronous kiocb goes
+  to `vfs_iter_write()` with the flags turned back into `RWF_*`, where `RWF_NOAPPEND` has no
+  `IOCB_*` bit and is lost; an asynchronous one (Linux AIO, io_uring) is cloned with
+  `aio->iocb.ki_flags = flags` and sent to `vfs_iocb_iter_write()`, which does not run
+  `kiocb_set_rw_flags()` again, so the write lands at its offset.
+- `kiocb_set_rw_flags()` (`include/linux/fs.h`, v7.3, line 3450): `RWF_NOAPPEND` clears
+  `IOCB_APPEND` after checking `IS_APPEND()` on the inode of the kiocb's file, the layer's,
+  whose flags can be stale.
+- `do_splice()` and `do_splice_direct_actor()` (`fs/splice.c`, v6.12): refuse an output file
+  open with `O_APPEND` (`EINVAL`), on the layer file's flags; the layer's splice check is
+  reached only when an `F_SETFL` races with the call.
+  [Source](https://github.com/torvalds/linux/blob/v6.12/fs/splice.c).
+## 85. E9: the layer on Linux 7.4, a const idmap in the callbacks (journal 0338)
+
+- Linux v7.4-rc6 (commit `292ac9b693fa`), `Documentation/filesystems/porting.rst`, the mandatory
+  entry "All struct mnt_idmap pointers handed to filesystems are const now", and
+  `include/linux/fs.h` (`struct inode_operations`, `vfs_create()`, `vfs_mkdir()`),
+  `include/linux/xattr.h` (`struct xattr_handler`, `->set`), `include/linux/mnt_idmapping.h`
+  (`nop_mnt_idmap` const):
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/Documentation/filesystems/porting.rst?h=v7.4-rc6>.
+- The series "fs: port to const struct mnt_idmap", by the VFS maintainer, merged as
+  `0f30047dc83f` and pulled for 7.4 as `00b04f4495c3` ("Merge tag 'vfs-7.4-rc1.idmap'"):
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=0f30047dc83fe18fe0b0766134e9c1a67a09a431>,
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=00b04f4495c354cad82f96d41947aa70f71e2cc4>.
+  The commits read for the layer: `eb50cbe14ff9` (`->create()`), `566707035a6e` (`->mkdir()`),
+  `16d90b57d843` (xattr `->set`), `e2f7f94b5a25` (the `vfs_*()` helpers), `04fcaedd250e`
+  (`nop_mnt_idmap` const); the conversion is bottom up, so non-const arguments still reach const
+  parameters, which is why only the callbacks the layer installs broke. The in-tree model is
+  the same series' change to `fs/overlayfs` and `fs/ecryptfs`: the parameter gains `const`,
+  nothing else.
+- OpenZFS, commit `d73c359c` "Linux: handle const mnt_idmap in VFS callbacks" (closes
+  openzfs/zfs#19507): `MNTIDMAP_CONST`, `const` or empty, in every generated callback prototype,
+  and the note that prototype checks spelling the old type fail on 7.4 too
+  (`include/os/linux/kernel/linux/idmap_compat.h`, `config/kernel-idmap.m4`):
+  <https://github.com/openzfs/zfs/commit/d73c359cd8c265a44121305aea9367ea00a41cbb>.
+## 86. A retry for the `PT_FADVISE` check (journal 0339)
+
+- Linux `mm/fadvise.c`, `generic_fadvise()`, `POSIX_FADV_DONTNEED` (one local LRU drain, one
+  invalidation, one retry after `lru_add_drain_all()`), and `mm/truncate.c`,
+  `mapping_evict_folio()` (a folio that is referenced, dirty, under writeback or locked is
+  kept), read in v7.4-rc6 and 7.3.4 (the same `fadvise.c`):
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/mm/fadvise.c?h=v7.4-rc6>,
+  <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/mm/truncate.c?h=v7.4-rc6>.
+- The model for the loop is the test's own readahead check (`tests/passthrough.c`,
+  `t_fadvise()`, journal 0224), which polls `mincore` 40 times 50 ms apart for its reads.
+- The btrfs lockdep report seen under `PT_SWAPFLAG` on 7.3.4: Linux `fs/btrfs/inode.c`
+  `btrfs_swap_activate()` (`i_mmap_lock` held across `btrfs_exclop_start()` and
+  `btrfs_exclop_finish()`) and `fs/btrfs/fs.c` `btrfs_exclop_finish()` (`sysfs_notify()`), read in
+  6.12.116, 7.0.14, 7.3.4 and v7.4-rc6; the upstream report, linux-btrfs, July 2026, "Lockdep
+  circular dependency: btrfs_swap_activate() calls sysfs_notify()":
+  <https://ratatoskr.run/linux-btrfs/2026/07/17348489/t>.
+## 87. Query forms in the Python library: OR, IN, more than four terms (journal 0341)
+
+- Haiku, the Be File System's query evaluation, MIT:
+  [`headers/private/file_systems/QueryParser.h`](https://github.com/haiku/haiku/blob/master/headers/private/file_systems/QueryParser.h)
+  (`Query::Rewind` pushes both children of an OR, so each OR leaf is scanned with its own index;
+  for an AND it keeps the side with the better `Score`; `Equation::GetNextMatching` checks each
+  entry of the chosen index against the rest of the expression; nothing removes an entry that
+  two OR branches both return, and the branches are not merged into one order) and
+  `src/add-ons/kernel/file_systems/bfs/Query.cpp` (the BFS side of that template). Used for the
+  shape of `moobfs.forms`: one index run per disjunct, the rest checked per result, and what it
+  adds (deduplication and an ordered merge).
+- D. E. Knuth, *The Art of Computer Programming*, vol. 3, *Sorting and Searching*, 2nd ed.,
+  Addison-Wesley, 1998, §5.4.1 "Multiway merging and replacement selection": a k-way merge keeps
+  the k heads in a priority queue (Knuth's tree of losers; here Python's `heapq`,
+  <https://docs.python.org/3/library/heapq.html>, a binary heap).
+- Keyset pagination ("seek method"): M. Winand, *SQL Performance Explained*, "Paging Through
+  Results", <https://use-the-index-luke.com/no-offset>; the project's own `QUERY2` cursor is one
+  (docs/spec-query-v2.md §4.1). The library's composite cursor applies the same rule to the
+  merged stream: continue after the last (value, inode) returned.
+
+## 88. The security property of the query interface (journal 0342)
+
+Used on 2026-12-14 for the form of `docs/security-property.md`; the substance comes from the
+project's own ADR-0011, `docs/spec-query-v2.md` and journal 0312.
+
+- Gerwin Klein, Kevin Elphinstone, Gernot Heiser, June Andronick, David Cock, Philip Derrin,
+  Dhammika Elkaduwe, Kai Engelhardt, Rafal Kolanski, Michael Norrish, Thomas Sewell, Harvey Tuch,
+  Simon Winwood. "seL4: Formal Verification of an OS Kernel". *Proceedings of the 22nd ACM
+  Symposium on Operating Systems Principles (SOSP '09)*, 2009, pp. 207–220,
+  [doi:10.1145/1629575.1629596](https://doi.org/10.1145/1629575.1629596). Its statement of what
+  the proof assumes (the compiler, the assembly code, the boot code, cache management and the
+  hardware) and what it shows is the model for separating hypotheses from the property; MoobFS
+  has no proof, and the document says which parts are tested, model-checked or only argued.
+- The TLA+ model and its tools are those of §47; the tests cited as evidence are the project's
+  own, described in `docs/testing.md`.
+
+## 89. E10: the FUSE opponent and its measurement plan (journal 0343)
+
+Read on 2026-12-14. Kernel sources from the mainline tree's GitHub mirror at the `v7.3` and
+`v6.12` tags (`raw.githubusercontent.com/torvalds/linux`); the stable 7.3.y and 6.12.y releases of
+the lab hosts were not read file by file, and the run records the exact kernel. libfuse from its
+3.18.3 release tarball (SHA-256 `bcd19582c5e30f7fe45dd86a5540e998590aa01903afc7ebcbeea6c8ac5421ee`).
+Context7 has no entry for libfuse's C library (only Python bindings), so its sources were read.
+
+- `include/uapi/linux/fuse.h`, v7.3: `struct fuse_in_header` (uid, gid, pid and nothing else of
+  the caller); `FUSE_PASSTHROUGH`, `FUSE_OVER_IO_URING`, `FUSE_DEV_IOC_BACKING_OPEN`, the
+  `FUSE_IO_URING_CMD_*` commands, `FUSE_EXT_GROUPS`. At v6.12, `FUSE_DEV_IOC_BACKING_OPEN` is
+  present and `FUSE_OVER_IO_URING` absent: passthrough without io_uring.
+- `fs/fuse/backing.c`, v7.3: opening a backing file for passthrough requires `CAP_SYS_ADMIN`
+  ("TODO: relax CAP_SYS_ADMIN once backing files are visible to lsof"), so a per-user daemon has
+  no passthrough.
+- `fs/fuse/dev_uring.c`, v7.3: the `enable_uring` module parameter, off by default, and
+  `FUSE_URING_ZERO_COPY` limited to `CAP_SYS_ADMIN`; `fs/fuse/Kconfig`: `FUSE_PASSTHROUGH` and
+  `FUSE_IO_URING` ("also adds request core affinity").
+- `fs/fuse/dir.c`, v7.3: `get_create_supp_group()` sends at most one supplementary group, on
+  creation in a set-group-ID directory; `fuse_permission()` applies `generic_permission()` with
+  `default_permissions`; `fuse_allow_current_process()` and `allow_other`.
+- `fs/fuse/ioctl.c`, v7.3: without `FUSE_IOCTL_UNRESTRICTED` (CUSE only) an ioctl carries the size
+  encoded in its number and follows no pointer, so `QUERY2` cannot go to a daemon as one ioctl.
+- `fs/fuse/acl.c`, v7.3: `__fuse_get_acl()` fails the permission check on any `getxattr` error
+  other than `ENODATA` or `ENOSYS`; the opponent answers `ENODATA` for its control file.
+- `fs/fuse/xattr.c` and `fs/xattr.c`, v7.3: `fuse_getxattr()` sends the name and the caller's
+  buffer size and nothing of the open file; the VFS caps a value at `XATTR_SIZE_MAX` (64 KiB) and
+  reports a file system's `ERANGE` at that size as `E2BIG` (lines 812 to 815), which the
+  opponent's one-trip query channel treats as "answer too large".
+- libfuse 3.18.3: `example/passthrough_ll.c` and `example/passthrough_hp.cc` (the structure of the
+  opponent: `O_PATH` descriptors, `default_permissions`, cache timeouts, writeback cache, shared
+  backing ids), `lib/fuse_lowlevel.c` (`-o io_uring`, `fuse_req_getgroups()` reading
+  `/proc/<pid>/task/<pid>/status`), `lib/fuse_uring.c` (one queue per CPU, its thread pinned with
+  `sched_setaffinity()`), `meson.build` (io_uring off without liburing and libnuma),
+  `ChangeLog.rst` (passthrough API in 3.17, io_uring in 3.18.0 of 2025-12-18).
+  <https://github.com/libfuse/libfuse/releases/tag/fuse-3.18.3>
+- B. K. R. Vangoor, V. Tarasov, E. Zadok, "To FUSE or Not to FUSE: Performance of User-Space File
+  Systems", FAST 2017: slowdown from imperceptible to 83 % even when optimized, relative CPU use up
+  to 31 % more (the abstract's figures).
+  <https://www.usenix.org/conference/fast17/technical-sessions/presentation/vangoor>
+- K.-J. Cho, J. Choi, H. Kwon, J.-S. Kim, "RFUSE: Modernizing Userspace Filesystem Framework
+  through Scalable Kernel-Userspace Communication", FAST 2024: per-core ring buffers between the
+  kernel and the daemon, the idea upstream's io_uring transport follows.
+  <https://www.usenix.org/conference/fast24/presentation/cho>
+- B. Schubert, "fuse: fuse-over-io-uring" (RFC v2, 2024-05-29), as reproduced by LWN: creates per
+  second 2.57 times /dev/fuse's with one thread, the gain falling to 1.21 at eight; reads 1.02 to
+  3.58 times in the rows quoted. <https://lwn.net/Articles/976031/>
+- D. Manno et al., "GUFI: Fast, Secure File System Metadata Search for Both Privileged and
+  Unprivileged Users", SC22: "We also developed a FUSE interface for GUFI but were unable to achieve
+  satisfactory query performance", and the search-bit hierarchy "requires a careful reproduction of
+  the kernel-enforced file access controls by a privileged process".
+  <https://zhengqmark.github.io/papers/gufi-sc22.pdf>
+- `setpriv(1)` (util-linux): the callers of the property test, with groups and ambient capabilities.
+## 90. Agent-tool trials: MCP, Letta Code, agent sandboxes (journal 0344)
+
+- Model Context Protocol, official Python SDK `mcp` 2.3.0 (`Client`, `StdioServerParameters`,
+  `call_tool`), the scripted client of the trials: <https://github.com/modelcontextprotocol/python-sdk>.
+- The reference MCP filesystem server, `@modelcontextprotocol/server-filesystem` 2.4.3,
+  2025.7.1 and 2025.3.28 from npm, read in their `dist/` (`validatePath` of 2025.3.28: a
+  `startsWith` comparison, and a `catch` that answers a failed symlink check with the parent
+  directory's check; 2.4.3: `resolveAllowedPath`, `MAX_WALK_ENTRIES`, no delete tool):
+  <https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem>.
+- GHSA-hc55-p739-j48w (CVE-2025-53110, path prefix comparison) and GHSA-q66q-fx2p-7w4m
+  (CVE-2025-53109, symbolic links), patched in 0.6.3 and 2025.7.1:
+  <https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-hc55-p739-j48w>,
+  <https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-q66q-fx2p-7w4m>.
+- Letta Code (letta-ai/letta-code, commit `fdd5a40`, 2026-12-14): `src/memory-frontmatter.ts`
+  (front matter keys of memfs-v1 and memfs-v2), `src/agent/memory-filesystem.ts`
+  (`~/.letta/agents/<id>/memory`), `src/agent/memory-format.ts` (`isCoreMemoryPath`, the
+  `system/` prefix), `src/backend/local/system-prompt-compilation.ts`
+  (`collectCommittedMemoryFiles`, every file read through `git show` in memfs-v1),
+  `src/utils/local-backend-paths.ts`: <https://github.com/letta-ai/letta-code>.
+- Claude Code's sandbox runtime (anthropic-experimental/sandbox-runtime, commit `0bbebed`,
+  2026-11-12): `src/sandbox/linux-sandbox-utils.ts` (bubblewrap arguments: `--ro-bind / /`,
+  writable binds, `--tmpfs` over a denied directory, `--unshare-net/pid/user`,
+  `--cap-drop ALL`, `--disable-userns`), `README.md` (the AF_UNIX seccomp filter, x64 and arm64
+  only): <https://github.com/anthropic-experimental/sandbox-runtime>. Claude Code's
+  documentation, through Context7 (`/websites/code_claude`), pages "Sandboxing" and "Choose a
+  sandbox environment": the sandbox covers Bash commands; file tools, MCP servers and hooks run
+  outside it unless the whole process is started under `srt`:
+  <https://code.claude.com/docs/en/sandboxing>, <https://code.claude.com/docs/en/sandbox-environments>.
+- Codex CLI (openai/codex, commit `815ab53`, 2026-12-14): `codex-rs/linux-sandbox/README.md`
+  and `src/bwrap.rs` (bubblewrap is the default filesystem sandbox), `src/seccomp.rs` (the
+  network filter, and `install_filesystem_landlock_rules_on_current_thread`, the legacy
+  Landlock rules: ABI 5, read on `/`, write on `/dev/null` and the writable roots):
+  <https://github.com/openai/codex>.
+- Landlock: the kernel's `Documentation/userspace-api/landlock.rst` and
+  `include/uapi/linux/landlock.h` of 7.3.4 (access rights up to ABI 5, `LANDLOCK_ACCESS_FS_IOCTL_DEV`
+  applies to device files only, so an `ioctl` on a directory is not filtered).
+- bubblewrap 0.9.0 (`bwrap(1)`): <https://github.com/containers/bubblewrap>; libseccomp's Python
+  binding (`python3-seccomp`): <https://github.com/seccomp/libseccomp>.
+
+## 91. Queries under path-based security modules (journal 0346, ADR-0053)
+
+Read on 2026-12-15 for the proposed ADR-0053; sources read, not run. Section number confirmed
+at batch integration (other local branches use §73 to §90).
+
+- Linux v7.3.4 (<https://github.com/gregkh/linux/tree/v7.3.4>):
+  `security/landlock/fs.c` (the `landlock_hooks[]` list: `file_open`, `file_ioctl` limited to
+  device files, path hooks for changes only; no `inode_permission`, `inode_getattr`,
+  `inode_getxattr`, `file_permission` or `path_notify` hook), `security/landlock/cred.h`
+  (`landlocked()` and `landlock_get_current_domain()`, static inline in a private header) and
+  `security/landlock/cred.c`, `include/uapi/linux/landlock.h` (access rights up to
+  `LANDLOCK_ACCESS_FS_RESOLVE_UNIX`, the "beneath" scope of `READ_DIR`, and the warning on
+  actions not yet restrictable), `security/apparmor/lsm.c` (`inode_getattr`, `file_open`,
+  `getselfattr`; no `inode_getxattr`), `security/tomoyo/tomoyo.c` (`inode_getattr`, `file_open`,
+  `file_ioctl` by path and command), `security/security.c` (which `security_path_*` hooks are
+  exported), `fs/open.c` (`O_PATH` returns before `security_file_open()`; `dentry_open()`
+  exported), `fs/ioctl.c` (`ioctl(2)` refuses `O_PATH` descriptors), `fs/stat.c`
+  (`vfs_getattr()` calls `security_inode_getattr()`), `fs/xattr.c`, `fs/readdir.c`,
+  `fs/notify/fanotify/fanotify_user.c` and `fs/notify/inotify/inotify_user.c`
+  (`path_permission()` and `security_path_notify()` at mark time).
+- [landlock-lsm/linux issue 11](https://github.com/landlock-lsm/linux/issues/11), "File metadata
+  control": open on 2026-12-15, with series of 2022, April 2026 and September 2026.
+- Cai Xinchen, "[PATCH v2 -next 00/18] landlock: Add READ_METADATA and WRITE_METADATA access
+  rights", 2026-10-15, as indexed by LWN: <https://lwn.net/Articles/1100842/>. Scope of
+  `READ_METADATA` (stat, xattr and ACL reads, `FS_IOC_GETFLAGS`, `FS_IOC_FSGETXATTR`,
+  `file_getattr(2)`) and the rename of `inode_getattr` to `path_getattr`; not merged.
+- Jeffrey Bencteux, "landlock: Add support for chmod and chown system calls families", April
+  2026: <https://kernsec.org/pipermail/linux-security-module-archive/2026-April/056811.html>
+  (listed from the issue and a search; not read in full).
+- Journal 0344's sandbox trial (`bench/agent-trials/sbx_exec.py`, the `landlock-subtree` shape),
+  the measurement this ADR starts from.
+- Added for option A (journal 0346, after the decision), read on 2026-12-15:
+  - Linux v7.3.4 `fs/ioctl.c`: `SYSCALL_DEFINE3(ioctl, unsigned int, fd, unsigned int, cmd,
+    unsigned long, arg)`, so the command is truncated to 32 bits after a seccomp filter has seen
+    the full 64-bit register; `include/uapi/linux/seccomp.h` (`struct seccomp_data`, 64-bit
+    `args[6]`, `SECCOMP_RET_ERRNO`, `SECCOMP_RET_KILL_PROCESS`); `include/uapi/linux/filter.h`
+    and `include/uapi/linux/audit.h` (`AUDIT_ARCH_*`); `arch/s390/kernel/syscalls/syscall.tbl`
+    (`ioctl` is system call 54 of its own; `socketcall` is 102). The filter of
+    `tests/sandbox_run.c` is written from these and from `seccomp(2)` and
+    `Documentation/userspace-api/seccomp_filter.rst` (architecture check first).
+  - libseccomp v2.5.6, `include/seccomp.h.in`: `SCMP_CMP_MASKED_EQ` tests
+    `(arg & datum_a) == datum_b`; `SCMP_CMP32` masks only the data, not the argument
+    (<https://github.com/seccomp/libseccomp>, through Context7).
+  - systemd, `man/systemd.exec.xml` (`InaccessiblePaths=`: the paths and everything below them
+    are made inaccessible in the unit's mount namespace) and `src/core/namespace.c`
+    (`MOUNT_INACCESSIBLE` overmounts the path with an inaccessible node)
+    (<https://github.com/systemd/systemd>, main branch, through Context7).
+
+## 92. A query scoped to a directory the caller opened (journal 0347, ADR-0054)
+
+Read on 2026-12-15 for the proposed ADR-0054; sources read, not run. Section number confirmed
+at batch integration (§93 onwards is reserved for parallel work).
+
+- Linux v7.3.4 (<https://github.com/gregkh/linux/tree/v7.3.4>):
+  - `include/uapi/linux/openat2.h` (`RESOLVE_BENEATH`, `RESOLVE_IN_ROOT`, `RESOLVE_NO_XDEV`) and
+    `fs/namei.c`: `nd_jump_root()` and `follow_dotdot()` refuse to leave the start under
+    `LOOKUP_BENEATH`; `handle_dots()` returns `EAGAIN` for a scoped walk when `rename_lock` or
+    `mount_lock` moved; `path_connected()` uses `is_subdir()` against a bind mount's root;
+    `vfs_path_lookup()` passes the given directory as the walk's root to `filename_lookup()`.
+  - `fs/dcache.c`: `is_subdir()` (lockless `d_ancestor()` under a `rename_lock` sequence, then
+    with the lock held; exported), `d_ancestor()`, and `path_has_submounts()` (a `d_walk()` of
+    the cached subtree under `mount_lock`; exported).
+  - `fs/namespace.c`: `path_is_under()` and `is_path_reachable()` (exported), and
+    `has_locked_children()`.
+  - `fs/fhandle.c`: `may_decode_fh()`, `subtree_unobstructed()` and `vfs_dentry_acceptable()`
+    (`HANDLE_CHECK_SUBTREE`: a `dget_parent()` walk to the mount descriptor's root, described in
+    the source as racy and an approximation; refusal when a locked mount lies below).
+  - `fs/notify/fanotify/fanotify_user.c`: only `FAN_MARK_INODE` without `CAP_SYS_ADMIN` in the
+    group's user namespace; mount, filesystem and mount-namespace marks need it; no subtree mark.
+  - `security/landlock/fs.c`: `get_inode_object()` ties rules to inodes;
+    `is_access_to_paths_allowed()` walks `dget_parent()` up to the real root, crossing mounts
+    with `follow_up()`.
+- The layer on this branch: `moobl_rename()` in `layer/main.c` (lower `vfs_rename()`, then the
+  index hook, then the VFS's move of the layer dentries after it returns; the test parameter
+  `rename_end_delay_us`), and in `layer/index.c` `query2_target()`, `add_candidate()`,
+  `result_path()`, `caller_may_read()`, `query_hash()` and `moobl_rename_crosses_domain()`.
+- Recoll, `src/rcldb/rcldb.cpp` (`pathelt_prefix = "XP"`) and `src/rcldb/searchdatatox.cpp`
+  (`SearchDataClausePath::toNativeQuery()`: a `dir:` clause as a phrase query over path-element
+  terms), at commit `33b12bcdfa1b3a437a7c87a6846ee8bbd6246188` of
+  <https://framagit.org/medoc92/recoll>. Prior art for an index partitioned by subtree.
+- plocate's per-result `access()` filter, already in §16 (read on 2026-10-27; its host refused a
+  connection on 2026-12-15, so it was not read again). Prior art for filtering a whole scan per
+  result.
+- Added on 2026-12-15 (ADR-0054, section "Sources checked in 6.12 and 7.0"; journal 0347
+  addendum): the same interfaces in the other series of the matrix, read, not run, and compared
+  function by function with 7.3.4. Tarballs from cdn.kernel.org, SHA-256 equal to the pins of
+  `.github/workflows/kasan.yml`:
+  - Linux 6.12.116 (<https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.12.116.tar.xz>,
+    `cb3ed3dfdd47e6ade49dc933db334fd86e24cadee920da612c262b0e9b6a511b`);
+  - Linux 7.0.14 (<https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.0.14.tar.xz>,
+    `de9999b784d2293f00d39c62d8f92a08ab8a54bc4e80ffd250a0c09cb07a0f98`);
+  - Linux 7.3.4 again, as the baseline
+    (`b11b6df8295e8e991ff040b71aaa4994a8b55caa23b6b092907f195b5840fd1f`).
+
+  Files: `fs/namei.c` (`vfs_path_lookup()`, `filename_lookup()`, `path_init()`,
+  `handle_dots()`, `follow_dotdot()`, `follow_dotdot_rcu()`, `nd_jump_root()`,
+  `path_connected()`, `handle_mounts()`, `__traverse_mounts()`, `may_lookup()`,
+  `lookup_inode_permission_may_exec()` in 7.x, `inode_permission()`, `vfs_rename()`),
+  `include/linux/namei.h` (`LOOKUP_*` flags, `lookup_one*()`, `lock_rename()`,
+  `start_renaming_dentry()`), `fs/dcache.c` (`is_subdir()`, `d_ancestor()`,
+  `path_has_submounts()`, `d_move()`, `d_exchange()`), `fs/namespace.c` (`path_is_under()`,
+  `is_path_reachable()`), `fs/fhandle.c` (`may_decode_fh()`, `vfs_dentry_acceptable()`),
+  `fs/notify/fanotify/fanotify_user.c` (mark permissions), `security/landlock/fs.c`
+  (`get_inode_object()`, `is_access_to_paths_allowed()`, hook list), `fs/open.c`
+  (`do_dentry_open()` and `O_PATH`), `fs/ioctl.c`, and `include/linux/fs.h` (`IOP_FASTPERM*`,
+  `FS_ALLOW_IDMAP`).
+## 93. Hypothesis H5 pinned on the kernel interface (journal 0349)
+
+Read on 2026-12-15 for the step `pathlsm`. Section number confirmed at batch integration (other
+local branches may use §92).
+
+- Linux v7.3.4 (<https://github.com/gregkh/linux/tree/v7.3.4>), from the cached build of the
+  test host: `Documentation/userspace-api/landlock.rst`, section "Rights associated with file
+  descriptors" (rights are checked at `open(2)`; a process keeps the descriptors it opened before
+  the ruleset was enforced) and section "IOCTL support" (`LANDLOCK_ACCESS_FS_IOCTL_DEV` applies
+  to newly opened device files only); `security/landlock/fs.c` (`landlock_hooks[]`: `file_open`,
+  `file_ioctl` and path hooks for changes; nothing a query reaches). The step's helper opens the
+  domain directory before it confines itself, as that section describes, so that the queries
+  run while the domain directory itself is refused.
+- The guest's `.config` of the same build (`# CONFIG_SECURITY_APPARMOR is not set`,
+  `CONFIG_LSM="landlock"`, from `vm/kasan.config`): why the AppArmor part was not run.
+
+## 94. Hypothesis H4 pinned: hiding mounts and queries (journal 0350)
+
+Read on 2026-12-15 for the step `hidingmount`. Section number confirmed at batch integration
+(other local branches may use another number).
+
+- Linux v7.3.4 (<https://github.com/gregkh/linux/tree/v7.3.4>), from the cached build of the
+  test host: `Documentation/filesystems/sharedsubtree.rst` (a private mount neither forwards nor
+  receives propagation: the step's hiding mounts, made after `unshare -m --propagation private`,
+  stay in the step's namespace, which the step also checks in `/proc/self/mountinfo`);
+  `fs/ioctl.c`, `vfs_ioctl()` (`-ENOTTY` when the file has no `unlocked_ioctl`: a descriptor of
+  a tmpfs mounted over the domain directory is not on the layer, so the three query ioctls give
+  `ENOTTY`).
+- util-linux `unshare(1)`, option `--propagation private`, and `mount_namespaces(7)` (man-pages):
+  the tool and semantics the step uses for a namespace of its own, as the opt-in step
+  `mounthide` already did.
+- systemd, `src/core/namespace.c` (`MOUNT_INACCESSIBLE`: everything below the path is unmounted,
+  then the path is overmounted with an inaccessible node of its file type)
+  (<https://github.com/systemd/systemd>, main branch, through Context7, already cited in §91).
+  The step's stand-in is an empty mode-000 directory bound over the subdirectory and made
+  read-only; systemd itself is not run in the guest.

@@ -25,6 +25,8 @@
 #                       stale (finding R2-1, journals 0156 and 0276)
 #   samedir             a same-directory rename during the scan's reading of the file: the record
 #                       keeps the new name, not the listing's (finding R2-2, journal 0276)
+#   longpath            a name longer than a page and than PATH_MAX is answered the same after a
+#                       build and after a write through the layer (V3, journals 0332 and 0335)
 #   attrlist            a file whose attribute list exceeds 64 KiB, on btrfs and XFS: moobfs-check
 #                       reports it and the index leaves it out (finding R2-12, journal 0276)
 #   release             built domains released by the budget and by the shrinker (journal 0101)
@@ -58,10 +60,20 @@
 #                       of a domain release and of the unmount, which give the CPU away between
 #                       names and inodes (0114 item 6, journals 0120 and 0289); formats the
 #                       scratch disk; meaningful only without forced preemption
+#   walkname            optional: the same probe while a domain release frees 300,000 entries
+#                       of one index name, which it now does giving the CPU away between them
+#                       (V2, journals 0332 and 0335); formats the scratch disk; fails with no
+#                       verdict on a kernel with forced preemption
 #   stall               a FUSE mount that never answers, inside a checked domain (journal 0116)
 #   dirstall            a reader stalled in getdents64 of a checked domain's directory, by a
 #                       userfaultfd fault in its buffer (finding V-c of journal 0114, journal 0278)
 #   lowerro             a read-only, frozen or idmapped lower mount (journal 0117)
+#   multimode           the operation script of tests/multimode.c on the plain lower, through
+#                       the layer and over a read-only lower, compared (E4, vm/suite-multimode.sh)
+#   stackcve            the CVE classes of stacked filesystems: privileged attributes, changes
+#                       behind the layer, a user-namespace root, stacking depth (roadmap E3,
+#                       journal 0330; vm/suite-stackcve.sh)
+#   stackcverm          only when named: a predicted finding of journal 0330 (vm/suite-stackcve.sh)
 #   bigdir              a domain built from a directory larger than one read batch (journal 0120)
 #   xattrread           a listed typed value that fails getxattr must fail a build or invalidate
 #                       a built domain; an attribute removed between list/get is skipped
@@ -84,8 +96,39 @@
 #                       reports the limits that apply, as a user and as root (journal 0243)
 #   landlock            the moobfs CLI under a Landlock sandbox that cannot read
 #                       /proc/self/mountinfo answers as without it (issue #167)
+#   sandboxquery        documented behavior for sandbox authors (ADR-0053 option A, journal
+#                       0346): QUERY2 and QUERY3 name and give values of files Landlock refuses
+#                       to open; mounts inside a domain hide files only from per-result answers;
+#                       a seccomp filter refuses the query ioctls with EPERM
+#   pylib               the Python library's kernel and scan backends give equal answers (C5),
+#                       and its query forms equal a brute-force oracle (E11, journal 0341;
+#                       its reduced mode under the sanitizer harness, MOOBFS_FORMS_MODE=full
+#                       for the whole run); needs python3 in the guest, so it runs under KASAN
+#                       and not in vm-test
+#   e5repro             only when named: the reproducers of the E5 pilot's candidates (journal
+#                       0332), control on the lower and the same operation through the layer,
+#                       one E5_<ID>_(NOT_)REPRODUCED line each (vm/suite-e5repro.sh);
+#                       formats the scratch disk; MOOB_E5V2=FILES,LIMIT_MS,MIN_MS,IDLE_S
+#   setflcopy           copy_file_range and FICLONE after F_SETFL cleared O_APPEND answer
+#                       through the layer as on the lower (tests/setfl-copy.c, journal 0334)
+#   e5p1                regression test of journal 0334 (vm/suite-e5fix.sh):
+#                       truncation of a file a running program was executed from, ETXTBSY
+#                       through the layer as on the lower
+#   e5p2                regression test of journal 0334 (same file): append-only set on the
+#                       lower behind a cached layer inode, refused through the layer as on it
+#   pathlsm             hypothesis H5 (journal 0349): on ext4, btrfs and XFS, QUERY2, QUERY2_BATCH
+#                       and QUERY3 name, with their values, files below a subdirectory Landlock
+#                       denies (neither listable nor readable), homogeneous and in fallback;
+#                       mode bits do remove a file
+#   hidingmount         hypothesis H4 (journal 0350): on ext4, btrfs and XFS, in a private mount
+#                       namespace, a tmpfs or an InaccessiblePaths=-like bind over a subdirectory
+#                       of a domain does not bound a homogeneous answer (R1) and does bound a
+#                       fallback one; a mount over the domain directory or above it hides it
 #   pylib               the Python library's kernel and scan backends give equal answers (C5);
 #                       needs python3 in the guest, so it runs under KASAN and not in vm-test
+#   behindchange        a chmod and a value change made on the lower behind the layer do not reach
+#                       a built domain's answers until a remount or a directory rename builds it
+#                       again (H3 of the security property, ROADMAP E12, journal 0348)
 #   crossmachine        only when named: lower trees and an M1 image written on another machine
 #                       (vm/cross-machine.sh, MOOB_CROSS in vm/run.sh) read the same here
 #                       (journal 0280); never part of the full suite
@@ -110,7 +153,7 @@ want() {
     return 1
 }
 for step in ${MOOB_ONLY:-}; do
-    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
+    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|sandboxquery|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro|e5p1|e5p2|setflcopy|walkname|behindchange|pathlsm|hidingmount|longpath) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
 done
 LOWER=${LOWER:-/lower}
 LAYER=${LAYER:-/mnt/layer}
@@ -1656,6 +1699,43 @@ for fs in ext4 btrfs xfs; do
     echo "SAMEDIR_RENAME_PASS: $fs readings_repeated=$sd_retries"
 done
 fi
+if want longpath; then
+# V3 of journal 0332, fixed in journal 0335: the scan of a build names a record with kasprintf()
+# and no bound, while a write through the layer named it with dentry_path_raw() into one page and
+# dropped a longer name, so the same file was answered with its name after the build and with
+# none ("?") after a write. tests/longpath.c makes the file f 20 directories of 250 bytes below
+# the domain directory d (a name of about 5,000 bytes, longer than a page and than PATH_MAX) with
+# user.moob.kind=v; a privileged QUERY2 answers it after the build; longpath sets kind=w through
+# the layer and the same query for w must give the same line: inode, the name cut to 255 bytes
+# in the reply, "(truncated)".
+# rm of busybox, and cd of its shell, use the full path, which the tree makes longer than
+# PATH_MAX: peel it one level at a time, moving each level's subdirectory up to the top
+lp_rmdeep() {
+    mkdir "$1.peel" && mv "$1" "$1.peel/x" || return 1
+    while lp_sub=$(find "$1.peel/x" -mindepth 1 -maxdepth 1 -type d | head -1) && [ -n "$lp_sub" ]; do
+        mv "$lp_sub" "$1.peel/y" && rm -rf "$1.peel/x" && mv "$1.peel/y" "$1.peel/x" || return 1
+    done
+    rm -rf "$1.peel"
+}
+for fs in ext4 btrfs xfs; do
+    case $fs in ext4) dev=$DEV_EXT4 ;; btrfs) dev=$DEV_BTRFS ;; xfs) dev=$DEV_XFS ;; esac
+    mount -t $fs "$dev" "$LOWER" || fail "lp-lower-mount-$fs"
+    { [ ! -e "$LOWER/lp" ] || lp_rmdeep "$LOWER/lp"; } && mkdir -p "$LOWER/lp/d" || fail "lp-mkdir-$fs"
+    "$BIN/longpath" "$LOWER/lp/d" 20 250 || fail "lp-plant-$fs"
+    mount -t moobfs_layer -o lower="$LOWER/lp",domain_depth=1 none "$LAYER" || fail "lp-mount-$fs"
+    "$BIN/query" "$LAYER/d" q2 kind eq string v > /tmp/lp-build.txt || fail "lp-query-build-$fs"
+    "$BIN/longpath" "$LAYER/d" 20 250 w || fail "lp-write-$fs"
+    "$BIN/query" "$LAYER/d" q2 kind eq string w > /tmp/lp-write.txt || fail "lp-query-write-$fs"
+    umount "$LAYER" || fail "lp-umount-$fs"
+    cat /tmp/lp-build.txt /tmp/lp-write.txt
+    [ "$(wc -l < /tmp/lp-build.txt)" -eq 1 ] && [ "$(wc -l < /tmp/lp-write.txt)" -eq 1 ] || fail "lp-results-$fs"
+    lp_name=$(cut -f2 /tmp/lp-build.txt)
+    [ "${#lp_name}" -eq 255 ] && [ "${lp_name%\?}" = "$lp_name" ] || fail "lp-build-unnamed-$fs (${#lp_name} bytes)"
+    [ "$(cat /tmp/lp-build.txt)" = "$(cat /tmp/lp-write.txt)" ] || fail "lp-write-dropped-the-name-$fs"
+    lp_rmdeep "$LOWER/lp" && umount "$LOWER" || fail "lp-cleanup-$fs"
+    echo "LONG_PATH_NAME_PASS: $fs, a name over a page answered the same after the build and after a write through the layer"
+done
+fi
 if want attrlist; then
 # Finding R2-12 (journal 0156): the index reads at most XATTR_LIST_MAX (64 KiB) of a file's
 # attribute list and leaves a file with a longer one out, which moobfs-check reports. ext4
@@ -1898,6 +1978,14 @@ fi
 rm -rf "$LOWER/lr" && umount "$LOWER" || fail "lr-cleanup"
 echo "LOWERRO_PASS: read-only lower mount refused 9 changes with EROFS, lower unchanged; 3 changes waited for the thaw of a frozen lower, no kernel warning; idmapped lower: $lr_idmap"
 fi
+# roadmap E4 (journal 0331): in /suite-multimode.sh in the initramfs, in vm/ under the KASAN harness
+if want multimode; then
+    # shellcheck source=vm/suite-multimode.sh
+    . "${REPO:+$REPO/vm}/suite-multimode.sh"
+fi
+# Roadmap E3 (journal 0330): steps stackcve and stackcverm live in their own file.
+# shellcheck source=vm/suite-stackcve.sh
+. "$BIN/suite-stackcve.sh"
 if want sqlext; then
 # The moobfs SQLite virtual table (ADR-0013, journal 0108): every statement is run on the virtual
 # table over a domain and on an ordinary table filled from the lower filesystem; the rows must be
@@ -2196,6 +2284,12 @@ if want rootpath; then
 # name. The files are planted on the lower and the caches dropped, so that the build is slow
 # and the layer has no inode of them: the answer comes from the names the build recorded.
 rp_files0=${ROOTPATH_FILES:-10000}; rp_every=200
+# kmemleak (journal 0326) tracks every allocation: in the full KASAN run of 2026-12-12 B's build of
+# 10 000 btrfs files used up the layer's 10 s CPU budget (MOOBL_BUILD_CPU_NS) and the mount-wide
+# QUERY failed with ETIMEDOUT, while the step alone passed under the same kernel (btrfs 18-19 s
+# wall). Under kmemleak the step starts from 5 000 files; the build is still slow enough there to
+# reach the interleaving, and an attempt that does not reach it doubles the files as before.
+if [ -z "${ROOTPATH_FILES:-}" ] && [ -e /sys/kernel/debug/kmemleak ]; then rp_files0=5000; fi
 # Journal 0233 (issue #168): a fast guest (KVM) could finish B's build before the interleaving
 # was reached in all three attempts. tests/rootpath-race.c now starts A when the outside part is
 # built rather than after a fixed wait, and each attempt that does not reach the interleaving
@@ -2254,8 +2348,10 @@ for fs in ext4 btrfs xfs; do
     mount -t moobfs_layer -o lower="$LOWER/ob",domain_depth=1,index_budget=$ob_budget none "$LAYER" || fail "ob-budget-mount-$fs"
     tr_on moobfs_domain_build moobfs_domain_release || fail "ob-trace-$fs"
     # under KMSAN a build of x or y takes about 2.5 s, so 10 s (a 60 s cap) gave 24 queries, not
-    # the 30 the test needs (journal 0304); the pass condition is the same
-    ob_secs=10; [ "${SAN:-}" = KMSAN ] && ob_secs=30
+    # the 30 the test needs (journal 0304); kmemleak, which tracks every allocation, slows a build
+    # under KASAN as much (24 queries, journal 0326); the pass condition is the same
+    ob_secs=10
+    if [ "${SAN:-}" = KMSAN ] || [ -e /sys/kernel/debug/kmemleak ]; then ob_secs=30; fi
     run_logged /tmp/ob.txt "$BIN/overbudget-race" run "$LAYER" "$ob_secs" 4; rc=$?
     tr_off moobfs_domain_build moobfs_domain_release
     if [ $rc -ne 0 ]; then
@@ -3058,6 +3154,56 @@ echo 0 > /sys/module/moobfs_layer/parameters/scan_delay_us || fail bm-delay-off
 umount "$LAYER" && rm -rf "$LOWER/bm" && umount "$LOWER" || fail bm-cleanup
 echo "BUILD_MOVED_PASS: one allowance across original and moved-directory scans"
 fi
+if [ -n "${MOOB_ONLY:-}" ] && want walkname; then
+# V2 of journal 0332, fixed in journal 0335: domain_drop() freed the entries of one index name
+# without giving the CPU away, so one name held by every file of a domain delayed a CPU-0
+# real-time probe by the whole release (262.5 ms for 300,000 entries, 3.1 ms in the control).
+# The entries are written through the layer into a built domain, 5,000 files at a time, each
+# batch followed by a query that keeps the domain from the shrinker (index_idle); the write path
+# is bounded by index_budget, not by index_build_work. A first drop_caches while the domain is in
+# use measures the other shrinkers (the control); a second one after index_idle releases the
+# domain through domain_drop(). ext4 with 128-byte inodes on the scratch disk. Only on kernels
+# without forced preemption, as the walklatency step; with forced preemption it fails with no
+# verdict rather than pass. LIMIT_MS and MIN_MS come from MOOB_WALKLAT (default 50 and 100).
+wn_files=300000; wn_idle=30
+wn_limit=$(echo "${MOOB_WALKLAT:-12000,8,50,100}" | cut -d, -f3)
+wn_min=$(echo "${MOOB_WALKLAT:-12000,8,50,100}" | cut -d, -f4)
+wn_info() { "$BIN/query" "$LAYER" info | tr ' ' '\n' | sed -n "s/^$1=//p" | head -1; }
+wn_touch() { "$BIN/query" "$LAYER/d" q2 kind exists - - > /dev/null; }
+[ -r /sys/kernel/debug/sched/preempt ] || mount -t debugfs none /sys/kernel/debug 2>/dev/null
+wn_preempt=$(cat /sys/kernel/debug/sched/preempt 2>/dev/null || echo unknown)
+case "$wn_preempt" in
+    *'(full)'*|*'(lazy)'*|*'(rt)'*) fail "wn-forced-preemption ($wn_preempt: the probe cannot tell)" ;;
+esac
+"$TOOLS/mke2fs" -q -F -t ext4 -b 4096 -I 128 -N $((wn_files + 10000)) "$DEV_SCRATCH" || fail wn-mkfs
+mount -t ext4 "$DEV_SCRATCH" "$LOWER" && mkdir -p "$LOWER/wn/d" || fail wn-lower
+mount -t moobfs_layer -o "lower=$LOWER/wn,domain_depth=1,index_budget=1073741824,index_idle=$wn_idle" none "$LAYER" ||
+    fail wn-mount
+wn_touch && [ "$(wn_info domains_built)" -eq 1 ] || fail wn-build
+wn_left=$wn_files; wn_k=0
+while [ "$wn_left" -gt 0 ]; do
+    wn_n=5000; [ "$wn_left" -lt 5000 ] && wn_n=$wn_left
+    mkdir "$LAYER/d/c$wn_k" && "$BIN/walklatency" plantname "$LAYER/d/c$wn_k" "$wn_n" one > /dev/null ||
+        fail "wn-plant (batch $wn_k; df -i: $(df -i "$LOWER" | tail -1))"
+    wn_touch || fail wn-touch
+    wn_left=$((wn_left - wn_n)); wn_k=$((wn_k + 1))
+done
+[ "$(wn_info domains_built)" -eq 1 ] && [ "$(wn_info entries)" -ge "$wn_files" ] ||
+    fail "wn-domain-released-while-planting (entries $(wn_info entries))"
+sync
+wn_touch || fail wn-touch
+# the control: the domain was just used, so the moobfs shrinker leaves it
+"$BIN/walklatency" probe "$wn_limit" 0 write /proc/sys/vm/drop_caches 2; wn_crc=$?
+[ "$wn_crc" -eq 0 ] || fail "wn-control-over-the-limit (rc $wn_crc: no verdict)"
+[ "$(wn_info domains_built)" -eq 1 ] || fail wn-control-released-the-domain
+sleep $((wn_idle + 2))
+[ "$(wn_info domains_built)" -eq 1 ] || fail "wn-released-before-the-probe (memory pressure; MOOB_VM_MEM)"
+"$BIN/walklatency" probe "$wn_limit" "$wn_min" write /proc/sys/vm/drop_caches 2; wn_rc=$?
+[ "$(wn_info domains_built)" -eq 0 ] || fail wn-shrinker-released-nothing
+case $wn_rc in 0) ;; 3) fail "wn-drop-too-short (more files)" ;; *) fail "wn-drop-latency (rc $wn_rc)" ;; esac
+umount "$LAYER" && umount "$LOWER" || fail wn-cleanup
+echo "WALKNAME_PASS: $wn_files entries of one name; the shrinker's domain release kept a CPU-0 real-time probe under $wn_limit ms (preempt: $wn_preempt)"
+fi
 if [ -n "${MOOB_ONLY:-}" ] && want walklatency; then
 # 0114 item 6 (journals 0120 and 0289): domain_drop() and moobl_index_destroy() walk every name
 # and every inode of the index with its lock held for writing, and give the CPU away between
@@ -3094,6 +3240,36 @@ wl_build || fail wl-rebuild
 case $wl_rc in 0) ;; 3) fail "wl-destroy-too-short (MOOB_WALKLAT: more files)" ;; *) fail "wl-destroy-latency (rc $wl_rc)" ;; esac
 umount "$LOWER" || fail wl-cleanup
 echo "WALKLATENCY_PASS: $wl_files files with $wl_attrs names each; the shrinker's domain release and the unmount kept a CPU-0 real-time probe under $wl_limit ms"
+fi
+# V1 of journal 0332, fixed in journal 0334: the layer's copy_file_range and remap_file_range
+# bring the backing files' flags up to date (moobl_sync_flags) before the lower call
+if want setflcopy; then
+for fs in ext4 btrfs xfs; do
+    case $fs in ext4) dev=$DEV_EXT4 ;; btrfs) dev=$DEV_BTRFS ;; xfs) dev=$DEV_XFS ;; esac
+    mount -t "$fs" "$dev" "$LOWER" || fail "sfc-lower-mount-$fs"
+    rm -rf "$LOWER/sfc" && mkdir -p "$LOWER/sfc/lower" "$LOWER/sfc/layer" || fail "sfc-mkdir-$fs"
+    mount -t moobfs_layer -o lower="$LOWER/sfc" none "$LAYER" || fail "sfc-mount-$fs"
+    "$BIN/setfl-copy" "$LOWER/sfc/lower" > /tmp/sfc-lower.txt; sfl=$?
+    "$BIN/setfl-copy" "$LAYER/layer" > /tmp/sfc-layer.txt; sfy=$?
+    cat /tmp/sfc-lower.txt /tmp/sfc-layer.txt
+    [ "$sfl" -eq 0 ] || fail "sfc-control-$fs (rc $sfl on the lower)"
+    [ "$sfy" -eq 0 ] || fail "sfc-layer-$fs (rc $sfy through the layer: EBADF from the backing file's stale O_APPEND)"
+    for k in copy_file_range clone; do
+        sfa=$(sed -n "s/.* $k=\([0-9-]*\).*/\1/p" /tmp/sfc-lower.txt)
+        sfb=$(sed -n "s/.* $k=\([0-9-]*\).*/\1/p" /tmp/sfc-layer.txt)
+        [ -n "$sfa" ] && [ "$sfa" = "$sfb" ] || fail "sfc-$k-$fs (lower $sfa, layer $sfb)"
+    done
+    umount "$LAYER" && rm -rf "$LOWER/sfc" && umount "$LOWER" || fail "sfc-cleanup-$fs"
+done
+echo "SETFL_COPY_PASS: copy_file_range and FICLONE after F_SETFL cleared O_APPEND answer through the layer as on the lower (ext4, btrfs, XFS)"
+fi
+# Regression tests of journal 0334 (private branch): in $BIN, as suite-stackcve.sh
+# shellcheck source=vm/suite-e5fix.sh
+. "$BIN/suite-e5fix.sh"
+# E5 pilot (journal 0332): in /suite-e5repro.sh in the initramfs, in vm/ under the KASAN harness
+if [ -n "${MOOB_ONLY:-}" ] && want e5repro; then
+    # shellcheck source=vm/suite-e5repro.sh
+    . "${REPO:+$REPO/vm}/suite-e5repro.sh"
 fi
 if want xattrread; then
 # The test-only knob returns one error after listxattr finds a typed attribute. A failed
@@ -3477,6 +3653,66 @@ for mh_fs in ext4 btrfs xfs; do
 done
 echo "MOUNTHIDE_PASS: a file under a directory the caller's mount namespace hides is not answered on ext4, btrfs and XFS"
 fi
+if want behindchange; then
+# H3 of the security property (ROADMAP E12, journal 0348; ADR-0011 non-promise 2; spec §4.6 and
+# §9): a change made on the lower directly, not through the layer, reaches a built domain's
+# index only when the domain is next built. This pins that behavior so that a change to it is
+# noticed. After a chmod 600 of a and a new value of b made behind the layer, uid 1001's QUERY2
+# still names a (which it cannot open) and QUERY3 still gives b's old value, while getxattr and
+# the user-space oracle (moobfs-index --domain) do not. moobfs-check reads the lower, not the
+# index: it exits 0, and only its left_out list names a. A remount builds the domain again;
+# after a chmod 644 of a behind the layer, the answer leaves a out until a directory rename made
+# through the layer in the domain builds it again.
+bc_bin=/tmp/bc-bin
+rm -rf "$bc_bin" && mkdir -m 755 "$bc_bin" && cp "$BIN/moobfs" "$bc_bin/" || fail bc-bin
+bcq() { "$BIN/asuid" 1001 "$bc_bin/moobfs" query "$@"; }
+bc_names() { bcq "$LAYER/dom" kind eq string note > /tmp/bc-q.txt 2>&1 || { cat /tmp/bc-q.txt; return 1; }; sort /tmp/bc-q.txt | tr '\n' ' '; }
+bc_oracle() {   # the kernel's answer with inode numbers against the oracle's
+    bcq --ino "$LAYER/dom" kind eq string note > /tmp/bc-k.txt || return 1
+    "$BIN/moobfs-index" --domain "$LOWER/bc/dom" kind eq string note > /tmp/bc-r.txt || return 1
+    cmp -s /tmp/bc-k.txt /tmp/bc-r.txt
+}
+for bc_fs in ext4 btrfs xfs; do
+    case $bc_fs in ext4) bc_dev=$DEV_EXT4 ;; btrfs) bc_dev=$DEV_BTRFS ;; xfs) bc_dev=$DEV_XFS ;; esac
+    mount -t "$bc_fs" "$bc_dev" "$LOWER" || fail "bc-lower-mount-$bc_fs"
+    rm -rf "$LOWER/bc" && mkdir -p "$LOWER/bc/dom/d1" && chmod -R 755 "$LOWER/bc" || fail "bc-mkdir-$bc_fs"
+    for f in a b; do
+        echo "$f" > "$LOWER/bc/dom/$f" && chmod 644 "$LOWER/bc/dom/$f" &&
+            "$BIN/moobfs-attr" set "$LOWER/bc/dom/$f" kind string note > /dev/null &&
+            "$BIN/moobfs-attr" set "$LOWER/bc/dom/$f" title string old > /dev/null || fail "bc-file-$f-$bc_fs"
+    done
+    mount -t moobfs_layer -o lower="$LOWER/bc",domain_depth=1 none "$LAYER" || fail "bc-mount-$bc_fs"
+    [ "$(bc_names)" = "a b " ] || fail "bc-first-answer-$bc_fs"
+    bc_oracle || { cat /tmp/bc-k.txt /tmp/bc-r.txt; fail "bc-first-oracle-$bc_fs"; }
+    # behind the layer: a made private, b given a new value
+    chmod 600 "$LOWER/bc/dom/a" && "$BIN/moobfs-attr" set "$LOWER/bc/dom/b" title string new > /dev/null || fail "bc-behind-$bc_fs"
+    [ "$(bc_names)" = "a b " ] || fail "bc-stale-name-gone-$bc_fs (a chmod behind the layer reached the built index: revise H3)"
+    bcq --values title "$LAYER/dom" kind eq string note > /tmp/bc-v.txt || fail "bc-values-$bc_fs"
+    grep -qx "b$(printf '\t')old" /tmp/bc-v.txt || { cat /tmp/bc-v.txt; fail "bc-stale-value-gone-$bc_fs (a value set behind the layer reached the built index: revise H3)"; }
+    bcq "$LAYER/dom" title eq string old > /tmp/bc-t.txt && grep -qx b /tmp/bc-t.txt || { cat /tmp/bc-t.txt; fail "bc-stale-term-$bc_fs"; }
+    bcq "$LAYER/dom" title eq string new > /tmp/bc-t.txt && [ ! -s /tmp/bc-t.txt ] || { cat /tmp/bc-t.txt; fail "bc-new-term-answered-$bc_fs"; }
+    [ "$("$BIN/moobfs-attr" get "$LAYER/dom/b" title | cut -f3)" = new ] || fail "bc-getxattr-$bc_fs"
+    "$BIN/asuid" 1001 /bin/cat "$LAYER/dom/a" > /dev/null 2>&1 && fail "bc-private-file-opened-by-uid-1001-$bc_fs"
+    ! bc_oracle && [ "$(wc -l < /tmp/bc-k.txt)" -eq 2 ] && [ "$(cut -f2 /tmp/bc-r.txt)" = b ] || { cat /tmp/bc-k.txt /tmp/bc-r.txt; fail "bc-oracle-stale-$bc_fs"; }
+    "$BIN/moobfs-check" --domain-depth 1 "$LOWER/bc" > /tmp/bc-c.json || { cat /tmp/bc-c.json; fail "bc-check-status-$bc_fs"; }
+    grep -q '"problem_count": 0' /tmp/bc-c.json && grep -q '"left_out_count": 1' /tmp/bc-c.json &&
+        grep -q '"path": "dom/a", "reason": "more private than the domain directory"' /tmp/bc-c.json || { cat /tmp/bc-c.json; fail "bc-check-$bc_fs"; }
+    # a remount builds the domain again
+    umount "$LAYER" && mount -t moobfs_layer -o lower="$LOWER/bc",domain_depth=1 none "$LAYER" || fail "bc-remount-$bc_fs"
+    [ "$(bc_names)" = "b " ] || fail "bc-remount-answer-$bc_fs"
+    bc_oracle || { cat /tmp/bc-k.txt /tmp/bc-r.txt; fail "bc-remount-oracle-$bc_fs"; }
+    bcq --values title "$LAYER/dom" kind eq string note > /tmp/bc-v.txt && grep -qx "b$(printf '\t')new" /tmp/bc-v.txt || { cat /tmp/bc-v.txt; fail "bc-remount-value-$bc_fs"; }
+    # behind the layer again: a made public is left out until a directory rename in the domain
+    chmod 644 "$LOWER/bc/dom/a" || fail "bc-behind-2-$bc_fs"
+    [ "$(bc_names)" = "b " ] || fail "bc-stale-absence-gone-$bc_fs (a chmod behind the layer reached the built index: revise H3)"
+    mv "$LAYER/dom/d1" "$LAYER/dom/d2" || fail "bc-rename-$bc_fs"
+    [ "$(bc_names)" = "a b " ] || fail "bc-rename-answer-$bc_fs (a directory rename no longer builds the domain again)"
+    bc_oracle || { cat /tmp/bc-k.txt /tmp/bc-r.txt; fail "bc-rename-oracle-$bc_fs"; }
+    umount "$LAYER" && rm -rf "$LOWER/bc" && umount "$LOWER" || fail "bc-cleanup-$bc_fs"
+done
+rm -rf "$bc_bin"
+echo "BEHINDCHANGE_PASS: on ext4, btrfs and XFS a chmod 600 and a value set behind the layer stayed in a built domain's QUERY2 and QUERY3 answers (the file not openable by uid 1001; moobfs-check: only left_out) until a remount; a chmod 644 behind it stayed out until a directory rename in the domain"
+fi
 if want paramperm; then
 # Stage-3 review #1, R3 (journal 0312): no module parameter that counts every user's activity
 # may be readable by other users; domain_records (a test counter, journal 0210) is root-only.
@@ -3640,6 +3876,282 @@ echo "LANDLOCK_PASS: under Landlock without /proc/self/mountinfo the moobfs CLI 
 fi
 rm -rf "$ll_bin"
 fi
+if want sandboxquery; then
+# ADR-0053 option A (journal 0346): what a sandboxed process learns from a domain through the
+# query ioctls, asserted as documented so that a change is noticed. uid 1001 owns a homogeneous
+# domain dom with pub/ and sec/, two files each, attributes kind and codename:
+# (a) under tests/landlock_run.c (listing beneath dom, file reads beneath dom/pub only), open()
+#     of sec/s0 is refused, yet QUERY2 names sec/s0 and sec/s1 and QUERY3 (moobfs query
+#     --values) returns their codename values;
+# (c) tests/sandbox_run.c's seccomp filter makes QUERY2, QUERY2_BATCH and QUERY3 fail with
+#     EPERM, also with bit 32 of the command set, while files still open and read;
+# (b) a tmpfs over sec/ and /dev/null bound over pub/p1 do not change a homogeneous answer
+#     (recorded exception R1, ADR-0011 item 3, step mounthide); once the domain answers with
+#     per-result checks (fallback, after a chmod of pub/) they leave both out; a tmpfs over the
+#     domain directory itself leaves no domain to query (ENOTTY).
+sq_bin=/tmp/sq-bin
+sq_all='pub/p0 pub/p1 sec/s0 sec/s1 '
+rm -rf "$sq_bin" && mkdir -m 755 "$sq_bin" && cp "$BIN/moobfs" "$BIN/query" "$BIN/landlock_run" "$BIN/sandbox_run" "$sq_bin/" || fail sq-bin
+mount -t ext4 "$DEV_EXT4" "$LOWER" || fail sq-lower-mount
+rm -rf "$LOWER/sq" && mkdir -p "$LOWER/sq/dom/pub" "$LOWER/sq/dom/sec" || fail sq-mkdir
+for f in pub/p0 pub/p1 sec/s0 sec/s1; do
+    echo "$f" > "$LOWER/sq/dom/$f" && "$BIN/moobfs-attr" set "$LOWER/sq/dom/$f" kind string note > /dev/null &&
+        "$BIN/moobfs-attr" set "$LOWER/sq/dom/$f" codename string "code-${f#*/}" > /dev/null || fail "sq-file-$f"
+done
+chown -R 1001:1001 "$LOWER/sq/dom" && chmod 700 "$LOWER/sq/dom" "$LOWER/sq/dom/pub" "$LOWER/sq/dom/sec" &&
+    chmod 600 "$LOWER/sq/dom/pub/p0" "$LOWER/sq/dom/pub/p1" "$LOWER/sq/dom/sec/s0" "$LOWER/sq/dom/sec/s1" || fail sq-modes
+mount -t moobfs_layer -o lower="$LOWER/sq",domain_depth=1 none "$LAYER" || fail sq-mount
+sqq() { "$BIN/asuid" 1001 "$sq_bin/query" "$LAYER/dom" q2 kind eq string note > /tmp/sq-q.txt 2>&1; sqr=$?; cut -f2 /tmp/sq-q.txt | sort | tr '\n' ' '; return $sqr; }
+[ "$(sqq)" = "$sq_all" ] || { cat /tmp/sq-q.txt; fail sq-free-answer; }
+"$BIN/query" "$LAYER" info | grep -q 'fallback_domains=0' || fail sq-not-homogeneous
+# (a) Landlock
+sql() { "$BIN/asuid" 1001 "$sq_bin/landlock_run" "$LAYER/dom" "$LAYER/dom/pub" "$@"; }
+sql "$sq_bin/sandbox_run" open "$LAYER/dom/pub/p0" "$LAYER/dom/sec/s0" > /tmp/sq-o.txt 2> /tmp/sq-e.txt; rc=$?
+if [ $rc -eq 2 ] && grep -q 'landlock unavailable' /tmp/sq-e.txt; then
+    sq_ll="Landlock: not tested (SANDBOXQUERY_LANDLOCK_SKIPPED, no Landlock in this kernel)"
+    echo "SANDBOXQUERY_LANDLOCK_SKIPPED: this kernel has no Landlock"
+else
+    [ $rc -eq 0 ] && grep -qx "$LAYER/dom/pub/p0 ok" /tmp/sq-o.txt && grep -qx "$LAYER/dom/sec/s0 EACCES" /tmp/sq-o.txt ||
+        { cat /tmp/sq-o.txt /tmp/sq-e.txt; fail "sq-landlock-open (sec/s0 not refused, or pub/p0 refused)"; }
+    sql "$sq_bin/moobfs" query --values codename "$LAYER/dom" kind eq string note > /tmp/sq-k.txt 2> /tmp/sq-e.txt ||
+        { cat /tmp/sq-k.txt /tmp/sq-e.txt; fail sq-landlock-query; }
+    for f in pub/p0 pub/p1 sec/s0 sec/s1; do
+        grep -qx "$f	code-${f#*/}" /tmp/sq-k.txt || { cat /tmp/sq-k.txt; fail "sq-landlock-answer-changed ($f and its value not answered)"; }
+    done
+    sq_ll="Landlock (list beneath the domain, read beneath pub/): open of sec/s0 EACCES, QUERY2 and QUERY3 named sec/s0 and sec/s1 with their values"
+fi
+# (c) seccomp
+"$BIN/asuid" 1001 "$sq_bin/sandbox_run" ioctls "$LAYER/dom" > /tmp/sq-i0.txt || fail sq-ioctls-free
+grep -qx 'QUERY2 EFAULT' /tmp/sq-i0.txt && ! grep -q ' EPERM$' /tmp/sq-i0.txt || { cat /tmp/sq-i0.txt; fail sq-ioctls-free-answer; }
+"$BIN/asuid" 1001 "$sq_bin/sandbox_run" seccomp-noquery "$sq_bin/sandbox_run" ioctls "$LAYER/dom" > /tmp/sq-i.txt 2> /tmp/sq-e.txt; rc=$?
+if [ $rc -eq 2 ] && grep -q 'seccomp unavailable' /tmp/sq-e.txt; then
+    sq_sc="seccomp: not tested (SANDBOXQUERY_SECCOMP_SKIPPED)"
+    echo "SANDBOXQUERY_SECCOMP_SKIPPED: $(cat /tmp/sq-e.txt)"
+else
+    [ $rc -eq 0 ] && [ "$(grep -c ' EPERM$' /tmp/sq-i.txt)" -eq "$(wc -l < /tmp/sq-i.txt)" ] && [ "$(wc -l < /tmp/sq-i.txt)" -ge 3 ] ||
+        { cat /tmp/sq-i.txt /tmp/sq-e.txt; fail "sq-seccomp-ioctls (a query ioctl not refused with EPERM)"; }
+    [ "$("$BIN/asuid" 1001 "$sq_bin/sandbox_run" seccomp-noquery "$sq_bin/query" "$LAYER/dom" q2errno kind eq string note)" = "q2 1" ] ||
+        fail "sq-seccomp-query (QUERY2 not refused with EPERM)"
+    "$BIN/asuid" 1001 "$sq_bin/sandbox_run" seccomp-noquery "$sq_bin/sandbox_run" open "$LAYER/dom/pub/p0" "$LAYER/dom/sec/s0" > /tmp/sq-o.txt 2>&1 &&
+        grep -qx "$LAYER/dom/pub/p0 ok" /tmp/sq-o.txt && grep -qx "$LAYER/dom/sec/s0 ok" /tmp/sq-o.txt || { cat /tmp/sq-o.txt; fail sq-seccomp-reads; }
+    sq_sc="seccomp: $(wc -l < /tmp/sq-i.txt) query ioctl calls EPERM, files read"
+fi
+# (b) mounts, in the guest's own namespace, removed after each query
+sq_hide() { mount -t tmpfs none "$LAYER/dom/sec" && mount -o bind /dev/null "$LAYER/dom/pub/p1" || fail sq-hide-mount; }
+sq_unhide() { umount "$LAYER/dom/pub/p1" && umount "$LAYER/dom/sec" || fail sq-hide-umount; }
+sq_hide
+sq_m=$(sqq) || { sq_unhide; cat /tmp/sq-q.txt; fail sq-hidden-query-homogeneous; }
+sq_unhide
+[ "$sq_m" = "$sq_all" ] || fail "sq-homogeneous-answer-changed (answer under hiding mounts: $sq_m; R1 says a homogeneous answer names them)"
+chmod 750 "$LAYER/dom/pub" || fail sq-chmod
+"$BIN/query" "$LAYER" info | grep -q 'fallback_domains=1' || fail sq-no-fallback
+[ "$(sqq)" = "$sq_all" ] || { cat /tmp/sq-q.txt; fail sq-fallback-free-answer; }
+sq_hide
+sq_m=$(sqq) || { sq_unhide; cat /tmp/sq-q.txt; fail sq-hidden-query-fallback; }
+sq_unhide
+[ "$sq_m" = "pub/p0 " ] || fail "sq-fallback-mounts-not-hidden (answer under hiding mounts: $sq_m)"
+mount -t tmpfs none "$LAYER/dom" || fail sq-hide-domain
+sq_d=$("$BIN/asuid" 1001 "$sq_bin/query" "$LAYER/dom" q2errno kind eq string note)
+umount "$LAYER/dom" || fail sq-unhide-domain
+[ "$sq_d" = "q2 25" ] || fail "sq-hidden-domain ($sq_d, not ENOTTY)"
+umount "$LAYER" && rm -rf "$LOWER/sq" && umount "$LOWER" || fail sq-cleanup
+rm -rf "$sq_bin"
+echo "SANDBOXQUERY_PASS: $sq_ll; $sq_sc; a tmpfs over sec/ and /dev/null over pub/p1 left a homogeneous answer whole (R1) and hid both from a fallback one; a tmpfs over the domain left nothing to query (ENOTTY)"
+fi
+if want pathlsm; then
+# Hypothesis H5 (journal 0349): path-based security modules are not consulted by queries; what a
+# query names is decided by mode bits, ACLs, capabilities and labelling modules. Pinned on the
+# kernel interface (tests/sandbox_run.c landlock-query), on ext4, btrfs and XFS: uid 1001 owns a
+# domain dom with pub/p0, pub/p1, sec/s0, sec/s1 and sec/deep/s2 (attributes kind and codename).
+# The helper opens dom, then confines itself with Landlock to dom/pub (READ_FILE and READ_DIR
+# handled), so it can neither list nor read sec/, nor open dom again; on the descriptor opened
+# before, QUERY2, QUERY2_BATCH and QUERY3 must still name the three files of sec/ and give their
+# values, byte for byte as unconfined: in a homogeneous domain and in fallback (per-result checks
+# do not consult Landlock either). Then mode 000 on sec/deep removes s2 from both answers: the
+# per-result check does decide by mode bits. The step sandboxquery covers the CLI, hiding mounts
+# and seccomp; this one the ioctls, three lowers, a denied directory and the fallback answer.
+pl_bin=/tmp/pl-bin
+pl_all='pub/p0 pub/p1 sec/deep/s2 sec/s0 sec/s1 '
+pl_vals='pub/p0 code-p0|pub/p1 code-p1|sec/deep/s2 code-s2|sec/s0 code-s0|sec/s1 code-s1|'
+pl_less='pub/p0 pub/p1 sec/s0 sec/s1 '
+pl_lessv='pub/p0 code-p0|pub/p1 code-p1|sec/s0 code-s0|sec/s1 code-s1|'
+pl_open="open $LAYER/dom EACCES|open $LAYER/dom/pub ok|open $LAYER/dom/pub/p0 ok|open $LAYER/dom/sec EACCES|open $LAYER/dom/sec/s0 EACCES|open $LAYER/dom/sec/deep EACCES|open $LAYER/dom/sec/deep/s2 EACCES|"
+rm -rf "$pl_bin" && mkdir -m 755 "$pl_bin" && cp "$BIN/sandbox_run" "$pl_bin/" || fail pl-bin
+# plr <read-dir or -> <tag>: the helper's output in /tmp/pl-<tag>.txt
+plr() {
+    "$BIN/asuid" 1001 "$pl_bin/sandbox_run" landlock-query "$LAYER/dom" "$1" kind note codename "$LAYER/dom" \
+        "$LAYER/dom/pub" "$LAYER/dom/pub/p0" "$LAYER/dom/sec" "$LAYER/dom/sec/s0" "$LAYER/dom/sec/deep" \
+        "$LAYER/dom/sec/deep/s2" > "/tmp/pl-$2.txt" 2> /tmp/pl-e.txt
+}
+# pla <ioctl tag> <tag>: the paths that ioctl answered, sorted; plv <tag>: QUERY3's paths and values
+pla() { grep "^$1 " "/tmp/pl-$2.txt" | cut -d' ' -f2 | LC_ALL=C sort | tr '\n' ' '; }
+plv() { grep '^q3 ' "/tmp/pl-$1.txt" | cut -d' ' -f2- | LC_ALL=C sort | tr '\n' '|'; }
+# plq <tag> <expected paths> <expected values> <what>: the three ioctls give that answer
+plq() {
+    for t in q2 batch0 batch1; do
+        [ "$(pla $t "$1")" = "$2" ] || { cat "/tmp/pl-$1.txt" /tmp/pl-e.txt; fail "pl-$fs-$4-$t (answer changed: $(pla $t "$1"))"; }
+    done
+    [ "$(plv "$1")" = "$3" ] || { cat "/tmp/pl-$1.txt"; fail "pl-$fs-$4-q3 (values changed: $(plv "$1"))"; }
+}
+pl_note=
+for fs in ext4 btrfs xfs; do
+    case $fs in ext4) dev=$DEV_EXT4 ;; btrfs) dev=$DEV_BTRFS ;; xfs) dev=$DEV_XFS ;; esac
+    mount -t "$fs" "$dev" "$LOWER" || fail "pl-$fs-lower-mount"
+    rm -rf "$LOWER/pl" && mkdir -p "$LOWER/pl/dom/pub" "$LOWER/pl/dom/sec/deep" || fail "pl-$fs-mkdir"
+    for f in pub/p0 pub/p1 sec/s0 sec/s1 sec/deep/s2; do
+        echo "$f" > "$LOWER/pl/dom/$f" && "$BIN/moobfs-attr" set "$LOWER/pl/dom/$f" kind string note > /dev/null &&
+            "$BIN/moobfs-attr" set "$LOWER/pl/dom/$f" codename string "code-${f##*/}" > /dev/null || fail "pl-$fs-file-$f"
+    done
+    chown -R 1001:1001 "$LOWER/pl/dom" && find "$LOWER/pl/dom" -type d -exec chmod 700 {} + &&
+        find "$LOWER/pl/dom" -type f -exec chmod 600 {} + || fail "pl-$fs-modes"
+    mount -t moobfs_layer -o lower="$LOWER/pl",domain_depth=1 none "$LAYER" || fail "pl-$fs-mount"
+    "$BIN/query" "$LAYER" info | grep -q 'fallback_domains=0' || fail "pl-$fs-not-homogeneous"
+    plr - free || { cat /tmp/pl-free.txt /tmp/pl-e.txt; fail "pl-$fs-free"; }
+    [ "$(grep '^open ' /tmp/pl-free.txt | grep -vc ' ok$')" -eq 0 ] || { cat /tmp/pl-free.txt; fail "pl-$fs-free-open"; }
+    plq free "$pl_all" "$pl_vals" free
+    plr "$LAYER/dom/pub" ll; rc=$?
+    if [ $rc -eq 2 ] && grep -q 'landlock unavailable' /tmp/pl-e.txt; then
+        umount "$LAYER" && rm -rf "$LOWER/pl" && umount "$LOWER" || fail pl-cleanup
+        pl_note=skipped
+        break
+    fi
+    [ $rc -eq 0 ] || { cat /tmp/pl-ll.txt /tmp/pl-e.txt; fail "pl-$fs-landlock"; }
+    [ "$(grep '^open ' /tmp/pl-ll.txt | tr '\n' '|')" = "$pl_open" ] ||
+        { cat /tmp/pl-ll.txt; fail "pl-$fs-landlock-open (the sandbox is not the one the step assumes)"; }
+    plq ll "$pl_all" "$pl_vals" homogeneous
+    grep -v '^open ' /tmp/pl-free.txt > /tmp/pl-freeq.txt && grep -v '^open ' /tmp/pl-ll.txt > /tmp/pl-llq.txt &&
+        cmp -s /tmp/pl-freeq.txt /tmp/pl-llq.txt || { cat /tmp/pl-ll.txt /tmp/pl-free.txt; fail "pl-$fs-homogeneous-differs (the confined answer is not the unconfined one)"; }
+    # fallback: per-result checks
+    chmod 750 "$LAYER/dom/pub" || fail "pl-$fs-chmod"
+    "$BIN/query" "$LAYER" info | grep -q 'fallback_domains=1' || fail "pl-$fs-no-fallback"
+    plr "$LAYER/dom/pub" ll || { cat /tmp/pl-ll.txt /tmp/pl-e.txt; fail "pl-$fs-fallback-landlock"; }
+    plq ll "$pl_all" "$pl_vals" fallback
+    # mode bits do decide: sec/deep closed to its owner
+    chmod 000 "$LAYER/dom/sec/deep" || fail "pl-$fs-chmod-deep"
+    plr - free || { cat /tmp/pl-free.txt /tmp/pl-e.txt; fail "pl-$fs-modebits-free"; }
+    plq free "$pl_less" "$pl_lessv" modebits-free
+    plr "$LAYER/dom/pub" ll || { cat /tmp/pl-ll.txt /tmp/pl-e.txt; fail "pl-$fs-modebits-landlock"; }
+    plq ll "$pl_less" "$pl_lessv" modebits-landlock
+    umount "$LAYER" && rm -rf "$LOWER/pl" && umount "$LOWER" || fail "pl-$fs-cleanup"
+done
+rm -rf "$pl_bin" /tmp/pl-*.txt
+if [ "$pl_note" = skipped ]; then
+    echo "PATHLSM_SKIPPED: this kernel has no Landlock"
+else
+    echo "PATHLSM_PASS: on ext4, btrfs and XFS, a process Landlock confines to dom/pub could neither list nor read sec/ nor open dom (EACCES), yet QUERY2, QUERY2_BATCH and QUERY3 on its descriptor of dom named sec/s0, sec/s1 and sec/deep/s2 with their values, as unconfined, in a homogeneous domain and in fallback; mode 000 on sec/deep removed s2 from both answers (H5)"
+fi
+fi
+if want hidingmount; then
+# Hypothesis H4 of the security property (journal 0350): what C's mount namespace hides inside a
+# domain does not bound a homogeneous answer, which is judged on the layer's tree (recorded
+# exception R1, journal 0312, ADR-0011 item 3); per-result checks, which do not cross a mount,
+# leave the covered files out; only a mount over the domain directory, or above it, hides a
+# homogeneous domain (ADR-0053, note of 2026-12-15). This step pins today's behavior as passing;
+# the opt-in step mounthide states the same exception as a failure. On ext4, btrfs and XFS, uid
+# 1001 owns two domains made on the lower before the mount (a chmod through the layer would put
+# them in fallback, spec-query-v2 §3): dom (pub/p0, pub/p1, sec/s0, sec/s1, sec/deep/s2;
+# attributes kind and codename) and own (own/o0), the documented way to hide part of a tree.
+# Each query runs in a private mount namespace (unshare -m) where root first mounts the hiding
+# mount, then tests/sandbox_run.c landlock-query, unconfined, as uid 1001, opens the domain,
+# tries three files and issues QUERY2, QUERY2_BATCH and QUERY3 (projecting codename):
+# (1) homogeneous, a tmpfs over dom/sec (the first query of the mount, so the domain is built
+#     under it), and an empty root-owned mode-000 directory of the lower bound over dom/sec and
+#     made read-only (a stand-in for systemd's InaccessiblePaths=, which overmounts the path
+#     with an inaccessible node): the files of sec/ cannot be opened (ENOENT, EACCES), yet all
+#     three ioctls name them with their values, as without the mount;
+# (2) the same domain in fallback (after a chmod of pub/): both mounts leave sec/ out;
+# (3) a tmpfs over dom gives ENOTTY to the three ioctls, homogeneous and in fallback; a tmpfs
+#     over the layer root (above the domain) leaves no domain to open; a tmpfs over own hides
+#     own (ENOTTY) while dom answers whole. No hiding mount is left in the guest's namespace.
+hm_bin=/tmp/hm-bin
+hm_inacc=$LOWER/hm-inaccessible
+hm_all='pub/p0 pub/p1 sec/deep/s2 sec/s0 sec/s1 '
+hm_vals='pub/p0 code-p0|pub/p1 code-p1|sec/deep/s2 code-s2|sec/s0 code-s0|sec/s1 code-s1|'
+hm_pub='pub/p0 pub/p1 '
+hm_pubv='pub/p0 code-p0|pub/p1 code-p1|'
+hm_tmpfs="mount -t tmpfs none '$LAYER/dom/sec'"
+hm_inaccm="mount -o bind '$hm_inacc' '$LAYER/dom/sec' && mount -o remount,bind,ro,nosuid,nodev,noexec '$LAYER/dom/sec'"
+rm -rf "$hm_bin" && mkdir -m 755 "$hm_bin" && cp "$BIN/sandbox_run" "$hm_bin/" || fail hm-bin
+# hmr <tag> <hiding mount command> <domain>: the helper's output, in its own mount namespace,
+# in /tmp/hm-<tag>.txt; the guest's namespace must keep no mount below the layer
+hmr() {
+    unshare -m --propagation private sh -c "$2 && exec '$BIN/asuid' 1001 '$hm_bin/sandbox_run' landlock-query '$3' - kind note codename '$LAYER/dom/pub/p0' '$LAYER/dom/sec/s0' '$LAYER/dom/sec/deep/s2'" > "/tmp/hm-$1.txt" 2> /tmp/hm-e.txt
+    hm_rc=$?
+    ! awk '{print $5}' /proc/self/mountinfo | grep -q "^$LAYER/" || fail "hm-$fs-$1-mount-leaked (the hiding mount is in the guest's namespace)"
+    return $hm_rc
+}
+hma() { grep "^$1 " "/tmp/hm-$2.txt" | cut -d' ' -f2 | LC_ALL=C sort | tr '\n' ' '; }
+hmv() { grep '^q3 ' "/tmp/hm-$1.txt" | cut -d' ' -f2- | LC_ALL=C sort | tr '\n' '|'; }
+# hmo <tag> <p0> <s0> <s2>: what the three opens gave
+hmo() {
+    [ "$(grep '^open ' "/tmp/hm-$1.txt" | cut -d' ' -f3 | tr '\n' ' ')" = "$2 $3 $4 " ] ||
+        { cat "/tmp/hm-$1.txt" /tmp/hm-e.txt; fail "hm-$fs-$1-open (the namespace is not the one the step assumes)"; }
+}
+# hmq <tag> <expected paths> <expected values>: QUERY2, both batch requests and QUERY3
+hmq() {
+    for t in q2 batch0 batch1; do
+        [ "$(hma $t "$1")" = "$2" ] || { cat "/tmp/hm-$1.txt" /tmp/hm-e.txt; fail "hm-$fs-$1-$t (answer: $(hma $t "$1"))"; }
+    done
+    [ "$(hmv "$1")" = "$3" ] || { cat "/tmp/hm-$1.txt"; fail "hm-$fs-$1-q3 (values: $(hmv "$1"))"; }
+}
+# hmn <tag>: the three ioctls refused with ENOTTY (the descriptor is not on the layer)
+hmn() {
+    [ "$(grep -v '^open ' "/tmp/hm-$1.txt" | tr '\n' '|')" = 'q2 error ENOTTY|batch error ENOTTY|q3 error ENOTTY|' ] ||
+        { cat "/tmp/hm-$1.txt" /tmp/hm-e.txt; fail "hm-$fs-$1 (a hidden domain answered)"; }
+}
+for fs in ext4 btrfs xfs; do
+    case $fs in ext4) dev=$DEV_EXT4 ;; btrfs) dev=$DEV_BTRFS ;; xfs) dev=$DEV_XFS ;; esac
+    mount -t "$fs" "$dev" "$LOWER" || fail "hm-$fs-lower-mount"
+    rm -rf "$LOWER/hm" "$hm_inacc" && mkdir -p "$LOWER/hm/dom/pub" "$LOWER/hm/dom/sec/deep" "$LOWER/hm/own" && chmod 755 "$LOWER/hm" &&
+        mkdir -m 000 "$hm_inacc" || fail "hm-$fs-mkdir"
+    for f in dom/pub/p0 dom/pub/p1 dom/sec/s0 dom/sec/s1 dom/sec/deep/s2 own/o0; do
+        echo "$f" > "$LOWER/hm/$f" && "$BIN/moobfs-attr" set "$LOWER/hm/$f" kind string note > /dev/null &&
+            "$BIN/moobfs-attr" set "$LOWER/hm/$f" codename string "code-${f##*/}" > /dev/null || fail "hm-$fs-file-$f"
+    done
+    chown -R 1001:1001 "$LOWER/hm/dom" "$LOWER/hm/own" && find "$LOWER/hm/dom" "$LOWER/hm/own" -type d -exec chmod 700 {} + &&
+        find "$LOWER/hm/dom" "$LOWER/hm/own" -type f -exec chmod 600 {} + || fail "hm-$fs-modes"
+    mount -t moobfs_layer -o lower="$LOWER/hm",domain_depth=1 none "$LAYER" || fail "hm-$fs-mount"
+    "$BIN/query" "$LAYER" info | grep -q 'fallback_domains=0' || fail "hm-$fs-not-homogeneous"
+    # (1) homogeneous: the hiding mounts do not bound the answer
+    hmr homogeneous-tmpfs "$hm_tmpfs" "$LAYER/dom" || { cat /tmp/hm-homogeneous-tmpfs.txt /tmp/hm-e.txt; fail "hm-$fs-homogeneous-tmpfs-run"; }
+    hmo homogeneous-tmpfs ok ENOENT ENOENT
+    hmq homogeneous-tmpfs "$hm_all" "$hm_vals"
+    hmr homogeneous-free true "$LAYER/dom" || fail "hm-$fs-homogeneous-free-run"
+    hmo homogeneous-free ok ok ok
+    hmq homogeneous-free "$hm_all" "$hm_vals"
+    hmr homogeneous-inaccessible "$hm_inaccm" "$LAYER/dom" || { cat /tmp/hm-homogeneous-inaccessible.txt /tmp/hm-e.txt; fail "hm-$fs-homogeneous-inaccessible-run"; }
+    hmo homogeneous-inaccessible ok EACCES EACCES
+    hmq homogeneous-inaccessible "$hm_all" "$hm_vals"
+    # (3) a mount over the domain directory, or above it, hides the domain
+    hmr homogeneous-domain "mount -t tmpfs none '$LAYER/dom'" "$LAYER/dom" || fail "hm-$fs-homogeneous-domain-run"
+    hmo homogeneous-domain ENOENT ENOENT ENOENT
+    hmn homogeneous-domain
+    hmr above "mount -t tmpfs none '$LAYER'" "$LAYER/dom"
+    [ "$(cat /tmp/hm-above.txt)" = "domain ENOENT" ] || { cat /tmp/hm-above.txt /tmp/hm-e.txt; fail "hm-$fs-above (the domain stayed reachable under a mount above it)"; }
+    hmr own-free true "$LAYER/own" || fail "hm-$fs-own-free-run"
+    [ "$(hma q2 own-free)" = "o0 " ] || { cat /tmp/hm-own-free.txt; fail "hm-$fs-own-free (answer: $(hma q2 own-free))"; }
+    hmr own-hidden "mount -t tmpfs none '$LAYER/own'" "$LAYER/own" || fail "hm-$fs-own-hidden-run"
+    hmn own-hidden
+    hmr own-dom "mount -t tmpfs none '$LAYER/own'" "$LAYER/dom" || fail "hm-$fs-own-dom-run"
+    hmq own-dom "$hm_all" "$hm_vals"
+    # (2) fallback: per-result checks do not cross the hiding mounts
+    chmod 750 "$LAYER/dom/pub" || fail "hm-$fs-chmod"
+    "$BIN/query" "$LAYER" info | grep -q 'fallback_domains=1' || fail "hm-$fs-no-fallback"
+    hmr fallback-free true "$LAYER/dom" || fail "hm-$fs-fallback-free-run"
+    hmq fallback-free "$hm_all" "$hm_vals"
+    hmr fallback-tmpfs "$hm_tmpfs" "$LAYER/dom" || fail "hm-$fs-fallback-tmpfs-run"
+    hmo fallback-tmpfs ok ENOENT ENOENT
+    hmq fallback-tmpfs "$hm_pub" "$hm_pubv"
+    hmr fallback-inaccessible "$hm_inaccm" "$LAYER/dom" || fail "hm-$fs-fallback-inaccessible-run"
+    hmo fallback-inaccessible ok EACCES EACCES
+    hmq fallback-inaccessible "$hm_pub" "$hm_pubv"
+    hmr fallback-domain "mount -t tmpfs none '$LAYER/dom'" "$LAYER/dom" || fail "hm-$fs-fallback-domain-run"
+    hmn fallback-domain
+    umount "$LAYER" && rm -rf "$LOWER/hm" "$hm_inacc" && umount "$LOWER" || fail "hm-$fs-cleanup"
+done
+rm -rf "$hm_bin" /tmp/hm-*.txt
+echo "HIDINGMOUNT_PASS: on ext4, btrfs and XFS, in a private mount namespace, a tmpfs and a read-only mode-000 bind (InaccessiblePaths=) over dom/sec made its files unopenable, yet QUERY2, QUERY2_BATCH and QUERY3 of the homogeneous domain named sec/s0, sec/s1 and sec/deep/s2 with their values (R1); in fallback both mounts left them out; a tmpfs over dom (homogeneous and fallback) gave ENOTTY, one over the layer root left no domain to open, one over the domain own hid own while dom answered whole (H4)"
+fi
 if want pylib && ! command -v python3 > /dev/null 2>&1; then
     echo "PYLIB_SKIPPED: no python3 in this guest (the KASAN harness boots the host's root)"
 elif want pylib; then
@@ -3654,6 +4166,16 @@ mount -t moobfs_layer -o lower="$LOWER/py",domain_depth=1 none "$LAYER" || fail 
 python3 -B "${REPO:-.}/python/tests/kernel_equal.py" "$LAYER" "$LOWER/py" > /tmp/pylib.txt 2>&1; rc=$?
 cat /tmp/pylib.txt
 grep -q '^MOOBFS_PYLIB_PASS:' /tmp/pylib.txt && [ $rc -eq 0 ] || fail "pylib (python/tests/kernel_equal.py)"
+# Roadmap E11 step 2 (journal 0341): the library's query forms (In, Or, more than four terms,
+# Not, the ordered merge and its cursor) against a brute-force oracle, on the same mount. Under
+# the sanitizer harness (SAN set by vm/kasan-guest.sh) the reduced mode: the full one added about
+# 2.5 hours to this step under KASAN (journal 0341, addendum of 2026-12-15); MOOBFS_FORMS_MODE=full
+# in the environment keeps the full run.
+forms_mode=${MOOBFS_FORMS_MODE:-}
+if [ -z "$forms_mode" ] && [ -n "${SAN:-}" ]; then forms_mode=reduced; fi
+MOOBFS_FORMS_MODE=$forms_mode python3 -B "${REPO:-.}/python/tests/forms_equal.py" "$LAYER" "$LOWER/py" > /tmp/pyforms.txt 2>&1; rc=$?
+cat /tmp/pyforms.txt
+grep -q '^MOOBFS_FORMS_PASS:' /tmp/pyforms.txt && [ $rc -eq 0 ] || fail "pylib (python/tests/forms_equal.py)"
 umount "$LAYER" && rm -rf "$LOWER/py" "$LOWER/py-refusal" && umount "$LOWER" || fail "py-cleanup"
 rmdir "$LAYER-refusal" 2>/dev/null || true
 fi

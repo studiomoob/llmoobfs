@@ -43,6 +43,13 @@ reporting, secret scanning, push protection and Dependabot security updates enab
 item as on 2026-11-16.
 *Re-read on 2026-11-17 at 13:52 (journal 0301), before the tag `v0.6.2-experimental`:*
 unchanged; still no Actions secret, which ADR-0041 keeps so (the apt key is offline).
+*Re-read on 2026-12-18 at 08:15 (journal 0351), before the tag `v0.7.0-experimental`:*
+unchanged. Three admins by inheritance and no direct or outside collaborator; no Actions secret;
+no deploy key; the classic protection of `main` with the same three required checks, no force
+push or deletion, administrators not enforced; the ruleset `main` active with no bypass actor
+(deletion, non-fast-forward, pull request, required checks, code scanning); immutable releases
+on; web commit sign-off required; the `github-pages` environment only; private vulnerability
+reporting, secret scanning, push protection, Dependabot alerts and security updates enabled.
 
 ## 2. Incidents
 

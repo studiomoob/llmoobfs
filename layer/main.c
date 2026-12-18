@@ -18,6 +18,7 @@
 #include <linux/namei.h>
 #include <linux/mount.h>
 #include <linux/file.h>
+#include <linux/mm.h>
 #include <linux/slab.h>
 #include <linux/statfs.h>
 #include <linux/cred.h>
@@ -639,7 +640,7 @@ static int moobl_instantiate(struct inode *dir, struct dentry *dentry,
 	return 0;
 }
 
-static int moobl_create(struct mnt_idmap *idmap, struct inode *dir,
+static int moobl_create(moobl_idmap *idmap, struct inode *dir,
 			struct dentry *dentry, umode_t mode, bool excl)
 {
 	struct dentry *lower_dentry;
@@ -667,7 +668,7 @@ static int moobl_create(struct mnt_idmap *idmap, struct inode *dir,
  * lock (porting.rst), and moobl_vfs_create() has no excl to pass on. 7.0 still passes excl and
  * installs moobl_create itself (moobl_compat.h checks the type of ->create).
  */
-static int moobl_create_73(struct mnt_idmap *idmap, struct inode *dir, struct dentry *dentry,
+static int moobl_create_73(moobl_idmap *idmap, struct inode *dir, struct dentry *dentry,
 			   umode_t mode)
 {
 	return moobl_create(idmap, dir, dentry, mode, true);
@@ -677,7 +678,7 @@ static int moobl_create_73(struct mnt_idmap *idmap, struct inode *dir, struct de
 #define MOOBL_CREATE moobl_create
 #endif
 
-static int moobl_mkdir(struct mnt_idmap *idmap, struct inode *dir,
+static int moobl_mkdir(moobl_idmap *idmap, struct inode *dir,
 		       struct dentry *dentry, umode_t mode)
 {
 	struct dentry *lower_dentry;
@@ -721,7 +722,7 @@ static int moobl_mkdir(struct mnt_idmap *idmap, struct inode *dir,
 
 #if MOOBL_VFS_70
 /* .mkdir returns a dentry since 7.0: NULL when the one passed was instantiated, as here */
-static struct dentry *moobl_mkdir_73(struct mnt_idmap *idmap, struct inode *dir,
+static struct dentry *moobl_mkdir_73(moobl_idmap *idmap, struct inode *dir,
 				     struct dentry *dentry, umode_t mode)
 {
 	return ERR_PTR(moobl_mkdir(idmap, dir, dentry, mode));
@@ -798,7 +799,7 @@ static unsigned int rename_end_delay_us;
 module_param(rename_end_delay_us, uint, 0644);
 MODULE_PARM_DESC(rename_end_delay_us, "tests only: microseconds a rename waits after its index hook, before the VFS moves the dentries");
 
-static int moobl_rename(struct mnt_idmap *idmap, struct inode *old_dir,
+static int moobl_rename(moobl_idmap *idmap, struct inode *old_dir,
 			struct dentry *old_dentry, struct inode *new_dir,
 			struct dentry *new_dentry, unsigned int flags)
 {
@@ -977,7 +978,7 @@ static int moobl_link(struct dentry *old_dentry, struct inode *dir, struct dentr
 	return err;
 }
 
-static int moobl_symlink(struct mnt_idmap *idmap, struct inode *dir,
+static int moobl_symlink(moobl_idmap *idmap, struct inode *dir,
 			 struct dentry *dentry, const char *symname)
 {
 	struct dentry *lower_dentry;
@@ -1031,7 +1032,7 @@ static int moobl_fileattr_get(struct dentry *dentry, struct moobl_kattr *fa)
 	return vfs_fileattr_get(moobl_lower_dentry(dentry), fa);
 }
 
-static int moobl_fileattr_set(struct mnt_idmap *idmap, struct dentry *dentry,
+static int moobl_fileattr_set(moobl_idmap *idmap, struct dentry *dentry,
 			      struct moobl_kattr *fa)
 {
 	struct dentry *lower = moobl_lower_dentry(dentry);
@@ -1061,12 +1062,12 @@ static int moobl_fileattr_set(struct mnt_idmap *idmap, struct dentry *dentry,
 
 /* ---- POSIX ACLs: delegated to the lower dentry, as ecryptfs does ------------- */
 
-static struct posix_acl *moobl_get_acl(struct mnt_idmap *idmap, struct dentry *dentry, int type)
+static struct posix_acl *moobl_get_acl(moobl_idmap *idmap, struct dentry *dentry, int type)
 {
 	return vfs_get_acl(&nop_mnt_idmap, moobl_lower_dentry(dentry), posix_acl_xattr_name(type));
 }
 
-static int moobl_set_acl(struct mnt_idmap *idmap, struct dentry *dentry,
+static int moobl_set_acl(moobl_idmap *idmap, struct dentry *dentry,
 			 struct posix_acl *acl, int type)
 {
 	struct dentry *lower = moobl_lower_dentry(dentry);
@@ -1189,7 +1190,7 @@ static int moobl_typed_check(struct dentry *lower, const char *full, const void 
 	return 0;
 }
 
-static int moobl_xattr_set(const struct xattr_handler *handler, struct mnt_idmap *idmap,
+static int moobl_xattr_set(const struct xattr_handler *handler, moobl_idmap *idmap,
 			   struct dentry *dentry, struct inode *inode, const char *name,
 			   const void *value, size_t size, int flags)
 {
@@ -1207,22 +1208,17 @@ static int moobl_xattr_set(const struct xattr_handler *handler, struct mnt_idmap
 	err = moobl_want_write(dentry->d_sb);
 	if (err)
 		return err;
-	if (value) {
+	/*
+	 * Both with the caller's credentials, so that the lower decides on its inode as it is now
+	 * (cap_inode_removexattr() asks for CAP_SETFCAP over the lower's current owner, which may
+	 * have changed behind this inode). The kernel's own removal of file capabilities when an
+	 * ordinary user changes the file (ATTR_KILL_PRIV) does not come here: moobl_setattr()
+	 * leaves it to the lower's setattr.
+	 */
+	if (value)
 		err = vfs_setxattr(&nop_mnt_idmap, lower, full, value, size, flags);
-	} else if (!strcmp(full, XATTR_NAME_CAPS)) {
-		/*
-		 * File capabilities are removed by the kernel when an ordinary user changes
-		 * the file (cap_inode_killpriv), a caller the lower would refuse. A removal
-		 * asked by a user was authorized on this inode before the handler ran
-		 * (cap_inode_removexattr), so the mounter's credentials are safe here.
-		 */
-		const struct cred *old = override_creds(MOOBL_SB(inode->i_sb)->creds);
-
+	else
 		err = vfs_removexattr(&nop_mnt_idmap, lower, full);
-		revert_creds(old);
-	} else {
-		err = vfs_removexattr(&nop_mnt_idmap, lower, full);
-	}
 	moobl_drop_write(dentry->d_sb);
 	if (err)
 		return err;
@@ -1298,7 +1294,7 @@ static int moobl_lower_getattr(const struct path *path, struct kstat *stat, u32 
 #endif
 }
 
-static int moobl_getattr(struct mnt_idmap *idmap, const struct path *path,
+static int moobl_getattr(moobl_idmap *idmap, const struct path *path,
 			 struct kstat *stat, u32 request_mask, unsigned int flags)
 {
 	struct dentry *dentry = path->dentry;
@@ -1311,6 +1307,13 @@ static int moobl_getattr(struct mnt_idmap *idmap, const struct path *path,
 		return err;
 	moobl_copy_attr(inode, moobl_lower_inode(inode));
 	generic_fillattr(&nop_mnt_idmap, request_mask, inode, stat);
+	/*
+	 * The size the lower's getattr reports, as ovl_getattr() does, not its inode's i_size: XFS
+	 * keeps a directory's size in i_disk_size, reports XFS_ISIZE() in xfs_vn_getattr() and sets
+	 * the VFS i_size only in xfs_setup_inode() (fs/xfs/xfs_iops.c; journal 0331).
+	 */
+	if (lower_stat.result_mask & STATX_SIZE)
+		stat->size = lower_stat.size;
 	stat->blocks = lower_stat.blocks;
 	stat->blksize = lower_stat.blksize;
 	/* what statx reports beyond stat: the lower's file flags and its creation time */
@@ -1324,15 +1327,25 @@ static int moobl_getattr(struct mnt_idmap *idmap, const struct path *path,
 	return 0;
 }
 
-static int moobl_setattr(struct mnt_idmap *idmap, struct dentry *dentry,
+static int moobl_setattr(moobl_idmap *idmap, struct dentry *dentry,
 			 struct iattr *ia)
 {
 	struct inode *inode = d_inode(dentry);
 	struct dentry *lower_dentry = moobl_lower_dentry(dentry);
 	struct inode *lower_inode = d_inode(lower_dentry);
 	struct iattr lower_ia = *ia;
+	bool size = ia->ia_valid & ATTR_SIZE;
 	int err;
 
+	/*
+	 * File capabilities and other security markings are cleared by the lower's setattr, which
+	 * gets ATTR_KILL_PRIV in lower_ia and removes them from its own inode
+	 * (setattr_prepare(), cap_inode_killpriv()), after its own checks of the change. Cleared
+	 * here, setattr_prepare() would remove them through moobl_xattr_set(), which a removal
+	 * the kernel makes on behalf of an ordinary user cannot pass with the caller's
+	 * credentials, and before the lower had checked the change at all.
+	 */
+	ia->ia_valid &= ~ATTR_KILL_PRIV;
 	err = setattr_prepare(&nop_mnt_idmap, dentry, ia);
 	if (err)
 		return err;
@@ -1345,13 +1358,32 @@ static int moobl_setattr(struct mnt_idmap *idmap, struct dentry *dentry,
 	 */
 	if (lower_ia.ia_valid & (ATTR_KILL_SUID | ATTR_KILL_SGID))
 		lower_ia.ia_valid &= ~ATTR_MODE;
+	/*
+	 * A size change takes write access to the lower inode, as ovl_setattr() does to the
+	 * upper: the VFS took it on the layer's inode only (vfs_truncate(), handle_truncate()), and
+	 * the lower's notify_change() does not ask, so a file the lower denies writes to (a
+	 * running program, ETXTBSY) would be truncated through the layer. An open file for
+	 * writing already holds write access to the lower (backing_file_open()), so ftruncate()
+	 * is unaffected.
+	 */
+	if (size) {
+		/* vfs_truncate() and do_ftruncate() refuse it; they asked this inode's flags */
+		if (IS_APPEND(lower_inode))
+			return -EPERM;
+		err = get_write_access(lower_inode);
+		if (err)
+			return err;
+	}
 	err = moobl_want_write(dentry->d_sb);
 	if (err)
-		return err;
+		goto out_put_write;
 	inode_lock(lower_inode);
 	err = notify_change(&nop_mnt_idmap, lower_dentry, &lower_ia, NULL);
 	inode_unlock(lower_inode);
 	moobl_drop_write(dentry->d_sb);
+out_put_write:
+	if (size)
+		put_write_access(lower_inode);
 	if (!err) {
 		moobl_copy_attr(inode, lower_inode);
 		if (ia->ia_valid & (ATTR_MODE | ATTR_UID | ATTR_GID)) {
@@ -1362,7 +1394,7 @@ static int moobl_setattr(struct mnt_idmap *idmap, struct dentry *dentry,
 	return err;
 }
 
-static int moobl_permission(struct mnt_idmap *idmap, struct inode *inode, int mask)
+static int moobl_permission(moobl_idmap *idmap, struct inode *inode, int mask)
 {
 	return inode_permission(&nop_mnt_idmap, moobl_lower_inode(inode), mask);
 }
@@ -1611,6 +1643,15 @@ static int moobl_open(struct inode *inode, struct file *file)
 	struct file *realfile;
 	int err;
 
+	/*
+	 * may_open() checked append-only on this inode, whose flags can be stale when the lower
+	 * file was made append-only behind it (an RCU-walk revalidation does not refresh them);
+	 * the same check on the lower inode, as the VFS makes it there (fs/namei.c, may_open()).
+	 */
+	if (IS_APPEND(d_inode(lower->dentry)) &&
+	    (((file->f_mode & FMODE_WRITE) && !(file->f_flags & O_APPEND)) ||
+	     (file->f_flags & O_TRUNC)))
+		return -EPERM;
 	/* Creation and truncation were handled by the VFS before open. */
 	file->f_flags &= ~(O_CREAT | O_EXCL | O_NOCTTY | O_TRUNC);
 	old = override_creds(MOOBL_SB(inode->i_sb)->creds);
@@ -1654,6 +1695,7 @@ static ssize_t moobl_read_iter(struct kiocb *iocb, struct iov_iter *iter)
 static ssize_t moobl_write_iter(struct kiocb *iocb, struct iov_iter *iter)
 {
 	struct file *file = iocb->ki_filp;
+	struct file *real = moobl_real(file);
 	struct backing_file_ctx ctx = MOOBL_CTX(file);
 	struct inode *inode = file_inode(file);
 	ssize_t ret;
@@ -1663,14 +1705,23 @@ static ssize_t moobl_write_iter(struct kiocb *iocb, struct iov_iter *iter)
 	ret = moobl_sync_flags(file);
 	if (ret)
 		return ret;
+	/*
+	 * RWF_NOAPPEND clears IOCB_APPEND once kiocb_set_rw_flags() found this inode not
+	 * append-only, but its flags can be stale. The lower decides, as upstream 19b18e01d036
+	 * checks the backing file in backing_file_write_iter(): without it, an asynchronous write
+	 * (Linux AIO, io_uring) lands at its offset in an append-only lower, and a synchronous one
+	 * appends where the lower refuses (kernels without the backport, docs/references.md).
+	 */
+	if ((real->f_flags & O_APPEND) && !(iocb->ki_flags & IOCB_APPEND) &&
+	    IS_APPEND(file_inode(real)))
+		return -EPERM;
 	ctx.cred = moobl_wcred_get(file);
 	if (IS_ERR(ctx.cred))
 		return PTR_ERR(ctx.cred);
 	inode_lock(inode);
 	ret = file_remove_privs(file);
 	if (!ret)
-		ret = backing_file_write_iter(moobl_real(file), iter, iocb,
-					      iocb->ki_flags, &ctx);
+		ret = backing_file_write_iter(real, iter, iocb, iocb->ki_flags, &ctx);
 	inode_unlock(inode);
 	put_cred(ctx.cred);
 	return ret;
@@ -1713,6 +1764,13 @@ static ssize_t moobl_splice_write(struct pipe_inode_info *pipe, struct file *out
 	ret = moobl_sync_flags(out);
 	if (ret)
 		return ret;
+	/*
+	 * splice() and do_splice_direct() refuse an O_APPEND output, but on the layer file's
+	 * flags; with an F_SETFL racing with this call, the lower file can hold O_APPEND when that
+	 * check passed. Upstream 19b18e01d036 makes the same check in backing_file_splice_write().
+	 */
+	if ((moobl_real(out)->f_flags & O_APPEND) && IS_APPEND(file_inode(moobl_real(out))))
+		return -EPERM;
 	ctx.cred = moobl_wcred_get(out);
 	if (IS_ERR(ctx.cred))
 		return PTR_ERR(ctx.cred);
@@ -1745,6 +1803,13 @@ static int moobl_mmap(struct file *file, struct vm_area_struct *vma)
 
 	if (err)
 		return err;
+	/*
+	 * do_mmap() refuses a shared mapping of a writable file on an append-only inode, but it
+	 * asked this inode's flags; the lower's are the current ones. VM_SHARED is set only for a
+	 * shared mapping of a file open for writing, the case do_mmap() refuses.
+	 */
+	if ((vma->vm_flags & VM_SHARED) && IS_APPEND(file_inode(moobl_real(file))))
+		return -EACCES;
 
 	return backing_file_mmap(moobl_real(file), vma, &ctx);
 }
@@ -1810,6 +1875,19 @@ static long moobl_fallocate(struct file *file, int mode, loff_t offset, loff_t l
 	return ret;
 }
 
+/*
+ * A clone or a copy checks the backing files' flags again (generic_file_rw_checks() refuses an
+ * output file open with O_APPEND), so both follow F_SETFL first, as for a read or a write, and
+ * as ovl_real_fdget() does for each file in ovl_copyfile(). Clearing O_APPEND on an append-only
+ * lower inode stays refused (moobl_sync_flags()).
+ */
+static int moobl_sync_files(struct file *in, struct file *out)
+{
+	int err = moobl_sync_flags(in);
+
+	return err ? err : moobl_sync_flags(out);
+}
+
 static loff_t moobl_remap_file_range(struct file *in, loff_t pos_in, struct file *out,
 				     loff_t pos_out, loff_t len, unsigned int flags)
 {
@@ -1819,6 +1897,9 @@ static loff_t moobl_remap_file_range(struct file *in, loff_t pos_in, struct file
 
 	if (file_inode(in)->i_sb != inode_out->i_sb)
 		return -EXDEV;
+	ret = moobl_sync_files(in, out);
+	if (ret)
+		return ret;
 	wc = moobl_wcred_get(out);
 	if (IS_ERR(wc))
 		return PTR_ERR(wc);
@@ -1859,6 +1940,9 @@ static ssize_t moobl_copy_file_range(struct file *in, loff_t pos_in, struct file
 
 	if (file_inode(in)->i_sb != file_inode(out)->i_sb)
 		return -EXDEV;
+	ret = moobl_sync_files(in, out);
+	if (ret)
+		return ret;
 	wc = moobl_wcred_get(out);
 	if (IS_ERR(wc))
 		return PTR_ERR(wc);
@@ -2322,5 +2406,5 @@ module_init(moobl_init);
 module_exit(moobl_exit);
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("Studio Moob");
-MODULE_VERSION("0.6.2");
+MODULE_VERSION("0.7.0");
 MODULE_DESCRIPTION("MoobFS memory layer: stacked filesystem with a typed attribute index");

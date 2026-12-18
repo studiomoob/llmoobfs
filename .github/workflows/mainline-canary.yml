@@ -1,0 +1,37 @@
+name: Mainline build canary
+# Journal 0326: once a week, build the layer module against the newest mainline tag (release or
+# -rc) of torvalds/linux (vm/mainline-canary.sh), to learn before a distribution ships a release
+# that it breaks the build. It runs no suite: building is not support (docs/compatibility.md).
+# Also on demand.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: mainline-canary-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Layer build on the newest mainline tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Kernel build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            build-essential flex bison libelf-dev libssl-dev bc
+      - name: Build against the newest mainline tag
+        run: sh vm/mainline-canary.sh "$RUNNER_TEMP/canary" 2>&1 | tee canary.log; grep -q '^MAINLINE_CANARY_PASS:' canary.log
+      - name: Summary
+        if: always()
+        run: |
+          {
+            grep '^newest mainline tag:' canary.log || echo "tag: not reached"
+            grep -E 'warning:|error:|MAINLINE_CANARY_(PASS|FAIL)' canary.log | head -40 || true
+          } >> "$GITHUB_STEP_SUMMARY"

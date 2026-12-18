@@ -1,0 +1,20 @@
+What:		MOOB_IOC_QUERY2_BATCH, _IOWR('M', 4, struct moob_query2_batch)
+Date:		2026-10-11
+KernelVersion:	MoobFS v0.2.0-experimental (out of tree)
+Contact:	https://github.com/studiomoob/llmoobfs/issues
+Stability:	testing
+Description:
+		Up to MOOB_QUERY2_BATCH_MAX (8) QUERY2 requests on the same
+		domain directory in one call, with one permission check. Every
+		request is validated before any runs; they run in order, each
+		under its own index lock, so the batch is not a snapshot. Each
+		has its own results, count, truncated and cursor. On any error
+		the caller discards every output of the call, including results
+		copied by earlier requests: there is no partial success
+		(journal 0173). A version 3 (QUERY3) request is refused
+		(ADR-0047).
+
+		Specification: docs/spec-query-v2.md section 4.3,
+		docs/client-contract.md section 6.
+Users:		sqlite/moobfs_vtab.c, bench/load.c,
+		bench/client/aimem-latency.c

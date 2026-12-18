@@ -7,7 +7,7 @@ KDIR ?= /lib/modules/$(shell uname -r)/build
 BUILD ?= build/host
 
 
-.PHONY: all help tools attr-tools bench-tools userspace-tools bench-smoke hostile-test json-test test fuzz fuzz-build lint man-lint checkpatch module layer vm-test sqlite-ext install uninstall install-test install-unit image-setup-unit container-test package-test apt-test apt-live-test workspace-test bench-test deb pylib-test repro-test static mutants-check fstests-auto tla-check
+.PHONY: all help tools attr-tools bench-tools userspace-tools bench-smoke hostile-test json-test test fuzz fuzz-build lint man-lint checkpatch module layer vm-test sqlite-ext install uninstall install-test install-unit image-setup-unit container-test package-test apt-test apt-live-test workspace-test bench-test deb pylib-test repro-test static mutants-check fstests-auto tla-check e10-tools
 all: tools
 help:
 	@echo 'Host targets (macOS or Linux; never load a module on the host):'
@@ -23,6 +23,7 @@ help:
 	@echo 'Linux-only targets:'
 	@echo '  make attr-tools    moobfs, moobfs-attr, moobfs-check, moobfs-index'
 	@echo '  make bench-tools   M4 harness binaries; make bench-smoke runs its smoke test'
+	@echo '  make e10-tools     the FUSE opponent of roadmap E10 and its clients, into build/e10 (needs libfuse3-dev)'
 	@echo '  make hostile-test  adversarial lower trees through moobfs-check and moobfs-index (S4), and their walk under a racing link swap'
 	@echo '  make sqlite-ext    the moobfs SQLite extension, $$(BUILD)/moobfs.so (needs libsqlite3-dev >= 3.38)'
 	@echo 'Kernel (inside the VM container, not on your host):'
@@ -99,6 +100,10 @@ $(BUILD)/bench-aimem-latency: bench/client/aimem-latency.c bench/common.h includ
 userspace-tools: $(BUILD)/udx-index $(BUILD)/udx-watch $(BUILD)/udx-query
 $(BUILD)/udx-%: bench/userspace/udx-%.c bench/userspace/udx.h tools/query-common.h tools/ext-acl.h common/attr.c include/moobfs_attr.h include/moobfs_ioctl.h | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -Iinclude -Itools $< common/attr.c $(SQLITE_LIBS) $(LDFLAGS) -o $@
+# Roadmap E10 (docs/e10-fuse-comparison-plan.md): the FUSE opponent, its query client and the
+# property oracle. Not part of any other target: it needs libfuse3's development files.
+e10-tools:
+	sh bench/e10/build.sh build/e10
 bench-smoke: bench-tools attr-tools
 	sh bench/smoke.sh $(BUILD)
 # Security roadmap S4, user-space line: trees no well-behaved writer would leave on the lower.
@@ -148,6 +153,7 @@ lint:
 	shellcheck --shell=sh $$(git ls-files 'vm/*.sh' 'scripts/*.sh' 'formal/*.sh')
 	sh scripts/check-spdx.sh
 	sh scripts/test-steps-filter.sh
+	sh scripts/check-requirements.sh
 # Manual pages of the tools (issue #8): mandoc must report nothing at warning level.
 man-lint:
 	mandoc -Tlint -Wwarning man/*

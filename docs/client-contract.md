@@ -62,6 +62,14 @@ Changing the mode, owner or ACL of a directory at or below the domain depth is a
 domain then answers with a permission check per result until the next mount (slower, still
 correct). Clients should set permissions when they create a domain and leave them.
 
+**Sandboxed agents.** A process that may open a domain directory learns from a query the names,
+matches and indexed values of the whole domain, as listing and `getxattr` would, whatever a
+path-based security module (Landlock, AppArmor, TOMOYO) lets it open; how to keep part of the
+memory from a sandboxed agent is in
+[container-integration.md, section 6](container-integration.md#6-agent-sandboxes-what-a-query-reveals)
+([ADR-0053](decisions/0053-queries-under-path-based-lsms.md)). *Kernel; documented behavior,
+tested in `vm/suite.sh`.*
+
 ## 4. Structured fields are typed attributes
 
 - Name: `user.moob.<name>`, `<name>` of 1 to 64 bytes from `[a-z0-9_.]`. *Kernel, on writes
@@ -139,6 +147,10 @@ not atomic as a group; rewrite the file when that matters.
   results per call and a cursor to continue;
 - up to eight requests in one `MOOB_IOC_QUERY2_BATCH`, each with its own answer. "Attribute in a
   set" is one request per value; the union is the client's.
+  The Python library's `Domain.find` (journal 0341) does it: "any of these values", OR of
+  conjunctions, more than four terms (the rest checked on the results) and, with an order, a
+  merge of the ordered answers with a cursor of its own; every result is still one the kernel
+  returned.
 - `MOOB_IOC_QUERY3` (spec-query-v2 §4.6, journal 0318) returns the same results with the
   index's values of up to four named attributes of each. A value is the index's: a change made
   behind the layer reaches it at the next build. An absent value has type 0; on a result flagged

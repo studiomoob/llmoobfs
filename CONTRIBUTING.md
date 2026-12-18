@@ -5,7 +5,7 @@ short on ceremony but strict about evidence, because the code runs in ring 0.
 
 ## Experimental stage: what to expect
 
-MoobFS is an experimental research project with one maintainer and only source pre-release tags (the latest is `v0.6.2-experimental`; work from `main`).
+MoobFS is an experimental research project with one maintainer and only source pre-release tags (the latest is `v0.7.0-experimental`; work from `main`).
 The layer module has been tested on three kernel series (Debian 6.12.111, 6.12.113, 6.12.115,
 7.3.3 and 7.3.4 and Ubuntu 7.0.0-43-generic in QEMU, upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 under KASAN/lockdep), over ext4, btrfs and XFS, in a
 VM; the M1 module on 6.12 only. The
@@ -207,6 +207,33 @@ difficulty, priority and status labels. Performance issues are born with
 AI tools are welcome. Contributors remain responsible for understanding the
 patch, license compatibility, correctness and test evidence. Follow
 [AGENTS.md](AGENTS.md); Claude and Cursor load the same policy through their
-project entry points. Summarize material AI assistance and what a human reviewed
-in the PR. Do not invent test results, references or approvals. Record concise
-technical rationale, not hidden reasoning, private conversations or secrets.
+project entry points. Record concise technical rationale, not hidden reasoning,
+private conversations or secrets. The rules below follow the Linux kernel's
+`Documentation/process/coding-assistants.rst` and `generated-content.rst` as of
+December 2026 (journal 0326):
+
+- **Only a person signs.** `Signed-off-by:` certifies the Developer Certificate
+  of Origin, which only a human can do. An AI tool never adds it, and the person
+  who adds it has read and understood every line.
+- **An agent never submits by itself.** A person opens the pull request, sends
+  the report or posts the review comment, after reading it.
+- **Say what the tool did, in the pull request description.** Name the tool and
+  model, which parts it wrote or reviewed, and what a person checked and ran. No
+  `Assisted-by:` trailer is needed: the kernel's documentation asked for one from
+  7.0, the 2026 Maintainers Summit agreed to drop that requirement, and the
+  7.4-rc6 documentation no longer has it; the disclosure the kernel suggests for a
+  cover letter goes, here, in the pull request description.
+- **Credit a tool that found a bug** in the commit message, the way a fuzzer or
+  a static checker is credited, and in the journal that records the finding,
+  which names the reviewer by role and the tool (AGENTS.md).
+- **A bug report needs a reproducer** where one is feasible: the commands or the
+  test that shows the defect on a stated kernel, and whether a proposed fix was
+  built and run. A finding that was not reproduced says so. This applies to
+  reports found with AI tools above all (see [SECURITY.md](SECURITY.md) for
+  private reports).
+- **Keep commit messages short and your own.** Long generated explanations are
+  hard to review and often wrong; the journal holds the detail.
+- **Do not invent test results, references or approvals.**
+- **The maintainer's AI review pass** on a batch follows
+  [docs/ai-review.md](docs/ai-review.md): it never blocks a merge, and each finding is fixed or
+  answered with a reason that cites the code.

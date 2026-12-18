@@ -178,8 +178,9 @@ These limits update the cases discussed in the value assessment, §9.6.
   independent human review of the kernel code (the external reviewer's reports were AI-assisted, triaged and reproduced by the reviewer, who wrote the fix of F16; ADR-0030); fstests' `quick` group passes with an exclusion list and its `auto` group ran once (journal 0239), and syzkaller ran for seven six-hour
   rounds. A module bug can mean a kernel panic or data loss.
 - **The team cannot maintain an out-of-tree kernel module** across kernel updates, signing
-  and DKMS; the project has DKMS packages tested in one VM only (journal 0229), no published
-  package, and two supported kernel series (6.12 and, for the layer module only, 7.3).
+  and DKMS; the project's DKMS packages, published in its signed apt repository since 2026-11-17,
+  are tested on Debian 13, Debian sid and Ubuntu 26.04, including a kernel upgrade by apt (journal
+  0325), on the kernel series of `docs/compatibility.md` §1 (6.12, 7.0 and 7.3).
 - **Programs or device nodes live in the store.** The layer marks its superblock `SB_I_NOEXEC`
   and `SB_I_NODEV` (overlayfs does not; binfmt_misc and pidfs do): nothing runs from it
   (`execve` fails with `EACCES`, `mmap` with `PROT_EXEC` with `EPERM`, `access(X_OK)` with

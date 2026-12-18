@@ -8,8 +8,8 @@ Rendered copy: [studiomoob.github.io/llmoobfs/faq.html](https://studiomoob.githu
 MoobFS is an experimental GPL-2.0 Linux kernel module, stacked over ext4, btrfs or XFS, that
 passes POSIX operations to the lower filesystem and adds typed `user.moob.*` attributes, an
 in-memory attribute index and query ioctls. It is a research project: the tags are source
-pre-releases, and the latest, `v0.6.2-experimental` (2026-11-17), is a source
-snapshot with every correction up to that date and a patch release of stage 2, the technical
+pre-releases, and the latest, `v0.7.0-experimental` (2026-12-18), is a source
+snapshot with every correction up to that date and a release of stage 2, the technical
 preview.
 [`README.md`; `docs/research-originality.md` §9]
 
@@ -60,15 +60,27 @@ instead: the path is resolved with the caller's credentials and `inode_permissio
 required, of the file and of every directory between the queried directory and it (a
 search-only directory hides its names, journal 0215). Results the caller cannot read are omitted silently, and `count`/`truncated` refer only
 to visible results. A test compares answers with the lower kernel's own decision for random
-modes, owners and groups (journal 0116). Path-based LSMs (AppArmor, Landlock) do not filter
-results. Under Landlock a query returns files the process cannot open, but Landlock does not
-restrict reading xattrs either (its documentation lists `stat` and xattr calls among what it
-cannot restrict yet; a metadata access right is in progress upstream, landlock-lsm/linux issue
-11), so a query reveals the names and values that `getxattr` already returns there, and the
-content stays protected (journals 0030 and 0220). Once Landlock restricts metadata, the layer
-should follow it. Under AppArmor (one run, journal 0290) a process is checked by the layer path and the mounter by the lower path; a deny on a lower path does not cover the layer path, as with overlayfs. No independent human has reviewed the kernel code; an external reviewer's AI-assisted
-private reports found three kernel defects, one of them F15 in this rule (journal 0215).
-[`docs/spec-query-v2.md` §3; `docs/decisions/0011-threat-and-credential-model.md`; journals 0104, 0116]
+modes, owners and groups (journal 0116). Path-based LSMs (Landlock, AppArmor, TOMOYO) do not filter results, and the maintainer
+kept this behavior on 2026-12-15 (ADR-0053, option A). The rule for sandbox authors: a process
+that may open a domain directory learns from a query the names, matches and indexed values of
+the whole domain, as listing its directories and `getxattr` would, and file content stays
+protected by `open()` (journals 0030 and 0220). Landlock does not restrict reading xattrs either
+(its documentation lists `stat` and xattr calls among what it cannot restrict yet). The
+agent-tool trials found this again with the Landlock ruleset of an agent sandbox: `open()` of the
+denied files was refused, while `QUERY2` named them and `QUERY3` returned their values (journal
+0344). To keep part of the memory from a sandboxed process, keep the domain directory out of its
+reach (a mount over it or above it, no Landlock `READ_DIR` on it), or refuse the query ioctls
+(`MOOB_IOC_QUERY2`, `MOOB_IOC_QUERY2_BATCH`, `MOOB_IOC_QUERY3`) with seccomp or TOMOYO. A mount
+inside a domain does not hide files from a homogeneous answer (ADR-0011 item 3). Exceptions: a
+descriptor obtained before the sandbox was applied, and an AppArmor profile that denies a
+subdirectory of a listable domain (read in the sources, untested). Details:
+`docs/container-integration.md` section 6; the VM step `sandboxquery` asserts this behavior
+(journal 0346). Once Landlock restricts metadata (a metadata access right is in progress
+upstream, landlock-lsm/linux issue 11), the layer should follow it. Under AppArmor (one run, journal 0290) a process is checked by the layer path and the mounter by the lower path; a deny on a lower path does not cover the layer path, as with overlayfs. No independent human has reviewed the kernel code; an external reviewer's AI-assisted
+private reports found three kernel defects, one of them F15 in this rule (journal 0215). The
+whole property, with its hypotheses, what it does not promise and the evidence for each part, is
+stated in `docs/security-property.md`.
+[`docs/spec-query-v2.md` §3; `docs/decisions/0011-threat-and-credential-model.md`; `docs/decisions/0053-queries-under-path-based-lsms.md`; `docs/container-integration.md` §6; `docs/security-property.md`; journals 0104, 0116, 0344, 0346]
 
 ## 7. What is the TOCTOU contract?
 
@@ -167,8 +179,8 @@ APIs change between versions; compatibility with other kernels is not promised.
 
 ## 15. Is it production-ready? Is there a release?
 It is not production-ready. It is a research project with source pre-release tags only, the latest of which,
-`v0.6.2-experimental` (2026-11-17), is a source snapshot with every correction up to that date. It is
-a patch release of the technical preview of stage 2, declared before any independent reproduction (ADR-0039). A module bug can cause a
+`v0.7.0-experimental` (2026-12-18), is a source snapshot with every correction up to that date. It is
+a release of the technical preview of stage 2, declared before any independent reproduction (ADR-0039). A module bug can cause a
 kernel panic or data loss; the project's tests, two source reviews by AI assistants and AI-assisted private
 reports from an external reviewer found kernel-side defects, security ones among them (findings F1 to F17 of ADR-0011, all fixed on `main` and since `v0.6.0-experimental`; the fair shares of F2 came after
 `v0.5.0-experimental`). Run it only in a disposable VM with synthetic data.
@@ -242,7 +254,7 @@ its own users and tokens, while the files stay readable from a shell beside it, 
 the operating system's are two rules to keep in step. In MoobFS a query answers under the rule
 that guards `cat` and `grep`: the caller's modes, groups and ACLs. There is no second permission
 list and no privileged process in between, and the index changes in the same call that writes
-the attribute, so it cannot lag behind the files. When unmounted, the data is ordinary files and
+the attribute, so it does not lag behind changes made through the layer. When unmounted, the data is ordinary files and
 xattrs. The limits are the same as everywhere else in this FAQ: POSIX only separates agents that
 run as different uids; writes made on the lower directory while mounted bypass the index;
 path-based LSMs do not filter results (question 6); no performance advantage is shown; and a

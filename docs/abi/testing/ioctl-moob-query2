@@ -1,0 +1,28 @@
+What:		MOOB_IOC_QUERY2, _IOWR('M', 3, struct moob_query2)
+Date:		2026-10-11
+KernelVersion:	MoobFS v0.2.0-experimental (out of tree)
+Contact:	https://github.com/studiomoob/llmoobfs/issues
+Stability:	testing
+Description:
+		Per-domain attribute query (request version
+		MOOB_QUERY2_VERSION, 2), issued on an open descriptor of a
+		domain directory (exactly domain_depth levels below the mount
+		root). Answers from that domain's partition only, with paths
+		relative to the domain directory; files that fail the
+		homogeneity rule are absent. Adds to QUERY: term flag
+		MOOB_TERM_MISSING_OK, ordering by one attribute (order_by,
+		order, order_type) and a 128-byte cursor to continue a
+		truncated answer. A cursor that is corrupt, from another query
+		or mount, or from before the domain fell back to per-result
+		checks gives ESTALE. Answers are not a snapshot across calls.
+
+		Errors besides QUERY's: ENOTTY on a descriptor that is not a
+		domain directory; EOPNOTSUPP with domains off or the index off;
+		building a stale or absent domain can give EDQUOT, E2BIG, EAGAIN
+		or ETIMEDOUT (ADR-0019, ADR-0031, ADR-0043), with no partial
+		answer.
+
+		Specification: docs/spec-query-v2.md sections 2 to 5 and 9.
+Users:		tools/moobfs.c, python/src/moobfs/query.py,
+		bench/client/langgraph_store.py, sqlite/moobfs_vtab.c,
+		bench/load.c, bench/readcost.c, bench/client/aimem-latency.c

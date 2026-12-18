@@ -91,6 +91,10 @@ module that no longer exists.
    and no syzkaller round runs, and none crosses the weekly syzkaller round (Sundays, 23:00 local
    time). A run during which another job started is void (as ADR-0044 decision 3 does for G6).
 
+   *Note, 2026-12-12:* since [ADR-0051](0051-continuous-syzkaller-campaign.md) the round runs every
+   night at 23:00 and stage 3's 72-hour syzkaller campaign runs continuously; a campaign under
+   this rule waits for a gap between them.
+
 6. **Exit.** M4 is completed when the report journal is written, each table cites the commit, the
    command and the evidence, and the maintainer accepts it; then ROADMAP, the benchmark plan, the
    distribution strategy §8 and the public surfaces that quote 0088's numbers are updated in the

@@ -217,7 +217,7 @@ maintainer, no human reviewer. Handled through the private path of `SECURITY.md`
 
 | ID | Finding | Triage | Fix | Regression test | Notes |
 | --- | --- | --- | --- | --- | --- |
-| R1 | A homogeneous `QUERY2` answer names a file under a directory the caller's mount namespace hides | recorded exception (maintainer, 2026-11-19), ADR-0011 note to non-promise 3 | none | step `mounthide` [opt-in], fails on this code | The fix tried cost 4.4 times a query on 1 000 cached files (journal 0312) |
+| R1 | A homogeneous `QUERY2` answer names a file under a directory the caller's mount namespace hides | recorded exception (maintainer, 2026-11-19), ADR-0011 note to non-promise 3 | none | step `mounthide` [opt-in], fails on this code; step `hidingmount` pins the exception as today's behavior, passing (journal 0350) | The fix tried cost 4.4 times a query on 1 000 cached files (journal 0312) |
 | R2 | `E2BIG` of the build allowance counts entries the caller cannot list | recorded exception (maintainer, 2026-11-19) | none | none | Reason in journal 0312 and the ADR-0011 note |
 | R3, C3 (a) | `domain_records` and `selfcheck_counts` readable by every user | fixed | journal 0312 | step `paramperm`, `PARAMPERM_PASS` [suite] | Found by both reviews |
 | R4, C3 (b) | `PATHS_STALE` given to every user | fixed (administrators only with domains on) | journal 0312 | step `stalebit`, `STALEBIT_PASS` [suite] | Found by both reviews |
@@ -342,6 +342,19 @@ Described as "made with an AI assistant" in each journal; merged as PRs 161 to 1
 | 0213-2 | `moobfs-index --uid` keeps root's groups; non-numeric uid read as 0 | fixed | journal 0213; PR 163 | `tests/tools-uid.sh`, `TOOLS_UID_PASS` (`make hostile-test`; the group part as root) (journal 0283) | Negative round in journal 0283 |
 | 0213-3 | Tools trust `count` and `path_len` beyond the UAPI header | fixed | journal 0213; PR 163 | `tests/tools-uapi.sh` with `tests/fake-query2.c`, `TOOLS_UAPI_PASS` (`make hostile-test`) for the `moobfs` CLI (journal 0283) | Negative rounds in journal 0283; the SQLite table's half has no test |
 | 0213-4 | Tools read attributes by path after `nftw()` | fixed | journal 0232; PR 178 (git) | `tests/tools-walk.sh`, `TOOLS_WALK_PASS` (`make hostile-test`) | Negative round (journal 0232) |
+
+---
+
+### B9. E5 pilot: variant analysis of past fixes (journal 0332, 2026-12-12)
+
+Candidates found by an AI agent (Claude Code) from the project's own fixed bugs, confirmed by
+their reproducers under KVM on ext4, btrfs and XFS lowers. Only the candidates fixed so far are
+listed; the private one follows `SECURITY.md`.
+
+| ID | Finding | Triage | Fix | Regression test | Notes |
+| --- | --- | --- | --- | --- | --- |
+| E5-V2 | `domain_drop()` frees the entries of one name with no scheduling point | fixed | journal 0335 | step `walkname`, `tests/walklatency.c` `plantname`, `WALKNAME_PASS`, tags `wn-drop-latency`, `wn-forced-preemption` [opt-in] | Reproduced: 262.5 ms against 3.1 ms in the control (limit 50 ms). VM run and negative round pending (journal 0335) |
+| E5-V3 | A name longer than a page: recorded by the build, dropped by a write through the layer | fixed | journal 0335 | step `longpath`, `tests/longpath.c`, `LONG_PATH_NAME_PASS`, tag `lp-write-dropped-the-name-$fs` [suite] | Reproduced on ext4, btrfs and XFS: name length 255 in the reply after the build, unknown after a write. VM run and negative round pending (journal 0335) |
 
 ---
 

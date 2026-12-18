@@ -56,7 +56,9 @@ accepted but may be only partly implemented, and only the journals and
 Key decisions for newcomers: [ADR-0007](decisions/0007-stacked-memory-layer.md) (a stacked layer
 over a mature filesystem) and [ADR-0009](decisions/0009-query-role-and-user-space-index.md)
 (the in-kernel index partitioned by permission domain); for security,
-[ADR-0011](decisions/0011-threat-and-credential-model.md) (threat and credential model).
+[ADR-0011](decisions/0011-threat-and-credential-model.md) (threat and credential model) and
+[security-property.md](security-property.md) (what the query interface promises, under which
+hypotheses, and the evidence for each part).
 
 ## Benchmarks (M4)
 
@@ -67,6 +69,7 @@ over a mature filesystem) and [ADR-0009](decisions/0009-query-role-and-user-spac
 | [g6-evaluation-protocol.md](g6-evaluation-protocol.md) | EN | G6 protocol and G1 scope; G1 mounted gate and the G3 identity-map drill passed on 2026-10-24; the G6 gate passed in three runs on 2026-12-01 |
 | [benchmark-harness.md](benchmark-harness.md) | EN | Harness specification: dataset, SQLite baselines, latency records, report, where raw archives go |
 | [bench-accelerated-guest.md](bench-accelerated-guest.md) | EN | How to run a campaign in an accelerated guest or a cloud VM |
+| [agent-trials-results.md](agent-trials-results.md) | EN | Agent-tool trials (journal 0344): two agents through MCP servers, Letta Code's layout, agent sandboxes; isolation, query time, attacks, limits |
 | [../bench/results/](../bench/results/README.md) | EN | Campaign results (pilots and the M4 final campaign) and the `bench-evidence` releases for raw archives |
 
 ## Assessments and research
@@ -89,6 +92,7 @@ over a mature filesystem) and [ADR-0009](decisions/0009-query-role-and-user-spac
 
 | Document | Lang | What it covers |
 | --- | --- | --- |
+| [security-property.md](security-property.md) | EN | The query interface's security property: statement, hypotheses H1–H7, non-promises, evidence map, what would falsify it |
 | [security-roadmap.md](security-roadmap.md) | EN | Security and robustness items S1–S11 (threat model, syzkaller, fuzzing, hardening) |
 | [research-stacked-fs-kernel-rules.md](research-stacked-fs-kernel-rules.md) | EN | Stacked-FS rules from kernel v6.12 primary sources (credentials, locking, lifetime, ioctl/UAPI, xattrs, hostile lower, memory), each with source and MoobFS compliance status |
 | [distribution-strategy.md](distribution-strategy.md) | EN | Proposed deployment model, DKMS packaging, kernel matrix and release stages |
@@ -96,6 +100,7 @@ over a mature filesystem) and [ADR-0009](decisions/0009-query-role-and-user-spac
 | [seo-geo-plan.md](seo-geo-plan.md) | EN | Discoverability audit and plan for the README, site and docs |
 | [dx-plan.md](dx-plan.md) | EN | Contributor-experience plan for GitHub, in three batches |
 | [ai-workflow.md](ai-workflow.md) | EN | How AI-assisted development is governed (`AGENTS.md`, `CLAUDE.md`, Cursor rules) |
+| [ai-review.md](ai-review.md) | EN | The AI review pass on each batch's pull request: bundle, prompts, verifier, "fix or explain", never blocking (roadmap E2) |
 
 ## Assets
 

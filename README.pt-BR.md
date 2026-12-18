@@ -40,8 +40,9 @@ tem três partes:
    parte do índice daquele diretório, que é liberada de novo quando falta memória.
 3. **Uma consulta limitada por diretório e autorizada pelas permissões de arquivo.** Um `ioctl`
    (`QUERY2`) num diretório responde a até quatro comparações unidas por E, opcionalmente
-   ordenadas por um atributo. Ele devolve só os arquivos que todos os que podem entrar naquele
-   diretório conseguem ler.
+   ordenadas por um atributo. Ele responde só arquivos que quem chama pode ler, como as permissões
+   decidem quando a consulta roda ([propriedade de segurança](#propriedade-de-segurança), com suas
+   hipóteses).
 
 Ele guarda e encontra memórias. Escolher o que é relevante, embeddings, ranqueamento e montagem do
 prompt ficam na aplicação.
@@ -49,6 +50,21 @@ prompt ficam na aplicação.
 Nas consultas em lote, use as saídas somente após sucesso; descarte todos os resultados
 e cursores de saída em caso de erro ([contrato do cliente](docs/client-contract.md#6-writing-and-querying),
 [escopo do teste](docs/testing.md), diário 0173).
+
+## Propriedade de segurança
+
+Para todo chamador e toda resposta de `QUERY2`, `QUERY2_BATCH` ou `QUERY3` num diretório de
+domínio, cada arquivo nomeado é um que o chamador poderia, no início da chamada, alcançar listando
+os diretórios a partir daquele, abrir para leitura e ler com `getxattr` através da camada, e cada
+valor projetado é um que o `getxattr` lhe daria. As hipóteses fazem parte da afirmação: nada foi
+mudado por trás da camada desde que o domínio foi construído; nenhuma montagem dentro do domínio
+esconde parte dele do chamador; LSMs baseados em caminho (AppArmor, Landlock) não são consultados;
+a autorização vale quando a chamada roda, não depois; o root e quem monta são confiáveis; a camada é
+montada com `CAP_SYS_ADMIN`, e montagens em user namespace e idmapped são recusadas. Ela promete o
+que uma resposta pode conter, não que contenha todo resultado legível, e não cobre códigos de erro
+nem tempo como canais: um canal de contagem pelo `E2BIG` e a admissão de construção pelo uid real
+são exceções registradas. Cada parte está marcada como testada, verificada num modelo limitado ou
+argumentada e não testada: [docs/security-property.md](docs/security-property.md) (em inglês).
 
 ## É para você?
 
@@ -73,7 +89,7 @@ ou arquivos comuns são a melhor escolha ([when-not-to-use.md](docs/when-not-to-
 | Instalar num host de teste dedicado, montar no boot, dar diretórios aos usuários | Debian 13 com kernel `6.12.113+deb13-amd64` (instalação nova), `6.12.115+deb13.1-amd64` (instalação atualizada) ou `6.12.111+deb13-amd64`, ou o `7.3.4+deb14-amd64` ou o `7.3.3+deb14-amd64` do Debian (sid, só o módulo da camada); ou Ubuntu 26.04 (ou 24.04 com o kernel HWE) num kernel `7.0.0-*-generic`, testado no `7.0.0-43-generic` (só o módulo da camada), root, Secure Boot desligado (ou os pacotes DKMS experimentais do repositório apt assinado do projeto, com o módulo assinado por uma chave que você cadastra) | [docs/operations.md](docs/operations.md) (em inglês) |
 | Dar a cada agente num container Docker ou Podman a sua própria memória | Uma montagem no host; o container recebe o seu diretório de domínio com o uid do dono | [docs/container-integration.md](docs/container-integration.md) (em inglês) |
 | Consultar pelo terminal ou por um script | O comando `moobfs`, instalado pelo guia do host de teste: `moobfs query <domínio> kind eq string decision` | [docs/tools.md](docs/tools.md#moobfs) (em inglês) |
-| Usar a partir do seu programa | Arquivos, `setxattr` e um ioctl, ou a biblioteca Python experimental `moobfs` (`pip install ./python`), que dá as mesmas respostas sem o módulo | [python/README.md](python/README.md) (em inglês), [client-contract.md](docs/client-contract.md) |
+| Usar a partir do seu programa | Arquivos, `setxattr` e um ioctl, ou a biblioteca Python experimental `moobfs` (`pip install ./python`), que dá as mesmas respostas sem o módulo e acrescenta IN, OR e mais de quatro termos sobre as respostas do kernel (diário 0341) | [python/README.md](python/README.md) (em inglês), [client-contract.md](docs/client-contract.md) |
 
 ## Quatro números
 
@@ -145,14 +161,16 @@ na sua própria execução, veja [Experimente numa VM](#experimente-numa-vm).
 
 ## Estado
 
-**Experimental. Só tags de pré-lançamento do código-fonte; a mais recente, `v0.6.2-experimental`
-(2026-11-17), é uma versão de correção da etapa 2, a prévia técnica, que a `v0.6.0-experimental`
+**Experimental. Só tags de pré-lançamento do código-fonte; a mais recente, `v0.7.0-experimental`
+(2026-12-18), é uma versão da etapa 2, a prévia técnica, que a `v0.6.0-experimental`
 (2026-11-15) abriu antes de qualquer reprodução independente
 ([ADR-0039](docs/decisions/0039-stage-2-declared-reproduction-pending.md)), que veio em
 2026-11-18: Marcelo Jorge Vieira reproduziu as Partes A, B e C na `v0.6.1-experimental` no seu
 próprio host com KVM, com seis achados ([diário 0306](docs/history/0306-first-independent-reproduction.md)); contém as correções
-dos achados F1 a F17 do ADR-0011, inclusive as cotas justas do F2, e do GHSA-w7w8-m49c-vrvr. Não
-é para produção.** A `v0.6.0-experimental` tem o GHSA-w7w8-m49c-vrvr (severidade baixa,
+dos achados F1 a F17 do ADR-0011, inclusive as cotas justas do F2, e dos GHSA-w7w8-m49c-vrvr, GHSA-59qj-q6gj-8p72,
+GHSA-vv68-5wvq-3c3q e GHSA-hprj-f5m6-vr5j. Não é para produção.** A `v0.6.2-experimental` e as
+tags anteriores têm o GHSA-59qj-q6gj-8p72 (severidade moderada), o GHSA-vv68-5wvq-3c3q e o
+GHSA-hprj-f5m6-vr5j (severidade baixa). A `v0.6.0-experimental` tem o GHSA-w7w8-m49c-vrvr (severidade baixa,
 [SECURITY.md](SECURITY.md)). A `v0.5.0-experimental` (2026-10-28) não tem as cotas justas do F2 nem as correções
 posteriores ([changelog](CHANGELOG.md)). A tag anterior a ela, `v0.4.1-experimental` (2026-10-20),
 tinha F1 a F12; achados posteriores a afetam e estão corrigidos a partir da
@@ -171,8 +189,10 @@ Fatos em 2026-11-12:
   do `QUERY3` e do ADR-0048 (um achado corrigido), as quatro exceções reabertas, o item S11 do
   roadmap de segurança ([0324](docs/history/0324-s11-m3-m4-surfaces.md)) e o teste de pacotes com a atualização de kernel pelo DKMS, sob Secure Boot, no Debian 13, no
   sid (a linha do Debian 14, 7.3) e no Ubuntu 26.04 (7.0)
-  ([0325](docs/history/0325-b53-merge-and-dkms-upgrade.md)). Falta: quatro rodadas
-  semanais seguidas de syzkaller sem relato aberto, de 2026-12-13 a 2027-01-03 no mínimo.
+  ([0325](docs/history/0325-b53-merge-and-dkms-upgrade.md)). Feito em 2026-12-17: a campanha contínua
+  de 72 horas de syzkaller ([ADR-0051](docs/decisions/0051-continuous-syzkaller-campaign.md)), de
+  2026-12-14 a 2026-12-17 na árvore integrada, terminou sem crash e com a cobertura estabilizada
+  ([0327](docs/history/0327-stage3-syzkaller-campaign.md)).
 - **Kernels**, em VM, a cada pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 e 7.3.4 e o
   7.0.0-43 do Ubuntu 26.04 no QEMU, e os upstream 6.12.116, 7.0.14, 7.3.3 e 7.3.4 sob
   KASAN/UBSAN/lockdep; no 7.0 e no 7.3 só o módulo da camada; x86-64; sistemas de arquivos de
@@ -284,8 +304,8 @@ sobre um diretório de um sistema de arquivos maduro (ext4, btrfs ou XFS). Memó
 comuns; seus metadados são atributos estendidos tipados (`user.moob.*`) que o módulo valida na
 escrita e indexa em RAM, particionados por domínio de permissão (por padrão, cada diretório de
 primeiro nível). Um ioctl `QUERY2` num diretório de domínio responde a predicados de atributo em
-conjunção a partir do kernel, devolvendo só arquivos que todos que podem entrar no domínio
-conseguem ler; o `QUERY` antigo, da montagem inteira, verifica cada resultado contra as permissões
+conjunção a partir do kernel, devolvendo só arquivos que quem chama pode ler
+([propriedade de segurança](#propriedade-de-segurança)); o `QUERY` antigo, da montagem inteira, verifica cada resultado contra as permissões
 POSIX e as ACLs e, com domínios ligados (o padrão desde a fase Q2a), é só para administradores.
 Tudo continua legível com ferramentas Unix comuns sem a camada. Um formato de imagem somente
 leitura do M1, com conteúdo físico compartilhado, é mantido como regressão.
@@ -458,6 +478,15 @@ Medições anteriores, mantidas como histórico e não repetidas no módulo atua
   deixa as escritas mais baratas; o que ela remove é a segunda cópia dos campos. A primeira
   interface (`QUERY` v1, na raiz da montagem) foi 18 vezes mais lenta que o SQLite com 60 000
   memórias numa campanha ([diário 0029](docs/history/0029-query-scale-series.md)).
+- **Testes com ferramentas de agentes, [resultados](docs/agent-trials-results.md)** (em inglês;
+  diário [0344](docs/history/0344-agent-tool-trials.md); clientes MCP roteirizados, sem LLM; uma
+  máquina s390x lenta, com 2 vCPUs divididas com outro teste, KVM aninhado, 20 repetições com 100
+  arquivos e 5 com 1.000): dois agentes com dois uids não tiveram vazamento nem falta na consulta
+  indexada; "decisões recentes" levou 138 / 194 ms (p50, 100 / 1.000 arquivos) pelo
+  `moobfs.mcp`, contra 4,4 / 33,0 s pelo servidor MCP de arquivos de referência. Os ataques de
+  fuga de caminho foram barrados pelas checagens dos próprios servidores MCP e pelas permissões
+  comuns do Linux, não pelo módulo; com Landlock, as consultas ainda nomeiam arquivos que o
+  sandbox proíbe (FAQ 6).
 
 Ainda faltam: uma repetição numa segunda máquina física, CPU por consulta, uma comparação da
 ordem das respostas ordenadas, o `QUERY2` num domínio sob escritas concorrentes e qualquer
@@ -647,7 +676,7 @@ sob KASAN (o arnês KASAN roda a suíte da camada), e não existe benchmark dele
   [0035](docs/history/0035-phase-q2a-domain-query.md),
   [0082](docs/history/0082-index-lock-and-reclaim.md) e
   [0083](docs/history/0083-index-inspection-fixes.md). As tags até a `v0.4.1-experimental` carregam
-  defeitos corrigidos depois; a `v0.6.2-experimental` tem todas as correções até 2026-11-17, e as posteriores entram na `main`. O grupo `quick` do fstests
+  defeitos corrigidos depois; a `v0.7.0-experimental` tem todas as correções até 2026-12-18, e as posteriores entram na `main`. O grupo `quick` do fstests
   passa com uma lista de exclusões. A primeira rodada do grupo `auto` teve 1 a 4 falhas por
   sistema de arquivos de baixo, nenhuma delas defeito da camada; a repetição com exclusões
   justificadas passou nos três, sem falhas ([vm/fstests/](vm/fstests/README.md), diários

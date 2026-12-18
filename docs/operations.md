@@ -165,7 +165,8 @@ grep moobfs_layer /proc/filesystems        # prints: nodev	moobfs_layer
 ## 3. Prepare the lower tree and mount
 
 The lower tree must not be written behind the layer while it is mounted (as with overlayfs):
-changes made there reach the index only at the next mount ([ADR-0011](decisions/0011-threat-and-credential-model.md),
+changes made there reach the index only at the domain's next build, a remount, a directory
+rename in the domain or a release ([spec-query-v2](spec-query-v2.md) §9, [ADR-0011](decisions/0011-threat-and-credential-model.md),
 non-promise 2). Keep it where ordinary users cannot reach it, inside a directory only root can
 enter:
 

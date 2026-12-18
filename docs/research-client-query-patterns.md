@@ -37,7 +37,11 @@ The main branch of `letta-ai/letta` (`5bcdd17`) no longer has the server: the RE
 `letta-code` and to the `archive` branch, which keeps the V1 server with archival and
 recall memory. Both were read because they represent different models.
 
-## Reference: what the MoobFS `QUERY` offers today
+## Reference: what the MoobFS `QUERY` offered on 2026-10-11
+
+(As read on that date. `QUERY2` has since added domains, ordering by one attribute, a cursor,
+`MISSING_OK` and `QUERY2_BATCH`, and `QUERY3` a projection; the coverage by today's interface is
+the last section, 2026-12-14.)
 
 `include/moobfs_ioctl.h`: up to 4 terms (`MOOB_QUERY_MAX_TERMS`) in conjunction; operators
 `EQ, LT, LE, GT, GE, PREFIX` (strings only), `EXISTS`; up to 4096 results
@@ -327,3 +331,89 @@ of the database file, but cross-scope queries go back to being fan-out.
 - LlamaIndex and cognee were not read for lack of time. Claude Code was considered only through the
   public documentation.
 - Nothing was executed; effective limits can be changed by configuration.
+
+## Coverage by today's interface (2026-12-14, roadmap E11 step 1)
+
+Each structured query read above, matched against the interface on `main` at `3f6fb872`
+(`include/moobfs_ioctl.h`): `QUERY2` on a domain directory, up to four ANDed terms (`EQ`, `LT`,
+`LE`, `GT`, `GE`, `PREFIX` on strings, `EXISTS`), `MOOB_TERM_MISSING_OK` ("missing or ..."), one
+`order_by` with ties broken by inode, a cursor, up to 4096 results per call, `QUERY2_BATCH` (up to
+eight `QUERY2` on the same domain, union by the caller) and `QUERY3` (up to four projected values).
+Types: string (1024 bytes), int64, double, bool, time; raw is not indexed; one value per name per
+file, 64 typed attributes per file. Only the structured filter is matched; full-text and vector
+ranking are outside any attribute index (`docs/client-contract.md` §8) and noted separately.
+
+Classes, from cheapest to not expressible:
+
+- **N**: one call answers exactly (with the cursor for more than 4096 results).
+- **S**: by structure, no query: the scope is the domain, a namespace is a directory, the read filter
+  is the kernel's permission check.
+- **D**: one call per domain (cross-scope queries); each is authorized by the kernel, the merge is the
+  caller's.
+- **B**: `QUERY2_BATCH` and a union by the caller (IN/OR up to eight disjuncts); with an order, the
+  caller merges the ordered streams and keeps one cursor per sub-query.
+- **L**: more than four terms; the caller sends four and filters the rest on the results.
+- **X**: not expressible in the index: `<>`/`NOT`/`nin`, substring (`LIKE %q%`, `contains`),
+  `IS NULL` alone, exact counts above the limit, `GROUP BY`.
+
+| # | System, query (section above) | Structured part | Class |
+| --- | --- | --- | --- |
+| 1 | ai-memory, main search | not expired (`expires_at` GT, `MISSING_OK`); FTS rank | N (+ FTS outside) |
+| 2 | ai-memory, time travel | `valid_from` LE, `valid_to` GT `MISSING_OK`, not expired: 3 terms | N (+ FTS outside) |
+| 3 | ai-memory, recent | not expired, `updated_at` DESC, limit | N |
+| 4 | ai-memory, recent global | the user's readable projects | D |
+| 5 | ai-memory, session observations | `session_id`, `kind IN (...)`, `created_at` order with offset; two `COUNT(*)`, one with `NOT` | B; counts X |
+| 6 | ai-memory, handoffs and messages | `state`, `created_at` ASC, limit; pending count | N; count X |
+| 7 | ai-memory, vectors | `is_latest`, `provider`, `model`, `dim`: four equalities | N (all four terms used); vector outside |
+| 8 | ai-memory, multi-user read filter | OR of three grant subqueries | S |
+| 9 | mem0, scope keys | `user_id`/`agent_id`/`run_id`/`actor_id` | S + up to 3 terms, N |
+| 10 | mem0, extra metadata filters | eq and ranges; `in`; `ne`, `nin`, `NOT`, `contains`, `icontains`; nested OR | N within 4 terms; `in` and OR B; the rest X |
+| 11 | mem0 platform, `categories in` | any of a list | B (one attribute per category, `EXISTS`) |
+| 12 | mem0, `get_all` | scope, limit, no order | N |
+| 13 | mem0, history | session, `created_at` DESC LIMIT 10 | N |
+| 14 | mem0, entity store listing | `top_k=10000` | N (three pages) |
+| 15 | mem0, expiry | `expiration_date` missing or later | N (`MISSING_OK`) |
+| 16 | mem0, omitted scope or `*` | cross-scope | D |
+| 17 | Letta V1, passages | archive/agent, `created_at` range (2 terms), `LIKE`, cursor `(created_at, id)` | N (tie by inode); `LIKE` X |
+| 18 | Letta V1, tags ANY / ALL | tag lists | ANY B; ALL N up to 4 tags (one attribute per tag) |
+| 19 | Letta V1, messages (Turbopuffer) | agent, `role In`, project, template, conversation, `created_at` range | L + B when every optional filter is set (5 terms and an IN) |
+| 20 | Letta V1, recall | `roles` list, start and end dates, DESC limit 5 | B with an ordered merge |
+| 21 | Letta V1, counts | `COUNT`, `GROUP BY tag` (API, not retrieval) | X |
+| 22 | Letta Code | path prefix `system/` | S (a directory) |
+| 23 | Graphiti, `group_id IN` | list of groups | D (FalkorDB already does one search per group) |
+| 24 | Graphiti, `edge_types`/uuids `IN` | lists | B up to eight; long uuid lists X |
+| 25 | Graphiti, date filters | OR of ANDs with `<>`, `IS NULL`, `IS NOT NULL` | AND groups N; OR B; `IS NOT NULL` N (`EXISTS`); `<>` and `IS NULL` X |
+| 26 | Graphiti MCP, facts | `valid_at` and `invalid_at` ranges (up to 4 terms) and `edge_types` | L + B when both ranges are two-sided |
+| 27 | Graphiti, `retrieve_episodes` | `valid_at` LE, `source`, groups, `valid_at` DESC then `created_at` DESC | N per group (D); the second key is replaced by the inode |
+| 28 | Graphiti, per-group listing | cursor `uuid <`, `uuid` DESC | N |
+| 29 | LangGraph store, `search` | namespace prefix, `$eq`/ranges in AND, `updated_at` DESC, limit, offset; `$ne` | N within 4 keys (offset as cursor); `$ne` X |
+| 30 | LangGraph, `list_namespaces` | prefix, suffix, depth | S (directory listing) |
+| 31 | LangGraph, empty prefix | the whole store | D |
+| 32 | OpenAI sessions | `session_id`, `id` DESC, limit | N |
+
+Counts over the 32 rows: N 15, S 3, D 4, B 5, L 2, mixed N/B with X parts 2 (rows 10 and 25), X only
+1 (row 21). So 22 of 32 (N, S, D) need nothing the interface lacks; IN/OR is the largest gap (rows
+5, 11, 18, 20, 24, and parts of 10, 19, 25, 26), already reachable through `QUERY2_BATCH`, at the
+cost of a union and, with an order, a merge in the caller; more than four terms appears twice (rows 19
+and 26), both only when every optional filter of one call is set, and row 7 uses exactly four.
+`NOT`/`<>`, substring and counts remain the client's, as `docs/client-contract.md` §8 says.
+
+The project's own two clients agree: of the six shapes `bench/client/aimem-compare.py` checks
+against ai-memory's SQLite (recent, pinned, rules, settled, stale, incremental), five are one
+`QUERY2` and one, settled (`kind` in rule or decision), is a two-query `QUERY2_BATCH`. The LangGraph
+adapter (`bench/client/langgraph_store.py`, `_terms`) sends up to four equalities and ranges on
+doubles and filters every other condition after the read.
+
+Types against the needs read: scope ids, enums (`kind`, `role`, `state`), uuids and sources are
+strings; times are time; `is_latest` and `pinned` are bool; `dim` is int64. Two needs have no type:
+lists (Letta tags, mem0 categories), met by one attribute per value with `EXISTS` within the 64 per
+file; and nested free metadata (mem0, LangGraph values), of which the LangGraph adapter indexes only
+the top-level scalars. No query read needs a string longer than 1024 bytes.
+
+Reading for E11: the gaps that matter are IN/OR across up to eight values and, rarely, a fifth term;
+both are met by the Python library over `QUERY2_BATCH` and a post-filter (step 2 of E11), without a
+UAPI change. A kernel IN on one term (the same per-name tree, one seek per value) is the change to
+measure against that library before any ADR; a wider term count is not asked for by these rows. Not
+measured here: how many values real tag lists carry, and real query frequencies (no telemetry; the
+limitation above holds).
+

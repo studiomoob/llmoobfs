@@ -36,7 +36,8 @@ directory of ext4, btrfs or XFS and moves those two jobs into the filesystem. It
    builds that directory's part of the index, which is released again when memory is short.
 3. **A query scoped by directory and authorized by file permissions.** One `ioctl` (`QUERY2`) on
    a directory answers up to four comparisons joined by AND, optionally ordered by one
-   attribute. It returns only files that everyone allowed into that directory may read.
+   attribute. It answers only files the caller may read, as their permissions decide when the
+   query runs ([security property](#security-property), with its hypotheses).
 
 It stores and finds memories. Choosing what is relevant, embeddings, ranking and building the
 prompt stay in the application.
@@ -44,6 +45,21 @@ prompt stay in the application.
 For batch queries, use output only after success; discard every result and output
 cursor on error ([client contract](docs/client-contract.md#6-writing-and-querying),
 [regression scope](docs/testing.md), journal 0173).
+
+## Security property
+
+For every caller and every `QUERY2`, `QUERY2_BATCH` or `QUERY3` answer on a domain directory,
+each file named is one the caller could, when the call began, list its way to from that
+directory, open for reading and read with `getxattr` through the layer, and each projected value
+is one `getxattr` would give it. The hypotheses are part of the statement: nothing was changed
+behind the layer since the domain was built; no mount inside the domain hides part of it from the
+caller; path-based LSMs (AppArmor, Landlock) are not consulted; authorization holds when the call
+runs, not after; root and the mounter are trusted; the layer is mounted with `CAP_SYS_ADMIN`, and
+user-namespace and idmapped mounts are refused. It promises what an answer may contain, not that it
+contains every readable match, and it does not cover error codes or time as channels: a count
+channel through `E2BIG` and build admission by real uid are recorded exceptions. Each part is marked
+as tested, model-checked in a bounded model, or argued and not tested:
+[docs/security-property.md](docs/security-property.md).
 
 ## Is it for you?
 
@@ -66,7 +82,7 @@ then ([when-not-to-use.md](docs/when-not-to-use.md)).
 | Install it on a dedicated test host, mount it at boot, give users their directories | Debian 13 with kernel `6.12.113+deb13-amd64` (a fresh install), `6.12.115+deb13.1-amd64` (an updated one) or `6.12.111+deb13-amd64`, or Debian's `7.3.4+deb14-amd64` or `7.3.3+deb14-amd64` (sid, layer module only); or Ubuntu 26.04 (or 24.04 with the HWE kernel) on a `7.0.0-*-generic` kernel, tested on `7.0.0-43-generic` (layer module only), root, Secure Boot off (or the experimental DKMS packages from the project's signed apt repository, the module signed by a key you enrol) | [docs/operations.md](docs/operations.md) |
 | Give each agent in a Docker or Podman container its own memory | A host mount; the container gets its domain directory under the owner's uid | [docs/container-integration.md](docs/container-integration.md) |
 | Query it from the shell or a script | The `moobfs` command, installed by the test-host guide: `moobfs query <domain> kind eq string decision` | [docs/tools.md](docs/tools.md#moobfs) |
-| Use it from your own program | Files, `setxattr` and one ioctl, or the experimental Python library `moobfs` (`pip install ./python`), which falls back to the same answers without the module | [python/README.md](python/README.md), [client-contract.md](docs/client-contract.md) |
+| Use it from your own program | Files, `setxattr` and one ioctl, or the experimental Python library `moobfs` (`pip install ./python`), which falls back to the same answers without the module and adds IN, OR and more than four terms over the kernel's answers (journal 0341) | [python/README.md](python/README.md), [client-contract.md](docs/client-contract.md) |
 
 ## Four numbers
 
@@ -137,14 +153,16 @@ from your own run, see [Try it in a VM](#try-it-in-a-vm).
 
 ## Status
 
-**Experimental. Source pre-release tags only; the latest, `v0.6.2-experimental` (2026-11-17), is a
-patch release of stage 2, the technical preview, which `v0.6.0-experimental` (2026-11-15) opened
+**Experimental. Source pre-release tags only; the latest, `v0.7.0-experimental` (2026-12-18), is a
+release of stage 2, the technical preview, which `v0.6.0-experimental` (2026-11-15) opened
 before any independent reproduction
 ([ADR-0039](docs/decisions/0039-stage-2-declared-reproduction-pending.md)), which came on
 2026-11-18: Marcelo Jorge Vieira reproduced Parts A, B and C at `v0.6.1-experimental` on his own
 KVM host, with six findings ([journal 0306](docs/history/0306-first-independent-reproduction.md)); it has the fixes of
-findings F1 to F17 of ADR-0011, F2's fair shares included, and of GHSA-w7w8-m49c-vrvr. Not for
-production.** `v0.6.0-experimental` has GHSA-w7w8-m49c-vrvr (severity low, [SECURITY.md](SECURITY.md)).
+findings F1 to F17 of ADR-0011, F2's fair shares included, of GHSA-w7w8-m49c-vrvr, GHSA-59qj-q6gj-8p72, GHSA-vv68-5wvq-3c3q and
+GHSA-hprj-f5m6-vr5j. Not for production.** `v0.6.2-experimental` and earlier tags have
+GHSA-59qj-q6gj-8p72 (severity moderate), GHSA-vv68-5wvq-3c3q and GHSA-hprj-f5m6-vr5j (severity
+low). `v0.6.0-experimental` has GHSA-w7w8-m49c-vrvr (severity low, [SECURITY.md](SECURITY.md)).
 `v0.5.0-experimental` (2026-10-28) lacks F2's fair shares and the later fixes
 ([changelog](CHANGELOG.md)). The tag before it, `v0.4.1-experimental` (2026-10-20), had F1 to F12; later findings affect it and are fixed
 from `v0.5.0-experimental` on: stale file-status flags
@@ -162,8 +180,10 @@ Facts as of 2026-11-12:
   `QUERY3` and ADR-0048 (one finding fixed), the four reopened exceptions, security roadmap item
   S11 ([0324](docs/history/0324-s11-m3-m4-surfaces.md)), and the package test with the kernel upgrade by DKMS, under Secure Boot, on Debian 13, sid
   (Debian 14's row, 7.3) and Ubuntu 26.04 (7.0)
-  ([0325](docs/history/0325-b53-merge-and-dkms-upgrade.md)). Left: four consecutive weekly syzkaller rounds
-  with no open report, from 2026-12-13 to 2027-01-03 at the earliest.
+  ([0325](docs/history/0325-b53-merge-and-dkms-upgrade.md)). Done on 2026-12-17: the continuous 72-hour
+  syzkaller campaign ([ADR-0051](docs/decisions/0051-continuous-syzkaller-campaign.md)), from
+  2026-12-14 to 2026-12-17 on the integrated tree, ended with no crash and a coverage plateau
+  ([0327](docs/history/0327-stage3-syzkaller-campaign.md)).
 - **Kernels**, in VMs, on every pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 and 7.3.4
   and Ubuntu 26.04's 7.0.0-43 in QEMU, and upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 under
   KASAN/UBSAN/lockdep; on 7.0 and 7.3 the layer module only; x86-64; lower filesystems ext4,
@@ -267,7 +287,7 @@ over a directory of a mature filesystem (ext4, btrfs or XFS). Memories are ordin
 their metadata are typed extended attributes (`user.moob.*`) that the module validates on
 write and indexes in RAM, partitioned by permission domain (by default, each top-level
 directory). A `QUERY2` ioctl on a domain directory answers conjunctive attribute predicates from
-the kernel, returning only files that everyone who can enter the domain may read; the older
+the kernel, returning only files the caller may read ([security property](#security-property)); the older
 whole-mount `QUERY` checks each result against POSIX permissions and ACLs and, with domains on
 (the default since phase Q2a), is for administrators only. Everything stays readable with plain
 Unix tools without the layer. A read-only M1 image format with shared physical payloads is kept
@@ -430,6 +450,14 @@ Earlier measurements, kept as history and not rerun on the current module:
   layer does not make writes cheaper; what it removes is the second copy of the fields. The
   first interface (v1 `QUERY`, on the mount root) was 18 times slower than SQLite at 60 000
   memories in one campaign ([journal 0029](docs/history/0029-query-scale-series.md)).
+- **Agent-tool trials, [results](docs/agent-trials-results.md)** (journal
+  [0344](docs/history/0344-agent-tool-trials.md); scripted MCP clients, no LLM; one slow s390x
+  host with 2 vCPUs shared with another test, nested KVM, 20 repetitions at 100 files and 5 at
+  1,000): two agents under two uids got no leak and no miss from the indexed query; "recent
+  decisions" took 138 / 194 ms (p50, 100 / 1,000 files) through `moobfs.mcp`, against 4.4 / 33.0 s
+  through the reference MCP filesystem server. Path-escape attacks were stopped by the MCP
+  servers' own checks and by ordinary Linux permissions, not by the module; under Landlock,
+  queries still name files the sandbox denies (FAQ 6).
 
 Still missing: a rerun on a second physical machine, CPU per query, a comparison of the order of
 ordered answers, `QUERY2` on one domain under concurrent writes, and any comparison with FUSE.
@@ -612,7 +640,7 @@ KASAN harness runs the layer suite), and no benchmark exists.
   [0035](docs/history/0035-phase-q2a-domain-query.md),
   [0082](docs/history/0082-index-lock-and-reclaim.md) and
   [0083](docs/history/0083-index-inspection-fixes.md). Tags up to `v0.4.1-experimental` carry
-  defects fixed later; `v0.6.2-experimental` has every fix up to 2026-11-17, later ones land on `main`. fstests' `quick` group passes with an exclusion list. The initial `auto` run had 1 to 4
+  defects fixed later; `v0.7.0-experimental` has every fix up to 2026-12-18, later ones land on `main`. fstests' `quick` group passes with an exclusion list. The initial `auto` run had 1 to 4
   failures per lower filesystem, none a layer defect; the rerun with justified exclusions
   passed on all three lowers with zero failures ([vm/fstests/](vm/fstests/README.md),
   journals 0239 and 0248). Skipped cases are not counted as executed tests. syzkaller ran for seven six-hour rounds with no open report. The last two cover every

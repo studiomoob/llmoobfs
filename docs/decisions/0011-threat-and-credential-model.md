@@ -106,6 +106,14 @@ Against A2 and A3:
    [advisory](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-756j-cgwq-gvwm); no
    finding number was given. *Note, 2026-10-29 (journal 0240, ADR-0030):* the report was
    AI-assisted, triaged and reproduced by the reviewer; see the note after F16.
+   *Note, 2026-12-15 (journal 0348):* two statements above are narrower in practice. A change
+   behind the layer reaches the index at the domain's next build, not only at the next mount: a
+   release by the budget or the shrinker, or a directory rename in the domain, rebuilds it too
+   (spec-query-v2 §9). And `moobfs-check` does not detect the divergence: it walks the lower and
+   never reads the index, so it lists a file made private behind the layer only under `left_out`
+   and gives no signal for a value changed there. The divergence is seen by comparing the kernel's
+   answer with an oracle run on the lower (`moobfs-index --domain`). Step `behindchange` pins both.
+
 3. **Path-based LSMs** (AppArmor, Landlock) do not filter query results. A confined process can see
    in the results a name it could not open; it already sees it by listing the directory and reading
    its attributes, which Landlock does not control (journal 0030). To hide a domain from a

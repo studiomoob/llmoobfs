@@ -48,6 +48,11 @@ On 7.0 and 7.3 only the layer module (`layer/`) builds and is tested; the M1 rea
    (`.github/workflows/ubuntu-drift.yml`) builds the layer against the newest Ubuntu 26.04
    kernel, and moving the native job to a newer ABI reruns rule 3's evidence. Debian entries stay
    exact releases.
+   *Note, 2026-12-12 (journal 0326):* a second weekly job (`.github/workflows/mainline-canary.yml`,
+   `vm/mainline-canary.sh`) builds the layer against the newest mainline tag, a release or an
+   -rc. It is a warning, not support: `layer/moobl_compat.h` takes any release from 7.3 on through
+   the 7.3 branch, so the job tells whether the next release still builds before a distribution
+   ships it.
 2. The module refuses to build against a kernel outside the list instead of building with
    warnings. (Not implemented: today the build does not check the version.)
    *Note, 2026-10-25 (journal 0197):* `make install` now refuses a kernel that is not in
@@ -67,6 +72,9 @@ On 7.0 and 7.3 only the layer module (`layer/`) builds and is tested; the M1 rea
    *Note, 2026-11-10 (journal [0281](history/0281-port-ubuntu-7-0.md)):* the `#error` window of
    `layer/moobl_compat.h` is now 6.13 up to before 7.0, plus 7.1 and 7.2. 7.0 and 7.3 build. The
    list refusal of `make install` and DKMS reads the series entry of ADR-0036.
+   *Note, 2026-12-13 (journal [0338](history/0338-e9-linux-7-4.md)):* 7.4 builds too (checked
+   against v7.4-rc6); it is not on the list, so `make install` and DKMS refuse it, and it is not
+   supported until rule 1's evidence exists for it.
 3. A kernel is added by a pull request that adds it to CI and records one fstests `quick` run per
    lower filesystem. It is removed when its upstream series ends or when keeping it needs code the
    maintainer does not want to carry; removal is announced in the changelog one release ahead.
@@ -244,3 +252,10 @@ newer one exists.
   text and the scripts of the apt repository (ADR-0041), so that its packages, the first
   published, do not say they are unpublished. The UAPI header and the on-disk conventions did not
   change; the module version is `0.6.2`.
+- 2026-12-18: `v0.7.0-experimental`, prepared that day (journal 0351). A minor version: the
+  maintainer had named the tag `v0.6.3-experimental` on 2026-12-13 (journal 0334) and changed it
+  to `0.7.0` on 2026-12-18, by journal 0284's rule, because of the addition below. It carries the fix batch of journal 0334 (GHSA-vv68-5wvq-3c3q,
+  GHSA-hprj-f5m6-vr5j) and every change on `main` since `v0.6.2-experimental`. Since that tag the
+  UAPI header gained `MOOB_IOC_QUERY3` and its structures (ADR-0047, journal 0318), an addition
+  that leaves the earlier commands' sizes, offsets and numbers unchanged; the on-disk conventions
+  did not change; the module version is `0.7.0`.

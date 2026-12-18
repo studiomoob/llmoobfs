@@ -15,6 +15,8 @@ t() { name=$1; shift; $cc $strict "$@" -o "$out/$name"; }
 
 t layer      tests/layer.c
 t fcntl-flags tests/fcntl-flags.c
+t setfl-copy tests/setfl-copy.c
+t longpath   tests/longpath.c
 t passthrough tests/passthrough.c
 t mounted    tests/mounted.c
 t failnth    -Iinclude tests/failnth.c
@@ -51,7 +53,13 @@ t fuseflush  tests/fuseflush.c
 t dirstall   tests/dirstall.c -lpthread
 t sqlq       -Iinclude -DSQLITE_CORE tests/sqlq.c sqlite/moobfs_vtab.c common/attr.c -lsqlite3 -lm -ldl -lpthread
 t idmap      tests/idmap.c
+t stackcve   tests/stackcve.c
+cp vm/suite-stackcve.sh "$out/suite-stackcve.sh"   # sourced by vm/suite.sh from $BIN (journal 0330)
 t landlock_run tests/landlock_run.c
+t sandbox_run -Iinclude tests/sandbox_run.c
+t multimode -Iinclude tests/multimode.c
+t e5-private tests/e5-private.c
+cp vm/suite-e5fix.sh "$out/suite-e5fix.sh"   # sourced by vm/suite.sh from $BIN (journal 0334)
 # third-party programs keep their own warnings, so they are built without -Wall -Werror
 $cc -static -O2 -Itests/third_party/fsx tests/third_party/fsx/fsx.c -o "$out/fsx"
 $cc -static -O2 tests/third_party/log-writes/replay-log.c tests/third_party/log-writes/log-writes.c -o "$out/replay-log"

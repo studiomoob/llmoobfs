@@ -150,6 +150,25 @@ through a private advisory.
 > right is in progress upstream (landlock-lsm/linux issue 11), so the query reveals what
 > `getxattr` already does. When that right lands, the layer should honor it. AppArmor remains
 > untested.
+>
+> Note from 2026-12-15 (journal 0346): [ADR-0053](decisions/0053-queries-under-path-based-lsms.md),
+> **proposed, not accepted**, lays out the options (document; per-result hook calls; refusing
+> confined callers; Landlock's metadata right; a query bounded by a directory the caller opened)
+> and recommends documenting now and a scoped query after the kernel freeze. Nothing is
+> implemented; the decision is the maintainer's.
+>
+> Note from 2026-12-15, later (journal 0346): the maintainer **accepted** ADR-0053 as recommended.
+> Option A is done: the rule for sandbox authors is in `docs/container-integration.md` section 6,
+> and the VM step `sandboxquery` asserts the documented behavior. Option E (a query bounded by a
+> directory the caller opened) is the next kernel-feature candidate after the freeze, with its
+> own ADR under ADR-0042. Option D (Landlock's metadata right) is tracked, to be paired with B1.
+> B2 and C are rejected. AppArmor with a denied subdirectory and TOMOYO stay untested.
+>
+> Note from 2026-12-15, later (journal 0347): [ADR-0054](decisions/0054-query-scoped-to-an-opened-directory.md),
+> **accepted the same day, not implemented** (first kernel feature after v0.7.0-experimental), designs option E: a request flag lets a query run on a directory
+> below the domain directory and answer only for files below it, with paths relative to it.
+> Each result is proven by a lookup from that directory, so mounts inside it also hide what they
+> cover. Estimated effort M. Nothing is implemented yet.
 
 Precedent: the `override_creds=off` discussion in overlayfs showed that, without a written
 model, reviewers cannot tell whether the credentials scheme is exploitable.

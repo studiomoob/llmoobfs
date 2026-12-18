@@ -6,12 +6,14 @@ QUERY2, and otherwise walks the directory with the kernel's rules (moobfs.scan).
 same answers; the kernel is the fast path, the scan the fallback.
 """
 import ctypes
+import errno
 import fcntl
 import os
 import sys
 
 from . import _uapi as u
 from ._libc import libc
+from . import forms
 from . import query as q
 from . import scan
 from .attrs import Value
@@ -163,9 +165,62 @@ class Domain:
             got[n] = v if v is not None and v.type != u.T_RAW else None
         return q.Valued(path, ino, got, False)
 
+    def _file_values(self, path, ino, names):
+        """{name: Value or None} of names read from the file at path (relative to the domain),
+        or None when path no longer names inode ino: renamed, replaced or removed since the
+        kernel returned it. The values are read through the descriptor whose inode was
+        checked, so they are that file's. Other errors are raised."""
+        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
+        try:
+            fd = os.open(os.path.join(self.path, path), flags)
+        except OSError as err:
+            if err.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.ESTALE):
+                return None
+            raise
+        try:
+            if os.fstat(fd).st_ino != ino:
+                return None
+            out = {}
+            for n in names:
+                try:
+                    raw = os.getxattr(fd, u.PREFIX + n)
+                except OSError as err:
+                    if err.errno not in (errno.ENODATA, errno.EOPNOTSUPP, errno.EACCES,
+                                         errno.EPERM):
+                        raise
+                    out[n] = None     # absent, or refused as QUERY3 reports it: absent
+                    continue
+                v = Value.decode(raw)
+                out[n] = v if v is not None and v.type != u.T_RAW else None
+            return out
+        finally:
+            os.close(fd)
+
     def batch(self, requests):
         """Answers of up to 8 (terms, order) requests, one list each: "in a set" is one request
         per value, and the union is the caller's (contract section 6)."""
         requests = [(tuple(t), o) for t, o in requests]
         return self._answer(lambda fd: q.kernel_batch(fd, requests, stats=self.stats),
                             lambda: scan.scan_batch(self.path, requests))
+
+    def find(self, *where, order=None, limit=None, cursor=None, values=None):
+        """The answers of an expression the kernel cannot take in one call, as a forms.Page
+        (results, cursor): Terms, forms.In ("any of these values") and forms.Not ANDed, or one
+        forms.Or of such conjunctions; more than four terms are allowed (journal 0341).
+
+        Every result is one the kernel returned (QUERY2, QUERY2_BATCH or QUERY3 on this
+        directory, or the walk with the kernel's rules when the scan answers); the library only
+        drops, deduplicates and orders. Without order: every answer, each inode once, in inode
+        order, and cursor None. With order: in that order, at most limit of them, and a cursor
+        to pass back for the next ones (None exactly when nothing follows; a cursor needs an
+        order); "first N by updated_at where kind is one of a, b, c" is exact. values: as in
+        query(); a value that cannot be read (a result without a path) is None and the result
+        is marked incomplete. The residual terms and Nots are checked on the index's values
+        (QUERY3); forms.PathUnknown, a QueryRefused, when a check needs a value from a file the
+        kernel gave no path for."""
+        values = forms.check_find(order, limit, values, cursor)
+        conjs = forms.normalize(where, order)
+        return self._answer(
+            lambda fd: forms.kernel_find(self, fd, conjs, order, limit, cursor, values),
+            lambda: forms.scan_find(self, scan.candidates(self.path), conjs, order, limit,
+                                    cursor, values))

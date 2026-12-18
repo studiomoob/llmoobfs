@@ -33,7 +33,7 @@
 </figure>
 </section>
 
-<aside class="status" aria-label="Experimental status"><p><strong>Experimental research project. Not for production.</strong> Tested on <strong>three kernel series</strong> (6.12; Ubuntu's 7.0 and Debian's 7.3 for the layer module only), in a VM only. <strong>No independent human review of the kernel code yet</strong>, only automated tools and AI-assisted reviews (two source reviews by AI assistants, whose findings were fixed; an external reviewer's AI-assisted private reports found three kernel defects, all fixed with regression tests, and the reviewer wrote the fix of one; an outside contributor reviewed the scripts, tools and Python library). The latest tag, <strong>v0.6.2-experimental</strong> (2026-11-17), is a source snapshot with every correction up to that date and a patch release of stage 2, the technical preview, declared with v0.6.0-experimental before any independent reproduction; its source archive is signed (Sigstore, SLSA provenance). <a href="#limitations">All limitations ↓</a></p></aside>
+<aside class="status" aria-label="Experimental status"><p><strong>Experimental research project. Not for production.</strong> Tested on <strong>three kernel series</strong> (6.12; Ubuntu's 7.0 and Debian's 7.3 for the layer module only), in a VM only. <strong>No independent human review of the kernel code yet</strong>, only automated tools and AI-assisted reviews (two source reviews by AI assistants, whose findings were fixed; an external reviewer's AI-assisted private reports found three kernel defects, all fixed with regression tests, and the reviewer wrote the fix of one; an outside contributor reviewed the scripts, tools and Python library). The latest tag, <strong>v0.7.0-experimental</strong> (2026-12-18), is a source snapshot with every correction up to that date and a release of stage 2, the technical preview, declared with v0.6.0-experimental before any independent reproduction; its source archive is signed (Sigstore, SLSA provenance). <a href="#limitations">All limitations ↓</a></p></aside>
 
 <section class="section" aria-labelledby="numbers-title">
 <h2 id="numbers-title">Four numbers, one of them a loss and two of them costs.</h2>
@@ -52,7 +52,7 @@
 <div class="parts">
 <div><h3>Typed attributes on ordinary files</h3><p>A memory is a file. Its fields are <code>user.moob.*</code> extended attributes, each with a type the kernel checks on write. Without the module, the directory is still a plain tree that grep, getfattr, git and rsync read.</p></div>
 <div><h3>An index in the kernel</h3><p>The module indexes those attributes in RAM and updates the index when an attribute is written. There is no daemon. Nothing is scanned at mount: the first query on a directory builds its part of the index.</p></div>
-<div><h3>A query scoped by directory, authorized by file permissions</h3><p>One <code>ioctl</code> on a directory answers up to four comparisons joined by AND, optionally ordered by one attribute. It returns only files that everyone allowed into that directory may read.</p></div>
+<div><h3>A query scoped by directory, authorized by file permissions</h3><p>One <code>ioctl</code> on a directory answers up to four comparisons joined by AND, optionally ordered by one attribute. It answers only files the caller may read, as their permissions decide when the query runs, under the hypotheses of the <a href="https://github.com/studiomoob/llmoobfs/blob/main/docs/security-property.md">security property</a>.</p></div>
 </div>
 </section>
 

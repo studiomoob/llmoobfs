@@ -12,9 +12,9 @@ meets what the project is before its status history. The facts are unchanged. Th
 human review of the kernel code yet, only automated tools and AI-assisted reviews ([ADR-0030](decisions/0030-stage-2-review-criterion.md)): two source reviews by AI assistants, journals 0111 and 0114; the two stage-3 reviews of the credential paths and the `QUERY2` authorization, by Claude Code and by Codex, whose findings are fixed with regression tests or recorded exceptions, journal 0312;
 an external reviewer's AI-assisted private reports, triaged and reproduced by the reviewer, found three kernel defects, and the reviewer wrote the fix of one, F16, journals 0215, 0216 and 0218;
 an outside contributor reviewed the scripts, tools and Python library with an AI assistant, pull requests 161 to 163. The latest
-tag, `v0.6.2-experimental` (2026-11-17), a patch release of stage 2 (technical preview,
+tag, `v0.7.0-experimental` (2026-12-18), a release of stage 2 (technical preview,
 [ADR-0039](decisions/0039-stage-2-declared-reproduction-pending.md)), contains the corrections made before that tag; later changes below identify their own publication state. Earlier tags are
-`v0.6.1-experimental` (2026-11-17), `v0.6.0-experimental` (2026-11-15), the first of stage 2, `v0.5.0-experimental` (2026-10-28) and `v0.4.1-experimental` (2026-10-20), a source snapshot before this review batch.
+`v0.6.2-experimental` (2026-11-17), `v0.6.1-experimental` (2026-11-17), `v0.6.0-experimental` (2026-11-15), the first of stage 2, `v0.5.0-experimental` (2026-10-28) and `v0.4.1-experimental` (2026-10-20), a source snapshot before this review batch.
 The two findings of the [independent review](history/0144-independent-review.md)
 have corrections on `main`; the review batch passed the full integrated VM suite
 and local KASAN/UBSAN/lockdep. The required pull-request checks passed before merge.
@@ -171,5 +171,26 @@ corrected. Stage 3's criteria are fixed by
 [ADR-0049](decisions/0049-stage-3-criteria-defined.md). Done for it: an independent AI-assisted
 review of `QUERY3` and ADR-0048, whose one finding is fixed (journal 0323), the four reopened
 exceptions, security roadmap item S11 (journal 0324), and the package test with the kernel upgrade by DKMS, under Secure Boot, on Debian 13, sid
-(Debian 14's row) and Ubuntu 26.04 (journal 0325). Left: four consecutive weekly syzkaller rounds with no open report, the first on 2026-12-13. None of
-this is in a tag yet.
+(Debian 14's row) and Ubuntu 26.04 (journal 0325). Done on 2026-12-17: the continuous 72-hour syzkaller campaign (ADR-0051, which replaced four
+weekly rounds on 2026-12-12), from 2026-12-14 to 2026-12-17 on the integrated tree, ended with no
+crash and a coverage plateau (journal 0327). None of this was in a tag on that date; all of it is in `v0.7.0-experimental` (update of
+2026-12-18 below).
+
+*Update, 2026-12-15 ([journal 0344](history/0344-agent-tool-trials.md)), after
+`v0.6.2-experimental`, in `v0.7.0-experimental`:* agent-tool trials with scripted MCP clients on one slow s390x host (2 vCPUs shared with
+another test, nested KVM; 20 repetitions at 100 files, 5 at 1,000): no leak and no miss between
+two agents under two uids; "recent decisions" in the shared domain took 138 / 194 ms (p50, 100 /
+1,000 files) through the indexed query and 4.4 / 33.0 s through the reference MCP filesystem
+server; attacks were stopped by the MCP servers' checks and
+ordinary Linux permissions, not by the module; under Landlock, queries still name denied files.
+Two bugs of `moobfs.mcp` fixed; no change to `layer/`. Results:
+[agent-trials-results.md](agent-trials-results.md).
+
+*Update, 2026-12-18 ([journal 0351](history/0351-v0-7-0-release-preparation.md)):*
+`v0.7.0-experimental`, the tag of 2026-12-18, a release of stage 2 and not the stage-3 tag,
+carries every change on `main` up to journal 0350: the fixes of GHSA-59qj-q6gj-8p72 (journal
+0312), GHSA-vv68-5wvq-3c3q and GHSA-hprj-f5m6-vr5j (both severity low, journal 0334), the index's
+scheduling point inside one name and names longer than a page (journal 0335), `stat`'s size taken
+from the lower's `getattr` (journal 0331), the build on Linux 7.4 (journal 0338) and `QUERY3`
+(journal 0318). ADR-0054 is not implemented in it. Only `main` is supported (`SECURITY.md`); the
+packages of this version are a separate decision.

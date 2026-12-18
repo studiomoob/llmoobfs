@@ -2,6 +2,219 @@
 
 ## Unreleased
 
+## v0.7.0-experimental — 2026-12-18
+
+A release of stage 2 (technical preview), named by the maintainer on 2026-12-13 (journal 0334)
+and prepared on 2026-12-18 (journal 0351); not the stage-3 tag. It carries the fix batch of
+journal 0334: four checks the layer made on its own inode now go to the lower inode, with the
+advisories GHSA-vv68-5wvq-3c3q (removal of file capabilities after an owner change behind the
+layer) and GHSA-hprj-f5m6-vr5j (truncation the lower denies, and three bypasses of its
+append-only flag), both severity low, each fix with a regression test and a negative round. It
+also carries the rest of batch b55 (journals 0326 to 0350): the index's scheduling point inside
+one name and names longer than a page (journal 0335), `stat`'s size from the lower's `getattr`
+(journal 0331), the build on Linux 7.4 (E9, journal 0338), the continuous 72-hour syzkaller
+campaign that ended with no crash (ADR-0051, journal 0327) and the work on roadmap items E1 to E14
+as those journals record it, and every change since `v0.6.2-experimental` listed below, `QUERY3`
+(journal 0318) and the fixes of GHSA-59qj-q6gj-8p72 (journal 0312) among them. E14, ADR-0054, is
+accepted and not implemented. The
+on-disk conventions did not change; the UAPI header gained `MOOB_IOC_QUERY3` and its structures,
+leaving the earlier commands unchanged; the module version is `0.7.0`. Only `main` is supported
+(`SECURITY.md`); this tag is a recorded exception, as `v0.6.1-experimental` was. Its source
+archive is to be signed with Sigstore and to carry SLSA provenance, as before; no binaries are
+attached, and its packages are a separate decision. No independent human review of the kernel
+code.
+
+- ADR-0054 accepted on 2026-12-15 (journal 0347), not implemented: ADR-0053's option E designed;
+  implementation is the first kernel feature after v0.7.0-experimental.
+  A request flag (`MOOB_QUERY2_F_SCOPED`) would let `QUERY2`, `QUERY2_BATCH` and `QUERY3` run on
+  a directory below a domain directory. It would answer only for files below it, with paths
+  relative to it, for a caller who may also traverse the domain directory. Each result would be
+  proven by a lookup from the scope, so mounts inside the scope would hide what they cover.
+  Estimated effort M. No change to `layer/`, `include/` or the UAPI; references §92.
+- New VM step `hidingmount` (hypothesis H4, journal 0350): pins today's behavior of hiding
+  mounts as a passing step. On ext4, btrfs and XFS, in a private mount namespace, a tmpfs and a
+  read-only mode-000 bind (a stand-in for `InaccessiblePaths=`) over a subdirectory of a domain
+  make its files unopenable, yet `QUERY2`, `QUERY2_BATCH` and `QUERY3` of the homogeneous domain
+  name them with their values (recorded exception R1); in fallback both mounts leave them out; a
+  tmpfs over the domain directory gives `ENOTTY`, one above it leaves no domain to open, and a
+  domain of its own hidden by a tmpfs is hidden while its neighbor answers whole. The opt-in
+  step `mounthide` is unchanged. Run under KASAN on s390x, Linux 7.3.4, with two negative
+  rounds. No change to `layer/` or the UAPI.
+- New VM step `pathlsm` (hypothesis H5, journal 0349): pins on the kernel interface that
+  path-based security modules do not filter query answers. On ext4, btrfs and XFS, a process
+  that Landlock confines to `pub/` of a domain, after opening the domain directory, can neither
+  list nor read `sec/` (`EACCES`), yet `QUERY2`, `QUERY2_BATCH` and `QUERY3` on its descriptor
+  name `sec/s0`, `sec/s1` and `sec/deep/s2` with their values, as unconfined, in a homogeneous
+  domain and in fallback; mode `000` on `sec/deep` does remove `s2`. Helper mode
+  `tests/sandbox_run.c landlock-query`. Run under KASAN on s390x, Linux 7.3.4, with three negative
+  rounds; AppArmor not run (no AppArmor in that guest kernel). No change to `layer/` or the UAPI.
+- ADR-0053 accepted on 2026-12-15 (journal 0346): queries under path-based security modules
+  (Landlock, AppArmor, TOMOYO) keep their behavior, now documented for sandbox authors as one
+  rule (`docs/container-integration.md` section 6, `docs/client-contract.md` section 3, FAQ
+  question 6): a process that may open a domain directory learns from a query the names,
+  matches and indexed values of the whole domain, as listing and `getxattr` would. Hiding is
+  done by a mount over the domain directory or above it, by not granting Landlock `READ_DIR` on
+  it, or by refusing the query ioctls with seccomp or TOMOYO; a mount inside a homogeneous
+  domain does not hide files from queries (recorded exception R1). A query bounded by a
+  directory the caller opened (option E) is the next kernel-feature candidate after the freeze,
+  with its own ADR; Landlock's metadata right (D) is tracked; B2 and C are rejected. No change
+  to `layer/`, `include/` or the UAPI.
+- New VM step `sandboxquery` and helper `tests/sandbox_run.c` (journal 0346): asserts that
+  behavior (Landlock, hiding mounts in a homogeneous domain and in fallback, a tmpfs over the
+  domain, and a seccomp filter refusing `QUERY2`, `QUERY2_BATCH` and `QUERY3` with `EPERM`,
+  compared on the command's low 32 bits). Run under KASAN on s390x, Linux 7.3.4; not yet in a
+  full `make vm-test`.
+- The E9, `PT_FADVISE`, E11 step 2, security property, E10 plan and agent-trials branches merged
+  into the batch, locally, for its full run after the syzkaller campaign (journal 0345). Roadmap
+  E11 marks steps 1 and 2 done and step 3 next; new item E13, the agent-tool trials (path A done,
+  journal 0344; path B and x86_64 pending).
+- `python/tests/forms_equal.py` has a reduced mode for sanitizer runs (40 expressions, no limit 1,
+  one scan of the lower per expression; the oracle comparison, the uid refusals and paged ordered
+  runs kept), chosen by `MOOBFS_FORMS_MODE` or a sanitizer in the kernel's config and set by
+  `vm/suite.sh` under the KASAN harness; the full run took about 2.5 hours there. A unit check of
+  its coverage, `python/tests/test_forms_equal.py`. Not yet run in a VM (journal 0341 addendum).
+- Agent-tool trials (journal 0344, proposed as roadmap E13): `bench/agent-trials/` drives
+  `moobfs.mcp` and the reference MCP filesystem server with a scripted MCP client as two uids,
+  maps Letta Code's memory layout to typed attributes, and runs the server and `QUERY2` inside
+  the bubblewrap, seccomp and Landlock shapes of Claude Code's and Codex's sandboxes, in a
+  virtme-ng guest on s390x. No LLM and no key. No change to `layer/` or the UAPI.
+- `moobfs.mcp` fixes found by those trials (journal 0344): a directory the server makes in a
+  domain the caller does not own is now group- and world-searchable and readable, as the index's
+  homogeneity rule requires, so its files are no longer left out of query answers; and the
+  server opens the root with `O_PATH`, so a root the agent may traverse but not list no longer
+  fails every tool. Each has a regression test with a negative round.
+- The agent-tool trials' results are published (journal 0344): `docs/agent-trials-results.md`
+  and the site page `agent-trials.html` (English and Portuguese, with a journey milestone), with
+  the test conditions (one slow s390x host, 2 shared vCPUs, nested KVM, 20 repetitions at 100
+  files and 5 at 1,000). The attack table's column "Escaped" is renamed "Successful attacks" in
+  journal 0344, with a dated note: those attacks were stopped by the MCP servers' checks and by
+  ordinary Linux permissions, not by the module. FAQ 6 notes the Landlock limit found again with
+  an agent sandbox's ruleset. README, status, testing and the docs index point to the page.
+- Correction to the agent-trials results (journal 0344, dated note of 2026-12-15): a tmpfs or a
+  `/dev/null` bind inside a domain hid files from `QUERY2`/`QUERY3` in that trial only because
+  its fixture left the domain in fallback (per-result checks); in a homogeneous domain such a
+  mount does not filter the answer (recorded exception R1). Only a mount over the domain
+  directory or above it hides a domain; to hide part of one, refuse the query ioctls. Fixed in
+  the journal, `docs/agent-trials-results.md` and both `agent-trials.html` pages.
+- Roadmap item E10 prepared, not run (journal 0343): `docs/e10-fuse-comparison-plan.md` fixes the
+  hypotheses, the +10 % margin and what would make ADR-0052 wrong; `bench/e10/` holds a FUSE opponent
+  (`e10fs`: libfuse low-level, passthrough, io_uring, the layer's index design and four ways to
+  authorize an answer), its query client, a multi-user property test against an oracle on the lower,
+  and a driver with `--dry-run` and `--smoke` modes (`make e10-tools`); a one-trip query channel
+  (one `getxattr`, falling back above 64 KiB) as a separate configuration. E10 runs on a 7.3.y
+  kernel with the layer measured again on it, after an outside review of the opponent.
+  Smoke-tested on a test host for function only; no number measured.
+- Roadmap item E12: tests that pin the security property's hypotheses H3 (changes behind the
+  layer), H4 (a mount hiding part of a domain) and H5 (path-based LSMs), H3 first (journal 0342).
+- `docs/security-property.md`: the query interface's security property in one statement (every
+  file a `QUERY2`, `QUERY2_BATCH` or `QUERY3` answer names is one the caller could list, open and
+  read with `getxattr` through the layer when the call began; every projected value is one
+  `getxattr` would give it), with hypotheses H1 to H7, what it does not promise, the evidence for
+  each part (tested, model-checked or argued) and what would falsify it. Nothing in the module
+  changes. The README in both languages, `site/index.html` and the FAQ now state the narrower
+  claim and link it; the broader wordings are in `docs/retired-claims.txt` (journal 0342).
+
+- `Domain.find` after an independent AI review (journal 0341, addendum of 2026-12-15): residual
+  terms and `Not` are checked on `QUERY3`'s values exactly as returned, also on a result flagged
+  `MOOB_RES_VALUES_INCOMPLETE`, so the answer no longer depends on which four terms went to the
+  kernel; a value read from a file (a fifth name, a module without `QUERY3`) is read through a
+  descriptor whose inode is the kernel's; a result without a path whose check needs such a value
+  raises `forms.PathUnknown` (a `QueryRefused`) instead of being dropped or kept on a value never
+  read. The cursor is `None` exactly when nothing follows (no empty last page); a cursor without
+  an order, and a crafted cursor, are `ValueError`; `In(name, "rule")` is a `TypeError`. A stream
+  restarted from its start reads 4 096-result pages until past the last answer. Each fix has an
+  offline test that fails without it.
+- Query forms in the Python library (roadmap E11 step 2, journal 0341): `Domain.find` takes
+  `In(name, values)`, `Or(...)` of conjunctions, more than four ANDed terms and `Not(term)`, over
+  `QUERY2_BATCH` and `QUERY3`. With an order it merges one ordered stream per conjunction and
+  returns a page and a cursor of its own, so "first N by `updated_at` where `kind` is one of a, b,
+  c" is exact and pageable. Terms past the four the kernel takes, and `Not`, filter the kernel's
+  results with the index's values; every result is one the kernel returned. New tests:
+  `python/tests/test_forms.py` and `python/tests/forms_equal.py` (a brute-force oracle on a mounted
+  layer for root, the owner, a team member and another uid, in the `pylib` step), with negative
+  rounds. No change to `layer/` or the UAPI.
+- The `PT_FADVISE` check of `tests/passthrough.c` gives `POSIX_FADV_DONTNEED` again, up to 40
+  times 50 ms apart, until at most a tenth of the pages stay cached, and prints the tries
+  (journal 0339). On a two-CPU s390x KASAN guest one advice left whole large folios cached and
+  the check failed once in five runs (journal 0338); without the layer's forwarding every try
+  still leaves all the pages.
+- Known upstream report (journal 0339): on 7.3.4 on s390x, `PT_SWAPFLAG`'s `swapon` on the btrfs
+  lower raises a lockdep circular-locking report in btrfs (`btrfs_swap_activate()` calls
+  `sysfs_notify()` under `i_mmap_lock`), in three runs out of three, with no layer frame. The
+  suite keeps failing on it rather than filtering lockdep; already reported on linux-btrfs.
+- The layer module builds on Linux 7.4 (roadmap item E9, journal 0338). 7.4 hands filesystems a
+  `const struct mnt_idmap *` in every inode operation and in the xattr `->set`; `moobl_idmap`
+  in `layer/moobl_compat.h` is that type from 7.4 on and the old one before, as OpenZFS's
+  `MNTIDMAP_CONST`. Checked against v7.4-rc6; on 6.12.116, 7.0.14 and 7.3.4 the module's code
+  and data sections are the same, byte for byte, as before. 7.4 is not a supported kernel:
+  `make install` and DKMS still refuse it.
+- `stat` through the layer reports the size the lower's own `getattr` reports, as overlayfs
+  does: over XFS a directory showed the size it had when its inode was set up, since XFS keeps a
+  directory's size in `i_disk_size` (journal 0331; the `multimode` step on XFS is its regression
+  test; passes in a VM, and its negative round fails on XFS).
+- Documentation fixes (journal 0326): `docs/architecture-overview.md` §4 no longer says an index
+  record holds a pointer to the cached layer inode (removed by ADR-0038); `vm/fstests/README.md`
+  counts the 17 tests of `exclude-quick.txt` (`generic/798` was added on 2026-11-11).
+- ADR-0052: the technical grounds for a kernel module rather than FUSE (the caller's full
+  credentials in permission decisions, no privileged daemon acting for others, a metadata workload
+  that FUSE passthrough does not cover), and what would make them wrong: a measured comparison,
+  roadmap item E10 (journal 0336).
+- Roadmap item E11, step 1 (journal 0340): the 32 structured queries read in six memory systems,
+  classed against today's interface: 22 need nothing it lacks, IN/OR (reachable through
+  `QUERY2_BATCH`) is the largest gap, more than four terms appears twice; no UAPI change proposed.
+- Roadmap item E11: measure how expressive real clients' queries need to be, and meet OR across
+  attributes, more terms and a second sort key in the Python library over `QUERY2_BATCH` before any
+  UAPI change, and count how many values one field needs (tags) before any list type (journal 0337).
+- `copy_file_range(2)` and `FICLONE` through the layer follow an earlier `F_SETFL` on either
+  file, as reads and writes do; new step `setflcopy` (journal 0334; passes in a VM, negative round fails as required).
+- Open, truncation and shared mappings through the layer follow the lower inode's current
+  append-only flag (security, [GHSA-hprj-f5m6-vr5j](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-hprj-f5m6-vr5j), severity low; journal 0334; passes in a VM, negative round fails as required).
+- A write with `RWF_NOAPPEND` (`pwritev2(2)`, Linux AIO, io_uring) through an `O_APPEND` open
+  follows the lower inode's current append-only flag, as Linux 19b18e01d036 does for backing
+  files, on kernels without its backport too (security, [GHSA-hprj-f5m6-vr5j](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-hprj-f5m6-vr5j); journal 0334; passes in a VM, negative round fails as required).
+- A size change through the layer takes write access to the lower inode, as overlayfs does, so
+  the lower's write denial applies (security, [GHSA-hprj-f5m6-vr5j](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-hprj-f5m6-vr5j); journal 0334; passes in a VM, negative round fails as required).
+- The layer leaves the removal of file capabilities to the lower inode as it is now: a removal
+  asked through the layer runs with the caller's credentials, and the removal the kernel makes
+  when a file changes is made by the lower's own setattr (security, [GHSA-vv68-5wvq-3c3q](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-vv68-5wvq-3c3q), severity low;
+  journal 0334; passes in a VM, negative round fails as required).
+- `domain_drop()` gives the CPU away between the entries of one index name, not only between
+  names: a domain whose files all carry the same name (300,000 entries) held a real-time probe
+  off 262.5 ms during its release by the shrinker (V2 of journal 0332). New optional step
+  `walkname` (`WALKNAME_PASS`); passes in a VM, negative round fails as required (journal 0335).
+- A write through the layer keeps the name of a file whose path below the mount is longer than a
+  page: the write path built it in one page and dropped it, while a build records names of any
+  length, so the same file was answered with its name after a build and with none after a write
+  (V3 of journal 0332). The path is now tried again in a larger buffer, up to 1 MiB
+  (`ix_dentry_path()`). New step `longpath` (`LONG_PATH_NAME_PASS`) in the suite; passes in a VM,
+  negative round fails as required (journal 0335).
+- Stage 3's syzkaller criterion is one continuous 72-hour campaign with no open report and a
+  coverage plateau, replacing four weekly rounds (ADR-0051, journal 0327); it runs on the
+  dedicated host since 2026-12-14 (restarted after a power loss, and again with kmemleak off in the syzkaller kernel, whose leak scans cut fuzzing tenfold), and between campaigns the round runs every night at 23:00.
+- ADR-0050 accepted (journal 0326): a requirements registry tied to the suite markers
+  (`docs/requirements/requirements.yaml`, `scripts/check-requirements.sh`), entries in the form of
+  the kernel's `Documentation/ABI` for the ioctls and `user.moob.*` (`docs/abi/`), a proposal
+  template derived from the Kubernetes KEP, and the kernel's "Adding New Filesystems"
+  expectations mapped to MoobFS's evidence. `make lint` runs the registry's check.
+- A weekly build canary against the newest mainline tag, release or -rc (`mainline-canary.yml`,
+  `vm/mainline-canary.sh`, journal 0326). It builds and runs nothing; building is not support.
+  Its first run, on 2026-12-12, failed on 7.4-rc6 (`const struct mnt_idmap *` in the inode
+  operations); the port is roadmap item E9, after the 72-hour campaign.
+- kmemleak in the KASAN kernel (journal 0326): the guest clears what boot left and, after the
+  suite, fails on any unreferenced object the layer allocated (`KMEMLEAK_PASS`). The overbudget
+  race step gives 30 seconds when kmemleak is on, as under KMSAN.
+- `CONTRIBUTING.md`: the rules for AI tools follow the kernel's `coding-assistants.rst` and
+  `generated-content.rst` (only a person signs; an agent never submits; disclosure in the pull
+  request; credit for tools that find bugs; a reproducer for bug reports) (journal 0326).
+- New suite step `behindchange` (ROADMAP E12, journal 0348): pins hypothesis H3 of the
+  security property, changes made on the lower behind the layer (ADR-0011 non-promise 2). On
+  ext4, btrfs and XFS, after a `chmod 600` and a new value set directly on the lower in a built
+  domain, another user's `QUERY2` still names the private file (it cannot open it) and `QUERY3`
+  still returns the old value, until a remount builds the domain again; a later `chmod 644`
+  behind the layer stays out of the answer until a directory rename in the domain. `moobfs-check`
+  does not read the index: it exits 0 and names the file only in `left_out`. Passed under the
+  KASAN/lockdep harness on s390x; two negative rounds with throwaway layer patches fail it. No
+  change to `layer/`.
 - Kernel upgrade with DKMS in a VM (ADR-0049 item 4, journal 0325): `make package-test` has a
   phase 2. With the package and the layer's data in place, apt installs a listed kernel
   (6.12.113 to 6.12.115) and Debian's newest; DKMS builds and signs the module for the listed

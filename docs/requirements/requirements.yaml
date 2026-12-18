@@ -1,0 +1,803 @@
+# MoobFS requirements registry (ADR-0050, accepted 2026-12-12).
+#
+# Each entry records behavior that a specification, an ADR, the client contract or another
+# current document (the guide, the stated limits) already states, and the markers of the suite,
+# the LSM runs or the package tests that verify it. It never introduces behavior. Checked by
+# scripts/check-requirements.sh, which reads a restricted YAML shape with awk:
+#   - two-space "- id:" starts an entry; four-space scalar fields; list fields
+#     (source, verified_by, not_covered) as six-space "- item" lines;
+#   - stability is stable, testing or obsolete (the levels of Documentation/ABI);
+#   - a source item starts with a repository path, optionally followed by a section.
+# IDs are never reused; a dropped requirement becomes obsolete.
+# Every ioctl and the user.moob.* namespace are experimental until the first release not marked
+# experimental (docs/compatibility.md section 3), so every entry is "testing" for now.
+
+requirements:
+  - id: REQ-ATTR-001
+    title: Typed attribute names
+    statement: A typed attribute is the extended attribute user.moob.<name>, where <name> has 1 to 64 bytes from [a-z0-9_.] with no edge or doubled dot. A write or removal through the layer with any other name under user.moob. fails with EINVAL, and the reserved name user.moob.format fails with EPERM; the lower file is left unchanged.
+    rationale: The index and every client agree on one name alphabet; the format marker belongs to the layer.
+    source:
+      - docs/client-contract.md section 4
+      - docs/spec-m2.md section 8
+      - include/moobfs_attr.h
+    stability: testing
+    verified_by:
+      - TYPED_LIMITS_PASS
+    not_covered:
+      - ENOMEM paths
+
+  - id: REQ-ATTR-002
+    title: Typed attribute values are validated on every write
+    statement: A value written through the layer under user.moob.* is one type byte followed by the payload of that type (string, int64, double, bool, time, raw). An empty value, an unknown type, a wrong length, a NaN double, a bool outside 0 and 1, a string with NUL or invalid UTF-8, a string over 1024 bytes or a raw value over 4096 bytes fails with EINVAL, and nothing reaches the lower.
+    rationale: The kernel index trusts only values it validated; generic xattr tools that write plain text are refused rather than silently indexed.
+    source:
+      - docs/client-contract.md section 4
+      - docs/spec-m2.md section 8
+      - include/moobfs_attr.h
+    stability: testing
+    verified_by:
+      - TYPED_LIMITS_PASS
+      - INTEROP_PASS
+    not_covered:
+      - values written directly on the lower (see REQ-LOWER-001)
+
+  - id: REQ-ATTR-003
+    title: At most 64 typed attributes per file
+    statement: The 65th distinct typed attribute of a file fails with ENOSPC; replacing an existing one at the limit succeeds, a removal frees one slot, and user.moob.format and other user.* names do not count.
+    rationale: Bounds per-file index memory.
+    source:
+      - docs/client-contract.md section 4
+      - include/moobfs_attr.h
+    stability: testing
+    verified_by:
+      - TYPED_LIMITS_PASS
+    not_covered:
+      - which errno XATTR_REPLACE on an absent name gives at the limit
+      - a lower whose own xattr space holds fewer than 64 entries
+
+  - id: REQ-LOWER-001
+    title: A hostile lower tree is input, not a crash
+    statement: Over a lower tree whose user.moob.* attributes break every rule of the encoding, carry names to skip, exceed 64 attributes per file or use hard links, the mount succeeds, the index equals the user-space oracle with domains off and on, changes made behind the mount neither crash nor hang, and only a decimal format marker the module knows is accepted.
+    rationale: The lower filesystem is reachable without the layer; its content is untrusted input (security roadmap S4).
+    source:
+      - docs/security-roadmap.md S4
+      - docs/spec-m2.md section 8
+    stability: testing
+    verified_by:
+      - HOSTILE_LOWER_PASS
+    not_covered:
+      - a crafted disk image of the lower filesystem
+      - syzkaller-style system call sequences
+
+  - id: REQ-QUERY-001
+    title: QUERY2 answers from one domain and equals the oracle
+    statement: MOOB_IOC_QUERY2, issued on an open descriptor of a domain directory, answers from that domain's partition only, with paths relative to it, and equals moobfs-index --domain. A caller that cannot open the domain directory cannot query it; a descriptor of a subdirectory or of the mount root gets ENOTTY.
+    rationale: Scope is a directory; the kernel isolates domains, not the client.
+    source:
+      - docs/client-contract.md section 2
+      - docs/spec-query-v2.md section 4.1
+      - docs/spec-query-v2.md section 4.2
+    stability: testing
+    verified_by:
+      - QUERY2_PASS
+      - QUERY2_MISSING_BATCH_PASS
+    not_covered:
+      - response time (timing channels)
+
+  - id: REQ-DOMAIN-001
+    title: Renames across domains
+    statement: A file renamed into another domain changes partition in the same call. A directory renamed into another domain fails with EXDEV; inside its domain it succeeds.
+    rationale: Avoids moving whole subtrees between partitions inside a rename.
+    source:
+      - docs/spec-query-v2.md section 5
+      - docs/client-contract.md section 2
+    stability: testing
+    verified_by:
+      - QUERY2_PASS
+    not_covered:
+      - concurrency of renames with queries (see REQ-QUERY-003)
+
+  - id: REQ-PERM-001
+    title: The homogeneity rule
+    statement: A file is in its domain's partition only if every process that can enter the domain directory can also read the file and list every directory on the way to it. A file that fails the rule (a stricter mode, an access ACL, another owner, a second hard link, a private directory on its path) is absent from QUERY2 answers, and reverting the cause brings it back.
+    rationale: A query must never reveal a file the caller could not reach by walking the domain.
+    source:
+      - docs/spec-query-v2.md section 3
+      - docs/client-contract.md section 3
+    stability: testing
+    verified_by:
+      - QUERY2_PASS
+      - HOMOGENEITY_GAPS_PASS
+    not_covered:
+      - response time
+
+  - id: REQ-PERM-002
+    title: The mount-wide QUERY is for administrators when domains are on
+    statement: With domains on, MOOB_IOC_QUERY (v1) on the mount root answers callers with CAP_SYS_ADMIN and is refused to everyone else.
+    rationale: v1 traverses every domain and keeps the timing channel of ADR-0011.
+    source:
+      - docs/spec-query-v2.md section 4.5
+      - docs/decisions/0011-threat-and-credential-model.md
+    stability: testing
+    verified_by:
+      - QUERY2_PASS
+    not_covered:
+      - response time
+
+  - id: REQ-ISO-001
+    title: Isolation of the mount-wide QUERY without domains
+    statement: With domain_depth=0, MOOB_IOC_QUERY run as a uid equals the oracle run as that uid, never reveals another namespace in its results or counts, ignores attribute changes as a grant, and follows chmod and POSIX ACLs immediately and across a remount.
+    rationale: The per-result permission check of v1 is the isolation of the no-domain mode (ADR-0011).
+    source:
+      - docs/decisions/0011-threat-and-credential-model.md
+      - docs/client-contract.md section 2
+    stability: testing
+    verified_by:
+      - ISOLATION_PASS
+    not_covered:
+      - absence of timing channels (documented, journal 0030)
+
+  - id: REQ-QUERY-002
+    title: Ordering and cursors page exactly
+    statement: QUERY2 with order_by returns results in (value, ino) order, ascending or descending. Paging by cursor with any limit returns exactly the unlimited answer, ordered or not. A cursor from another query, another order, a domain that fell back to per-result checks or another mount gives ESTALE.
+    rationale: Clients page large answers without the kernel keeping state between calls.
+    source:
+      - docs/spec-query-v2.md section 4.1
+      - include/moobfs_ioctl.h
+    stability: testing
+    verified_by:
+      - QUERY2_ORDER_PASS
+    not_covered:
+      - paging under concurrent changes (see REQ-QUERY-003)
+
+  - id: REQ-QUERY-003
+    title: Answers are well formed under concurrent changes, not a snapshot
+    statement: While files are renamed, unlinked, recreated, moved between domains and changed in mode, every QUERY2 result is well formed (NUL-terminated, relative, length consistent). Answers reflect the index at the time of each call and are not a snapshot across calls; keyset paging may show a changed key twice or not at all.
+    rationale: The index lock is released between chunks (ADR-0048); the contract states what a client may then see.
+    source:
+      - docs/client-contract.md section 6
+      - docs/spec-query-v2.md section 4.1
+      - docs/decisions/0048-query-yields-the-index-lock.md
+    stability: testing
+    verified_by:
+      - QUERY2_RACE_PASS
+      - IXYIELD_PASS
+    not_covered:
+      - absence of all races (one interleaving per run)
+
+  - id: REQ-QUERY-004
+    title: Malformed requests and unknown commands are refused
+    statement: A request with an unknown version, reserved or pad fields not zero, too many terms, an out-of-range limit, an invalid name, operator, type or value gets EINVAL. An unknown ioctl command gets ENOTTY.
+    rationale: Every reserved field is checked so it can carry meaning later (docs/compatibility.md section 3, rule 1).
+    source:
+      - docs/compatibility.md section 3
+      - docs/spec-m2.md section 8
+      - include/moobfs_ioctl.h
+    stability: testing
+    verified_by:
+      - QUERY_INVALID_REQUESTS_REFUSED
+      - QUERY2_MISSING_BATCH_PASS
+    not_covered:
+      - inputs the tests do not construct (syzkaller covers part)
+
+  - id: REQ-BATCH-001
+    title: QUERY2_BATCH validates first and has no partial success
+    statement: MOOB_IOC_QUERY2_BATCH takes 1 to 8 QUERY2 requests on one domain directory; all are validated before any runs, so one invalid request means none runs. Each equals its own QUERY2 answer. On any error the caller discards every output of the call.
+    rationale: One permission check for several requests; a failed call has no usable prefix (journal 0173).
+    source:
+      - docs/spec-query-v2.md section 4.3
+      - docs/client-contract.md section 6
+    stability: testing
+    verified_by:
+      - QUERY2_MISSING_BATCH_PASS
+      - BATCH_VALIDATION_ATOMIC_PASS
+      - BATCH_RUNTIME_ERRORS_PASS
+    not_covered:
+      - allocation failures and every partial-copy boundary
+      - batches under concurrent changes
+
+  - id: REQ-PROJ-001
+    title: QUERY3 returns the index's values with each result
+    statement: MOOB_IOC_QUERY3 returns the results QUERY2 would return, with the values of up to four named attributes of each, equal to getxattr; an attribute the file lacks, a raw attribute or an unknown name is absent (type 0). A small values buffer ends the page with a cursor; if the first result does not fit, ERANGE. QUERY2_BATCH refuses a version 3 request.
+    rationale: Saves one getxattr per result for clients that read fields of each hit (ADR-0014).
+    source:
+      - docs/spec-query-v2.md section 4.6
+      - docs/decisions/0047-projection-ioctl-letter-and-scope.md
+      - docs/client-contract.md section 6
+    stability: testing
+    verified_by:
+      - QUERY3_PROJ_PASS
+    not_covered:
+      - values under concurrent changes
+      - a change made behind the layer (the values are the index's until the next build)
+
+  - id: REQ-DUR-001
+    title: The write sequence survives power loss
+    statement: A memory published by the write sequence (temporary file, attributes, fsync of the file, rename, fsync of the directory) is, after a power loss and recovery of the lower, either whole under its final name with all its attributes, or absent, and queries count it accordingly.
+    rationale: Content and attributes are separate operations; the layer inherits the lower's guarantees and adds none.
+    source:
+      - docs/spec-m2.md section 6
+      - docs/client-contract.md section 6
+    stability: testing
+    verified_by:
+      - POWER_LOSS_REPLAY_PASS
+    not_covered:
+      - lowers other than ext4
+      - barriers on real hardware
+
+  # ---- Linux security modules and permission behavior (journal 0328) -------------------------
+
+  - id: REQ-LSM-001
+    title: Under SELinux with the fs_use_xattr rule, operations through the layer agree with the lower
+    statement: With the policy rule fs_use_xattr moobfs_layer (vm/selinux/moobfs_layer.cil), files through the layer keep their lower labels, and a confined client's reads, writes, shared mappings, attribute writes, hard links and renames through the layer are allowed or refused as directly on the lower, and what an allowed change made through the layer reaches the lower. The shipped policies have no such rule, so without it every file through the layer is unlabelled.
+    rationale: A labelling LSM must decide through the layer as it decides on the lower file; the layer adds no access and removes none.
+    source:
+      - docs/when-not-to-use.md section 3
+      - docs/matrix-and-limits.md Known limitations
+      - docs/testing.md section 6 SELinux
+    stability: testing
+    verified_by:
+      - SELINUX_MAPCHANGE_PASS
+      - SELINUX_EFFECT_PASS
+    not_covered:
+      - the stock policy without the rule (documented, no marker)
+      - kernels other than the host's; one run (vm/selinux-local.sh is not part of make vm-test nor of CI)
+      - execution through the layer (always refused, see REQ-LIMIT-002)
+
+  - id: REQ-LSM-002
+    title: Under SELinux each query result is checked for the caller, attributes included
+    statement: Under an inode-labelling LSM, every QUERY2 and QUERY3 result is checked for the caller; a file the caller may not even getattr, or whose queried attributes it may not read (getxattr), is left out, and a file it may read is answered. QUERY3 returns values only for the results the caller gets.
+    rationale: The homogeneity rule covers mode bits and ACLs, not labels; a policy hides files the mode would let through (finding F6, stage-3 review C1, S11).
+    source:
+      - docs/when-not-to-use.md section 3
+      - docs/compatibility.md section 3
+      - docs/spec-query-v2.md section 4.2
+    stability: testing
+    verified_by:
+      - SELINUX_QUERY3_PASS
+    not_covered:
+      - the cost of the per-result checks (not measured)
+      - QUERY2_BATCH and the mount-wide QUERY under SELinux
+      - one kernel, one run, outside CI
+
+  - id: REQ-LSM-003
+    title: Lower files are opened with the mounter's credentials
+    statement: The layer opens lower files and directories under the mounter's credentials, as overlayfs does, while the caller is still checked against the lower inode on the path walk. A confined mounter therefore needs rules on the lower and none on the domains of the processes that use the layer; directory reads and the flush of a FUSE-backed file run as the mounter; a reader gets only what both its own rules and the mounter's allow.
+    rationale: Without the override a reader's open would be checked as the mounter's fd use by the reader's domain, and every reader would need a rule (ADR-0037).
+    source:
+      - docs/decisions/0037-open-lower-files-as-the-mounter.md Decision
+      - docs/when-not-to-use.md section 3
+    stability: testing
+    verified_by:
+      - SELINUX_MOUNTER_PASS
+      - SELINUX_DIRREAD_PASS
+      - FUSEFLUSH_PASS
+      - APPARMOR_MOUNTER_PASS
+      - SMACK_MOUNTER_PASS
+    not_covered:
+      - SELinux with an enforcing (not permissive) mounter domain
+      - a FUSE lower as a supported configuration (it only stands in to observe the flush)
+      - the LSM runs are by hand, one kernel each, outside CI
+
+  - id: REQ-LSM-004
+    title: The layer's administrator test leaves no audit record
+    statement: The checks of CAP_SYS_ADMIN in the initial user namespace that decide what GET_INFO shows, whether the mount-wide QUERY answers and whether a build is outside the admission use ns_capable_noaudit, so an LSM logs no denial for an ordinary caller of GET_INFO, the v1 QUERY or QUERY2.
+    rationale: A refusal is the expected outcome for every ordinary caller; auditing it would flood the log (ADR-0026, review item M7).
+    source:
+      - docs/decisions/0026-ioctl-magic-term-padding-and-admin-test.md
+    stability: testing
+    verified_by:
+      - SELINUX_ADMIN_NOAUDIT_PASS
+    not_covered:
+      - AppArmor and Smack audit (checked under SELinux only)
+
+  - id: REQ-LSM-005
+    title: AppArmor checks a client by the layer path and the mounter by the lower path
+    statement: AppArmor checks a process that goes through the layer against the layer's path, and the lower path against the mounter's profile; rules on the lower path neither grant nor are needed for a reader. A deny rule on a lower path therefore does not cover the same file through the layer, as with overlayfs or a bind mount, but a process denied the lower file cannot read it through a layer it mounts itself, nor give a denied file a second name by link or rename. With rules on both paths every operation through the layer agrees with the lower file.
+    rationale: Path-based mediation sees the path the process used; the documents tell administrators to deny the layer paths too.
+    source:
+      - docs/when-not-to-use.md section 3
+      - docs/matrix-and-limits.md Known limitations
+      - docs/testing.md section 6 AppArmor
+    stability: testing
+    verified_by:
+      - APPARMOR_UNCONFINED_PASS
+      - APPARMOR_PARITY_PASS
+      - APPARMOR_LAYERPATH_PASS
+      - APPARMOR_MOUNTER_RULES_PASS
+      - APPARMOR_LINK_PASS
+      - APPARMOR_SELFMOUNT_PASS
+    not_covered:
+      - that QUERY2 names files a profile does not grant (ADR-0011) is printed as APPARMOR_QUERY_NOTE, not asserted
+      - one run, one kernel, outside CI
+
+  - id: REQ-LSM-006
+    title: Under Smack, labels and decisions through the layer follow the lower's
+    statement: Under Smack, every label read through the layer equals the lower's, files created through the layer get the labels Smack gives directly (the creator's, or the directory's when it transmutes), read, append, stat, attribute writes, listing, shared mappings and SMACK64MMAP are allowed or refused as on the lower, a label set through the layer by a privileged process reaches the lower and takes effect at once, and an unprivileged process cannot relabel through the layer.
+    rationale: The lower's labels are the policy; the layer must not become a second, weaker path to the same files.
+    source:
+      - docs/when-not-to-use.md section 3
+      - docs/testing.md section 6 Smack
+    stability: testing
+    verified_by:
+      - SMACK_LABELS_PASS
+      - SMACK_PARITY_PASS
+      - SMACK_CREATE_PASS
+      - SMACK_RELABEL_PASS
+      - SMACK_RELABEL_DENIED_PASS
+      - SMACK_MMAP_PASS
+      - SMACK_MMAPLABEL_PASS
+    not_covered:
+      - Smack beside another major LSM (the kernel runs Smack alone)
+      - one kernel (the KASAN pin), ext4 lower only, outside CI
+
+  - id: REQ-LSM-007
+    title: Under Smack a query needs write access to the domain's label and leaves out what Smack hides
+    statement: Smack checks an ioctl that passes data in both directions as a write to the file it is issued on, so QUERY2 on a domain directory whose label the caller may not write is refused; on one it may write, QUERY2 names the files it may read and leaves out a file labelled so that Smack hides it from the caller.
+    rationale: A client deployed under Smack must be given write access to its domain directories' labels; the answer still never reveals a hidden file.
+    source:
+      - docs/when-not-to-use.md section 3
+      - README.md Limitations
+    stability: testing
+    verified_by:
+      - SMACK_QUERY_PASS
+      - SMACK_QUERY_IOCTL_PASS
+    not_covered:
+      - QUERY3, QUERY2_BATCH and the mount-wide QUERY under Smack
+      - one kernel, outside CI
+
+  - id: REQ-LSM-008
+    title: The command-line client works under a Landlock sandbox
+    statement: Under a sandbox that denies reading /proc (Landlock without READ_FILE there), moobfs recognises the layer by statfs, query issues QUERY2 as without the sandbox and gives the same answer, a directory that is not a domain and a path off the layer give the same exit status, info on the mount root shows index_build_work and index_idle as null, and on a mount without domains the root still answers the mount-wide QUERY. query needs READ_DIR on the directory it queries.
+    rationale: Agents commonly run sandboxed; the client must not depend on reading the mount table.
+    source:
+      - docs/tools.md moobfs
+    stability: testing
+    verified_by:
+      - LANDLOCK_PASS
+    not_covered:
+      - that Landlock filters nothing in query results (path-based LSMs do not, docs/faq.md); no metadata access right exists yet
+      - kernels without Landlock (LANDLOCK_SKIPPED)
+
+  - id: REQ-PERM-003
+    title: QUERY2 never returns what the lower would refuse the caller, also while permissions change
+    statement: For random modes, owners, groups and named-user access ACLs, no identity gets from QUERY2 a file the lower kernel would refuse it (getxattr and a listing of every directory on the way, with that identity's credentials), from the partition and in per-result fallback; while chmod, chown, setfacl, rename, link and unlink run through the layer, also during a build, no identity gets an unreachable path or a path naming another inode, and none misses a reachable homogeneous file outside the history-dependent cases. A minimal access ACL equal to the mode counts as the mode; a stricter one, or one the lower cannot read, excludes the file.
+    rationale: The homogeneity rule is checked against the lower kernel's own decision, not against a copy of the rule (journals 0116, 0215, 0250).
+    source:
+      - docs/spec-query-v2.md section 3
+      - docs/client-contract.md section 3
+    stability: testing
+    verified_by:
+      - PERMMATRIX_STEP_PASS
+      - PERMCHURN_STEP_PASS
+      - MINACL_PASS
+      - QUERY_BUILD_MOVED_PASS
+    not_covered:
+      - default ACLs and group ACL entries
+      - more than one domain under churn; operations other than the six
+      - SELinux labels on the lower (see REQ-LSM-002)
+
+  - id: REQ-PERM-004
+    title: Authorization on the domain directory and counts that reveal nothing
+    statement: QUERY2 and QUERY2_BATCH check MAY_EXEC and MAY_READ on the domain directory with the caller's credentials; a caller who can open a readable but not searchable domain directory gets EACCES. When candidates the caller cannot read match, the result count and the truncated flag reflect readable results only, in v1 and in QUERY2 plain, intersection and ordered plans.
+    rationale: Opening a directory needs only read; the query must ask for what walking the domain needs. A count of hidden files is itself a leak.
+    source:
+      - docs/spec-query-v2.md section 4.2
+      - docs/client-contract.md section 2
+    stability: testing
+    verified_by:
+      - TARGET_EXEC_PASS
+      - TRUNCATED_PERMISSION_PASS
+      - PERMISSION_GAPS_PASS
+    not_covered:
+      - every ACL or namespace configuration of the domain directory
+      - timing channels
+
+  - id: REQ-PERM-005
+    title: A failed per-result check refuses the call instead of omitting a readable result
+    statement: When fallback or an inode-labelling LSM requires a per-result path and permission check, an ENOMEM from that check refuses the call rather than silently omitting a readable result; an ordinary access denial or stale path still excludes that candidate. For an unprivileged caller, a plain, ordered or batched QUERY2 under injected allocation faults sees only the readable file or returns an explained allocation error.
+    rationale: A silently short answer would be wrong without the client knowing (journal 0178).
+    source:
+      - docs/spec-query-v2.md section 4.2
+    stability: testing
+    verified_by:
+      - UNPRIV_FAULT_PASS
+    not_covered:
+      - every allocation site; I/O faults of the lower
+      - runs in the KASAN harness only (needs fail-nth)
+
+  - id: REQ-PERM-006
+    title: Counters about every user's activity are for administrators only
+    statement: With domains on, GET_INFO sets MOOB_FLAG_PATHS_STALE only for CAP_SYS_ADMIN and shows the index counters only to administrators (moobfs info hides them from a user); the module parameters domain_records and selfcheck_counts are readable by root only.
+    rationale: Cross-user counters are a side channel on other users' activity (stage-3 review R3, R4, C3).
+    source:
+      - docs/compatibility.md section 3
+      - docs/operations.md section 5
+    stability: testing
+    verified_by:
+      - STALEBIT_PASS
+      - PARAMPERM_PASS
+      - CLI_PASS
+    not_covered:
+      - counters exposed by tracepoints (root-only by tracefs, not tested here)
+
+  - id: REQ-MOUNT-001
+    title: Mounting needs CAP_SYS_ADMIN in the initial user namespace
+    statement: Mounting the layer needs CAP_SYS_ADMIN in the initial user namespace. A mount from an unprivileged user namespace fails with EPERM (no FS_USERNS_MOUNT), also for a labelled unprivileged process; an idmapping on the layer mount is refused with EINVAL; an idmapped mount given as lower= is refused at mount.
+    rationale: The layer opens lower files with the mounter's credentials and trusts nothing a user namespace could map (ADR-0011).
+    source:
+      - docs/when-not-to-use.md section 3
+      - docs/matrix-and-limits.md Known limitations
+      - README.md Limitations
+    stability: testing
+    verified_by:
+      - USERNS_MOUNT_REFUSED_EPERM
+      - IDMAP_REFUSED_EINVAL
+      - SMACK_UNPRIV_MOUNT_PASS
+      - LOWERRO_PASS
+    not_covered:
+      - the idmapped lower when the guest cannot create one (LOWERRO_PASS then says "idmapped lower - not tested"; only "refused" proves it)
+      - containers that bind-mount a layer the host mounted (docs/container-integration.md, outside this registry)
+
+  - id: REQ-CLI-001
+    title: The moobfs client's exit statuses
+    statement: moobfs query exits 77 for permission denied (another user's domain, or the mount-wide QUERY of a user when domains are on), 69 when there is no layer or no domain there (mount root, a directory that is not a domain, noindex, a path off the layer), 65 for invalid terms, and 75 for a temporary refusal such as a build over index_build_work (E2BIG) or a domain that does not fit index_budget, naming the limit.
+    rationale: Scripts and clients read the exit status, which compatibility section 4 keeps stable.
+    source:
+      - docs/tools.md moobfs
+      - docs/compatibility.md section 4
+    stability: testing
+    verified_by:
+      - CLI_PASS
+      - CLI_E2BIG_PASS
+      - DIAG_BUDGET_PASS
+    not_covered:
+      - the ENOMEM, EDQUOT and ETIMEDOUT messages of exit 75 (not provoked by CLI_PASS)
+      - exit 3 (more than 4096 mount-wide results)
+
+  # ---- Packages: install, DKMS, Secure Boot, kernel upgrade, upgrade and roll back, purge ------
+
+  - id: REQ-PKG-001
+    title: make install and DKMS refuse a kernel outside the list
+    statement: make install (unless MOOB_ALLOW_UNSUPPORTED=1) and the moobfs-dkms package (BUILD_EXCLUSIVE_KERNEL, generated from scripts/supported-kernels) refuse every kernel release outside scripts/supported-kernels; DKMS refuses with exit 77 and the package still installs. make install refuses to overwrite an existing copy without FORCE=1.
+    rationale: The module uses in-kernel interfaces that change without notice; the two installation paths read one list so they cannot disagree (ADR-0028 item 2).
+    source:
+      - docs/compatibility.md section 1
+      - docs/decisions/0028-dkms-and-debian-packages.md Decision
+      - docs/operations.md section 2
+    stability: testing
+    verified_by:
+      - UNSUPPORTED_REFUSED
+      - OVERWRITE_REFUSED
+      - UNLISTED_KERNEL_REFUSED
+      - MOOBFS_INSTALL_PASS
+    not_covered:
+      - make layer, which refuses by API series only (compatibility section 1, rule 2)
+      - make install with MOOB_ALLOW_UNSUPPORTED=1 (an escape the guide documents, not tested)
+
+  - id: REQ-PKG-002
+    title: Under Secure Boot the DKMS module loads only once its host key is enrolled
+    statement: DKMS signs the module with a key it creates once on the host (/var/lib/dkms/mok.key; the project has no signing key). Under Secure Boot the signed module is refused until that key is enrolled in the firmware's MokList and loads after; an unsigned build is refused.
+    rationale: Distributions boot with Secure Boot and lockdown; the package must work there without a project key to protect (ADR-0028 item 3).
+    source:
+      - docs/decisions/0028-dkms-and-debian-packages.md Decision
+      - docs/operations.md section 2
+    stability: testing
+    verified_by:
+      - NOT_ENROLLED_REFUSED
+      - ENROLLED
+      - UNSIGNED_REFUSED
+      - SIGNED_LOADED
+      - MOOBFS_PACKAGE_PASS
+    not_covered:
+      - MokManager's confirmation screen (the test writes the key into MokList with virt-fw-vars)
+      - real hardware and firmware other than OVMF with the Microsoft keys
+      - make install's unsigned module under Secure Boot (documented as refused, no marker)
+
+  - id: REQ-PKG-003
+    title: A kernel upgrade by apt rebuilds and signs the module for a listed release only
+    statement: With the packages installed, a new kernel installed by apt with its headers makes DKMS's kernel hook build and sign the module for it before the reboot if the release is listed; an unlisted release installs normally, without the module. After a reboot into the new listed kernel the module loads under Secure Boot and the layer's data and answers equal the oracle.
+    rationale: Kernel updates are routine; the module must follow them without a manual step, and never build for a kernel nobody tested.
+    source:
+      - docs/operations.md section 2
+      - docs/matrix-and-limits.md Kernels and architectures
+    stability: testing
+    verified_by:
+      - KERNEL_UPGRADE_BUILT
+      - KERNEL_UNLISTED_SKIPPED
+      - KERNEL_UPGRADED
+    not_covered:
+      - the skip of an unlisted kernel on a run where the newest kernel is listed (the step then prints KERNEL_NEWEST_LISTED instead)
+      - distributions other than Debian 13, sid and Ubuntu 26.04; real hardware
+
+  - id: REQ-PKG-004
+    title: Upgrade and roll back keep the data and the answers
+    statement: Upgrading the packages to a newer version and rolling back to the older one (apt install of the files, or apt upgrade and apt install package=version from the signed repository) keeps moobfs query and moobfs-check equal to the oracle; the packages do not unload a mounted module, the guide unmounts and unloads first. The lower tree is untouched either way.
+    rationale: Data is never the price of an upgrade (compatibility section 2, rule 1).
+    source:
+      - docs/decisions/0028-dkms-and-debian-packages.md Decision
+      - docs/decisions/0041-signed-apt-repository-on-pages.md Decision
+      - docs/operations.md section 2
+    stability: testing
+    verified_by:
+      - VERIFIED
+      - APT_UPGRADE
+      - MOOBFS_PACKAGE_PASS
+      - MOOBFS_APT_PASS
+    not_covered:
+      - an upgrade across a format version (only format 1 exists)
+      - an upgrade with the layer mounted (the guide forbids it)
+
+  - id: REQ-PKG-005
+    title: Uninstall and purge leave the lower readable
+    statement: apt purge moobfs-dkms moobfs-tools removes the module, its DKMS entry and the tools; make uninstall refuses while the module is loaded and removes only what make install copied. Either way the lower tree stays an ordinary directory, its content and user.moob.* attributes readable without the module.
+    rationale: Leaving the project must never cost the data.
+    source:
+      - docs/operations.md section 2
+      - docs/operations.md section 7
+    stability: testing
+    verified_by:
+      - PURGED
+      - APT_PURGED
+      - UNINSTALL_REFUSED_WHILE_LOADED
+      - LOWER_READABLE
+    not_covered:
+      - btrfs and XFS lowers (the install and package tests use ext4)
+
+  - id: REQ-PKG-006
+    title: The package refuses to sit next to a make install copy
+    statement: moobfs-dkms refuses to install while a module copied by make install is present in /lib/modules/*/updates/moobfs/, with a message, until make uninstall has run.
+    rationale: Two copies would both be found and depmod would pick one silently (ADR-0028 item 4).
+    source:
+      - docs/decisions/0028-dkms-and-debian-packages.md Decision
+      - docs/operations.md section 2
+    stability: testing
+    verified_by:
+      - MAKE_INSTALL_COPY_REFUSED
+    not_covered:
+      - the opposite order (make install after the package is installed)
+
+  - id: REQ-PKG-007
+    title: apt trusts the repository's key for its source only and refuses what it did not sign
+    statement: The packages install from a deb822 source whose Signed-By names the repository's key; apt refuses an index signed by another key, a package changed after signing (hash mismatch) and a source without Signed-By against an empty keyring.
+    rationale: The signed index binds what the site serves to the tag (ADR-0041 items 2 to 5).
+    source:
+      - docs/decisions/0041-signed-apt-repository-on-pages.md Decision
+      - docs/operations.md section 2
+    stability: testing
+    verified_by:
+      - APT_INSTALL
+      - APT_REFUSED_OTHER_KEY
+      - APT_REFUSED_TAMPERED
+      - APT_REFUSED_NO_SIGNED_BY
+      - MOOBFS_APT_PASS
+    not_covered:
+      - the published repository with the real key (make apt-live-test, network, MOOBFS_APTLIVE_PASS)
+      - key expiry and rotation
+
+  - id: REQ-PKG-008
+    title: The documented backup keeps the attributes
+    statement: Backing up the lower with rsync -aHAX --numeric-ids and restoring it keeps every name, user.moob.* attribute and file content; -X is mandatory, without it the attributes are lost. The layer mounts on the restored copy.
+    rationale: The typed attributes are the data a client queries; a backup that drops them loses the memory store.
+    source:
+      - docs/operations.md section 6
+    stability: testing
+    verified_by:
+      - BACKUP_RESTORED
+    not_covered:
+      - backup tools other than rsync; a backup taken while the layer is written
+
+  # ---- Stated limits ---------------------------------------------------------------------------
+
+  - id: REQ-LIMIT-001
+    title: Nothing deeper than 64 components is indexed
+    statement: With domains on, nothing more than 64 components below the mount root is indexed or answered by QUERY2; the files themselves are still read and written normally, and nothing stale is answered for them.
+    rationale: The write paths cannot place deeper names (finding F14).
+    source:
+      - docs/when-not-to-use.md section 3
+      - README.md Limitations
+    stability: testing
+    verified_by:
+      - DEEP_TREE_PASS
+      - HOMOGENEITY_GAPS_PASS
+    not_covered:
+      - domain_depth values other than the default
+      - the mount-wide QUERY (root only)
+
+  - id: REQ-LIMIT-002
+    title: Nothing runs from the layer and no device opens through it
+    statement: The layer marks its superblock SB_I_NOEXEC and SB_I_NODEV, whatever the mount options; execve and access(X_OK) fail with EACCES, mmap with PROT_EXEC fails with EPERM, and a device node made on the lower cannot be opened through the layer (EACCES).
+    rationale: The layer is meant for data files; keeping execution out removes a class of attacks through a shared store.
+    source:
+      - docs/when-not-to-use.md section 3
+    stability: testing
+    verified_by:
+      - PT_NOEXEC_PASS
+      - SMACK_EXEC_PASS
+    not_covered:
+      - a script read and run by an interpreter (SB_I_NOEXEC stops execve and PROT_EXEC mappings only)
+
+  - id: REQ-LIMIT-003
+    title: Page-cache calls reach the lower file, except two documented gaps
+    statement: posix_fadvise, readahead, the lower's statx fields and O_NOATIME set by F_SETFL reach the lower file. sync_file_range on a layer descriptor succeeds and writes nothing, and cachestat reports the layer's empty cache, because the pages live in the lower file's cache; clients use fsync or fdatasync.
+    rationale: Callers that tune or inspect the page cache must see the lower file; the two gaps are those of overlayfs and stay documented.
+    source:
+      - README.md Limitations
+      - docs/matrix-and-limits.md Known limitations
+    stability: testing
+    verified_by:
+      - PT_FADVISE_PASS
+      - PT_READAHEAD_PASS
+      - PT_STATX_PASS
+      - PT_NOATIME_PASS
+      - PT_LIMITS_PASS
+    not_covered:
+      - statx fields the three test lowers do not report (atomic writes on 6.12, encryption, verity, DAX)
+      - PT_LIMITS_PASS pins the gaps; it fails if they are lifted, so the documents change with it
+
+  - id: REQ-LIMIT-004
+    title: A btrfs subvolume or a casefolded directory inside the lower is not entered
+    statement: A btrfs subvolume below the lower root is listed but not entered (stat, mkdir and creation of its name fail with EXDEV) and is left out of the index. A casefolded lower directory is listed but refused with EREMOTE, ESTALE if it was casefolded behind the layer after the layer entered it, an index build skips it, and a casefolded lower root refuses the mount.
+    rationale: Inode numbers identify files; a subvolume numbers its files from the start again, and casefolding changes name identity.
+    source:
+      - README.md Limitations
+    stability: testing
+    verified_by:
+      - LAYER_SUBVOLUME_PASS
+      - CASEFOLD_REFUSED_PASS
+    not_covered:
+      - nested subvolumes deeper in the tree and snapshots
+      - f2fs and tmpfs casefolding; a kernel or mke2fs that cannot casefold (CASEFOLD_SKIPPED)
+
+  - id: REQ-LIMIT-005
+    title: The index budget is shared fairly and a domain larger than it is refused
+    statement: The index is non-pageable RAM bounded by the mount's index_budget. A domain larger than the whole budget fails with ENOMEM to its own uid, nothing released; a uid may use the whole budget while nobody else needs it, a uid above its share lends room back to a uid below its own, and a uid within its share keeps its domains.
+    rationale: One uid must not be able to evict every other user's index (ADR-0027).
+    source:
+      - docs/when-not-to-use.md section 3
+      - README.md Limitations
+      - docs/matrix-and-limits.md Known limitations
+    stability: testing
+    verified_by:
+      - LIMITS_BUDGET_PASS
+      - FAIRSHARE_PASS
+      - OVERBUDGET_PASS
+    not_covered:
+      - more than two uids; the shrinker under memory pressure
+      - CPU and lower I/O of a build, which the budget does not cap (documented)
+
+  - id: REQ-LIMIT-006
+    title: Per-user query memory is capped by the user's memory cgroup
+    statement: Query buffers and index allocations triggered by a user are charged to that task's memory cgroup; with a memory.max on it, retained QUERY2 buffers and a build over the limit fail with ENOMEM, the request untouched and nothing built, while other users are answered; moobfs query exits 75 naming the cgroup and its limit. Without a memory.max nothing else caps those buffers per user.
+    rationale: index_budget bounds the index, not the result buffers kept per open descriptor (journal 0235).
+    source:
+      - README.md Limitations
+      - docs/when-not-to-use.md section 3
+      - docs/operations.md section 5
+    stability: testing
+    verified_by:
+      - MEMCG_ACCOUNT_PASS
+      - LIMITS_MEMCG_PASS
+      - DIAG_MEMCG_PASS
+    not_covered:
+      - the OOM-killer path (the test process is made unkillable)
+      - hosts whose cgroups have no memory.max
+
+  - id: REQ-LIMIT-007
+    title: Domain builds have bounded work, admissions and time
+    statement: A valid QUERY2 or QUERY2_BATCH may fail with EDQUOT (unprivileged build admission), E2BIG (a first walk over index_build_work, default 32,768 units, settable per mount from 1,024 to 65,536), EAGAIN (an allowance spent on rescans of renamed directories) or ETIMEDOUT (ten seconds of the builder's CPU time or 120 s elapsed), without publishing partial output; the next query after the condition clears builds the domain. CAP_SYS_ADMIN is outside the frequency admission, not the per-build limits.
+    rationale: A first query must not let an unprivileged user tie the kernel to an unbounded scan (ADR-0019, ADR-0020, ADR-0031, ADR-0043).
+    source:
+      - docs/compatibility.md section 3
+      - docs/spec-query-v2.md section 9
+    stability: testing
+    verified_by:
+      - BUILD_LIMIT_PASS
+      - BUILD_WORK_OPTION_PASS
+      - BUILD_TIME_PASS
+      - CLI_E2BIG_PASS
+    not_covered:
+      - a strict CPU or I/O cap (none exists, documented)
+      - a real slow device (dm-delay only)
+      - BUILD_LIMIT_PASS, BUILD_WORK_OPTION_PASS and BUILD_TIME_PASS are opt-in steps, outside the full suite
+
+  - id: REQ-LIMIT-008
+    title: A reused lower inode number is not answered from the removed inode
+    statement: Domain and file records keep the lower inode's i_generation and are rebuilt or dropped when it differs, so a number the lower hands to a new inode after a removal behind the layer is not answered from the removed inode's entries, whichever query comes first.
+    rationale: Without it a query could answer a new file, and its owner, with a removed file's values (GHSA-756j-cgwq-gvwm).
+    source:
+      - docs/compatibility.md section 1
+      - docs/when-not-to-use.md section 3
+    stability: testing
+    verified_by:
+      - DOMAINREUSE_PASS
+    not_covered:
+      - lowers without generations (NFS, FUSE; unsupported)
+      - ext4 without metadata_csum, where the owner can set the generation with EXT4_IOC_SETVERSION (documented, no test)
+      - the one-in-2^32 chance of a reused generation on ext4
+
+  - id: REQ-LIMIT-009
+    title: No mount option changes on remount
+    statement: No layer mount option can change on remount; a change through the new mount API (fspick and fsconfig) is refused with EINVAL, while an option repeated with its current value, as libmount sends on mount -o remount, is accepted and the reconfiguration completes.
+    rationale: The index and its domains are built for the options of the mount.
+    source:
+      - docs/operations.md section 3
+      - docs/compatibility.md section 4
+    stability: testing
+    verified_by:
+      - RECONF_PASS
+    not_covered:
+      - that an unknown option refuses the mount (compatibility section 4 states it; no marker)
+
+  - id: REQ-LIMIT-010
+    title: An attribute list over 64 KiB leaves the file out of the index
+    statement: A file whose attribute list is longer than XATTR_LIST_MAX (64 KiB, reachable with many non-typed user.* names) is left out of the layer's index and moobfs-check reports it; the build of its domain does not fail, and the domain's queries answer its other files.
+    rationale: Failing the build would let any user who can write such a file in a shared domain make the domain unanswerable for everyone (journal 0156).
+    source:
+      - docs/spec-query-v2.md section 9
+    stability: testing
+    verified_by:
+      - ATTRLIST_LIMIT_PASS
+    not_covered:
+      - ext4, which cannot hold such a list without ea_inode
+      - a list that grows past 64 KiB after the build
+
+  - id: REQ-LIMIT-011
+    title: Writes through the layer respect quotas and reserved blocks
+    statement: Data is written with the mounter's credentials without CAP_SYS_RESOURCE, so quota limits hold, and with the writer's fsuid and groups, so the lower's reserved blocks go only to whom the lower grants them directly.
+    rationale: The layer must not let an ordinary user consume space reserved for root (finding F4).
+    source:
+      - README.md Limitations
+    stability: testing
+    verified_by:
+      - LAYER_RESERVE_PASS
+    not_covered:
+      - quota enforcement itself (only the reserved blocks are filled)
+
+  - id: REQ-PASS-001
+    title: Operations through the layer give the lower's answers
+    statement: Creates, writes, renames, links, unlinks, chmod, chown, truncation, shared mmap writes, readdir and the extended attributes of every namespace other than user.moob. pass through to the lower filesystem, so that the same operations give the same results, errno values and final tree through the layer as on the lower directly, over ext4, btrfs and XFS. The differences are the ones other requirements and documents state - user.moob. validation (REQ-ATTR-001, REQ-ATTR-002), directory renames across domains (REQ-DOMAIN-001) and no mknod or O_TMPFILE (journals 0075 and 0155) - and, over a read-only lower, those refusals coming before the lower's EROFS.
+    rationale: The layer adds an index; it is not meant to change what a program sees of the files.
+    source:
+      - docs/spec-m2.md section 2
+      - docs/spec-m2.md section 4
+      - docs/research-stacked-fs-kernel-rules.md R-LOWER-4
+    stability: testing
+    verified_by:
+      - MULTIMODE_PASS
+      - LAYER_PASSTHROUGH_TESTS_PASS
+    not_covered:
+      - callers other than root (credentials are other steps' subject)
+      - timestamps, block counts, inode and device numbers, security.* attributes
+      - lowers other than ext4, btrfs and XFS
+
+  - id: REQ-CRED-001
+    title: The layer gives a caller no change of the lower that the lower refuses to it
+    statement: An operation through the layer that changes the lower's metadata or extended attributes (security.*, trusted.*, file capabilities, mode, POSIX ACLs, file flags, creation) or opens a lower file is refused when the lower refuses the same caller directly, also after the mode or owner was changed on the lower behind the layer, and also for the root of a user namespace; the lower is then left unchanged.
+    rationale: Promise 2 of the threat model; the overlayfs CVEs of this class wrote to the lower on behalf of a user with the wrong credentials, namespace or check.
+    source:
+      - docs/decisions/0011-threat-and-credential-model.md promises 2 and "Credentials (as implemented)"
+      - docs/research-stacked-fs-kernel-rules.md R-CRED-4 and R-CRED-5
+    stability: testing
+    verified_by:
+      - STACKCVE_PRIVX_PASS
+      - STACKCVE_STALE_PASS
+      - STACKCVE_USERNS_PASS
+    not_covered:
+      - removal of security.capability by a namespace root after an owner change behind the layer (STACKCVE_CAPRM_PASS, step stackcverm, predicted to fail; journal 0330)
+      - changes of ACLs or LSM labels behind the layer
+      - LSM policies
+
+  - id: REQ-STACK-001
+    title: The stacking depth is capped
+    statement: A lower whose filesystem would put the layer above FILESYSTEM_MAX_STACK_DEPTH (procfs, which declares that depth, or an overlay stacked over another stacked filesystem) refuses the mount with "maximum filesystem stacking depth exceeded"; a lower of depth 1 is accepted.
+    rationale: Unbounded stacking and stacking on procfs led to kernel stack overflows (CVE-2016-1583); the cap is the one overlayfs and ecryptfs enforce.
+    source:
+      - docs/research-stacked-fs-kernel-rules.md R-LOWER-3
+    stability: testing
+    verified_by:
+      - STACKCVE_DEPTH_PASS
+    not_covered:
+      - sysfs and other pseudo filesystems of depth 0 as the lower (unspecified; journal 0330)
+      - the overlay cases on a kernel without overlayfs (the Debian guest)

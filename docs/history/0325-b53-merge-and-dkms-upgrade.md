@@ -1,6 +1,6 @@
 # 0325 — Batch b53 merged, the fuzzing snapshot moved, and the DKMS kernel-upgrade step
 
-Started: 2026-12-11, about 13:55 Brasília time. Status: **in progress** on branch
+Started: 2026-12-11, about 13:55 Brasília time. Status: **closed**: merged on 2026-12-12 (pull request #234, merge commit `3f6fb872`); branch
 `claudiofp/b54-dkms-matrix`. Written by Claude Code (an AI assistant) for the maintainer. Effort
 recorded: calendar time.
 
@@ -252,3 +252,20 @@ on one; results below when they end.
 
 No run had a build made at install for the target kernel, so the new removal did not act; the
 check that it would is the code path itself, not exercised here.
+
+## Merged (2026-12-12)
+
+With the maintainer's approval after the required checks passed, pull request #234 was merged
+with a merge commit at 17:18 Brasília time (`3f6fb872`); the checks on `main` after the merge
+passed. Ended: 2026-12-12, 17:20 Brasília time (calendar time from 2026-12-11, 13:55).
+
+## Repository setting: the labeler and first-interaction workflows (2026-12-12)
+
+Since 2026-12-02 the `Labeler` and `First interaction` workflows had failed at startup on every
+pull request and issue, with no job run. GitHub blocks `pull_request_target` in public
+repositories from that date unless an Actions event policy allows it. With the maintainer's
+go-ahead, a repository policy (`POST /repos/{owner}/{repo}/actions/policies`, rule
+`restrict_action_events`) now allows `pull_request_target` and `issues` for those two workflow
+files only (`.github/workflows/labeler.yml`, `.github/workflows/first-interaction.yml`); no other
+workflow may use the event. Not yet seen working: the next pull request will show it.
+

@@ -15,7 +15,8 @@ no backports. Until then, only `main` is supported:
 | Version | Supported |
 | --- | --- |
 | `main` | Use this. Fixes land here only; there are no backports and no maintenance branches. |
-| `v0.6.2-experimental` | Source snapshot of 2026-11-17, not supported: it has the defects of [GHSA-59qj-q6gj-8p72](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-59qj-q6gj-8p72) (fixed on `main`, journal 0312); the kernel code of `v0.6.1-experimental` (the module version aside) with the packaging and scripts of the signed apt repository (ADR-0041, journal 0301); its packages are to be the first published there. Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |
+| `v0.7.0-experimental` | Source snapshot of 2026-12-18, not supported, a release of stage 2 with the fix batch of journal 0334: a recorded exception, as `v0.6.1-experimental` was, so that the packages built from it carry the fixes of [GHSA-vv68-5wvq-3c3q](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-vv68-5wvq-3c3q) and [GHSA-hprj-f5m6-vr5j](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-hprj-f5m6-vr5j) (both severity low). It also has the fixes of [GHSA-59qj-q6gj-8p72](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-59qj-q6gj-8p72) (journal 0312) and every change on `main` up to journal 0350 (journal 0351). Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |
+| `v0.6.2-experimental` | Source snapshot of 2026-11-17, not supported: it has the defects of [GHSA-59qj-q6gj-8p72](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-59qj-q6gj-8p72) (fixed on `main` and in `v0.7.0-experimental`, journal 0312), and those of [GHSA-vv68-5wvq-3c3q](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-vv68-5wvq-3c3q) and [GHSA-hprj-f5m6-vr5j](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-hprj-f5m6-vr5j) (fixed in `v0.7.0-experimental`, journal 0334); the kernel code of `v0.6.1-experimental` (the module version aside) with the packaging and scripts of the signed apt repository (ADR-0041, journal 0301); its packages are to be the first published there. Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |
 | `v0.6.1-experimental` | Source snapshot of 2026-11-17, not supported, a patch release of stage 2: everything in `v0.6.0-experimental` and the fix of [GHSA-w7w8-m49c-vrvr](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-w7w8-m49c-vrvr) (journals 0299, 0300). Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |
 | `v0.6.0-experimental` | Source snapshot of 2026-11-15, not supported, the first of stage 2 (technical preview, ADR-0039): fixes F1 to F17 including fair shares of F2, issue 117 (ADR-0038) and GHSA-f769-xjf5-54wc (journals 0228, 0231, 0295, 0297). It has [GHSA-w7w8-m49c-vrvr](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-w7w8-m49c-vrvr) (severity low: `stat` through a layer mounted by a Smack-labelled mounter), fixed on `main` and in `v0.6.1-experimental` (journal 0299, ADR-0040), as do the tags back to `v0.4.0-experimental`. Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |
 | `v0.5.0-experimental` | Source snapshot of 2026-10-28, not supported: fixes F1 to F17 except fair shares of F2, review 0144 R1/R2, the defects of review round 2 except the part of issue 117 left open, and the user-space advisories GHSA-4gr9-rvgr-44qj and GHSA-3wx4-fh9w-2v66 (journals 0226, 0227). It still has the scan fallback's walk by path, GHSA-f769-xjf5-54wc (severity low), fixed on `main` (journal 0231). Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |
@@ -211,6 +212,9 @@ model is [ADR-0011](docs/decisions/0011-threat-and-credential-model.md)
 (accepted 2026-10-12): adversaries, promises, non-promises, unprivileged surfaces and the
 findings F1 to F17, all fixed on `main` (F2's fair shares by ADR-0027, after `v0.5.0-experimental`). [docs/security-roadmap.md](docs/security-roadmap.md) lists
 fstests, syzkaller, hostile-lower handling and the other open items.
+What the query interface promises, as one property with its hypotheses, non-promises and the
+evidence for each part, is stated in [docs/security-property.md](docs/security-property.md)
+(journal 0342); a report that shows it false under its hypotheses is a vulnerability.
 *Update, 2026-11-17 ([journal 0299](docs/history/0299-getattr-asks-the-lower-as-the-caller.md)):*
 the S12 Smack run, carried out with Claude Code (an AI assistant) for the maintainer, found that
 through a layer mounted by a Smack-labelled mounter without `CAP_MAC_ADMIN` a reader allowed the
@@ -224,9 +228,17 @@ Claude Code and by Codex for the maintainer, found five defects ([GHSA-59qj-q6gj
 SELinux, attribute values given to a caller refused `getattr`; domain records retained after a
 query refused by the build admission; a name from another domain inside a rename's window; two
 module parameters and the `PATHS_STALE` flag readable across users. All are fixed on `main`
-with regression tests; every tag up to `v0.6.2-experimental` has them. Three related limits are
+with regression tests; every tag up to `v0.6.2-experimental` has them, and `v0.7.0-experimental`
+(2026-12-18, journal 0351) has the fixes. Three related limits are
 recorded in ADR-0011 instead (mount-namespace hiding, the count behind `E2BIG`, per-uid
 admission with subordinate uids).
+*Update, 2026-12-18 ([journal 0334](docs/history/0334-private-security-fixes.md)):* the
+project's own review, done with Claude Code (an AI assistant) for the maintainer, found four
+checks the layer made on its own inode and not on the lower's: removal of file capabilities
+after an owner change behind the layer ([GHSA-vv68-5wvq-3c3q](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-vv68-5wvq-3c3q), severity low), and truncation of a file the
+lower denies writes to and three bypasses of the lower's append-only flag ([GHSA-hprj-f5m6-vr5j](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-hprj-f5m6-vr5j), severity
+low). They are fixed on `main` and in `v0.7.0-experimental`, each with a regression test and a
+negative round; every earlier tag has them.
 
 Known availability limit (issue 118): an authorized, unprivileged `QUERY2`
 can build a whole domain with the mounter's credentials, again after a

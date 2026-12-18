@@ -83,6 +83,65 @@ the process as uid 1001 on the layer, exactly as in section 2. Other rootless mo
 container's uids to subordinate host uids (`/etc/subuid`), which own nothing on the layer, and
 are refused like any remapped user namespace. Rootless Docker was not tested.
 
+## 6. Agent sandboxes: what a query reveals
+
+For anyone who confines an agent (a container, bubblewrap, Landlock, AppArmor, TOMOYO, a seccomp
+filter) on a host with the layer mounted. Decided in
+[ADR-0053](decisions/0053-queries-under-path-based-lsms.md), option A.
+
+**The rule.** A process that may open a domain directory (`O_RDONLY`) can query it, and a query
+reveals to it the names, matches, order and count of every file of the whole domain, and with
+`QUERY3` up to four indexed attribute values per file: what listing every directory of the
+domain and `getxattr` would reveal. File content stays protected: reading a file still needs
+`open()`, which the sandbox decides. Path-based security modules (Landlock, AppArmor, TOMOYO) do
+not filter query answers.
+
+To keep part of the memory from a sandboxed process, use one of these:
+
+- **Keep the domain directory out of its reach with a mount.** Bind only the domains it may see
+  in full (section 2), or cover the domain directory or a directory above it: a tmpfs or an empty
+  directory mounted over it, or systemd's `InaccessiblePaths=` naming it. A tmpfs over the domain
+  directory leaves nothing to query (`QUERY2` fails with `ENOTTY`).
+- **Under Landlock, do not grant `LANDLOCK_ACCESS_FS_READ_DIR` on the domain directory or above
+  it.** Landlock grants that right beneath a directory, so a ruleset that grants it on a domain
+  grants every name in the domain, through `readdir` as through a query.
+- **Refuse the query ioctls.** A seccomp filter can fail `ioctl(2)` with `EPERM` when the command
+  is `MOOB_IOC_QUERY2`, `MOOB_IOC_QUERY2_BATCH` or `MOOB_IOC_QUERY3` (and `MOOB_IOC_QUERY` on a
+  mount with `domain_depth=0`, where it answers ordinary users; with domains it is refused to
+  them). Compare only the low 32 bits of the command: the kernel truncates it to `unsigned int`
+  (`fs/ioctl.c`), so a filter that compares all 64 bits is passed by a command with a high bit
+  set. With libseccomp, that is `SCMP_CMP_MASKED_EQ` with the mask `0xffffffff` on argument 1.
+  The filter must also check the architecture, as any seccomp filter must. `ioctl` is a system
+  call of its own, not one multiplexed through `socketcall(2)` as socket calls are on s390x, so
+  the limit that journal 0344 met there does not apply. A TOMOYO policy can refuse the same
+  commands by path, since TOMOYO checks `ioctl` on the descriptor's path. Without the ioctls a
+  process sees only what listing and `getxattr` let it see; a client with a scan fallback (the
+  Python library) uses those calls.
+
+Two exceptions to the rule, and one limit of mounts:
+
+- **A mount inside a domain does not hide files from a homogeneous answer.** A tmpfs over a
+  subdirectory, `/dev/null` bound over a file, or `InaccessiblePaths=` naming a path inside the
+  domain hides those files from listing and `open()`, but a domain answered from the index
+  without per-result checks still names them, with their matches and values (recorded exception
+  R1, [ADR-0011](decisions/0011-threat-and-credential-model.md) item 3). Only a domain in
+  fallback, or under SELinux or Smack, leaves them out. If a sandbox hides part of a domain with
+  mounts, it must also refuse the query ioctls.
+- **An inherited descriptor.** A process that got a descriptor of the domain directory before
+  its Landlock ruleset was applied, or through `SCM_RIGHTS`, can query the whole domain with it,
+  though the ruleset would refuse to open that directory. Close such descriptors before
+  confining (`O_CLOEXEC`, `close_range(2)`).
+- **AppArmor.** A profile can allow a domain directory and deny one of its subdirectories. A
+  query on the domain still names the files of the denied subdirectory, which listing would not
+  show. This was read in the AppArmor sources (ADR-0053) and not tested.
+
+The step `sandboxquery` of `vm/suite.sh` asserts this behavior (journal 0346): under a Landlock
+ruleset that refuses reading a subdirectory, `QUERY2` names its files and `QUERY3` returns their
+values; hiding mounts inside a homogeneous domain leave the answer whole and hide the files from
+an answer in fallback; a tmpfs over the domain leaves nothing to query; a seccomp filter
+(`tests/sandbox_run.c`) refuses the three ioctls with `EPERM`, high bit or not, while files are
+still read. It was run on s390x under Linux 7.3.4 with KASAN only.
+
 ## What was tested
 
 Two runs of `make container-test` ([journal 0199](history/0199-container-recipe.md)), in a

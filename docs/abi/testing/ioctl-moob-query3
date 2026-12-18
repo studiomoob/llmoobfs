@@ -1,0 +1,22 @@
+What:		MOOB_IOC_QUERY3, _IOWR('M', 5, struct moob_query3)
+Date:		2026-12-03
+KernelVersion:	not yet in a MoobFS release (on main since 2026-12-03)
+Contact:	https://github.com/studiomoob/llmoobfs/issues
+Stability:	testing
+Description:
+		QUERY2 (request version MOOB_QUERY3_VERSION, 3) that also
+		returns, with each result, the index's values of up to
+		MOOB_PROJ_MAX (4) attributes named in proj, packed in a values
+		buffer (struct moob_value_head and payload per value). It runs,
+		is authorized and pages exactly as QUERY2. An attribute the
+		file lacks, a raw attribute or an unknown name is absent (type
+		MOOB_VALUE_ABSENT); with MOOB_RES_VALUES_INCOMPLETE the absence
+		is not certain. A result whose values do not fit ends the page;
+		if the first does not fit, ERANGE. The values are the index's:
+		a change made behind the layer reaches them at the domain's
+		next build. A module without QUERY3 refuses it with ENOTTY.
+
+		Specification: docs/spec-query-v2.md section 4.6; ADR-0014,
+		ADR-0046, ADR-0047; journal 0318.
+Users:		tools/moobfs.c (moobfs query --values), sqlite/moobfs_vtab.c,
+		bench/readcost.c
