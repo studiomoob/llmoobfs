@@ -1,8 +1,9 @@
 # 0354 — E14: the scoped query implemented (ADR-0054, `MOOB_QUERY2_F_SCOPED`)
 
-Started: 2026-12-18, 15:40 Brasília time. Ended: in progress. Status:
-**in progress** (the full KASAN suite is running). Written by Claude Code (an AI assistant, a subagent of the session) for the
-maintainer. Effort recorded: calendar time, filled in at the end. Estimated effort (ADR-0054): M.
+Started: 2026-12-18, 15:40 Brasília time. Ended: 2026-12-18, 20:18 Brasília time. Status:
+**implemented and validated locally** (not reviewed, not pushed, not merged). Written by Claude Code (an AI assistant, a subagent of the session) for the
+maintainer. Effort recorded: calendar time, about 4 h 40 min, of which about 2 h 05 min waiting for the full
+KASAN suite. Estimated effort (ADR-0054): M.
 
 ## Goal
 
@@ -198,9 +199,11 @@ missing path and that `add_candidate()` drops it early, is untested by this step
 
 ### checkpatch, lint, Python
 
-On a clone of a bundle of the branch at `20772f5b` on the Mac mini: `make checkpatch` exit 0
-(`checkpatch.pl: OK`, no warning); `make lint` exit 0; `make pylib-test` 83 tests, OK (15
-skipped).
+On a clone of a bundle of the branch on the Mac mini. At `20772f5b`: `make checkpatch` exit 0
+(`checkpatch.pl: OK`, no warning), `make lint` exit 0, `make pylib-test` 83 tests OK (15
+skipped). At `e183f6f2` (every change, the documents included): `make checkpatch` exit 0, `make
+lint` exit 0, `scripts/check-retired-claims.sh` `RETIRED_CLAIMS_OK`. Not run: the batch
+preflight's clang/ASan builds of the tools, which belong to the pull request.
 
 ### KASAN/lockdep
 
@@ -225,8 +228,21 @@ fbchunk ixyield dcname" sh vm/kasan-local.sh`:
   `queries=4916 results=951 foreign=0`, XFS `queries=7432 results=473 foreign=0`, no
   `ESTALE`/`EAGAIN`, no error.
 
-The full KASAN suite (`sh vm/kasan-local.sh`, 6.12.116, 2 vCPUs) started at 18:12 on the same
-tree; its result is added when it ends.
+**Full KASAN suite** (`sh vm/kasan-local.sh`, the cached 6.12.116 KASAN kernel, KASAN, UBSAN,
+lockdep and kmemleak, 2 vCPUs), on the same tree as the full `make vm-test` below. **18:11 to
+20:16, exit 0** (logs `~/e14/kfull.log` and `~/e14/kfull-console.log`):
+
+- `MOOBFS_KASAN_PASS: layer suite under KASAN, UBSAN and lockdep with no kernel diagnostics`,
+  with `MOOBFS_LAYER_PASS` and `MOOBFS_ACCEPTANCE_PASS`;
+- 348 `_PASS` markers in the console, among them `SCOPEDQUERY_PASS`, `MOOBFS_PYLIB_PASS`,
+  `MOOBFS_FORMS_PASS` and `KMEMLEAK_PASS` (no unreferenced object from the layer, 0 other
+  reports);
+- three skips, all for the memory controller the KASAN kernel is built without:
+  `MEMCG_SKIPPED`, `LIMITS_MEMCG_SKIPPED` and `DIAG_MEMCG_SKIPPED`, as in journal 0345;
+- the race: ext4 `queries=6988 results=364 foreign=0`, btrfs `queries=8061 results=726
+  foreign=0`, XFS `queries=7130 results=522 foreign=0`, no `ESTALE`, `EAGAIN` or error.
+
+7.0 and 7.3.4 KASAN legs were not run.
 
 ### Full `make vm-test`
 
