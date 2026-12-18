@@ -106,7 +106,8 @@ proposal remains recorded as above; the implemented behavior is this:
 ### 4.1 `MOOB_IOC_QUERY2`
 
 Issued on an open descriptor of the **domain directory** (not the root). Any other descriptor
-returns `ENOTTY`; domains off (`domain_depth=0`), `EOPNOTSUPP`.
+returns `ENOTTY`; domains off (`domain_depth=0`), `EOPNOTSUPP`. (Since 2026-12-18, a request
+with `MOOB_QUERY2_F_SCOPED` may also be issued on a directory below the domain directory: §4.7.)
 
 New fields relative to v1:
 
@@ -334,6 +335,55 @@ the same query under `QUERY3` and the reverse; only the terms and the order matt
    `values_size` above the ceiling, `values` 0 with a size, nonzero `pad` or `reserved`, and a
    version 3 request in `QUERY2_BATCH`.
 5. `QUERY3` and `QUERY2` return the same results, homogeneous and in fallback.
+
+### 4.7 Scoped queries (ADR-0054)
+
+Moved here from [ADR-0054](decisions/0054-query-scoped-to-an-opened-directory.md) section 10
+when the feature was implemented (2026-12-18, journal 0354). Accepted on 2026-12-15. What was
+tested, and where, is recorded in journal 0354.
+
+`QUERY2`, `QUERY2_BATCH` and `QUERY3` requests may set `MOOB_QUERY2_F_SCOPED` (bit 0 of `flags`;
+`base.flags` in `QUERY3`). Other bits of `flags` stay zero (`EINVAL`).
+
+- With the flag, the descriptor may be the domain directory `D` or a directory `S` below it, in
+  the same domain. A descriptor that is neither, or a directory above the domain depth, gets
+  `ENOTTY`. In a batch on a descriptor other than `D`, every request must carry the flag
+  (`EINVAL`).
+- The caller needs `MAY_EXEC | MAY_READ` on `S` and `MAY_EXEC` on `D` (`EACCES`).
+- Results are those of the unscoped request on `D` whose single name lies below `S` and resolves
+  from the descriptor, without crossing a mount or a symbolic link, to the same inode. Paths are
+  relative to `S`. A result whose name is not known, or does not resolve, is left out. `count`,
+  `truncated` and the values of `QUERY3` refer to the scoped results.
+- The cursor digest includes the flag and the scope (lower inode number and generation). A cursor
+  presented with another scope, or without the flag, gets `ESTALE`.
+- `GET_INFO` sets `MOOB_FLAG_QUERY_SCOPED`.
+- Everything else in §4.1 to §4.6 and §9 applies unchanged.
+
+**Implementation details (2026-12-18, journal 0354), within the text above.**
+
+- *Order of the checks.* On `D`, nothing changes: the domain directory is authorized
+  (`MAY_EXEC | MAY_READ`, §4.2) before the request is read. On `S`, the request must be read to
+  know whether it carries the flag, so a request that cannot be read gives `EFAULT` there; a
+  readable request without the flag gives `ENOTTY`, and only a flagged one is authorized. A
+  scope already removed when the call begins gives `ENOENT`, flagged on `D` too. In a batch,
+  a mix of flagged and unflagged requests gives `EINVAL` on any descriptor, before anything
+  runs; on `S`, a batch without any flagged request gives `ENOTTY`.
+- *`GET_INFO`.* The flag is set when the index is on and `domain_depth` is not 0, where `QUERY2`
+  itself is answered; with domains off, a scoped request gets `EOPNOTSUPP` as an unscoped one.
+- *The proof.* Each candidate whose name passes the pre-filter (its name starts with the
+  scope's name and `/`) is resolved from the descriptor with `vfs_path_lookup()` and
+  `LOOKUP_NO_XDEV | LOOKUP_NO_SYMLINKS`, with the index lock and `query_sem` released, and
+  retried under the `rename_lock` sequence, as the per-result check of §4.2 is. In a
+  homogeneous domain it checks only that the walk stays on the descriptor's mount and reaches
+  the candidate's inode number; the walk itself asks search permission on each directory from
+  `S` down. In fallback, or with an inode-labelling module, it is the per-result check of
+  §4.2, anchored on `S`: it asks `MAY_READ` on the file and on the directories from `S` down,
+  not on those between `D` and `S`, whose names a scoped answer does not disclose. A caller who
+  passes on `D` but meets a search-only directory between `D` and `S` can therefore be given,
+  in fallback, a file below `S` that its unscoped answer on `D` leaves out (journal 0354, open
+  question).
+- *Candidates the pre-filter refuses* take no room in a chunk when they hold no inode or dentry
+  reference to drop; they do not count toward `limit` or `truncated`.
 
 ## 5. Rename across domains
 

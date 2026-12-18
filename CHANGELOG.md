@@ -15,6 +15,17 @@
   with) and carries the MCP registry's `mcp-name:` marker; `python/MANIFEST.in` adds the test
   helpers to the sdist. Not run on GitHub: the PyPI account, the pending publisher and the
   environment are the maintainer's steps (journal 0359).
+- **UAPI: scoped queries (roadmap E14, ADR-0054, spec-query-v2 §4.7, journal 0354; implemented
+  locally, not yet in a pull request).** A new request flag, `MOOB_QUERY2_F_SCOPED` (bit 0 of
+  `flags`, a field checked for zero until now; `base.flags` in `QUERY3`), lets `QUERY2`,
+  `QUERY2_BATCH` and `QUERY3` run on a directory below the domain directory and answer only for
+  files below it, with paths relative to it; each result is proven by a lookup from that
+  directory, so mounts inside the scope hide what they cover. The caller needs read and search on
+  the scope and search on the domain directory. `GET_INFO` sets `MOOB_FLAG_QUERY_SCOPED` (0x80).
+  No structure, size, offset or command number changed; unflagged requests are unchanged on
+  every descriptor; an older module refuses the flag (`ENOTTY` below the domain, `EINVAL` on it).
+  The Python library mirrors the two constants and does not use them yet; the CLI and the MCP
+  adapter have no scoped mode. New VM step `scopedquery` (`tests/scoped.c`).
 - **The apt repository's signing key changed; hosts that use it must replace the key**
   (ADR-0055, journal 0352). The passphrase of the key of 2026-11-17
   (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`) is lost, so it can no longer sign; it is

@@ -7,6 +7,14 @@ The status line first read "proposed" on the same day. Estimated effort: S (hour
 (one to three days) for the implementation, its specification and its tests, if accepted. These
 are estimates, not labor time.
 
+*Status note, 2026-12-18 (journal 0354):* **implemented locally** on the branch
+`claudiofp/e14-scoped`, not yet in a pull request or on `main`, and not yet given the
+AI-assisted review that ADR-0042 item 3.4 requires before the pull request. The specification
+text of section 10 is now `docs/spec-query-v2.md` §4.7, with the implementation's precisions.
+What was tested, the negative rounds, and the one point where the implementation is more
+precise than section 3 (a search-only directory between `D` and `S` in a fallback domain) are
+recorded in journal 0354. The decision text below is unchanged.
+
 Numbering: `main` ends at ADR-0049, and other local branches use numbers up to ADR-0053, so this
 proposal takes 0054. The number is confirmed when the batch is integrated.
 
