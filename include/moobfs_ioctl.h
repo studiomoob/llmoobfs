@@ -88,6 +88,8 @@ struct moob_query {
  * counters below cover the domains built so far, and a mount-wide QUERY builds all of them.
  */
 #define MOOB_FLAG_ON_DEMAND 0x40U
+/* QUERY2, QUERY2_BATCH and QUERY3 accept MOOB_QUERY2_F_SCOPED (spec-query-v2 §4.7, ADR-0054) */
+#define MOOB_FLAG_QUERY_SCOPED 0x80U
 
 struct moob_info {
 	__u32 uapi_version;
@@ -136,12 +138,22 @@ struct moob_info {
 #define MOOB_QUERY2_CURSOR 128U
 #define MOOB_ORDER_ASC 1U
 #define MOOB_ORDER_DESC 2U
+/*
+ * Request flag (docs/spec-query-v2.md §4.7, ADR-0054): the descriptor may be the domain
+ * directory or a directory below it, in the same domain, the scope. The answer holds only
+ * files whose single name lies below the scope and resolves from the descriptor, without
+ * crossing a mount or a symbolic link, to the same inode; paths are relative to the scope.
+ * The caller needs MAY_EXEC | MAY_READ on the scope and MAY_EXEC on the domain directory. In a
+ * QUERY2_BATCH every request carries it or none does; on a directory below the domain, every
+ * one must. Older modules refuse it: ENOTTY below the domain, EINVAL on the domain directory.
+ */
+#define MOOB_QUERY2_F_SCOPED 0x1U
 
 struct moob_query2 {
 	__u32 version;				/* MOOB_QUERY2_VERSION */
 	__u32 nterms;				/* 1..MOOB_QUERY_MAX_TERMS; 0 only with order_by */
 	__u32 limit;				/* 1..MOOB_QUERY_MAX_LIMIT */
-	__u32 flags;				/* must be 0 */
+	__u32 flags;				/* MOOB_QUERY2_F_*; other bits 0 */
 	__u64 results;				/* user pointer to struct moob_query_result[limit] */
 	__u32 count;				/* out */
 	__u32 truncated;			/* out */

@@ -2490,3 +2490,29 @@ The section number is given when the batch is integrated (other local branches a
 - PyPI's yank (PEP 592, <https://peps.python.org/pep-0592/>) and its rule that a file name or
   version once deleted cannot be uploaded again (<https://pypi.org/help/#file-name-reuse>), for
   the incident steps of ADR-0059.
+
+## 97. The scoped query implemented (roadmap E14, journal 0354, ADR-0054)
+
+Read on 2026-12-18, before and while implementing ADR-0054; sources read, not run on their own.
+The design's prior art is §92; this section lists what the implementation itself rests on.
+
+- Linux 6.12.116 (the KASAN pin of `.github/workflows/kasan.yml`, the tree cached by
+  `vm/kasan-local.sh`), `fs/namei.c`: `vfs_path_lookup()` builds a `struct path root` from the
+  given dentry and mount and calls `filename_lookup()` with it, so `path_init()` marks the walk
+  `ND_ROOT_PRESET` and a `..` cannot climb above the scope; the walk samples
+  `rename_lock.seqcount` (`nd->r_seq`) itself, but only scoped walks act on it, so the layer's
+  own `read_seqbegin(&rename_lock)` / `read_seqretry()` around the lookup, already used by
+  `caller_may_read()`, is what makes "reached by walking down from the scope at one moment"
+  hold. `include/linux/namei.h`: `LOOKUP_NO_XDEV` (0x040000) and `LOOKUP_NO_SYMLINKS`
+  (0x010000) in this series (`BIT()` values in 7.x, §92).
+- Same tree, `fs/dcache.c`: `is_subdir()` (a `d_ancestor()` walk under a `rename_lock`
+  sequence, retried with the lock held). Read to confirm the alternative ADR-0054 rejected (an
+  ancestor walk on cached dentries); not used.
+- The layer: `where_is()` in `layer/index.c` (the depth and the ancestor at the domain depth in
+  one walk under `rename_lock`, journals 0096 and 0098) gives the scope's domain directory with
+  a reference; `moobl_rename_crosses_domain()` (`EXDEV` for a directory rename that changes
+  depth or domain, spec-query-v2 §5) keeps that ancestor the scope's domain directory while the
+  scope exists.
+- `rename(2)`/`renameat2(2)` with `RENAME_EXCHANGE` (man-pages): the swap `tests/scoped.c race`
+  makes of the scope and a sibling; `ioctl(2)` on an `O_PATH` descriptor fails with `EBADF`
+  (`open(2)`, `O_PATH`), the test's expectation for an `O_PATH` scope.
