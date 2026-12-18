@@ -84,7 +84,7 @@ Debian 13 amd64 only. Use one path, not both: the package refuses to install whi
 The repository's key is trusted for this source only (`Signed-By`). Check its fingerprint against
 [SECURITY.md](../SECURITY.md) before the first `apt update`; since 2026-12-18
 ([ADR-0055](decisions/0055-apt-index-signed-at-deploy.md)) it is
-`<NEW_FINGERPRINT>`.
+`9E7C 26DD B007 8065 631E  1C12 A5AC 86C1 E837 AE98`.
 
 **If you installed the key before 2026-12-18** (fingerprint
 `35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`), it is retired: its passphrase was lost, it

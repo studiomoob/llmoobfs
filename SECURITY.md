@@ -159,7 +159,7 @@ against the committed expected hashes
 
 ```
 MoobFS apt repository
-<NEW_FINGERPRINT>
+9E7C 26DD B007 8065 631E  1C12 A5AC 86C1 E837 AE98
 ```
 
 Check this fingerprint here and in `docs/operations.md` before trusting the key. A change of key

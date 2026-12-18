@@ -7,7 +7,7 @@ Date: 2026-11-17 ([ADR-0041](decisions/0041-signed-apt-repository-on-pages.md), 
 (journal [0302](history/0302-apt-repository-published.md)), with `0.6.2` the first version;
 `0.7.0` added by journal 0352, published by the first deploy after its merge, the first signed
 with the new key. Key fingerprint since 2026-12-18:
-`<NEW_FINGERPRINT>`.** The key of 2026-11-17 (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850
+`9E7C 26DD B007 8065 631E  1C12 A5AC 86C1 E837 AE98`.** The key of 2026-11-17 (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850
 F202`) is retired: its passphrase is lost; it is not known to be compromised. This page is the
 procedure; the user's side is in `docs/operations.md`.
 
