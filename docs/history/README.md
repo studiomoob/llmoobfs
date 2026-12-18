@@ -369,4 +369,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0351 — v0.7.0-experimental: the release commit, the tag and the advisories](0351-v0-7-0-release-preparation.md)
 - [0352 — The apt index signed at deploy with a key held as an environment secret (ADR-0055); the index of 0.7.0](0352-apt-key-as-environment-secret.md)
 - [0353 — Stale journal statuses closed with dated notes; the 72-hour campaign does not cover `main`'s `layer/`; the agreed order to stage 3](0353-journal-statuses-and-campaign-scope.md)
-- [0359 — The Python library prepared for PyPI: ADR-0059 (proposed), the Trusted Publishing workflow, the local build check (in progress)](0359-python-library-pypi.md)
+- [0359 — The Python library prepared for PyPI: ADR-0059 (accepted), the Trusted Publishing workflow, the local build check (in progress)](0359-python-library-pypi.md)

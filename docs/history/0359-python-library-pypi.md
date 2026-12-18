@@ -1,8 +1,8 @@
-# 0359 — The Python library prepared for PyPI: ADR-0059 (proposed), the Trusted Publishing workflow, the local build check
+# 0359 — The Python library prepared for PyPI: ADR-0059 (accepted), the Trusted Publishing workflow, the local build check
 
 Started: 2026-12-18, 16:01 Brasília time. Ended: (in progress; see "Next steps") (read from
 `date`). Status: **in progress: prepared locally on branch `claudiofp/b57-pypi`, not pushed;
-ADR-0059 is proposed; no PyPI account, publisher, environment or upload exists, and the workflow
+ADR-0059 is accepted (2026-12-18; it read "proposed" before); no PyPI account, publisher, environment or upload exists, and the workflow
 has not run on GitHub.** Written by Claude Code (an AI assistant, a subagent of the session) for
 the maintainer. Effort recorded: calendar time. Estimated effort: S (ADR-0059).
 
@@ -13,7 +13,7 @@ Prepare it locally: the decision record, a publishing workflow, the package's me
 README, a build check on the test host, and the maintainer's PyPI-side steps. No push, no
 GitHub or PyPI write, no upload to TestPyPI.
 
-## Decisions (ADR-0059, proposed)
+## Decisions (ADR-0059, accepted on 2026-12-18)
 
 - Trusted Publishing (OIDC) from `.github/workflows/pypi.yml`, publish job in an environment
   `pypi` limited to `py-v*` tags, with `id-token: write` on that job only; no API token, no
@@ -168,4 +168,4 @@ Can the name be reserved before the first upload? **No.** A pending publisher do
 it; only a first upload creates the project. To hold it sooner, the first tag must be pushed
 soon after step 2, or a first version uploaded by hand (ADR-0059, alternative 4, not proposed).
 
-Open decisions: ADR-0059, "Open decisions".
+Open decisions: answered by the maintainer on 2026-12-18 (ADR-0059, "Open decisions"): `py-v0.1.0` soon after the PyPI steps, no upload by hand; no required reviewer; a tag ruleset for `py-v*`; the MCP registry name left for the listing; first version `0.1.0`. ADR-0059 accepted the same day.

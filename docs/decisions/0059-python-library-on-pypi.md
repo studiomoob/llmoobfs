@@ -1,6 +1,7 @@
 # ADR-0059 — The Python library `moobfs` on PyPI, by Trusted Publishing from a tag-only workflow
 
-Date: 2026-12-18. Status: **proposed** (journal 0359). The maintainer decided on 2026-12-18 that
+Date: 2026-12-18. Status: **accepted** on 2026-12-18 by the maintainer, with the answers to the
+open decisions below (journal 0359). The status line first read "proposed" on the same day. The maintainer decided on 2026-12-18 that
 the library is to be published on PyPI; this ADR proposes how. Nothing is published: the
 workflow is written and checked locally, the PyPI account, the pending publisher and the GitHub
 environment do not exist yet. Replaces the distribution clause of
@@ -145,6 +146,18 @@ and a required reviewer on the environment `pypi` (a manual approval for each pu
    workflow pinned by tag (as in `release.yml`) for little gain. Not now.
 
 ## Open decisions (for the maintainer)
+
+*Decided on 2026-12-18 by the maintainer, on the assistant's recommendation:*
+1. The first publication follows the maintainer's PyPI steps at once (`py-v0.1.0` soon after the
+   pending publisher exists); no upload by hand.
+2. No required reviewer on `pypi` (a publication needs no click besides the tag); a tag ruleset
+   that blocks updating and deleting `py-v*` tags, made with the environment.
+3. The MCP registry name is left for the listing, a later step; the README marker stays as
+   written until then and is checked again before any listing.
+4. The first version is `0.1.0`: no version was ever published, so there is nothing to mark.
+
+The questions as first written:
+
 
 1. Reserve the name before the first publication? A pending publisher does not reserve it; only
    a first upload does. Either publish `py-v0.1.0` soon after the steps, or upload a first
