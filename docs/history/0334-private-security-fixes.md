@@ -254,3 +254,8 @@ decision of `SECURITY.md`; the 72-hour campaign of ADR-0051 runs on this tree (j
 `vm/build-tests.sh` that named them private, were reworded: these regression tests and
 reproducers are published with the fixes and the advisories, as the disclosure decisions above
 order. The "PRIVATE" markers were removed from the batch's commit messages, which changes no tree.
+The two advisories were created as drafts, visible to the maintainers only: A (caprm) is
+GHSA-vv68-5wvq-3c3q and B (P1, P2 and the `RWF_NOAPPEND` item) is GHSA-hprj-f5m6-vr5j, both
+severity low, CVSS 3.1 as in the disclosure decisions. `SECURITY.md` (a row for
+`v0.6.3-experimental` and an update paragraph) and the `CHANGELOG.md` entries name them; they are
+published with the tag.

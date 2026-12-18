@@ -146,15 +146,16 @@
 - `copy_file_range(2)` and `FICLONE` through the layer follow an earlier `F_SETFL` on either
   file, as reads and writes do; new step `setflcopy` (journal 0334; passes in a VM, negative round fails as required).
 - Open, truncation and shared mappings through the layer follow the lower inode's current
-  append-only flag (journal 0334; passes in a VM, negative round fails as required).
+  append-only flag (security, [GHSA-hprj-f5m6-vr5j](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-hprj-f5m6-vr5j), severity low; journal 0334; passes in a VM, negative round fails as required).
 - A write with `RWF_NOAPPEND` (`pwritev2(2)`, Linux AIO, io_uring) through an `O_APPEND` open
   follows the lower inode's current append-only flag, as Linux 19b18e01d036 does for backing
-  files, on kernels without its backport too (journal 0334; passes in a VM, negative round fails as required).
+  files, on kernels without its backport too (security, [GHSA-hprj-f5m6-vr5j](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-hprj-f5m6-vr5j); journal 0334; passes in a VM, negative round fails as required).
 - A size change through the layer takes write access to the lower inode, as overlayfs does, so
-  the lower's write denial applies (journal 0334; passes in a VM, negative round fails as required).
+  the lower's write denial applies (security, [GHSA-hprj-f5m6-vr5j](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-hprj-f5m6-vr5j); journal 0334; passes in a VM, negative round fails as required).
 - The layer leaves the removal of file capabilities to the lower inode as it is now: a removal
   asked through the layer runs with the caller's credentials, and the removal the kernel makes
-  when a file changes is made by the lower's own setattr (journal 0334; passes in a VM, negative round fails as required).
+  when a file changes is made by the lower's own setattr (security, [GHSA-vv68-5wvq-3c3q](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-vv68-5wvq-3c3q), severity low;
+  journal 0334; passes in a VM, negative round fails as required).
 - `domain_drop()` gives the CPU away between the entries of one index name, not only between
   names: a domain whose files all carry the same name (300,000 entries) held a real-time probe
   off 262.5 ms during its release by the shrinker (V2 of journal 0332). New optional step
