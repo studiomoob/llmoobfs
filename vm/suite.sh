@@ -126,6 +126,10 @@
 #                       fallback one; a mount over the domain directory or above it hides it
 #   pylib               the Python library's kernel and scan backends give equal answers (C5);
 #                       needs python3 in the guest, so it runs under KASAN and not in vm-test
+#   scopedquery         roadmap E14 (ADR-0054, journal 0354): QUERY2, QUERY2_BATCH and QUERY3 with
+#                       MOOB_QUERY2_F_SCOPED on ext4, btrfs and XFS: invalid inputs, authorization,
+#                       Landlock, a bind mount of the scope, mounts below it, equivalence with the
+#                       filtered unflagged answer, and the RENAME_EXCHANGE race of the ADR
 #   behindchange        a chmod and a value change made on the lower behind the layer do not reach
 #                       a built domain's answers until a remount or a directory rename builds it
 #                       again (H3 of the security property, ROADMAP E12, journal 0348)
@@ -153,7 +157,7 @@ want() {
     return 1
 }
 for step in ${MOOB_ONLY:-}; do
-    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|sandboxquery|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro|e5p1|e5p2|setflcopy|walkname|behindchange|pathlsm|hidingmount|longpath) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
+    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|sandboxquery|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro|e5p1|e5p2|setflcopy|walkname|behindchange|pathlsm|hidingmount|scopedquery|longpath) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
 done
 LOWER=${LOWER:-/lower}
 LAYER=${LAYER:-/mnt/layer}
@@ -4151,6 +4155,159 @@ for fs in ext4 btrfs xfs; do
 done
 rm -rf "$hm_bin" /tmp/hm-*.txt
 echo "HIDINGMOUNT_PASS: on ext4, btrfs and XFS, in a private mount namespace, a tmpfs and a read-only mode-000 bind (InaccessiblePaths=) over dom/sec made its files unopenable, yet QUERY2, QUERY2_BATCH and QUERY3 of the homogeneous domain named sec/s0, sec/s1 and sec/deep/s2 with their values (R1); in fallback both mounts left them out; a tmpfs over dom (homogeneous and fallback) gave ENOTTY, one over the layer root left no domain to open, one over the domain own hid own while dom answered whole (H4)"
+fi
+if want scopedquery; then
+# Roadmap E14, ADR-0054, docs/spec-query-v2.md §4.7 (journal 0354): MOOB_QUERY2_F_SCOPED makes
+# QUERY2, QUERY2_BATCH and QUERY3 answer only for files below the directory the call is made on,
+# with paths relative to it, each result proven by a lookup from that directory. On ext4, btrfs
+# and XFS (tests/scoped.c), with a root-owned homogeneous domain dom (pub/p0, pub/p1,
+# pub/deep/p2, sec/s0, sec/s1, f0; attributes kind=note and home=<its directory>) and a domain
+# rc for the rename race:
+# (1) GET_INFO sets MOOB_FLAG_QUERY_SCOPED; invalid inputs (the flag on the mount root, a file,
+#     another filesystem, an O_PATH descriptor, a removed scope; unknown bits; unflagged requests
+#     and a mixed batch below the domain; cursors across scopes and across the flag) give the
+#     errno of §4.7, and a refused batch writes nothing back;
+# (2) a process holding the scope from before a setuid is refused (EACCES) without MAY_EXEC on
+#     the domain directory, and without MAY_READ on the scope, and neither refusal builds the
+#     domain;
+# (3) Landlock, read beneath dom/pub only: dom cannot be opened, the scoped query on dom/pub
+#     answers its three files with their values, the unflagged one is refused (ENOTTY);
+# (4) a bind mount of dom/pub, in a private mount namespace, answers as dom/pub itself;
+# (5) a tmpfs over dom/pub/deep and /dev/null over dom/pub/p1 leave both out of a scoped answer
+#     on dom/pub and of a flagged one on dom, homogeneous and in fallback, while the unflagged
+#     homogeneous answer still names them (R1, unchanged);
+# (6) equivalence: each scoped answer, as root and as uid 1001, paged one result at a time,
+#     equals the unflagged answer on dom filtered by the scope's name and re-rooted, homogeneous
+#     and in fallback (after a chmod 750 of sec/);
+# (7) the race of ADR-0054 section 12 test 6: rc/a and rc/b swapped with RENAME_EXCHANGE, rc/a
+#     renamed away and back, files moved in and out of rc/a, rename_end_delay_us widening the
+#     window between the index hook and the VFS's move, while scoped QUERY3s page on a
+#     descriptor of rc/a: no result may come from rc/b's files (home=b);
+# also, on ext4: a directory above the domain depth (domain_depth=2) gives ENOTTY, and a mount
+# with domains off EOPNOTSUPP.
+sc_bin=/tmp/sc-bin
+sc_param=/sys/module/moobfs_layer/parameters/rename_end_delay_us
+[ -w "$sc_param" ] || fail "sc-no-param (module without rename_end_delay_us)"
+rm -rf "$sc_bin" && mkdir -m 755 "$sc_bin" && cp "$BIN/scoped" "$sc_bin/" || fail sc-bin
+mkdir -p /tmp/sc-bind || fail sc-bind-dir
+sc_errors='root-scoped ENOTTY|file-scoped ENOTTY|otherfs-scoped ENOTTY|domain-unknown-bit EINVAL|domain-scoped-unknown-bit EINVAL|scope-unknown-bit ENOTTY|scope-scoped-unknown-bit EINVAL|scope-unflagged-q2 ENOTTY|scope-unflagged-q3 ENOTTY|scope-unflagged-batch ENOTTY|scope-mixed-batch EINVAL|scope-mixed-batch-untouched yes|domain-mixed-batch EINVAL|domain-mixed-batch-untouched yes|scope-scoped-q2 0|scope-scoped-q3 0|scope-scoped-batch 0|domain-scoped-q2 0|cursor-scope-page1 0 truncated=1|cursor-scope-same 0|cursor-scope-other ESTALE|cursor-domain-flagged-page1 0 truncated=1|cursor-domain-flagged-to-unflagged ESTALE|cursor-domain-unflagged-page1 0 truncated=1|cursor-domain-unflagged-same 0|cursor-domain-unflagged-to-flagged ESTALE|scope-opath EBADF|removed-scoped ENOENT|removed-unflagged ENOTTY|'
+# scr <tag> <uid|root> <scoped args...>: the helper's output in /tmp/sc-<tag>.txt
+scr() {
+    t=$1; u=$2; shift 2
+    if [ "$u" = root ]; then "$sc_bin/scoped" q "$@" > "/tmp/sc-$t.txt" 2> /tmp/sc-e.txt
+    else "$BIN/asuid" "$u" "$sc_bin/scoped" q "$@" > "/tmp/sc-$t.txt" 2> /tmp/sc-e.txt; fi
+}
+# scs <tag>: the answers, sorted (the open line left out); scf <tag> <prefix>: an unflagged
+# answer on dom filtered by <prefix> (empty: none) and re-rooted, sorted
+scs() { grep -v '^open ' "/tmp/sc-$1.txt" | LC_ALL=C sort; }
+scf() { grep -v '^open ' "/tmp/sc-$1.txt" | awk -v p="$2" '$2 == "truncated" || $2 == "error" { next } substr($2, 1, length(p)) == p { $2 = substr($2, length(p) + 1); print }' | LC_ALL=C sort; }
+# sca <tag> <ioctl>: the paths one ioctl answered, sorted, on one line
+sca() { grep "^$2 " "/tmp/sc-$1.txt" | cut -d' ' -f2 | LC_ALL=C sort | tr '\n' ' '; }
+# sceq <uid> <what>: every scope's answer equals the filtered unflagged answer on dom
+sceq() {
+    scr "full-$1" "$1" -n "$LAYER/dom" kind note home || fail "sc-$fs-$2-full-$1"
+    grep -q '^q2 error\|^batch error\|^q3 error' "/tmp/sc-full-$1.txt" && { cat "/tmp/sc-full-$1.txt"; fail "sc-$fs-$2-full-$1-error"; }
+    for s in pub pub/deep sec -; do
+        if [ "$s" = - ]; then d=$LAYER/dom; p=; else d=$LAYER/dom/$s; p=$s/; fi
+        scr "eq-$1" "$1" -l 1 "$d" kind note home || fail "sc-$fs-$2-eq-$1-$s"
+        grep -qx 'open error EACCES' "/tmp/sc-eq-$1.txt" && [ "$s" = sec ] && [ "$1" != root ] && [ "$2" = fallback ] && continue
+        scs "eq-$1" > /tmp/sc-got.txt && scf "full-$1" "$p" > /tmp/sc-want.txt
+        cmp -s /tmp/sc-got.txt /tmp/sc-want.txt && [ -s /tmp/sc-want.txt ] ||
+            { echo "scope $s:"; cat /tmp/sc-got.txt; echo "want:"; cat /tmp/sc-want.txt; fail "sc-$fs-$2-equivalence-$1-$s"; }
+        sc_eq=$((sc_eq + 1))
+    done
+}
+# scm <tag> <dir> [-n]: the answer on <dir> in a private mount namespace with a tmpfs over
+# dom/pub/deep and /dev/null over dom/pub/p1
+scm() {
+    unshare -m --propagation private sh -c "mount -t tmpfs none '$LAYER/dom/pub/deep' && mount -o bind /dev/null '$LAYER/dom/pub/p1' && exec '$BIN/asuid' 1001 '$sc_bin/scoped' q ${3:-} '$2' kind note home" > "/tmp/sc-$1.txt" 2> /tmp/sc-e.txt ||
+        { cat "/tmp/sc-$1.txt" /tmp/sc-e.txt; fail "sc-$fs-$1-run"; }
+    ! awk '{print $5}' /proc/self/mountinfo | grep -q "^$LAYER/" || fail "sc-$fs-$1-mount-leaked"
+}
+scmq() {
+    for t in q2 batch0 q3; do
+        [ "$(sca "$1" $t)" = "$2" ] || { cat "/tmp/sc-$1.txt"; fail "sc-$fs-$1-$t (answer: $(sca "$1" $t))"; }
+    done
+}
+sc_eq=0; sc_race=; sc_ll=
+for fs in ext4 btrfs xfs; do
+    case $fs in ext4) dev=$DEV_EXT4 ;; btrfs) dev=$DEV_BTRFS ;; xfs) dev=$DEV_XFS ;; esac
+    mount -t "$fs" "$dev" "$LOWER" || fail "sc-$fs-lower-mount"
+    rm -rf "$LOWER/sc" && mkdir -p "$LOWER/sc/dom/pub/deep" "$LOWER/sc/dom/sec" "$LOWER/sc/rc/a" "$LOWER/sc/rc/b" "$LOWER/sc/rc/c" "$LOWER/sc/au/s" || fail "sc-$fs-mkdir"
+    for f in dom/pub/p0 dom/pub/p1 dom/pub/deep/p2 dom/sec/s0 dom/sec/s1 dom/f0 rc/a/f0 rc/a/f1 rc/a/f2 rc/a/f3 rc/b/f0 rc/b/f1 rc/b/f2 rc/b/f3 rc/c/m0 rc/c/m1 rc/c/m2 rc/c/m3 au/s/x; do
+        h=${f%/*}; h=${h#*/}; h=${h%%/*}; case $f in rc/c/*) h=m ;; dom/f0) h=top ;; esac
+        echo "$f" > "$LOWER/sc/$f" && "$BIN/moobfs-attr" set "$LOWER/sc/$f" kind string note > /dev/null &&
+            "$BIN/moobfs-attr" set "$LOWER/sc/$f" home string "$h" > /dev/null || fail "sc-$fs-file-$f"
+    done
+    find "$LOWER/sc" -type d -exec chmod 755 {} + && find "$LOWER/sc" -type f -exec chmod 644 {} + || fail "sc-$fs-modes"
+    mount -t moobfs_layer -o lower="$LOWER/sc",domain_depth=1 none "$LAYER" || fail "sc-$fs-mount"
+    [ "$("$sc_bin/scoped" info "$LAYER")" = "scoped 1" ] || fail "sc-$fs-info-flag"
+    # (2) authorization, first, so that no domain is built yet; in a domain of its own, au,
+    # since a chmod through the layer leaves a domain in fallback
+    [ "$("$sc_bin/scoped" hold "$LAYER/au/s" "$LAYER/au" 700 1001)" = "hold EACCES" ] || fail "sc-$fs-no-exec-on-domain-answered"
+    chmod 755 "$LAYER/au" || fail "sc-$fs-chmod-back"
+    [ "$("$sc_bin/scoped" hold "$LAYER/au/s" "$LAYER/au/s" 711 1001)" = "hold EACCES" ] || fail "sc-$fs-no-read-on-scope-answered"
+    chmod 755 "$LAYER/au/s" || fail "sc-$fs-chmod-back-s"
+    "$BIN/query" "$LAYER" info | grep -q 'domains_built=0 ' || { "$BIN/query" "$LAYER" info; fail "sc-$fs-refused-scope-built-the-domain"; }
+    [ "$("$sc_bin/scoped" hold "$LAYER/au/s" "$LAYER/au/s" 755 1001)" = "hold 0" ] || fail "sc-$fs-hold-control"
+    sc_fb0=$("$BIN/query" "$LAYER" info | sed -n 's/.*fallback_domains=\([0-9]*\).*/\1/p')
+    [ -n "$sc_fb0" ] || fail "sc-$fs-info-fallback"
+    # (1) invalid inputs
+    "$sc_bin/scoped" errors "$LAYER" - "$LAYER/dom" "$LAYER/dom/pub" "$LAYER/dom/sec" "$LAYER/dom/f0" "$LAYER/dom/new" kind note > /tmp/sc-err.txt 2> /tmp/sc-e.txt ||
+        { cat /tmp/sc-err.txt /tmp/sc-e.txt; fail "sc-$fs-errors-run"; }
+    [ "$(tr '\n' '|' < /tmp/sc-err.txt)" = "$sc_errors" ] || { cat /tmp/sc-err.txt; fail "sc-$fs-errors"; }
+    # (3) Landlock
+    scr ll-dom 1001 -L "$LAYER/dom/pub" "$LAYER/dom" kind note home; rc=$?
+    if [ $rc -eq 2 ] && grep -q 'landlock unavailable' /tmp/sc-e.txt; then
+        sc_ll="Landlock not tested (no Landlock in this kernel)"
+    else
+        [ $rc -eq 0 ] && grep -qx 'open error EACCES' /tmp/sc-ll-dom.txt || { cat /tmp/sc-ll-dom.txt /tmp/sc-e.txt; fail "sc-$fs-landlock-dom-opened"; }
+        scr ll-pub 1001 -L "$LAYER/dom/pub" "$LAYER/dom/pub" kind note home || fail "sc-$fs-landlock-pub"
+        [ "$(sca ll-pub q2)" = "deep/p2 p0 p1 " ] && [ "$(grep '^q3 ' /tmp/sc-ll-pub.txt | LC_ALL=C sort | tr '\n' '|')" = "q3 deep/p2 pub|q3 p0 pub|q3 p1 pub|" ] ||
+            { cat /tmp/sc-ll-pub.txt /tmp/sc-e.txt; fail "sc-$fs-landlock-scoped-answer"; }
+        scr ll-pubn 1001 -n -L "$LAYER/dom/pub" "$LAYER/dom/pub" kind note home || fail "sc-$fs-landlock-pub-n"
+        grep -qx 'q2 error ENOTTY' /tmp/sc-ll-pubn.txt || { cat /tmp/sc-ll-pubn.txt; fail "sc-$fs-landlock-unflagged"; }
+        sc_ll="Landlock (read beneath dom/pub): dom refused, the scoped answer on dom/pub its three files and values, the unflagged one ENOTTY"
+    fi
+    # (4) a bind mount of the scope
+    scr pub 1001 "$LAYER/dom/pub" kind note home || fail "sc-$fs-pub"
+    unshare -m --propagation private sh -c "mount -o bind '$LAYER/dom/pub' /tmp/sc-bind && exec '$BIN/asuid' 1001 '$sc_bin/scoped' q /tmp/sc-bind kind note home" > /tmp/sc-bind.txt 2> /tmp/sc-e.txt ||
+        { cat /tmp/sc-bind.txt /tmp/sc-e.txt; fail "sc-$fs-bind-run"; }
+    cmp -s /tmp/sc-bind.txt /tmp/sc-pub.txt && [ "$(sca pub q2)" = "deep/p2 p0 p1 " ] || { cat /tmp/sc-bind.txt /tmp/sc-pub.txt; fail "sc-$fs-bind-differs"; }
+    # (5) mounts below the scope, homogeneous
+    scm m-pub "$LAYER/dom/pub"; scmq m-pub "p0 "
+    scm m-dom "$LAYER/dom"; scmq m-dom "f0 pub/p0 sec/s0 sec/s1 "
+    scm m-domn "$LAYER/dom" -n; scmq m-domn "f0 pub/deep/p2 pub/p0 pub/p1 sec/s0 sec/s1 "
+    # (6) equivalence, homogeneous
+    sceq root homogeneous; sceq 1001 homogeneous
+    # (7) the rename race
+    echo 20000 > "$sc_param" || fail "sc-$fs-param"
+    "$sc_bin/scoped" race "$LAYER/rc" 6 kind home > /tmp/sc-race.txt 2> /tmp/sc-e.txt; rc=$?
+    echo 0 > "$sc_param"
+    sc_r=$(cat /tmp/sc-race.txt)
+    case "$sc_r" in *" foreign=0 errors=0") ;; *) cat /tmp/sc-race.txt; head -20 /tmp/sc-e.txt; fail "sc-$fs-race ($sc_r)" ;; esac
+    [ $rc -eq 0 ] && ! echo "$sc_r" | grep -q ' a=0 ' || fail "sc-$fs-race-empty ($sc_r)"
+    sc_race="$sc_race $fs: $sc_r;"
+    # fallback: per-result checks from the scope
+    chmod 750 "$LAYER/dom/sec" || fail "sc-$fs-chmod"
+    "$BIN/query" "$LAYER" info | grep -q "fallback_domains=$((sc_fb0 + 1)) " || { "$BIN/query" "$LAYER" info; fail "sc-$fs-no-fallback"; }
+    sceq root fallback; sceq 1001 fallback
+    scm f-pub "$LAYER/dom/pub"; scmq f-pub "p0 "
+    scm f-dom "$LAYER/dom"; scmq f-dom "f0 pub/p0 "
+    umount "$LAYER" || fail "sc-$fs-umount"
+    if [ $fs = ext4 ]; then
+        mount -t moobfs_layer -o lower="$LOWER/sc",domain_depth=2 none "$LAYER" || fail sc-depth2-mount
+        scr above root "$LAYER/dom" kind note home && grep -qx 'q2 error ENOTTY' /tmp/sc-above.txt || { cat /tmp/sc-above.txt; fail sc-above-domain-depth; }
+        umount "$LAYER" || fail sc-depth2-umount
+        mount -t moobfs_layer -o lower="$LOWER/sc",domain_depth=0 none "$LAYER" || fail sc-depth0-mount
+        scr off root "$LAYER/dom/pub" kind note home && grep -qx 'q2 error EOPNOTSUPP' /tmp/sc-off.txt || { cat /tmp/sc-off.txt; fail sc-domains-off; }
+        [ "$("$sc_bin/scoped" info "$LAYER")" = "scoped 0" ] || fail sc-depth0-info-flag
+        umount "$LAYER" || fail sc-depth0-umount
+    fi
+    rm -rf "$LOWER/sc" && umount "$LOWER" || fail "sc-$fs-cleanup"
+done
+rm -rf "$sc_bin" /tmp/sc-*.txt
+echo "SCOPEDQUERY_PASS: on ext4, btrfs and XFS: GET_INFO sets the flag; 29 invalid-input and cursor cases give the errno of spec §4.7; a scope held without MAY_EXEC on the domain or MAY_READ on itself is refused and builds nothing; $sc_ll; a bind mount of the scope answers as the scope; mounts inside the scope hide their files from scoped answers (homogeneous and fallback) while the unflagged homogeneous answer keeps them (R1); $sc_eq scoped answers equal the filtered unflagged one; the rename race gave no file of the other directory:$sc_race above the domain depth ENOTTY, domains off EOPNOTSUPP"
 fi
 if want pylib && ! command -v python3 > /dev/null 2>&1; then
     echo "PYLIB_SKIPPED: no python3 in this guest (the KASAN harness boots the host's root)"
