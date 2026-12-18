@@ -323,7 +323,7 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0305 — No human-review gate for stage 3; the kernel freeze ends, features one at a time (ADR-0042); G6 starts](0305-review-gate-and-kernel-features.md)
 - [0306 — The first independent reproduction of stage 2 (issue #195), and its findings](0306-first-independent-reproduction.md)
 - [0307 — G6 integrated reference-client evaluation: scope and bounds accepted](0307-g6-integrated-evaluation-bounds.md)
-- [0308 — G6 checker and verified-content observations (in progress)](0308-g6-checker-and-content-observations.md)
+- [0308 — G6 checker and verified-content observations (in progress then; closed, G6 passed in journal 0314)](0308-g6-checker-and-content-observations.md)
 - [0309 — G6 branch rebased onto main; decisions D1 to D5 recorded](0309-g6-rebase-and-decisions.md)
 - [0310 — Finding 1 of issue #195 reproduced and explained: renames spent the build allowance; `EAGAIN`, not `E2BIG` (ADR-0043)](0310-e2big-under-renames.md)
 - [0311 — G6: the exploratory smoke on the test host, on the current module](0311-g6-smoke-on-the-test-host.md)
@@ -368,3 +368,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0350 — Hypothesis H4 pinned: step `hidingmount`](0350-h4-hiding-mount-step.md)
 - [0351 — v0.7.0-experimental: the release commit, the tag and the advisories](0351-v0-7-0-release-preparation.md)
 - [0352 — The apt index signed at deploy with a key held as an environment secret (ADR-0055); the index of 0.7.0](0352-apt-key-as-environment-secret.md)
+- [0353 — Stale journal statuses closed with dated notes; the 72-hour campaign does not cover `main`'s `layer/`; the agreed order to stage 3](0353-journal-statuses-and-campaign-scope.md)
