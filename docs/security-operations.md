@@ -50,12 +50,12 @@ push or deletion, administrators not enforced; the ruleset `main` active with no
 (deletion, non-fast-forward, pull request, required checks, code scanning); immutable releases
 on; web commit sign-off required; the `github-pages` environment only; private vulnerability
 reporting, secret scanning, push protection, Dependabot alerts and security updates enabled.
-*Changed on 2026-12-18 (journal 0352, ADR-0055), not yet read back from the API when written:*
-the apt signing key moves from the maintainer's machine to the environment secret
-`APT_SIGNING_KEY` of `github-pages`, the repository's first Actions secret, and that
-environment's deployments are to be limited to `main`. Re-read with
-`gh api repos/studiomoob/llmoobfs/environments/github-pages` and
-`.../environments/github-pages/secrets` once the secret is set.
+*Changed on 2026-12-18 (journal 0352, ADR-0055):* the apt signing key moved from the maintainer's
+machine to the environment secret `APT_SIGNING_KEY` of `github-pages`, the repository's first
+Actions secret. Read back on 2026-12-18 with `gh api
+repos/studiomoob/llmoobfs/environments/github-pages` (deployments only from `main`, by a custom
+branch policy) and `.../environments/github-pages/secrets` (one secret, `APT_SIGNING_KEY`, set at
+16:19 UTC).
 
 ## 2. Incidents
 

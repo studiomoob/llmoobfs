@@ -98,23 +98,34 @@ signed with the maintainer's offline key (`scripts/apt-sign.sh`).
 - Not run: `scripts/apt-site.sh` with Docker and the real tags (needs the new key and Linux), the
   deploy, `make apt-test`, `make apt-live-test`.
 
+## The key and the secret (2026-12-18, about 13:15 to 13:20)
+
+- The coordinating session (Claude Code) made the key in a temporary `GNUPGHOME` in its scratch
+  directory: `gpg --batch --pinentry-mode loopback --passphrase '' --quick-gen-key 'MoobFS apt
+  repository' ed25519 sign 2y`. Fingerprint `9E7C 26DD B007 8065 631E  1C12 A5AC 86C1 E837 AE98`,
+  created 2026-12-18, expires 2028-12-17. Its public part is `site/apt/moobfs-archive-keyring.pgp`;
+  the fingerprint placeholders were filled (commit "apt: the new repository key").
+- Check before the secret: the committed 0.7.0 `Release` clear-signed with the new key
+  (`--local-user 9E7C...AE98!`, SHA-512) verified with `gpgv --keyring
+  site/apt/moobfs-archive-keyring.pgp` ("Good signature"); the test signature was deleted.
+- Read back with `gh api` before setting the secret: the `github-pages` environment already allows
+  deployments only from `main` (custom branch policy `main`) and held no secret.
+- With the maintainer's approval, `gh secret set APT_SIGNING_KEY --env github-pages` from the
+  armored secret key at 16:19:34 UTC (13:19 Brasília); read back: one secret,
+  `APT_SIGNING_KEY`. The local copy and the temporary `GNUPGHOME` were then deleted; no other copy
+  exists. Losing the secret means a new key (ADR-0055).
+
 ## Limitations
 
-- The new key is made by the coordinating session after this commit, and the secret is set by it
-  with the maintainer's approval; the placeholders `<NEW_FINGERPRINT>` (SECURITY.md,
-  `docs/operations.md`, `docs/security-operations.md`, `docs/apt-repository.md`, `CHANGELOG.md`,
-  `vm/apt-test/live.sh`) and `<NEW_KEY_FILE>` (`site/apt/moobfs-archive-keyring.pgp`) are filled
-  then.
 - Until the first deploy after the merge, the live site still serves the `InRelease` of `0.6.2`
   signed by the old key. After it, hosts with the old key fail `apt update` until they replace it.
-- The access table's change is written before the secret exists and is not read back from the API.
+- The access table's change was written before the secret existed; the secret and the
+  environment's branch policy were read back with `gh api` afterwards (above).
 
 ## Next steps
 
-1. The coordinator makes the key, commits the public key and fills the placeholders.
-2. With the maintainer's approval: the `github-pages` environment limited to `main`, the secret
-   `APT_SIGNING_KEY` set; read back with `gh api`.
-3. Pull request, required checks, merge with the maintainer's approval; the `Pages` run must
+1. Done: the key, the public key, the placeholders, the secret (above).
+2. Pull request, required checks, merge with the maintainer's approval; the `Pages` run must
    print `MOOBFS_APT_SITE_PASS` with the new fingerprint.
-4. `make apt-live-test` against the published repository; then close this journal with the end
+3. `make apt-live-test` against the published repository; then close this journal with the end
    time and the evidence.
