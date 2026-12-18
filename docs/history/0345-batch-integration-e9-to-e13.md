@@ -4,6 +4,10 @@ Started: 2026-12-15, 08:02 Brasília time. Ended: 08:10 (both read from `date`).
 Calendar time, which here is about the effort. Done by a Claude Code subagent (an AI assistant)
 for the maintainer; no person reviewed it yet.
 
+*Note, 2026-12-18:* the integrated branch was merged in PR #235 (`3c30c66d`, 2026-12-18 at 11:19
+Brasília time, journal 0351). Status: **done**; its "Next" items were closed by the addenda of
+2026-12-15 to 2026-12-18.
+
 ## Goal
 
 Bring the parallel work branches into the private integration branch

@@ -6,6 +6,10 @@ working as a subagent for the coordinating session of the maintainer. Effort: es
 to three days, ROADMAP E12 as a whole); recorded for this first test, calendar time about
 20 minutes, of which about 8 minutes were VM runs.
 
+*Note, 2026-12-18:* merged in PR #235 (`3c30c66d`, 2026-12-18 at 11:19 Brasília time, journal 0351).
+Status, which read "done on branch `claudiofp/e12-h3-test`, not pushed": **done and merged**. The
+step passed on x86-64 in the batch's full KASAN run (journal 0345, `BEHINDCHANGE_PASS`).
+
 ## Goal
 
 The security property's hypothesis H3, "no change behind the layer", had no test: its evidence

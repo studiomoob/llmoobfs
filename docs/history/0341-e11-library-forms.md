@@ -6,6 +6,11 @@ Calendar time about 4 h 10 min; effort about 1 h 45 min of work, the rest waitin
 Branch `claudiofp/e11-library` from `main` at `3f6fb872`. No change to `layer/`, `include/` or the
 UAPI.
 
+*Note, 2026-12-18:* merged in PR #235 (`3c30c66d`, 2026-12-18 at 11:19 Brasília time, journal 0351).
+Status: **step 2 done**. The forms also passed on x86-64 under KASAN on 6.12.116 (journal 0345,
+`MOOBFS_FORMS_PASS`) and in the pull request's four KASAN legs (`MOOBFS_PYLIB_PASS`, journal 0351).
+Left: step 3 (measure against a kernel IN on one term) and the decision on a second sort key.
+
 ## Goal
 
 E11 step 2 (journal 0337; the coverage matrix of journal 0340, on another branch, found IN/OR the

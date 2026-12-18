@@ -6,6 +6,11 @@ maintainer. Effort recorded: calendar time, about 20 minutes, against the roadma
 (one to three days) for the whole item, whose acceptance (three batches reviewed and counted) is
 not met by this journal.
 
+*Note, 2026-12-18:* merged in PR #235 (`3c30c66d`, 2026-12-18 at 11:19 Brasília time, journal 0351).
+Status, which read "done on branch `claudiofp/b55-e2`, not merged": **merged; E2 still open**. The
+pass has run on one batch (b54); E2's acceptance asks for three, at least one with a `layer/`
+change. No pass on batch b55's pull request is recorded.
+
 ## Goal
 
 Roadmap item E2 (journal 0326): a review pass by an AI tool on each batch's pull request, with a

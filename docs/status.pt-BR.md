@@ -181,7 +181,11 @@ assistida por IA do `QUERY3` e do ADR-0048, cujo único achado está corrigido (
 quatro exceções reabertas, o item S11 do roadmap de segurança (diário 0324) e o teste de pacotes com a atualização de kernel pelo DKMS, sob Secure Boot, no Debian 13, no sid
 (a linha do Debian 14) e no Ubuntu 26.04 (diário 0325). Feito em 2026-12-17: a campanha contínua de 72 horas de syzkaller (ADR-0051, que trocou as
 quatro rodadas semanais em 2026-12-12), de 2026-12-14 a 2026-12-17 na árvore integrada, terminou
-sem crash e com a cobertura estabilizada (diário 0327). Nada disso estava numa tag nessa data; tudo isso está na `v0.7.0-experimental` (atualização de
+sem crash e com a cobertura estabilizada (diário 0327); *nota, 2026-12-18 (diário 0353):* ela não
+conta para uma tag da `main`, cujo `layer/` mudou depois dela (o apelido de tipo do porte para o
+Linux 7.4 e a string de versão, o mesmo código no 6.12, no 7.0 e no 7.3), e a tag da etapa 3 espera
+uma nova campanha de 72 horas depois do item E14 do roadmap (ADR-0054), que muda o `layer/` de
+qualquer forma. Nada disso estava numa tag nessa data; tudo isso está na `v0.7.0-experimental` (atualização de
 2026-12-18 abaixo).
 
 *Atualização, 2026-12-15 ([diário 0344](history/0344-agent-tool-trials.md)), depois da

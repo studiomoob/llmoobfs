@@ -14,6 +14,12 @@
 - The packages of `0.7.0`, built from `v0.7.0-experimental`, join those of `0.6.2` in the apt
   repository (expected hashes from two independent builds that agree); published by the first
   deploy after this change is merged, the first signed with the new key.
+- Documentation (journal 0353): the 72-hour syzkaller campaign of 2026-12-17 (journal 0327) does
+  not count for a tag of `main`, whose `layer/` changed after its snapshot (the Linux 7.4 port's
+  type alias and the version string, the same code on 6.12, 7.0 and 7.3); the stage-3 tag waits for
+  one new campaign after roadmap item E14 (ADR-0054). `ROADMAP.md` states the state of E1 to E14
+  and the order agreed on 2026-12-18; journals 0308 and 0321 to 0348 whose status line had gone
+  stale carry dated notes; `docs/testing.md` states the KASAN runs of the E3 and E4 steps.
 
 ## v0.7.0-experimental — 2026-12-18
 

@@ -5,6 +5,11 @@ awaits the maintainer. Branch
 `claudiofp/b51-index-lock`. Written by Claude Code (an AI assistant) for the maintainer.
 Effort recorded: calendar time.
 
+*Note, 2026-12-18:* merged in PR #230 (`982bea01`) on 2026-12-06 at 17:13 Brasília time (journal
+0322), which also records the raw archive's pre-release
+`bench-evidence-2026-12-06-macmini-index-lock`. Status, which read "done on the branch; the pull
+request awaits the maintainer": **done and merged**. Alternative G stays a possible later ADR.
+
 ## Goal
 
 The second kernel change indicated by the M4 final report (journal 0317, "What this changes"):

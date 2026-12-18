@@ -5,6 +5,11 @@ recorded: about 7 minutes of calendar time, which here equals effort. Written by
 assistant), run as a subagent of the maintainer's session. Status: **done locally** on branch
 `claudiofp/property-statement`; not pushed, not reviewed by the maintainer.
 
+*Note, 2026-12-18:* merged in PR #235 (`3c30c66d`, 2026-12-18 at 11:19 Brasília time, journal 0351).
+Status, which read "done locally; not pushed, not reviewed by the maintainer": **merged**; the
+maintainer's decisions on its open questions are in "Next step" (2026-12-14). No other reader is
+recorded.
+
 ## Goal
 
 A competitive study kept outside the repository (recommendation 1 of its table) asked for a

@@ -5,6 +5,10 @@ Status: **V2 and V3 fixed; their steps pass in a VM and their negative rounds fa
 (private for now, not pushed). Written by Claude Code (an AI agent) for the maintainer. Effort
 recorded: calendar time of one AI agent's session; estimate S for each fix.
 
+*Note, 2026-12-18:* merged in PR #235 (`3c30c66d`, 2026-12-18 at 11:19 Brasília time, journal 0351),
+with the batch. Status, which read "private for now, not pushed": **done and published**; V2 is
+announced as a fix note in the release notes of `v0.7.0-experimental` (journal 0351).
+
 ## Goal
 
 Fix two defects of `layer/index.c` that journal 0332 (E5 pilot) predicted and that its

@@ -64,7 +64,14 @@ of four weeks.
   2026-12-13 after a power loss; about 2026-12-16 (journal 0327).* *Note, 2026-12-14: restarted
   again with kmemleak off in the syzkaller kernel; about 2026-12-17 (journal 0327).* *Note, 2026-12-17: the campaign ended on 2026-12-17 with no
   crash and a coverage plateau; the earliest tag now waits only for the batch's validation and
-  publication (journal 0327).*
+  publication (journal 0327).* *Note, 2026-12-18 (journal 0353): the campaign does not cover
+  `main`'s `layer/` as written: since its snapshot `fix-99dc380b`, `layer/` gained the Linux 7.4
+  port's `moobl_idmap` alias (journal 0338; the same code on 6.12, 7.0 and 7.3) and the version
+  string `0.7.0` (journal 0351). Item 1 makes no exception for such changes. The maintainer decided
+  on 2026-12-18 that the stage-3 tag waits for one new 72-hour campaign after roadmap item E14
+  (ADR-0054), which changes `layer/` anyway, rather than a campaign now. Item 1 does not say
+  whether a replay stopped by its deadline (journal 0327: 952 of 1,211 programs) counts; open for
+  the next campaign.*
 - Every surface that stated four weekly rounds states the 72-hour campaign (journal 0327); the
   old wording is in `docs/retired-claims.txt`.
 - The host fuzzes most of the time. Benchmark campaigns, which must not overlap a syzkaller run

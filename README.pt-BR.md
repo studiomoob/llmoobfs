@@ -192,7 +192,10 @@ Fatos em 2026-11-12:
   ([0325](docs/history/0325-b53-merge-and-dkms-upgrade.md)). Feito em 2026-12-17: a campanha contínua
   de 72 horas de syzkaller ([ADR-0051](docs/decisions/0051-continuous-syzkaller-campaign.md)), de
   2026-12-14 a 2026-12-17 na árvore integrada, terminou sem crash e com a cobertura estabilizada
-  ([0327](docs/history/0327-stage3-syzkaller-campaign.md)).
+  ([0327](docs/history/0327-stage3-syzkaller-campaign.md)). *Nota, 2026-12-18:* ela não conta
+  para uma tag da `main`, cujo `layer/` mudou depois dela (um apelido de tipo para o Linux 7.4 e a
+  string de versão); a tag da etapa 3 espera uma nova campanha de 72 horas depois do item E14 do
+  roadmap (ADR-0054).
 - **Kernels**, em VM, a cada pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 e 7.3.4 e o
   7.0.0-43 do Ubuntu 26.04 no QEMU, e os upstream 6.12.116, 7.0.14, 7.3.3 e 7.3.4 sob
   KASAN/UBSAN/lockdep; no 7.0 e no 7.3 só o módulo da camada; x86-64; sistemas de arquivos de

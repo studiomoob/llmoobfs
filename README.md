@@ -183,7 +183,9 @@ Facts as of 2026-11-12:
   ([0325](docs/history/0325-b53-merge-and-dkms-upgrade.md)). Done on 2026-12-17: the continuous 72-hour
   syzkaller campaign ([ADR-0051](docs/decisions/0051-continuous-syzkaller-campaign.md)), from
   2026-12-14 to 2026-12-17 on the integrated tree, ended with no crash and a coverage plateau
-  ([0327](docs/history/0327-stage3-syzkaller-campaign.md)).
+  ([0327](docs/history/0327-stage3-syzkaller-campaign.md)). *Note, 2026-12-18:* it does not count
+  for a tag of `main`, whose `layer/` changed after it (a type alias for Linux 7.4 and the version
+  string); the stage-3 tag waits for a new 72-hour campaign after roadmap item E14 (ADR-0054).
 - **Kernels**, in VMs, on every pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 and 7.3.4
   and Ubuntu 26.04's 7.0.0-43 in QEMU, and upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 under
   KASAN/UBSAN/lockdep; on 7.0 and 7.3 the layer module only; x86-64; lower filesystems ext4,

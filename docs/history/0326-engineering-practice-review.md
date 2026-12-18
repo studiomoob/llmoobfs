@@ -4,6 +4,11 @@ Started: 2026-12-12, about 08:40 Brasília time. Status: **in progress** on bran
 `claudiofp/b55-engineering`. Written by Claude Code (an AI assistant) for the maintainer. Effort
 recorded: calendar time.
 
+*Note, 2026-12-18:* merged in PR #235 (`3c30c66d`, 2026-12-18 at 11:19 Brasília time, journal 0351).
+Status, which read "in progress": **done**. The changes and tests of this journal are on `main`; the
+second research round it names as next led to ADR-0050 and to the roadmap's items E1 to E8
+(`ROADMAP.md`, "Engineering practice"), each tracked there.
+
 ## Goal
 
 The maintainer asked for a broad survey of how robust kernel modules are engineered (testing,

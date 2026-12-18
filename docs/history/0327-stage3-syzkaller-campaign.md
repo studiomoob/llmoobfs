@@ -4,6 +4,11 @@ Started: 2026-12-12, about 11:00 Brasília time. Status: **in progress** on bran
 `claudiofp/b55-engineering`. Written by Claude Code (an AI assistant) for the maintainer. Effort
 recorded: calendar time.
 
+*Note, 2026-12-18:* the campaign's driver and records were merged in PR #235 (`3c30c66d`, 2026-12-18
+at 11:19 Brasília time, journal 0351). Status, which read "in progress": **campaign ended** on
+2026-12-17 (section "Result"); it does not count for a tag of today's `main`, whose `layer/` differs
+from the fuzzed snapshot (note of 2026-12-18 under "Result").
+
 ## Goal
 
 Shorten the wait for stage 3 without weakening its evidence. The syzkaller criterion of
@@ -139,6 +144,29 @@ syzkaller kernel, kmemleak off as decided above, 2 fuzzing VMs); calendar time, 
 - **Reading.** ADR-0051's condition for the campaign is met: 72 hours of fuzzing on the
   integrated tree without a report. The report and logs stay on the host under
   `b11night/stage3-72h-fix2/reports/2026-12-13/`.
+
+*Note, 2026-12-18 (journal 0353):* the campaign does not cover `main`'s `layer/` as written.
+`git diff 99dc380b origin/main -- layer/ include/` (main at `4c6ba877`) shows two changes, both
+made after the snapshot was taken: the Linux 7.4 port of journal 0338 (`122b0255`, merged into the
+batch by `1306985b`), whose `moobl_idmap` in `layer/moobl_compat.h` is a macro for
+`struct mnt_idmap` before 7.4 and `const struct mnt_idmap` from 7.4 on, used in the prototypes of
+`layer/main.c`, with its compile-time assertions adjusted and one added; and `MODULE_VERSION("0.7.0")` of journal 0351
+(`cc1e18b3`). `include/` is unchanged. On 6.12, 7.0 and 7.3 the macro expands to the tokens the
+snapshot had, so the code is the same: journal 0338 compared every allocated section of the
+module built for 6.12.116, 7.0.14 and 7.3.4 before and after, 0 differ (s390 `defconfig` builds,
+not the x86-64 syzkaller configuration); the version string changes `.modinfo` only. ADR-0051
+item 1 still says a change to `layer/` restarts the campaign, and the ADR has no exception for a
+change that leaves the code the same. The maintainer decided on 2026-12-18 not to run a campaign
+now: the stage-3 tag waits for one new 72-hour campaign after roadmap item E14 (ADR-0054), which
+changes `layer/` anyway.
+
+*Note, 2026-12-18 (journal 0353), on the replay:* ADR-0051 item 1 asks for 72 hours of fuzzing
+"followed by the replay of its corpus"; it states no completeness for the replay and draws neither
+of its two conditions (no open report, a coverage plateau read from `manager.log`) from it.
+ADR-0032's 85 % threshold on the replay's call sites belongs to S3, already done; the partial
+replay above (952 of 1,211 programs, 77.9 % of call sites) is not measured against it. Whether a
+replay stopped by its deadline satisfies "followed by the replay" is not decided here; it is the
+maintainer's question for the next campaign.
 
 ## Tests
 

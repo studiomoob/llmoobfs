@@ -173,7 +173,10 @@ review of `QUERY3` and ADR-0048, whose one finding is fixed (journal 0323), the 
 exceptions, security roadmap item S11 (journal 0324), and the package test with the kernel upgrade by DKMS, under Secure Boot, on Debian 13, sid
 (Debian 14's row) and Ubuntu 26.04 (journal 0325). Done on 2026-12-17: the continuous 72-hour syzkaller campaign (ADR-0051, which replaced four
 weekly rounds on 2026-12-12), from 2026-12-14 to 2026-12-17 on the integrated tree, ended with no
-crash and a coverage plateau (journal 0327). None of this was in a tag on that date; all of it is in `v0.7.0-experimental` (update of
+crash and a coverage plateau (journal 0327); *note, 2026-12-18 (journal 0353):* it does not count
+for a tag of `main`, whose `layer/` changed after it (the Linux 7.4 port's type alias and the
+version string, the same code on 6.12, 7.0 and 7.3), and the stage-3 tag waits for one new 72-hour
+campaign after roadmap item E14 (ADR-0054), which changes `layer/` anyway. None of this was in a tag on that date; all of it is in `v0.7.0-experimental` (update of
 2026-12-18 below).
 
 *Update, 2026-12-15 ([journal 0344](history/0344-agent-tool-trials.md)), after

@@ -5,6 +5,11 @@ minutes (calendar time equals effort). Correction, same day: the first version g
 which were not read from a clock. Written by Claude Code (an AI assistant) for the maintainer. Status: step 1 of E11
 done from the existing source reading; no new client was read and nothing was executed.
 
+*Note, 2026-12-18:* merged in PR #235 (`3c30c66d`, 2026-12-18 at 11:19 Brasília time, journal 0351).
+Status unchanged. The order proposed under "Decision proposed" is the one E11 already had (journal
+0337) and was followed: step 2 is journal 0341; step 3 (the library's IN against a kernel IN) is
+open.
+
 ## Goal
 
 The maintainer asked how far the query interface is from competitors' and whether its limits (four

@@ -741,3 +741,9 @@ seus pacotes serão os primeiros publicados nele
 are built from `v0.6.2-experimental` for Debian 13 (ADR-0041)
 são gerados de `v0.6.2-experimental` para o Debian 13 (ADR-0041)
 before the first `apt update`; it must be
+# 2026-12-18 (journal 0353): the batch's full KASAN runs and its pull request ran these steps
+not yet run under KASAN
+x86_64 and 6.12 not run
+with the fix and its negative round are pending
+with and without the fix is pending
+Anything until it has run

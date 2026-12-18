@@ -1,8 +1,10 @@
 # 0352 — The apt index signed at deploy with a key held as an environment secret (ADR-0055); the index of 0.7.0
 
-Started: 2026-12-18, 13:04 Brasília time. Ended: (in progress; see "Next steps") (read from
-`date`). Status: **in progress: implemented locally on branch `claudiofp/apt-070`, not pushed;
-the new key is not made yet, the secret is not set, nothing is deployed.** Written by Claude Code
+Started: 2026-12-18, 13:04 Brasília time. Ended: 2026-12-18, about 16:05 Brasília time (read from
+`date`). Status: **done**: merged in PR #237 (`4c6ba877`) on 2026-12-18 at 15:32; the deploy
+signed the index with the new key and the live test passed (below). It read before "in progress:
+implemented locally on branch `claudiofp/apt-070`, not pushed; the new key is not made yet, the
+secret is not set, nothing is deployed". Written by Claude Code
 (an AI assistant, a subagent of the session) for the maintainer. Effort recorded: calendar time.
 Estimated effort: S for this step (ADR-0055 gives S/M with the deploy and the users' side).
 
@@ -122,10 +124,28 @@ signed with the maintainer's offline key (`scripts/apt-sign.sh`).
 - The access table's change was written before the secret existed; the secret and the
   environment's branch policy were read back with `gh api` afterwards (above).
 
+## Merge, deploy and live test (2026-12-18)
+
+- PR #237: 21 required checks passed (15:28 Brasília time); merged by the maintainer's approval at
+  15:32 as `4c6ba877` (merge commit).
+- Pages run 50361588666 (push of `4c6ba877`): build and deploy succeeded, and `apt-site.sh`
+  printed `apt-site: the committed key is 9E7C26DDB0078065631E1C12A5AC86C1E837AE98` and
+  `MOOBFS_APT_SITE_PASS: 4 packages built from their tags, equal to the expected hashes and the
+  index; InRelease signed by 9E7C26DDB0078065631E1C12A5AC86C1E837AE98`. This was the first run of
+  the new `apt-site.sh` with Docker and the real key.
+- From outside, on the maintainer's machine: the published `InRelease` verified with `gpgv`
+  against the published key ("Good signature from \"MoobFS apt repository\""); the published key
+  equals `site/apt/moobfs-archive-keyring.pgp`; `Packages` lists `moobfs-dkms` and
+  `moobfs-tools` 0.6.2 and 0.7.0, and the four files answer HTTP 200.
+- `make apt-live-test` on the test host (a fresh clone of `main` at `4c6ba877`), 421 s under KVM:
+  `MOOBFS_APTLIVE_PASS: docs/operations.md followed on Debian 13 against the published apt
+  repository; the key's fingerprint is SECURITY.md's, both packages installed by apt, DKMS built
+  the module for 6.12.113, a layer mounted and passed a typed attribute to the lower, purged`.
+  The guest is Debian 13 with kernel 6.12.113, so this exercises the 0.7.0 package (apt installs
+  the newest version).
+- The release notes of `v0.7.0-experimental` on GitHub were edited (text only; assets unchanged)
+  to say the packages are published, with the new fingerprint and the key replacement.
+
 ## Next steps
 
-1. Done: the key, the public key, the placeholders, the secret (above).
-2. Pull request, required checks, merge with the maintainer's approval; the `Pages` run must
-   print `MOOBFS_APT_SITE_PASS` with the new fingerprint.
-3. `make apt-live-test` against the published repository; then close this journal with the end
-   time and the evidence.
+None for this journal. A later rotation or loss of the key follows ADR-0055.
