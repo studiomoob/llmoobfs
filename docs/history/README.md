@@ -366,4 +366,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0348 — E12, first test: a change behind the layer pinned (H3)](0348-e12-h3-behind-the-layer.md)
 - [0349 — Hypothesis H5 pinned on the kernel interface: step `pathlsm`](0349-h5-path-lsm-step.md)
 - [0350 — Hypothesis H4 pinned: step `hidingmount`](0350-h4-hiding-mount-step.md)
-- [0351 — v0.7.0-experimental: the release commit prepared (in progress: tag not cut)](0351-v0-7-0-release-preparation.md)
+- [0351 — v0.7.0-experimental: the release commit, the tag and the advisories](0351-v0-7-0-release-preparation.md)

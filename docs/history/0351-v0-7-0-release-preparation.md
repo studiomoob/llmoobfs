@@ -1,7 +1,8 @@
-# 0351 — v0.7.0-experimental: the release commit prepared
+# 0351 — v0.7.0-experimental: the release commit, the tag and the advisories
 
-Started: 2026-12-18, 08:11 Brasília time. Ended: 2026-12-18, 08:18 Brasília time (read from `date`). Status: **in
-progress: tag not cut.** Written by Claude Code (an AI assistant, a subagent of the session) for
+Started: 2026-12-18, 08:11 Brasília time. Ended: 2026-12-18, 08:18 Brasília time (read from `date`). Status: **done: the tag
+`v0.7.0-experimental` exists, its release is published and verified, and the two advisories are
+published (section "The tag and the release", added 2026-12-18, 11:30).** Written by Claude Code (an AI assistant, a subagent of the session) for
 the maintainer. Effort recorded: calendar time, about 7 minutes. Estimated effort: S.
 
 ## Goal
@@ -101,3 +102,54 @@ The maintainer settles the version number (open point above), signs the batch (`
 and the batch's pull request is merged with the required checks; then the tag, the release and
 its verification (checklist steps 9 to 14), the advisories updated to name the tag, and the
 packages as a separate decision.
+
+## The tag and the release (2026-12-18, added after the tag)
+
+With the maintainer's agreement for each publishing step (times Brasília):
+
+- The version: the maintainer chose `0.7.0` at about 08:20 (the open point above); the release
+  commit and every surface were changed from `0.6.3` before the push, and the draft advisories'
+  patched version with them (journal 0334, note of 2026-12-18).
+- Pull request #235 (`claudiofp/b55-stage3`), opened at 08:10 on `6b64dc93`. Its CI found two
+  defects that the local runs had missed, each fixed on the branch with a recorded check:
+  a cursor accepted with text after its padding on Python before 3.13 (journal 0341, addendum),
+  and `RWF_NOAPPEND` missing from the CI's Ubuntu 24.04 uapi headers (journal 0345, addendum).
+  All 26 checks passed on `57ff3fb1` at 11:01, the four KASAN/lockdep jobs (6.12.116, 7.0.14,
+  7.3.3, 7.3.4) with `MOOBFS_KASAN_PASS`, `KMEMLEAK_PASS` and `MOOBFS_PYLIB_PASS`; the slowest
+  took 2 h 09 of its 150-minute limit. Merged with a merge commit at 11:19 as `3c30c66d`
+  (parents `3f6fb872` and `57ff3fb1`), the merge call pinned to the checked head.
+- The annotated tag `v0.7.0-experimental` on `3c30c66d`, pushed at 11:20.
+- The release workflow, run `50314129976`: `Source archive, signature and pre-release`, the SLSA
+  generator (`upload-assets` skipped, as configured) and `Attach the provenance and publish`
+  succeeded; the pre-release was published at 11:21 with
+  `llmoobfs-v0.7.0-experimental.tar.gz`, its `.sha256`, its `.sigstore.json` and
+  `llmoobfs-v0.7.0-experimental.intoto.jsonl`:
+  <https://github.com/studiomoob/llmoobfs/releases/tag/v0.7.0-experimental>.
+- Verification (checklist step 11), the assets downloaded from the release, the tools in a
+  disposable `python:3.12-slim` container (nothing installed on the maintainer's machine):
+  `shasum -a 256 -c`: `OK`; `python -m sigstore verify github ... --repository
+  studiomoob/llmoobfs --ref refs/tags/v0.7.0-experimental`, sigstore 4.6.0: `OK`;
+  `slsa-verifier verify-artifact ... --source-uri github.com/studiomoob/llmoobfs --source-tag
+  v0.7.0-experimental`, slsa-verifier 2.7.1: `PASSED: SLSA verification passed`; the archive's
+  `layer/main.c` has `MODULE_VERSION("0.7.0")`. The slsa-verifier binary was downloaded from its
+  release (sha256 `946dbec7...0339`) without checking it against that release's own provenance.
+- Advisories: [GHSA-vv68-5wvq-3c3q](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-vv68-5wvq-3c3q)
+  (A, removal of file capabilities after an owner change behind the layer) and
+  [GHSA-hprj-f5m6-vr5j](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-hprj-f5m6-vr5j)
+  (B, truncation under write denial and three append-only bypasses), both severity low, no CVE
+  requested, patched version `0.7.0-experimental`, their references naming the fix commits as
+  merged (`517ab394`; `80bfb705`, `e9a2d8a5`, `575fba81`), the release, the pull request and
+  journals 0330, 0332 and 0334; published at 11:23.
+
+- Release notes: the release's text was replaced at about 11:40 by the notes of this tag
+  (security fixes with the three advisories it fixes, other fixes, what is new, the packages'
+  state); the assets did not change (immutable releases keep the text editable).
+
+Not done yet: the packages of
+the signed apt repository for this tag (a separate decision, checklist step 14), issue #195's pin
+(step 12, the maintainer edits the issue), and the Zenodo check (step 14).
+
+## Next step (after the tag)
+
+The packages of the signed apt repository for this tag (the maintainer agreed on 2026-12-18);
+then issue #195's pin and the Zenodo check.

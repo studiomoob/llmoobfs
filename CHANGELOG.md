@@ -4,8 +4,8 @@
 
 ## v0.7.0-experimental — 2026-12-18
 
-A release of stage 2 (technical preview), named by the maintainer on 2026-12-13 (journal 0334)
-and prepared on 2026-12-18 (journal 0351); not the stage-3 tag. It carries the fix batch of
+A release of stage 2 (technical preview), named `v0.6.3-experimental` by the maintainer on
+2026-12-13 (journal 0334), renumbered `0.7.0` for `QUERY3` and cut on 2026-12-18 (journal 0351); not the stage-3 tag. It carries the fix batch of
 journal 0334: four checks the layer made on its own inode now go to the lower inode, with the
 advisories GHSA-vv68-5wvq-3c3q (removal of file capabilities after an owner change behind the
 layer) and GHSA-hprj-f5m6-vr5j (truncation the lower denies, and three bypasses of its
@@ -20,7 +20,7 @@ accepted and not implemented. The
 on-disk conventions did not change; the UAPI header gained `MOOB_IOC_QUERY3` and its structures,
 leaving the earlier commands unchanged; the module version is `0.7.0`. Only `main` is supported
 (`SECURITY.md`); this tag is a recorded exception, as `v0.6.1-experimental` was. Its source
-archive is to be signed with Sigstore and to carry SLSA provenance, as before; no binaries are
+archive is signed with Sigstore and carries SLSA provenance, as before (verified, journal 0351); no binaries are
 attached, and its packages are a separate decision. No independent human review of the kernel
 code.
 
