@@ -13,6 +13,9 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # ADR-0055: the apt signing key is a secret of this environment, which only the main branch
+    # can deploy to; a job reads an environment's secrets only when it names the environment
+    environment: github-pages
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -20,9 +23,13 @@ jobs:
           # the tags the apt repository's packages are built from (ADR-0041)
           fetch-depth: 0
       - run: python3 scripts/check-site.py
-      # ADR-0041: the signed index checked, every published version built again from its tag
-      # and served only if it equals the signed hashes; nothing to do until site/apt/builds exists
-      - run: sh scripts/apt-site.sh
+      # ADR-0041, ADR-0055: every published version built again from its tag, checked against
+      # site/apt/expected and the committed index, and only then the index signed (InRelease);
+      # the key reaches this step only, and the step fails closed without it
+      - name: apt repository
+        run: sh scripts/apt-site.sh
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

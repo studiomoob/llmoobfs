@@ -161,12 +161,12 @@ uma versão de correção, traz essa correção, e a rota da issue #195 passa a 
 *Atualização, 17/11/2026 ([diário 0301](history/0301-signed-apt-repository.md),
 [ADR-0041](decisions/0041-signed-apt-repository-on-pages.md)):* a `v0.6.2-experimental`, versão de
 correção com o código do kernel da `v0.6.1-experimental`, traz o empacotamento e os scripts de um
-repositório apt assinado no site do projeto; seus pacotes serão os primeiros publicados nele. A
+repositório apt assinado no site do projeto; seus pacotes foram os primeiros publicados nele (diário 0302). A
 rota da issue #195 continua fixada na `v0.6.1-experimental`, cujo `layer/` só difere na versão do
 módulo.
 *Atualização, 17/11/2026 ([diário 0302](history/0302-apt-repository-published.md)):* os pacotes da
-`0.6.2` estão publicados em `https://studiomoob.github.io/llmoobfs/apt/`, assinados pela chave
-offline do mantenedor (fingerprint no `SECURITY.md`); o site os recompila a partir da tag a cada
+`0.6.2` estão publicados em `https://studiomoob.github.io/llmoobfs/apt/`, assinados até 18/12/2026
+por uma chave que o mantenedor guardava offline (ADR-0041; substituída, veja a atualização de 18/12/2026 abaixo); o site os recompila a partir da tag a cada
 publicação e só os serve se forem iguais aos hashes assinados. O apt como cliente só foi testado no
 Debian 13 amd64.
 
@@ -202,4 +202,15 @@ todas as mudanças da `main` até o diário 0350: as correções dos GHSA-59qj-q
 de escalonamento do índice dentro de um mesmo nome e os nomes maiores que uma página (diário 0335),
 o tamanho do `stat` tirado do `getattr` do sistema de baixo (diário 0331), o build no Linux 7.4
 (diário 0338) e o `QUERY3` (diário 0318). O ADR-0054 não está implementado nela. Só a `main` tem
-suporte (`SECURITY.md`); os pacotes desta versão são uma decisão à parte.
+suporte (`SECURITY.md`); os pacotes desta versão são uma decisão à parte (tomada no mesmo dia, na
+atualização seguinte).
+
+*Atualização, 2026-12-18 ([diário 0352](history/0352-apt-key-as-environment-secret.md),
+[ADR-0055](decisions/0055-apt-index-signed-at-deploy.md)):* os pacotes da `0.7.0`, gerados da
+`v0.7.0-experimental`, se juntam aos da `0.6.2` (mantidos para voltar de versão) no repositório
+apt a partir da primeira publicação do site depois do merge deste diário. A chave de 17/11/2026
+foi aposentada, com a senha perdida (não se sabe de comprometimento): o índice agora é assinado a
+cada publicação por uma chave nova, guardada só como segredo do ambiente `github-pages`, depois
+que cada pacote é recompilado da sua tag e confere com os hashes esperados que estão no
+repositório. Quem instalou a chave antiga precisa trocá-la (`docs/operations.md`); o fingerprint
+novo está no `SECURITY.md`.

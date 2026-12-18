@@ -660,7 +660,7 @@ sob KASAN (o arnês KASAN roda a suíte da camada), e não existe benchmark dele
   e idmapped são recusadas, assim como uma montagem idmapped como `lower=`. Um contêiner sem root não
   monta o layer; pode usar um que o host montou (Podman `--userns=keep-id`,
   [container-integration.md](docs/container-integration.md)).
-- As UAPIs v1, v2 e v3 (`QUERY3`) podem mudar, sem promessa de compatibilidade ([compatibility.md](docs/compatibility.md)). As tags `-experimental` são instantâneos do código-fonte; os pacotes do repositório apt assinado são gerados de `v0.6.2-experimental` para o Debian 13 (ADR-0041), e o suporte é só da `main`, sem backports ([SECURITY.md](SECURITY.md)).
+- As UAPIs v1, v2 e v3 (`QUERY3`) podem mudar, sem promessa de compatibilidade ([compatibility.md](docs/compatibility.md)). As tags `-experimental` são instantâneos do código-fonte; os pacotes do repositório apt assinado são gerados de `v0.7.0-experimental` para o Debian 13, com os de `v0.6.2-experimental` mantidos para voltar de versão (ADR-0041; assinados na publicação desde 18/12/2026, ADR-0055, e a chave de 17/11/2026 foi aposentada: [operations.md](docs/operations.md)), e o suporte é só da `main`, sem backports ([SECURITY.md](SECURITY.md)).
 - O relatório final do M4 (diário 0317) tem 30 repetições com intervalos, três sistemas de
   baixo e três perfis de dados, numa só máquina e com dados sintéticos; os números iniciais
   contra SQLite e com o cliente são pilotos (diários 0025 a 0088). Nenhuma afirmação de

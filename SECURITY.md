@@ -15,8 +15,8 @@ no backports. Until then, only `main` is supported:
 | Version | Supported |
 | --- | --- |
 | `main` | Use this. Fixes land here only; there are no backports and no maintenance branches. |
-| `v0.7.0-experimental` | Source snapshot of 2026-12-18, not supported, a release of stage 2 with the fix batch of journal 0334: a recorded exception, as `v0.6.1-experimental` was, so that the packages built from it carry the fixes of [GHSA-vv68-5wvq-3c3q](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-vv68-5wvq-3c3q) and [GHSA-hprj-f5m6-vr5j](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-hprj-f5m6-vr5j) (both severity low). It also has the fixes of [GHSA-59qj-q6gj-8p72](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-59qj-q6gj-8p72) (journal 0312) and every change on `main` up to journal 0350 (journal 0351). Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |
-| `v0.6.2-experimental` | Source snapshot of 2026-11-17, not supported: it has the defects of [GHSA-59qj-q6gj-8p72](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-59qj-q6gj-8p72) (fixed on `main` and in `v0.7.0-experimental`, journal 0312), and those of [GHSA-vv68-5wvq-3c3q](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-vv68-5wvq-3c3q) and [GHSA-hprj-f5m6-vr5j](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-hprj-f5m6-vr5j) (fixed in `v0.7.0-experimental`, journal 0334); the kernel code of `v0.6.1-experimental` (the module version aside) with the packaging and scripts of the signed apt repository (ADR-0041, journal 0301); its packages are to be the first published there. Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |
+| `v0.7.0-experimental` | Source snapshot of 2026-12-18, not supported, a release of stage 2 with the fix batch of journal 0334: a recorded exception, as `v0.6.1-experimental` was, so that the packages built from it carry the fixes of [GHSA-vv68-5wvq-3c3q](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-vv68-5wvq-3c3q) and [GHSA-hprj-f5m6-vr5j](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-hprj-f5m6-vr5j) (both severity low). It also has the fixes of [GHSA-59qj-q6gj-8p72](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-59qj-q6gj-8p72) (journal 0312) and every change on `main` up to journal 0350 (journal 0351). Its packages are published in the signed apt repository from the first deploy after journal 0352. Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |
+| `v0.6.2-experimental` | Source snapshot of 2026-11-17, not supported: it has the defects of [GHSA-59qj-q6gj-8p72](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-59qj-q6gj-8p72) (fixed on `main` and in `v0.7.0-experimental`, journal 0312), and those of [GHSA-vv68-5wvq-3c3q](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-vv68-5wvq-3c3q) and [GHSA-hprj-f5m6-vr5j](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-hprj-f5m6-vr5j) (fixed in `v0.7.0-experimental`, journal 0334); the kernel code of `v0.6.1-experimental` (the module version aside) with the packaging and scripts of the signed apt repository (ADR-0041, journal 0301); its packages were the first published there (journal 0302) and stay there for a roll back. Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |
 | `v0.6.1-experimental` | Source snapshot of 2026-11-17, not supported, a patch release of stage 2: everything in `v0.6.0-experimental` and the fix of [GHSA-w7w8-m49c-vrvr](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-w7w8-m49c-vrvr) (journals 0299, 0300). Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |
 | `v0.6.0-experimental` | Source snapshot of 2026-11-15, not supported, the first of stage 2 (technical preview, ADR-0039): fixes F1 to F17 including fair shares of F2, issue 117 (ADR-0038) and GHSA-f769-xjf5-54wc (journals 0228, 0231, 0295, 0297). It has [GHSA-w7w8-m49c-vrvr](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-w7w8-m49c-vrvr) (severity low: `stat` through a layer mounted by a Smack-labelled mounter), fixed on `main` and in `v0.6.1-experimental` (journal 0299, ADR-0040), as do the tags back to `v0.4.0-experimental`. Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |
 | `v0.5.0-experimental` | Source snapshot of 2026-10-28, not supported: fixes F1 to F17 except fair shares of F2, review 0144 R1/R2, the defects of review round 2 except the part of issue 117 left open, and the user-space advisories GHSA-4gr9-rvgr-44qj and GHSA-3wx4-fh9w-2v66 (journals 0226, 0227). It still has the scan fallback's walk by path, GHSA-f769-xjf5-54wc (severity low), fixed on `main` (journal 0231). Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |
@@ -149,19 +149,27 @@ from the disclose.io safe-harbor terms, CC0 (see `docs/references.md`).
 
 ## Package signing key
 
-The apt repository at `https://studiomoob.github.io/llmoobfs/apt/` is signed by one OpenPGP key
-(Ed25519, created 2026-11-17, expires 2028-11-16), held offline by the maintainer and never by
-CI ([ADR-0041](docs/decisions/0041-signed-apt-repository-on-pages.md),
+Since 2026-12-18 the apt repository at `https://studiomoob.github.io/llmoobfs/apt/` is signed by
+one OpenPGP key (Ed25519, signing only, two-year expiry), held only as the secret
+`APT_SIGNING_KEY` of the repository's `github-pages` environment, which deploys from `main` only;
+the site's deploy signs the index after rebuilding every package from its tag and checking it
+against the committed expected hashes
+([ADR-0055](docs/decisions/0055-apt-index-signed-at-deploy.md),
 [docs/apt-repository.md](docs/apt-repository.md)):
 
 ```
 MoobFS apt repository
-35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202
+9E7C 26DD B007 8065 631E  1C12 A5AC 86C1 E837 AE98
 ```
 
 Check this fingerprint here and in `docs/operations.md` before trusting the key. A change of key
 is announced in the changelog, the status and a security advisory if the old key may be
 compromised.
+
+The key of 2026-11-17, `35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`, is retired since
+2026-12-18: its passphrase was lost, so it can no longer sign; it is not known to be compromised,
+and it cannot be revoked. Hosts that installed it must replace it with the key above
+(`docs/operations.md`); an index signed by it is no longer served.
 
 ## Operations
 

@@ -539,6 +539,12 @@ pinned to `v0.6.1-experimental`, which has the fix of GHSA-w7w8-m49c-vrvr (ADR-0
 are published, from `v0.6.2-experimental`, in a signed apt repository on the project's site; the
 key is held offline by the maintainer.
 
+*Amended, 2026-12-18 ([journal 0352](history/0352-apt-key-as-environment-secret.md),
+[ADR-0055](decisions/0055-apt-index-signed-at-deploy.md)):* the packages of `v0.7.0-experimental`
+join those of `v0.6.2-experimental` in the same repository. The offline key's passphrase is lost;
+the index is now signed at each deploy of the site with a new key held only as a secret of the
+`github-pages` environment, and the old key is retired.
+
 ### Stage 3 — Public release
 
 Preconditions: **M4 completed and published** (W3 with per-candidate authorization, mount

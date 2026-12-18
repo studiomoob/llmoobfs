@@ -10,3 +10,6 @@ modules.order
 __pycache__/
 /python/build/
 /python/src/*.egg-info/
+# made at deploy by scripts/apt-site.sh, never committed (ADR-0041, ADR-0055)
+/site/apt/dists/experimental/InRelease
+/site/apt/pool/

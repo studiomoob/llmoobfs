@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
 # ADR-0041: makes the apt repository's index from the packages of every published version.
-# Needs apt-ftparchive (apt-utils) on Linux. Nothing is signed here: the maintainer signs
-# dists/experimental/Release offline with scripts/apt-sign.sh.
+# Needs apt-ftparchive (apt-utils) on Linux. Nothing is signed here: the deploy of the site signs
+# dists/experimental/Release (scripts/apt-site.sh, ADR-0055).
 #
 #   sh scripts/apt-index.sh DEBDIR OUT
 #

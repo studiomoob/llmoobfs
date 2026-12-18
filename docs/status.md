@@ -153,12 +153,12 @@ patch version, carries this fix, and issue #195's route is pinned to it.
 *Update, 2026-11-17 ([journal 0301](history/0301-signed-apt-repository.md),
 [ADR-0041](decisions/0041-signed-apt-repository-on-pages.md)):* `v0.6.2-experimental`, a patch
 version with the kernel code of `v0.6.1-experimental`, carries the packaging and scripts of a
-signed apt repository on the project's site; its packages are to be the first published there.
+signed apt repository on the project's site; its packages were the first published there (journal 0302).
 Issue #195's route stays pinned to `v0.6.1-experimental`, whose `layer/` differs only by the
 module version.
 *Update, 2026-11-17 ([journal 0302](history/0302-apt-repository-published.md)):* the packages of
-`0.6.2` are published at `https://studiomoob.github.io/llmoobfs/apt/`, signed by the
-maintainer's offline key (fingerprint in `SECURITY.md`); the site builds them again from the tag
+`0.6.2` are published at `https://studiomoob.github.io/llmoobfs/apt/`, signed until 2026-12-18
+by a key the maintainer held offline (ADR-0041; replaced, see the update of 2026-12-18 below); the site builds them again from the tag
 at each deploy and serves them only if they equal the signed hashes. apt is tested as a client on
 Debian 13 amd64 only.
 
@@ -193,4 +193,13 @@ carries every change on `main` up to journal 0350: the fixes of GHSA-59qj-q6gj-8
 scheduling point inside one name and names longer than a page (journal 0335), `stat`'s size taken
 from the lower's `getattr` (journal 0331), the build on Linux 7.4 (journal 0338) and `QUERY3`
 (journal 0318). ADR-0054 is not implemented in it. Only `main` is supported (`SECURITY.md`); the
-packages of this version are a separate decision.
+packages of this version are a separate decision (taken the same day, the next update).
+
+*Update, 2026-12-18 ([journal 0352](history/0352-apt-key-as-environment-secret.md),
+[ADR-0055](decisions/0055-apt-index-signed-at-deploy.md)):* the packages of `0.7.0`, built from
+`v0.7.0-experimental`, join those of `0.6.2` (kept for a roll back) in the apt repository from
+the first deploy after this journal's merge. The key of 2026-11-17 is retired, its passphrase
+lost (not known to be compromised): the index is now signed at each deploy by a new key held
+only as a secret of the `github-pages` environment, after every package is rebuilt from its tag
+and found equal to the committed expected hashes. Hosts that installed the old key must replace
+it (`docs/operations.md`); the new fingerprint is in `SECURITY.md`.

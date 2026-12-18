@@ -624,7 +624,7 @@ KASAN harness runs the layer suite), and no benchmark exists.
   mounts are refused, and so is an idmapped mount as `lower=`. A rootless container cannot mount
   the layer; it can use one the host mounted (Podman `--userns=keep-id`,
   [container-integration.md](docs/container-integration.md)).
-- UAPI v1, v2 and v3 (`QUERY3`) may change, with no compatibility promise ([compatibility.md](docs/compatibility.md)). The `-experimental` tags are source snapshots; the packages in the signed apt repository are built from `v0.6.2-experimental` for Debian 13 (ADR-0041), and support is `main` only, with no backports ([SECURITY.md](SECURITY.md)).
+- UAPI v1, v2 and v3 (`QUERY3`) may change, with no compatibility promise ([compatibility.md](docs/compatibility.md)). The `-experimental` tags are source snapshots; the packages in the signed apt repository are built from `v0.7.0-experimental` for Debian 13, with those of `v0.6.2-experimental` kept for a roll back (ADR-0041; signed at deploy since 2026-12-18, ADR-0055, and the key of 2026-11-17 is retired: [operations.md](docs/operations.md)), and support is `main` only, with no backports ([SECURITY.md](SECURITY.md)).
 - The M4 final report (journal 0317) has 30 repetitions with intervals, three lowers and three
   data profiles, on one host and synthetic data; the early SQLite/client figures are pilots
   (journals 0025 to 0088). No speed or efficiency claim beyond the conditions stated in

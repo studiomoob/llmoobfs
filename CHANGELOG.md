@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **The apt repository's signing key changed; hosts that use it must replace the key**
+  (ADR-0055, journal 0352). The passphrase of the key of 2026-11-17
+  (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`) is lost, so it can no longer sign; it is
+  retired, not known to be compromised. A new key, fingerprint `9E7C 26DD B007 8065 631E  1C12 A5AC 86C1 E837 AE98`, is held only
+  as the secret `APT_SIGNING_KEY` of the `github-pages` environment, and the site's deploy signs
+  the index (`InRelease`, no longer committed) after rebuilding every package from its tag and
+  finding it equal to the committed `site/apt/expected` and the index; it fails closed otherwise.
+  Fetch the key again as `docs/operations.md` says, check its fingerprint against `SECURITY.md`,
+  then `apt update`.
+- The packages of `0.7.0`, built from `v0.7.0-experimental`, join those of `0.6.2` in the apt
+  repository (expected hashes from two independent builds that agree); published by the first
+  deploy after this change is merged, the first signed with the new key.
+
 ## v0.7.0-experimental — 2026-12-18
 
 A release of stage 2 (technical preview), named `v0.6.3-experimental` by the maintainer on
