@@ -89,6 +89,19 @@ for p in FSELECT_VERSION CSHATAG_VERSION RECOLL_DEB KFMD_DEB; do
 	echo "interop.yml $p: $(yaml "$p" .github/workflows/interop.yml)"
 done
 
+# the Arch packages (ADR-0057, journal 0356): the build container, the Archive day the container
+# and the test guest read, the cloud image, and the release tarball the PKGBUILD pins
+aimg=$(sed -n 's/^IMAGE=//p' scripts/build-arch.sh)
+aday=$(sed -n 's/^ARCHIVE_DAY=//p' scripts/build-arch.sh)
+gday=$(sed -n 's/^ARCHIVE_DAY=\([0-9/]*\).*/\1/p' vm/arch-test/guest.sh)
+echo "Arch build container (scripts/build-arch.sh): $aimg"
+echo "Arch Linux Archive day: $aday"
+[ "$gday" = "$aday" ] || bad "vm/arch-test/guest.sh ARCHIVE_DAY ($gday) differs from scripts/build-arch.sh ($aday)"
+echo "Arch cloud image (vm/arch-test/in-container.sh): $(sed -n 's/^IMG=//p' vm/arch-test/in-container.sh)  sha256 $(sed -n 's/^SUM=//p' vm/arch-test/in-container.sh)"
+asum=$(sed -n "s/^sha256sums=('\([0-9a-f]*\)')$/\1/p" packaging/arch/PKGBUILD)
+echo "Arch PKGBUILD: pkgver $(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)  sha256 $asum"
+grep -q "sha256sums = $asum\$" packaging/arch/.SRCINFO || bad "packaging/arch/.SRCINFO does not carry the PKGBUILD's sha256sums"
+
 # the tarballs against kernel.org's signed lists of sums (the signature itself is not checked here)
 if [ "$offline" -eq 0 ]; then
 	for pin in "$kver $ksum" "$k73ver $k73sum" "$k734ver $k734sum" "$k70ver $k70sum"; do

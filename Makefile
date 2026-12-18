@@ -8,6 +8,7 @@ BUILD ?= build/host
 
 
 .PHONY: all help tools attr-tools bench-tools userspace-tools bench-smoke hostile-test json-test test fuzz fuzz-build lint man-lint checkpatch module layer vm-test sqlite-ext install uninstall install-test install-unit image-setup-unit container-test package-test apt-test apt-live-test workspace-test bench-test deb pylib-test repro-test static mutants-check fstests-auto tla-check e10-tools fm-test fm-install fm-uninstall fm-vm-test
+.PHONY: all help tools attr-tools bench-tools userspace-tools bench-smoke hostile-test json-test test fuzz fuzz-build lint man-lint checkpatch module layer vm-test sqlite-ext install uninstall install-test install-unit image-setup-unit container-test package-test apt-test apt-live-test arch arch-test workspace-test bench-test deb pylib-test repro-test static mutants-check fstests-auto tla-check e10-tools
 all: tools
 help:
 	@echo 'Host targets (macOS or Linux; never load a module on the host):'
@@ -42,6 +43,8 @@ help:
 	@echo '  make container-test  docs/container-integration.md with Docker and Podman in a disposable VM'
 	@echo '  make deb           experimental moobfs-dkms and moobfs-tools packages into build/deb (Debian; not published)'
 	@echo '  make package-test  the packages under Secure Boot in a disposable Debian 13 VM; needs only Docker'
+	@echo '  make arch          experimental Arch packages of the PKGBUILD tag into build/arch, in a pinned container (ADR-0057)'
+	@echo '  make arch-test     those Arch packages installed by pacman in a disposable Arch Linux VM; needs only Docker'
 	@echo '  make apt-test      the packages from a signed apt repository (throwaway keys) in a disposable Debian 13 VM; needs only Docker'
 	@echo '  make apt-live-test the published apt repository with its real key, as docs/operations.md says, in that VM'
 	@echo '  make workspace-test  moobfs mount, workspace and status after make install in that VM (ADR-0035)'
@@ -216,6 +219,12 @@ deb:
 	sh scripts/build-debs.sh
 package-test:
 	MOOB_TEST=package sh vm/install-test/run.sh
+# ADR-0057 (proposed): Arch packages from the PKGBUILD's tag, built in a pinned container and
+# installed with pacman in a disposable Arch Linux VM; not published
+arch:
+	sh scripts/build-arch.sh v$$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)-experimental build/arch
+arch-test:
+	sh vm/arch-test/run.sh
 # ADR-0041: install, upgrade and roll back from a signed apt repository; three copies apt must refuse
 apt-test:
 	MOOB_TEST=apt sh vm/install-test/run.sh

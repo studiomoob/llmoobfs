@@ -1,0 +1,22 @@
+pkgbase = moobfs
+	pkgdesc = Stacking Linux filesystem that indexes typed user.moob.* attributes (experimental)
+	pkgver = 0.7.0
+	pkgrel = 1
+	url = https://github.com/studiomoob/llmoobfs
+	arch = x86_64
+	license = GPL-2.0-only
+	makedepends = dkms
+	depends = glibc
+	options = !debug
+	source = https://github.com/studiomoob/llmoobfs/releases/download/v0.7.0-experimental/llmoobfs-v0.7.0-experimental.tar.gz
+	sha256sums = 86cecb06f0737e3dabbb3df1cd217c736bc7dfb9f1b6ca7b86a1f59c39bf6b39
+
+pkgname = moobfs-dkms
+	pkgdesc = MoobFS layer module as DKMS sources (experimental)
+	install = moobfs-dkms.install
+	arch = any
+	depends = dkms
+
+pkgname = moobfs-tools
+	pkgdesc = MoobFS user-space tools (experimental)
+	optdepends = moobfs-dkms: the moobfs_layer module the tools query
