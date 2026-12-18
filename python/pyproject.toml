@@ -11,10 +11,23 @@ license = "LGPL-2.1-or-later"
 license-files = ["LICENSE"]
 requires-python = ">=3.9"
 dependencies = []
+# The library's own SemVer, 0.x and experimental; the module versions it was tested with are in
+# README.md (ADR-0059). Python versions listed below are the ones its tests pass on (journal 0359).
+keywords = ["filesystem", "linux", "kernel", "xattr", "extended-attributes", "metadata",
+            "query", "index", "agent-memory", "mcp", "langgraph"]
 classifiers = [
     "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: System :: Filesystems",
 ]
 
@@ -23,7 +36,11 @@ langgraph = ["langgraph>=1.2"]
 mcp = ["mcp>=2.3"]
 
 [project.urls]
-Source = "https://github.com/studiomoob/llmoobfs"
+Homepage = "https://studiomoob.github.io/llmoobfs/"
+Source = "https://github.com/studiomoob/llmoobfs/tree/main/python"
+Issues = "https://github.com/studiomoob/llmoobfs/issues"
+Documentation = "https://github.com/studiomoob/llmoobfs/blob/main/python/README.md"
+Changelog = "https://github.com/studiomoob/llmoobfs/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]

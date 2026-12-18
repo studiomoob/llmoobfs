@@ -24,6 +24,9 @@ into the client's process, so its licence decides who can use it.
    0.x and experimental: the API may change between minor versions. Installable with `pip`
    from the repository; not published on PyPI until the distribution gates of
    `docs/distribution-strategy.md` §8 (maintainer's choice).
+   *Note, 2026-12-18 (journal 0359):* the maintainer decided on that date to publish the library
+   on PyPI; how is proposed in [ADR-0059](0059-python-library-on-pypi.md), which replaces this
+   clause when accepted. Nothing is published yet.
 2. **Licence LGPL-2.1-or-later for `python/` only** (maintainer's choice). A memory system
    under any licence can import it; changes to the library itself stay open. The rest of the
    repository stays GPL-2.0-only.
