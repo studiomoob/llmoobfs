@@ -7,7 +7,7 @@ KDIR ?= /lib/modules/$(shell uname -r)/build
 BUILD ?= build/host
 
 
-.PHONY: all help tools attr-tools bench-tools userspace-tools bench-smoke hostile-test json-test test fuzz fuzz-build lint man-lint checkpatch module layer vm-test sqlite-ext install uninstall install-test install-unit image-setup-unit container-test package-test apt-test apt-live-test workspace-test bench-test deb pylib-test repro-test static mutants-check fstests-auto tla-check e10-tools
+.PHONY: all help tools attr-tools bench-tools userspace-tools bench-smoke hostile-test json-test test fuzz fuzz-build lint man-lint checkpatch module layer vm-test sqlite-ext install uninstall install-test install-unit image-setup-unit container-test package-test apt-test apt-live-test workspace-test bench-test deb pylib-test repro-test static mutants-check fstests-auto tla-check e10-tools fm-test fm-install fm-uninstall fm-vm-test
 all: tools
 help:
 	@echo 'Host targets (macOS or Linux; never load a module on the host):'
@@ -36,6 +36,9 @@ help:
 	@echo '  make install-unit  install.sh never replaces an existing entry without FORCE=1 (Linux)'
 	@echo '  make image-setup-unit  the syzkaller image setup does not follow a link out of the image (root, loop; Linux)'
 	@echo '  make pylib-test    install the Python library (python/) with pip in a fresh venv and test it'
+	@echo '  make fm-test       headless tests of the file-manager integrations (integrations/, ADR-0058)'
+	@echo '  make fm-install    the Nautilus/Nemo extension, Dolphin service menus, Thunar actions and moobfs-fm (PREFIX, DESTDIR, FORCE)'
+	@echo '  make fm-vm-test    the integrations against a mounted layer in a disposable Debian 13 VM with Nautilus, Nemo and Dolphin'
 	@echo '  make container-test  docs/container-integration.md with Docker and Podman in a disposable VM'
 	@echo '  make deb           experimental moobfs-dkms and moobfs-tools packages into build/deb (Debian; not published)'
 	@echo '  make package-test  the packages under Secure Boot in a disposable Debian 13 VM; needs only Docker'
@@ -237,3 +240,14 @@ pylib-test:
 	$(BUILD)/pylib-venv/bin/pip install -q --require-hashes -r python/build-requirements.txt
 	$(BUILD)/pylib-venv/bin/pip install -q --no-build-isolation --no-deps $(BUILD)/pylib-src
 	MOOBFS_TEST_INSTALLED=1 $(BUILD)/pylib-venv/bin/python -m unittest discover -s python/tests -v
+# ADR-0058 (journal 0357): file-manager integrations. fm-test needs only python3: the core's tests
+# and the adapters loaded against a stub gi, no toolkit and no display.
+fm-test:
+	python3 -m unittest python/tests/test_desktop.py -v
+	python3 -m unittest discover -s integrations/tests -v
+fm-install:
+	sh scripts/fm-install.sh install
+fm-uninstall:
+	sh scripts/fm-install.sh uninstall
+fm-vm-test:
+	MOOB_TEST=fm sh vm/install-test/run.sh

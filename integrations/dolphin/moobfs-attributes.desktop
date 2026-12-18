@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/octet-stream;inode/directory;
+Actions=show;edit
+X-KDE-Submenu=MoobFS
+X-KDE-Protocols=file
+Icon=document-properties
+
+[Desktop Action show]
+Name=Show attributes
+Icon=document-properties
+Exec=moobfs-fm --ui kdialog show %F
+
+[Desktop Action edit]
+Name=Edit attributes…
+Icon=document-edit
+Exec=moobfs-fm --ui kdialog edit %f

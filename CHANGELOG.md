@@ -50,6 +50,13 @@
   directory, opened at start without following links; the tools then take no domain argument
   and the server refuses to start without scoped queries. The C tool `moobfs query` has no
   scoped mode yet.
+- File-manager integrations (ADR-0058, proposed; journal 0357): `moobfs.desktop` in the Python
+  library, a GNOME Files (Nautilus 43+) and Nemo extension with columns, a properties page and a
+  "MoobFS" menu, Dolphin service menus, Thunar custom actions, and the `moobfs-fm` helper
+  (`show`, `edit`, `find`). Typed attributes are shown and edited through the layer and "find
+  files here where ..." asks the folder's domain as the user; off a layer they show the plain
+  `user.*` attributes and KDE's tags, comment and rating, with no search. `make fm-install`,
+  `make fm-test`, `make fm-vm-test`. Not packaged or published.
 - **The apt repository's signing key changed; hosts that use it must replace the key**
   (ADR-0055, journal 0352). The passphrase of the key of 2026-11-17
   (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`) is lost, so it can no longer sign; it is

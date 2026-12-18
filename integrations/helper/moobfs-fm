@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""moobfs-fm: the dialogs of the file-manager integrations (ADR-0058, journal 0357).
+
+    moobfs-fm [--ui auto|zenity|kdialog|text] show FILE...
+    moobfs-fm [--ui ...] edit FILE
+    moobfs-fm [--ui ...] find DIRECTORY [QUERY]
+
+Nautilus, Nemo, Dolphin and Thunar start it from their menus; it runs as the user who clicked,
+in its own process, so a dialog never blocks or crashes the file manager. It reads and writes
+only through moobfs.desktop: getxattr and setxattr as this user, and queries that the kernel
+checks against this user's permissions. Exit status: 0 done, 1 refused or failed (the dialog
+said why), 2 usage, 3 cancelled.
+"""
+import argparse
+import html
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+
+def _import_desktop():
+    """moobfs.desktop from the Python path, else from the copy make fm-install puts in
+    $(PREFIX)/share/moobfs/python; None when neither has it."""
+    for extra in (None, "/usr/share/moobfs/python", "/usr/local/share/moobfs/python"):
+        if extra is not None:
+            if not os.path.isdir(extra) or extra in sys.path:
+                continue
+            sys.path.append(extra)
+        try:
+            from moobfs import desktop as mod
+            return mod
+        except ImportError:
+            continue
+    return None
+
+
+desktop = _import_desktop()
+if desktop is None:
+    sys.exit("moobfs-fm: the moobfs Python library is not installed")
+
+CANCEL = None
+
+
+class TextUI:
+    """Terminal and tests: prompts on stderr, answers from stdin, results on stdout."""
+
+    def __init__(self, inp=None, out=None):
+        self.inp, self.out = inp or sys.stdin, out or sys.stdout
+
+    def info(self, title, text):
+        print(f"== {title}\n{text}", file=self.out)
+
+    def error(self, title, text):
+        print(f"== {title}\nerror: {text}", file=self.out)
+
+    def _line(self, prompt):
+        print(prompt, file=sys.stderr)
+        line = self.inp.readline()
+        return CANCEL if line == "" else line.rstrip("\n")
+
+    def entry(self, title, prompt, default=""):
+        return self._line(f"{title}: {prompt} [{default}]")
+
+    def choose(self, title, prompt, items):
+        for i, it in enumerate(items, 1):
+            print(f"{i}. {it}", file=sys.stderr)
+        got = self._line(f"{title}: {prompt} (number)")
+        if got is CANCEL or not got.strip().isdigit() or not 0 < int(got) <= len(items):
+            return CANCEL
+        return items[int(got) - 1]
+
+    def pick(self, title, prompt, items):
+        print(f"== {title}\n{prompt}", file=self.out)
+        for it in items:
+            print(it, file=self.out)
+        return []
+
+
+class ZenityUI:
+    def __init__(self, exe="zenity"):
+        self.exe = exe
+
+    def _run(self, args, stdin=None):
+        r = subprocess.run([self.exe, *args], input=stdin, capture_output=True, text=True)
+        return None if r.returncode != 0 else r.stdout.rstrip("\n")
+
+    def info(self, title, text):
+        self._run(["--text-info", f"--title={title}", "--width=640", "--height=420"], text)
+
+    def error(self, title, text):
+        self._run(["--error", "--no-markup", f"--title={title}", f"--text={text}"])
+
+    def entry(self, title, prompt, default=""):
+        return self._run(["--entry", f"--title={title}", f"--text={html.escape(prompt)}",
+                          f"--entry-text={default}"])
+
+    def choose(self, title, prompt, items):
+        got = self._run(["--list", f"--title={title}", f"--text={html.escape(prompt)}",
+                         "--column=", "--hide-header", "--width=420", "--height=320", *items])
+        return got if got else CANCEL
+
+    def pick(self, title, prompt, items):
+        got = self._run(["--list", f"--title={title}", f"--text={html.escape(prompt)}",
+                         "--column=File", "--multiple", "--separator=\n", "--width=720",
+                         "--height=480", *items])
+        return got.split("\n") if got else []
+
+
+def _qt(text):
+    """kdialog shows text that looks like HTML as rich text: escape it and keep line breaks."""
+    return "<qt>" + html.escape(text).replace("\n", "<br>") + "</qt>"
+
+
+class KDialogUI:
+    def __init__(self, exe="kdialog"):
+        self.exe = exe
+
+    def _run(self, args):
+        r = subprocess.run([self.exe, *args], capture_output=True, text=True)
+        return None if r.returncode != 0 else r.stdout.rstrip("\n")
+
+    def info(self, title, text):
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
+            f.write(text)
+        try:
+            self._run(["--title", title, "--textbox", f.name, "640", "420"])
+        finally:
+            os.unlink(f.name)
+
+    def error(self, title, text):
+        self._run(["--title", title, "--error", _qt(text)])
+
+    def entry(self, title, prompt, default=""):
+        return self._run(["--title", title, "--inputbox", _qt(prompt), default])
+
+    def choose(self, title, prompt, items):
+        args = ["--title", title, "--menu", _qt(prompt)]
+        for i, it in enumerate(items):
+            args += [str(i), it]
+        got = self._run(args)
+        return items[int(got)] if got and got.isdigit() else CANCEL
+
+    def pick(self, title, prompt, items):
+        args = ["--title", title, "--separate-output", "--checklist", _qt(prompt)]
+        for i, it in enumerate(items):
+            args += [str(i), it, "off"]
+        got = self._run(args)
+        return [items[int(x)] for x in (got or "").split("\n") if x.isdigit()]
+
+
+def make_ui(name):
+    if name == "auto":
+        kde = "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper().split(":")
+        order = ("kdialog", "zenity") if kde else ("zenity", "kdialog")
+        name = next((n for n in order if shutil.which(n)), "text")
+    return {"zenity": ZenityUI, "kdialog": KDialogUI, "text": TextUI}[name]()
+
+
+def reveal(paths):
+    """Ask the session's file manager to show the files (org.freedesktop.FileManager1, which
+    Nautilus and Dolphin implement, and others are said to); False when nothing answered."""
+    uris = ["file://" + urllib.parse.quote(p) for p in paths]
+    if shutil.which("gdbus"):
+        arr = "[" + ", ".join(f"'{x}'" for x in uris) + "]"
+        cmd = ["gdbus", "call", "--session", "--dest", "org.freedesktop.FileManager1",
+               "--object-path", "/org/freedesktop/FileManager1",
+               "--method", "org.freedesktop.FileManager1.ShowItems", arr, ""]
+    elif shutil.which("dbus-send"):
+        cmd = ["dbus-send", "--session", "--dest=org.freedesktop.FileManager1",
+               "--type=method_call", "/org/freedesktop/FileManager1",
+               "org.freedesktop.FileManager1.ShowItems", "array:string:" + ",".join(uris),
+               "string:"]
+    else:
+        return False
+    return subprocess.run(cmd, capture_output=True).returncode == 0
+
+
+def describe(path):
+    """The text of show for one file."""
+    info = desktop.file_info(path)
+    lines = [path]
+    if info.error:
+        lines.append(f"  ({info.error})")
+        return "\n".join(lines)
+    lines.append("  on a MoobFS layer" if info.layer else "  not on a MoobFS layer")
+    if info.tags:
+        lines.append("  tags: " + ", ".join(info.tags))
+    if info.comment is not None:
+        lines.append("  comment: " + info.comment)
+    if info.rating is not None:
+        lines.append(f"  rating: {info.rating}/10")
+    if info.typed:
+        lines.append("  typed attributes (user.moob.*):")
+        lines += [f"    {a.name} ({a.type}) = {a.text}" for a in info.typed]
+    others = [a for a in info.plain if a.name not in (desktop.XDG_TAGS, desktop.XDG_COMMENT,
+                                                       desktop.BALOO_RATING)]
+    if others:
+        lines.append("  other user attributes:")
+        lines += [f"    {a.name} = {a.text}" for a in others]
+    if not (info.tags or info.comment or info.rating is not None or info.typed or others):
+        lines.append("  no user attributes")
+    return "\n".join(lines)
+
+
+def cmd_show(ui, files):
+    ui.info("MoobFS: attributes", "\n\n".join(describe(f) for f in files))
+    return 0
+
+
+SET_TYPED, REMOVE_TYPED = "Set a typed attribute", "Remove a typed attribute"
+EDIT_TAGS, EDIT_COMMENT = "Edit tags", "Edit comment"
+
+
+def _fail(ui, err):
+    msg = os.strerror(err.errno) if isinstance(err, OSError) and err.errno else str(err)
+    if isinstance(err, OSError) and err.errno == 22:
+        msg += " (the layer refused the value)"
+    ui.error("MoobFS", msg)
+    return 1
+
+
+def cmd_edit(ui, path):
+    info = desktop.file_info(path)
+    if info.error:
+        ui.error("MoobFS", f"{path}: {info.error}")
+        return 1
+    actions = [EDIT_TAGS, EDIT_COMMENT]
+    if info.layer:
+        actions = [SET_TYPED] + ([REMOVE_TYPED] if info.typed else []) + actions
+    act = ui.choose("MoobFS: edit", os.path.basename(path) + "\n\n" + describe(path), actions)
+    try:
+        if act is CANCEL:
+            return 3
+        if act == EDIT_TAGS:
+            got = ui.entry("MoobFS: tags", "Tags, separated by commas", ", ".join(info.tags))
+            if got is CANCEL:
+                return 3
+            desktop.set_tags(path, got.split(","))
+        elif act == EDIT_COMMENT:
+            got = ui.entry("MoobFS: comment", "Comment", info.comment or "")
+            if got is CANCEL:
+                return 3
+            desktop.set_comment(path, got)
+        elif act == REMOVE_TYPED:
+            name = ui.choose("MoobFS: remove", "Attribute to remove",
+                             [a.name for a in info.typed])
+            if name is CANCEL:
+                return 3
+            desktop.remove_attribute(path, name)
+        else:
+            name = ui.entry("MoobFS: set", "Name ([a-z0-9_.], up to 64 bytes)", "")
+            if name is CANCEL:
+                return 3
+            old = {a.name: a for a in info.typed}.get(name.strip())
+            type_ = ui.choose("MoobFS: set", f"Type of {name.strip()}",
+                              list(desktop.EDIT_TYPES))
+            if type_ is CANCEL:
+                return 3
+            value = ui.entry("MoobFS: set", f"Value of {name.strip()} ({type_})",
+                             old.text if old and old.type == type_ else "")
+            if value is CANCEL:
+                return 3
+            desktop.set_attribute(path, name.strip(), type_, value)
+    except (OSError, ValueError) as err:
+        return _fail(ui, err)
+    return 0
+
+
+QUERY_HELP = ("Find files here where... (conditions joined by \"and\")\n"
+              "  kind = note    score >= 3    title ^= Draft    due exists\n"
+              "  due >? now  also matches files without due\n"
+              "  \"42\" or string:42 is the text; 42 is a number")
+
+
+def cmd_find(ui, directory, text):
+    if not desktop.on_layer(directory):
+        ui.error("MoobFS", "Search by attributes needs a folder on a MoobFS layer; "
+                 f"{directory} is not on one.")
+        return 1
+    if text is None:
+        text = ui.entry("MoobFS: find", QUERY_HELP, "")
+        if text is CANCEL:
+            return 3
+    try:
+        found = desktop.find(directory, text)
+    except (OSError, ValueError) as err:
+        return _fail(ui, err)
+    if not found.paths:
+        ui.info("MoobFS: find", f"No file under {directory} matches: {text}")
+        return 0
+    head = (f"{len(found.paths)}{'+' if found.truncated else ''} files match {text!r} "
+            f"(answered by the {found.backend}). Select to show them.")
+    rel = [os.path.relpath(p, directory) for p in found.paths]
+    chosen = ui.pick("MoobFS: find", head, rel)
+    if chosen and not reveal([os.path.join(directory, c) for c in chosen]):
+        ui.info("MoobFS: find", "\n".join(chosen))
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="moobfs-fm", description=__doc__.split("\n\n")[0])
+    ap.add_argument("--ui", default="auto", choices=("auto", "zenity", "kdialog", "text"))
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("show").add_argument("files", nargs="+")
+    sub.add_parser("edit").add_argument("file")
+    f = sub.add_parser("find")
+    f.add_argument("directory")
+    f.add_argument("query", nargs="?")
+    a = ap.parse_args(argv)
+    ui = make_ui(a.ui)
+    if a.cmd == "show":
+        return cmd_show(ui, a.files)
+    if a.cmd == "edit":
+        return cmd_edit(ui, a.file)
+    return cmd_find(ui, a.directory, a.query)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

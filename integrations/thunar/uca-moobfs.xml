@@ -1,0 +1,39 @@
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<!-- MoobFS custom actions for Thunar (ADR-0058). Thunar keeps every custom action in one file,
+     ~/.config/Thunar/uca.xml: copy the three <action> elements below inside its <actions>
+     element (or add them in Edit > Configure custom actions), then restart Thunar. -->
+<actions>
+<action>
+	<icon>document-properties</icon>
+	<name>MoobFS: show attributes</name>
+	<submenu>MoobFS</submenu>
+	<unique-id>moobfs-show</unique-id>
+	<command>moobfs-fm show %F</command>
+	<description>Typed user.moob.* and freedesktop user.xdg.* attributes</description>
+	<range></range>
+	<patterns>*</patterns>
+	<directories/><audio-files/><image-files/><other-files/><text-files/><video-files/>
+</action>
+<action>
+	<icon>document-edit</icon>
+	<name>MoobFS: edit attributes…</name>
+	<submenu>MoobFS</submenu>
+	<unique-id>moobfs-edit</unique-id>
+	<command>moobfs-fm edit %f</command>
+	<description>Set or remove a typed attribute, edit tags and comment</description>
+	<range>1-1</range>
+	<patterns>*</patterns>
+	<directories/><audio-files/><image-files/><other-files/><text-files/><video-files/>
+</action>
+<action>
+	<icon>edit-find</icon>
+	<name>MoobFS: find files here where…</name>
+	<submenu>MoobFS</submenu>
+	<unique-id>moobfs-find</unique-id>
+	<command>moobfs-fm find %f</command>
+	<description>Query the typed attributes of a MoobFS layer</description>
+	<range>1-1</range>
+	<patterns>*</patterns>
+	<directories/>
+</action>
+</actions>
