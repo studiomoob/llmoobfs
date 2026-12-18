@@ -201,3 +201,13 @@ pylib-test`: all exit 0. Two first attempts failed on the invocation, not the tr
 lists files with `git ls-files`, so it was rerun in a `git init` of the export, and
 `vm/build-tests.sh` was first called without its output directory. `make man-lint` passed in a
 `debian:trixie` container with mandoc, since the host has none.
+
+## Addendum, 2026-12-18: the CI's KASAN jobs and an older uapi header
+
+On the pull request (#235, head `bf68af07`) the four "Layer suite under KASAN/lockdep" jobs failed
+while building the tests: `tests/e5-private.c` uses `RWF_NOAPPEND`, which Linux's uapi added in
+6.9, and the CI's Ubuntu 24.04 runner has the 6.8 headers. The preflight above built the tests on
+Debian 13 only; the check of new tests in an `ubuntu:24.04` container, a known step for this
+reason since 2026-10-28, was not run. Fix: the test defines `RWF_NOAPPEND` as the kernel does
+(`0x00000020`, `include/uapi/linux/fs.h` of 7.3.4) when the header lacks it. `vm/build-tests.sh`
+then built all 49 binaries in an `ubuntu:24.04` container (gcc 13), and `make checkpatch` passed.

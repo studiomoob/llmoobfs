@@ -44,6 +44,11 @@
 #include <sys/uio.h>
 #include <unistd.h>
 
+/* Linux 6.9's uapi; older headers (the CI's Ubuntu 24.04 has 6.8) lack it */
+#ifndef RWF_NOAPPEND
+#define RWF_NOAPPEND ((__kernel_rwf_t)0x00000020)
+#endif
+
 static int hold(const char *ready)
 {
 	int fd = open(ready, O_CREAT | O_WRONLY | O_TRUNC, 0644);
