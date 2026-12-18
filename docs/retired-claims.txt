@@ -728,3 +728,16 @@ Nada disso está numa tag ainda
 `v0.6.2-experimental`, fora de tag
 Patch tag of the fix batch of journal 0334
 (fixed on `main`, journal 0312)
+# Journal 0352, 2026-12-18: the apt key of 2026-11-17 is retired (passphrase lost); the index is
+# signed at deploy with a key held as the github-pages environment's secret (ADR-0055).
+held offline by the maintainer
+maintainer's offline key (fingerprint in `SECURITY.md`)
+offline do mantenedor (fingerprint no `SECURITY.md`)
+| Actions secrets | None.
+created 2026-11-17, expires 2028-11-16
+expires 2028-11-16) signs the apt repository's index
+its packages are to be the first published there
+seus pacotes serão os primeiros publicados nele
+are built from `v0.6.2-experimental` for Debian 13 (ADR-0041)
+são gerados de `v0.6.2-experimental` para o Debian 13 (ADR-0041)
+before the first `apt update`; it must be

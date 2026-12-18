@@ -367,3 +367,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0349 — Hypothesis H5 pinned on the kernel interface: step `pathlsm`](0349-h5-path-lsm-step.md)
 - [0350 — Hypothesis H4 pinned: step `hidingmount`](0350-h4-hiding-mount-step.md)
 - [0351 — v0.7.0-experimental: the release commit, the tag and the advisories](0351-v0-7-0-release-preparation.md)
+- [0352 — The apt index signed at deploy with a key held as an environment secret (ADR-0055); the index of 0.7.0](0352-apt-key-as-environment-secret.md)

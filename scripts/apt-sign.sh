@@ -1,15 +1,16 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# ADR-0041: the maintainer's one step, on the maintainer's own machine, where the key is. Signs
-# the apt repository's Release as InRelease, after checking that Release gives the hashes of the
-# Packages next to it and that every package hash in Packages is one of the expected ones.
-# Needs gpg. Nothing leaves the machine; the signed files are then committed by pull request.
+# ADR-0041: signs the apt repository's Release as InRelease with a key in the local keyring,
+# after checking that Release gives the hashes of the Packages next to it and that every package
+# hash in Packages is one of the expected ones. Needs gpg. Since ADR-0055 the published index is
+# signed at deploy by scripts/apt-site.sh, not with this script; it stays for `make apt-test`
+# (throwaway keys) and for an emergency signature by hand with a key given to it.
 #
 #   sh scripts/apt-sign.sh DIST FINGERPRINT EXPECTED
 #
-# DIST is the suite's directory (site/apt/dists/experimental); FINGERPRINT the key's full
-# fingerprint (SECURITY.md); EXPECTED a file of "<sha256> <file>" lines, the MOOBFS_APT_DEB lines
-# of the two builds (scripts/apt-debs.sh on the test host and in CI), which must agree. An
+# DIST is the suite's directory; FINGERPRINT the key's full fingerprint; EXPECTED a file of
+# "<sha256> <file>" lines, the MOOBFS_APT_DEB lines of the two builds (scripts/apt-debs.sh on the
+# test host and in CI), which must agree (site/apt/expected has that format). An
 # existing InRelease is not replaced without FORCE=1 (AGENTS.md).
 set -eu
 die() { echo "apt-sign: $*" >&2; exit 1; }

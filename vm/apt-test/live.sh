@@ -8,7 +8,7 @@
 # markers.
 set -eu
 KVER=6.12.113+deb13-amd64   # the kernel of the 2026-10-21 cloud image (journal 0206)
-FPR=35E6715F0D27D8FACD8456C294918AEE2850F202   # SECURITY.md, "Package signing key"
+FPR='<NEW_FINGERPRINT>'   # SECURITY.md, "Package signing key" (ADR-0055), 40 hex digits, no spaces
 URL=https://studiomoob.github.io/llmoobfs/apt
 KEYRING=/usr/share/keyrings/moobfs-archive-keyring.pgp
 mark() { echo "$*"; }

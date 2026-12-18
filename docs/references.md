@@ -2437,3 +2437,16 @@ Read on 2026-12-15 for the step `hidingmount`. Section number confirmed at batch
   (<https://github.com/systemd/systemd>, main branch, through Context7, already cited in §91).
   The step's stand-in is an empty mode-000 directory bound over the subdirectory and made
   read-only; systemd itself is not run in the guest.
+
+## 95. The apt index signed at deploy with an environment secret (journal 0352, ADR-0055)
+
+- GitHub Actions, deployment environments and environment secrets: a job gets an environment's
+  secrets only when it names the environment and its protection rules (deployment branches,
+  reviewers) have passed. "Deployments and environments",
+  <https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments>,
+  and "Managing environments for deployment",
+  <https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments>
+  (read through Context7 on 2026-12-18).
+- GnuPG 2.4: `gpg --batch --import`, `--show-keys --with-colons`, `--clearsign` with
+  `--local-user <fingerprint>!` and `--pinentry-mode loopback`, and `gpgconf --kill`, already
+  cited in §70: <https://www.gnupg.org/documentation/manuals/gnupg/>.

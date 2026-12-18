@@ -102,3 +102,14 @@ not labor time.
   changelog, text fixed in the tag. The packaging now says neither; whether the first published
   version is `0.6.1` with that text or the next tag is the maintainer's choice (journal 0301).
   Decided the same day: the first published version is `0.6.2`, from `v0.6.2-experimental`.
+
+## Note, 2026-12-18: key custody replaced by ADR-0055 (journal 0352)
+
+The passphrase of the key of item 2 (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`) is
+lost, so the key cannot sign; it is retired, not known to be compromised. Items 2 and 3 (an
+offline key held by the maintainer, who signs and commits `InRelease`) are replaced by
+[ADR-0055](0055-apt-index-signed-at-deploy.md): a new key held only as the secret
+`APT_SIGNING_KEY` of the `github-pages` environment, and `InRelease` made at deploy by
+`scripts/apt-site.sh` after every package is rebuilt and found equal to the committed
+`site/apt/expected`. Alternative 1 above, not taken on 2026-11-17, is in substance what ADR-0055
+takes, with those checks. The rest of this decision stands. The text above is kept as written.

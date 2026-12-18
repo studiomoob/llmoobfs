@@ -19,13 +19,13 @@ of that organization; the project changes only what belongs to its own repositor
 | `main` branch | Pull requests and the checks `Tools and sanitizers`, `Native Linux VM` and `Layer suite under KASAN/lockdep` are required. Force pushes and deletion are disabled. Administrators can bypass the classic protection; signed commits are not required. Since 2026-10-28 a repository ruleset `main` repeats these rules with no bypass and allows only merge commits (journal 0217), so that OpenSSF Scorecard can read the protection with the default token (journal 0225). Since 2026-10-30 the ruleset also blocks a merge that adds a CodeQL alert of high or critical security severity or of error severity (journal 0240). |
 | Releases | Immutable since 2026-10-30: a published release's assets cannot be changed and its tag cannot be moved or deleted (journal 0240). |
 | Web commits | Commits made in the GitHub web interface must carry a `Signed-off-by` line since 2026-10-30 (journal 0240), as the DCO requires of every commit. |
-| Actions secrets | None. Workflows use the job's `GITHUB_TOKEN` only. |
+| Actions secrets | Since 2026-12-18, one environment secret: `APT_SIGNING_KEY` in the `github-pages` environment, the apt repository's signing key, passed only to the step of `.github/workflows/pages.yml` that runs `scripts/apt-site.sh` (ADR-0055, journal 0352). No repository or organization secret; every other workflow uses the job's `GITHUB_TOKEN` only. |
 | Deploy keys | None. |
-| Site | The `github-pages` environment, deployed from `main` by `.github/workflows/pages.yml` with an OIDC token (`id-token: write`). |
+| Site | The `github-pages` environment, deployed from `main` by `.github/workflows/pages.yml` with an OIDC token (`id-token: write`). Its deployment branches must be `main` only, since it holds `APT_SIGNING_KEY` (ADR-0055). |
 | Private vulnerability reporting | Enabled. |
 | Secret scanning and push protection | Enabled. |
 | Dependabot | Alerts enabled; version updates for actions by `.github/dependabot.yml`; automatic security-fix pull requests enabled on 2026-10-26 (journal 0205). |
-| apt repository key | One OpenPGP key (Ed25519, fingerprint `35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`, expires 2028-11-16) signs the apt repository's index; it is held offline by the maintainer, with an offline backup, and is not on GitHub, CI or the test hosts (ADR-0041, journal 0302). Rotation and loss: `docs/apt-repository.md`. |
+| apt repository key | Since 2026-12-18, one OpenPGP key (Ed25519, signing only, no passphrase, two-year expiry, fingerprint `<NEW_FINGERPRINT>`) signs the apt repository's index at each deploy of the site; it exists only as the environment secret `APT_SIGNING_KEY` above, with no other copy (ADR-0055, journal 0352). The key of 2026-11-17 (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`, ADR-0041) is retired: its passphrase was lost; not known to be compromised. Rotation and loss: `docs/apt-repository.md`. |
 | Outside GitHub | The maintainer's own kernel.org account and patch-signing key, used for upstream kernel patches, not for this repository. The dedicated benchmark host is reached by an SSH key the maintainer holds; CI has no access to it, and its address is not published. |
 
 Re-read this table when an owner, a collaborator, a secret, a key or a protection rule changes,
@@ -50,6 +50,12 @@ push or deletion, administrators not enforced; the ruleset `main` active with no
 (deletion, non-fast-forward, pull request, required checks, code scanning); immutable releases
 on; web commit sign-off required; the `github-pages` environment only; private vulnerability
 reporting, secret scanning, push protection, Dependabot alerts and security updates enabled.
+*Changed on 2026-12-18 (journal 0352, ADR-0055), not yet read back from the API when written:*
+the apt signing key moves from the maintainer's machine to the environment secret
+`APT_SIGNING_KEY` of `github-pages`, the repository's first Actions secret, and that
+environment's deployments are to be limited to `main`. Re-read with
+`gh api repos/studiomoob/llmoobfs/environments/github-pages` and
+`.../environments/github-pages/secrets` once the secret is set.
 
 ## 2. Incidents
 
@@ -63,7 +69,9 @@ available):
 
 1. **Contain.** Revoke what may be compromised: GitHub sessions and personal tokens, SSH keys,
    the patch-signing key if it is involved. Disable the affected workflow (`gh workflow disable`)
-   if an action is suspected. Do not delete evidence: no force-push, no history rewrite.
+   if an action is suspected. If a workflow, an action or an admin account of the repository may
+   have run in the `github-pages` environment, treat the apt signing key as stolen: delete the
+   secret `APT_SIGNING_KEY` and rotate the key (`docs/apt-repository.md`, ADR-0055). Do not delete evidence: no force-push, no history rewrite.
 2. **Record privately.** Open a draft security advisory in the repository and keep the timeline
    there until it can be public.
 3. **Triage.** What could have been changed or read, since when. Compare `main` and every tag
