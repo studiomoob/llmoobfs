@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # shellcheck shell=sh
 # Regression tests of the fixes of journal 0334, sourced by vm/suite.sh from $BIN, where
-# vm/build-tests.sh copies this file. PRIVATE BRANCH ONLY until the disclosure of journal 0334:
-# never push it. Each step runs on ext4, btrfs and XFS, the operation on the lower directly (the
+# vm/build-tests.sh copies this file. Kept off the public branches until the coordinated
+# disclosure of journal 0334, and published with it. Each step runs on ext4, btrfs and XFS, the operation on the lower directly (the
 # control) and the same operation through the layer, and passes when they agree.
 #   e5p1  truncate(2) and open(O_RDONLY | O_TRUNC) of a file a running program was executed
 #         from refused with ETXTBSY, as on the lower (tests/e5-private.c)

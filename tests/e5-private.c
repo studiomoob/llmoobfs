@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * e5-private: helper for the private E5 candidates P1 and P2 (journal 0332 counts them; their
- * description is kept outside the repository). PRIVATE BRANCH ONLY: never push this file.
+ * e5-private: helper for the E5 candidates P1 and P2 (journal 0332 counts them; journal 0334
+ * describes them and their fixes). Kept off the public branches until the coordinated
+ * disclosure of journal 0334, and published with it; the name is kept from that time.
  *
  *   e5-private hold <ready file>     creates <ready file>, then sleeps until killed; run from a
  *                                    copy of this binary on the lower, so that the lower inode

@@ -107,11 +107,11 @@
 #                       and not in vm-test
 #   e5repro             only when named: the reproducers of the E5 pilot's candidates (journal
 #                       0332), control on the lower and the same operation through the layer,
-#                       one E5_<ID>_(NOT_)REPRODUCED line each (vm/suite-e5repro.sh; private
-#                       branch); formats the scratch disk; MOOB_E5V2=FILES,LIMIT_MS,MIN_MS,IDLE_S
+#                       one E5_<ID>_(NOT_)REPRODUCED line each (vm/suite-e5repro.sh);
+#                       formats the scratch disk; MOOB_E5V2=FILES,LIMIT_MS,MIN_MS,IDLE_S
 #   setflcopy           copy_file_range and FICLONE after F_SETFL cleared O_APPEND answer
 #                       through the layer as on the lower (tests/setfl-copy.c, journal 0334)
-#   e5p1                regression test of journal 0334 (vm/suite-e5fix.sh; private branch):
+#   e5p1                regression test of journal 0334 (vm/suite-e5fix.sh):
 #                       truncation of a file a running program was executed from, ETXTBSY
 #                       through the layer as on the lower
 #   e5p2                regression test of journal 0334 (same file): append-only set on the

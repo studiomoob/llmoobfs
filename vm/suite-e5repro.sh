@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# Step e5repro of vm/suite.sh, sourced by it; only when named in MOOB_ONLY. PRIVATE BRANCH ONLY:
-# it runs the reproducers of the private E5 candidates too; never push it.
+# Step e5repro of vm/suite.sh, sourced by it; only when named in MOOB_ONLY. It runs the
+# reproducers of the E5 candidates P1 and P2 too, so it was kept off the public branches until
+# the coordinated disclosure of journal 0334, and published with it.
 # The reproducers of the E5 pilot (journal 0332): each candidate's operation runs on the lower
 # directly (the control) and through the layer, and the step prints one line per candidate and
 # lower:

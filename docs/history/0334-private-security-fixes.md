@@ -248,3 +248,9 @@ table) on the dedicated host with a guest kernel without 19b18e01d036, recording
 
 2026-12-13: done (section "P2 extension and batch validation"). What remains is the disclosure
 decision of `SECURITY.md`; the 72-hour campaign of ADR-0051 runs on this tree (journal 0327).
+
+*Note, 2026-12-18:* before the batch's pull request, the headers of `vm/suite-e5fix.sh`,
+`vm/suite-e5repro.sh` and `tests/e5-private.c`, and the lines of `vm/suite.sh` and
+`vm/build-tests.sh` that named them private, were reworded: these regression tests and
+reproducers are published with the fixes and the advisories, as the disclosure decisions above
+order. The "PRIVATE" markers were removed from the batch's commit messages, which changes no tree.
