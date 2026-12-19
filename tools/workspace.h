@@ -652,27 +652,32 @@ static inline int ws_mount_data(const char *lower, const struct ws_args *a, char
 
 /*
  * Whether one entry of the supported-kernels list, len bytes at e, names release: the release
- * itself, or a series whose one '*' stands for one or more digits (Ubuntu's ABI number,
- * ADR-0036), as scripts/install.sh and packaging/debian/rules read it.
+ * itself, or a series whose each '*' stands for one or more digits (Ubuntu's ABI number,
+ * ADR-0036; a rolling distribution's stable release and package release, ADR-0060), as
+ * scripts/install.sh and packaging/debian/rules read it. The character after a '*' is never a
+ * digit (scripts/check-matrix-page.sh), so each '*' takes every digit there.
  */
 static inline int ws_kernel_entry(const char *e, size_t len, const char *release)
 {
-	size_t rlen = strlen(release), pre, post, i;
-	const char *star = memchr(e, '*', len);
+	size_t rlen = strlen(release), i = 0, j = 0, d;
 
 	if (!rlen)
 		return 0;
-	if (!star)
-		return len == rlen && !memcmp(e, release, rlen);
-	pre = (size_t)(star - e);
-	post = len - pre - 1;
-	if (memchr(star + 1, '*', post) || rlen <= pre + post || memcmp(e, release, pre) ||
-	    memcmp(star + 1, release + rlen - post, post))
-		return 0;
-	for (i = pre; i < rlen - post; i++)
-		if (release[i] < '0' || release[i] > '9')
+	while (i < len) {
+		if (e[i] == '*') {
+			for (d = 0; j + d < rlen && release[j + d] >= '0' && release[j + d] <= '9'; d++)
+				;
+			if (!d)
+				return 0;
+			j += d;
+		} else if (j >= rlen || e[i] != release[j]) {
 			return 0;
-	return 1;
+		} else {
+			j++;
+		}
+		i++;
+	}
+	return j == rlen;
 }
 
 /* Whether release is named by a line of the supported-kernels text (comments, blanks ignored). */

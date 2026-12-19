@@ -20,10 +20,15 @@ for m in supported-kernels kasan-pins; do
 done
 
 bt=$(printf '\140') # a backtick, kept out of quoted patterns
-# the first code span of each row is its entry: a Debian release or an Ubuntu series (ADR-0036)
+# the first code span of each row is its entry: a Debian release or a series (ADR-0036, ADR-0060)
 listed=$(block supported-kernels | sed -n "s/^[^${bt}]*${bt}\([0-9][^${bt}]*\)${bt}.*/\1/p" | sort)
 want=$(grep -v '^#' scripts/supported-kernels | grep -v '^ *$' | sort)
 [ "$listed" = "$want" ] || bad "supported releases differ from scripts/supported-kernels: page [$(printf %s "$listed" | tr "\n" " ")] list [$(printf %s "$want" | tr "\n" " ")]"
+
+# each '*' of an entry stands for one or more digits and takes every digit there (ADR-0036,
+# ADR-0060), so the character after it must be neither a digit nor another '*'
+starbad=$(grep -v '^#' scripts/supported-kernels | grep -E '[*][0-9*]' || true)
+[ -z "$starbad" ] || bad "a '*' followed by a digit or a '*' in scripts/supported-kernels: $starbad"
 
 yaml() { sed -n "s/^ *$1: *//p" .github/workflows/kasan.yml; }
 pins=$(block kasan-pins | grep -o 'upstream [0-9][0-9.]*[0-9]' | sed 's/^upstream //' | sort)

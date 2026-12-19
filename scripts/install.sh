@@ -33,18 +33,24 @@ need_root() {
 }
 
 # One entry of scripts/supported-kernels against a release: an exact release, or a series whose
-# one '*' stands for one or more digits (Ubuntu's ABI number, ADR-0036). tools/workspace.h
-# (ws_kernel_listed) and packaging/debian/rules (BUILD_EXCLUSIVE_KERNEL) read it the same way.
+# each '*' stands for one or more digits (Ubuntu's ABI number, ADR-0036; a rolling distribution's
+# stable release and package release, ADR-0060). The character after a '*' in an entry is never a
+# digit (scripts/check-matrix-page.sh), so each '*' takes every digit there. tools/workspace.h
+# (ws_kernel_entry) and packaging/debian/rules (BUILD_EXCLUSIVE_KERNEL) read it the same way.
 kernel_matches() {
-	case $1 in
-	*'*'*)
-		pre=${1%%\**} post=${1#*\*}
-		case $2 in "$pre"*"$post") ;; *) return 1 ;; esac
-		mid=${2#"$pre"} mid=${mid%"$post"}
-		case $mid in '' | *[!0-9]*) return 1 ;; esac
-		;;
-	*) [ "$1" = "$2" ] ;;
-	esac
+	km_p=$1 km_r=$2
+	while :; do
+		case $km_p in
+		*'*'*)
+			km_lit=${km_p%%\**} km_p=${km_p#*\*}
+			case $km_r in "$km_lit"*) km_r=${km_r#"$km_lit"} ;; *) return 1 ;; esac
+			km_d=${km_r%%[!0-9]*}
+			[ -n "$km_d" ] || return 1
+			km_r=${km_r#"$km_d"}
+			;;
+		*) [ "$km_p" = "$km_r" ]; return ;;
+		esac
+	done
 }
 
 supported() {
