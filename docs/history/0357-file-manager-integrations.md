@@ -186,3 +186,61 @@ query; an untyped value refused with `EINVAL`), the helper, and the extension un
   `FM_CHECKS_PASS (module absent)` and `MOOBFS_FM_PASS`. Its 15 screenshots (and the three file
   managers' logs) are in `MoobFS-local/fm-screens/vm-on-layer/`, outside the repository; run 3's
   are kept on the test host in `~/b57fm/keep/fm-test-run3`.
+
+## Note of 2026-12-19, 06:15 to 09:00 Brasília time (calendar time): Debian packages
+
+- **Decision** (maintainer, 2026-12-19): ship the Python library and the integrations as Debian
+  packages, so that the plugins install with `apt install`. Recorded as the amendment of
+  2026-12-19 to ADR-0058, which replaces the packaging proposal of its §5.
+- **Changes.** `packaging/debian/control` and `rules` build five more binary packages from the
+  `moobfs` source: `python3-moobfs` (plain install into `/usr/lib/python3/dist-packages` with a
+  minimal dist-info; `dh-sequence-python3`), `moobfs-file-manager` (`moobfs-fm`, the Thunar
+  actions), `nautilus-moobfs`, `nemo-moobfs` (into `/usr/share/nemo-python/extensions`, which
+  removes the Nemo directory issue for packaged installs) and `dolphin-moobfs` (service menus kept
+  0755 after `dh_fixperms`, with a lintian override). The bindings and dialogs are Recommends,
+  each in the package of its own file manager. `copyright` gained the LGPL-2.1+ stanza for
+  `python/` and `integrations/`. `scripts/build-debs.sh` copies the library and integrations and
+  checks for `dh_python3`; `dh-python` was added to `vm/install-test/Dockerfile` and to the
+  containers of `scripts/repro-ko.sh`; `scripts/apt-debs.sh` installs it only for a tag whose
+  control uses `dh-sequence-python3`. `scripts/fm-install.sh` refuses while
+  `moobfs-file-manager` is installed. `vm/package-test/guest.sh` installs, upgrades, rolls back,
+  reinstalls and purges the five with the other two and runs `fm_smoke`; `in-container.sh`
+  changed only in its PASS sentence (another branch changes that file for RPM).
+- **Alternative not taken:** one `moobfs-file-manager` package with every file. With the
+  bindings as Recommends it would pull the other desktops' libraries on every host (a bare
+  Debian 13 container: 158 packages for `nemo-python`, 475 for `kdialog`); with them as Suggests
+  the GNOME extension would not load after `apt install`. Debian's `nextcloud-desktop` source
+  splits its integrations the same way.
+- **Evidence.**
+  - Two builds of `scripts/build-debs.sh 0.5.0~fm1` in a `debian:trixie-slim` container (pinned
+    digest) on the test host, the second with another path, `umask 077` and another time zone,
+    `SOURCE_DATE_EPOCH` fixed: all seven packages byte-identical (`python3-moobfs` `1eb0c23a…`,
+    `moobfs-file-manager` `67346fd1…`, `nautilus-moobfs` `d1050bd9…`, `nemo-moobfs` `bcd57a13…`,
+    `dolphin-moobfs` `16064347…`). `dpkg-deb -I`/`-c` showed the relations and paths above;
+    `python3-moobfs` got `Depends: python3:any`, and `moobfs-fm` the shebang `#! /usr/bin/python3`.
+    `make repro-test` itself was not run.
+  - lintian (Debian 13) on the seven: `executable-not-elf-or-script` for the service menus (now
+    overridden), `no-manual-page` for `moobfs-fm`, and `copyright-without-copyright-notice` on
+    every package including the two existing ones; the last two are open.
+  - `make package-test` (Debian 13, Secure Boot, 2 vCPUs, 4 GB, KVM, under `flock
+    ~/hostvm.lock`), first run 07:13 to 08:06: everything up to the smoke test passed (the five
+    installed with their Recommends, `moobfs-fm show` and `find` through the kernel, the other
+    user refused), then `MOOBFS_PACKAGE_FAIL: extension probe: ... Permission denied`: the probe
+    script was written into the tester's 0700 home and run as another user. Error of the test,
+    fixed (the script is written to `/srv`). Second run 08:07 to 08:58, `ELAPSED: 1708 s under
+    KVM`: `FM_PACKAGES` (the extension loaded under Nautilus 4.0.1-2 with the packaged library),
+    upgrade, roll back, purge, reinstall and the kernel upgrade as before, `MOOBFS_PACKAGE_PASS`.
+    Only Debian 13; `MOOB_DISTRO=sid` and `ubuntu2604` were not run with the new packages.
+  - `make lint`, `make fm-test`, `sh scripts/check-retired-claims.sh` and `git diff --check`
+    passed on macOS.
+- **What the release that publishes them needs** (not done; `site/apt/expected` and the index
+  are unchanged): `scripts/apt-debs.sh` run twice on the tag, independently, each printing seven
+  `MOOBFS_APT_DEB` lines that must agree; the seven hashes go into `site/apt/expected` and the
+  signed index, with the tag's line in `site/apt/builds` (ADR-0055 §2). Because the deploy builds
+  every published version again from its tag, the conditional `dh-python` keeps 0.6.2 and 0.7.0
+  on their recorded toolchain and hashes. `docs/operations.md` would then gain the `apt install
+  nautilus-moobfs` (or `nemo-moobfs`, `dolphin-moobfs`) line, and `make apt-test`, which installs
+  only the two older packages, could install one of the new ones.
+- **Limitations.** No manual page for `moobfs-fm`; the smoke test loads only the Nautilus
+  extension (Nemo and Dolphin are covered by `make fm-vm-test` from `make fm-install`, not from
+  the packages); the package test did not run on sid or Ubuntu.

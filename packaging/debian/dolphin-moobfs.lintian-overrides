@@ -1,0 +1,3 @@
+# KF6 runs a service menu only when its file is executable (ADR-0058)
+dolphin-moobfs: executable-not-elf-or-script [usr/share/kio/servicemenus/moobfs-attributes.desktop]
+dolphin-moobfs: executable-not-elf-or-script [usr/share/kio/servicemenus/moobfs-find.desktop]

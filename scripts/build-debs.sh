@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
 # Roadmap item C6 (ADR-0028): builds the experimental moobfs-dkms and moobfs-tools packages
-# on Debian. Needs build-essential, debhelper and dh-dkms. Nothing is installed or published.
+# on Debian, and python3-moobfs and moobfs-file-manager (ADR-0058, amendment of 2026-12-19).
+# Needs build-essential, debhelper, dh-dkms and dh-python. Nothing is installed or published.
 #
 #   sh scripts/build-debs.sh [VERSION [OUTDIR]]
 #
@@ -18,16 +19,18 @@ OUT=${2:-build/deb}
 case $VERSION in
 '' | *[!0-9A-Za-z.+~]* | [!0-9]*) die "version '$VERSION' is not a Debian native version" ;;
 esac
-for t in dpkg-buildpackage dh dh_dkms; do
-	command -v "$t" >/dev/null 2>&1 || die "$t not found: apt install build-essential debhelper dh-dkms"
+for t in dpkg-buildpackage dh dh_dkms dh_python3; do
+	command -v "$t" >/dev/null 2>&1 || die "$t not found: apt install build-essential debhelper dh-dkms dh-python"
 done
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 src=$work/moobfs-$VERSION
 mkdir -p "$src"
-# only what the two packages are built from; layer/ build output stays behind
+# only what the packages are built from; layer/ build output and Python caches stay behind
 tar -cf - Makefile LICENSE common include layer/*.c layer/*.h layer/Makefile tools man \
-	scripts/supported-kernels | tar -xf - -C "$src"
+	scripts/supported-kernels python/pyproject.toml python/LICENSE python/src/moobfs/*.py \
+	integrations/helper/moobfs-fm integrations/nautilus/moobfs_extension.py \
+	integrations/dolphin/*.desktop integrations/thunar/uca-moobfs.xml | tar -xf - -C "$src"
 cp -R packaging/debian "$src/debian"
 if [ -n "${SOURCE_DATE_EPOCH:-}" ]; then
 	when=$(date -u -R -d "@$SOURCE_DATE_EPOCH")

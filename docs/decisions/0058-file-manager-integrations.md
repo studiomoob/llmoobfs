@@ -238,3 +238,66 @@ None that blocks this work. Two limits are recorded for later, not changed here:
   directory gets the walk, not the index (the case ADR-0054 designs).
 - Results whose path the kernel did not keep (`MOOB_RES_PATH_UNKNOWN`, longer than 256 bytes) have
   no name to show and are dropped from the file manager's list.
+
+## Amendment, 2026-12-19: the library and the integrations as Debian packages (journal 0357)
+
+The maintainer decided on 2026-12-19 to ship the Python library and the integrations as Debian
+packages, so that the plugins install with `apt install`. This replaces the packaging proposal of
+§5 (kept above); the rest of the ADR is unchanged. Estimated effort: S (hours) for the packaging
+and its test; S more at the first release that publishes them. Estimates, not labor time.
+
+- **Five binary packages from the same source package** (`moobfs`), built by
+  `scripts/build-debs.sh` with the other two and at the same version:
+
+  | Package | Contents | Relations |
+  |---|---|---|
+  | `python3-moobfs` | `/usr/lib/python3/dist-packages/moobfs/*.py`, a `moobfs-0.1.0.dist-info` with `METADATA` and `INSTALLER` (no `RECORD`, so pip sees it and will not remove it) | `Depends: ${python3:Depends}` (the standard library only); `Suggests: moobfs-dkms, moobfs-tools` |
+  | `moobfs-file-manager` | `/usr/bin/moobfs-fm`; the Thunar actions in `/usr/share/moobfs/thunar/uca-moobfs.xml` | `Depends: python3-moobfs (= same version)`; `Recommends: zenity \| kdialog`; `Suggests` the three below and `thunar`; `Enhances: thunar` |
+  | `nautilus-moobfs` | `/usr/share/nautilus-python/extensions/moobfs_extension.py` | `Depends: moobfs-file-manager (=)`; `Recommends: python3-nautilus`; `Enhances: nautilus` |
+  | `nemo-moobfs` | `/usr/share/nemo-python/extensions/moobfs_extension.py` | `Depends: moobfs-file-manager (=)`; `Recommends: nemo-python`; `Enhances: nemo` |
+  | `dolphin-moobfs` | `/usr/share/kio/servicemenus/moobfs-{attributes,find}.desktop`, mode 0755 | `Depends: moobfs-file-manager (=)`; `Recommends: kdialog`; `Enhances: dolphin` |
+
+- **Split per file manager**, as §5 proposed and as Debian ships `nautilus-nextcloud`,
+  `nemo-nextcloud` and `dolphin-nextcloud` from one source: each binding is recommended only by
+  the package of its own file manager. One package recommending `python3-nautilus`,
+  `nemo-python` and `kdialog` would put the other desktops' libraries on every host, since apt
+  installs Recommends by default (in a bare Debian 13 container `apt-get install -s` counts 158
+  packages for `nemo-python`, its GTK 3 and Nemo extension libraries, and 475 for `kdialog`, its
+  Qt 6 and KF6 libraries; none of the three bindings pulls the file manager itself); with
+  Suggests instead, `apt install` on GNOME would put an
+  extension in place that never loads until the user finds `python3-nautilus`. Thunar needs no
+  binding (its custom actions are native), so its file stays in `moobfs-file-manager`.
+- **Recommends, not Depends, on the bindings and dialogs.** Each is installed by default, which
+  is what a user of that file manager needs, but none is required for the package to be
+  correct: without the binding the extension file is inert and the file manager runs as before;
+  without zenity or kdialog `moobfs-fm` falls back to its text interface (§1), which a terminal
+  can still use; `--no-install-recommends` (servers, the test's minimal images) stays possible.
+  `zenity | kdialog` takes either dialog program; `dolphin-moobfs` recommends `kdialog` because
+  its service menus call `moobfs-fm --ui kdialog`.
+- **The Nemo directory issue is gone for the package**: `nemo-moobfs` installs into
+  `/usr/share/nemo-python/extensions`, the system directory nemo-python 6.4 reads.
+  `make fm-install` stays for builds from the tree and now refuses to run while
+  `moobfs-file-manager` is installed (without `FORCE=1`), because Nautilus reads
+  `/usr/local/share` and `/usr/share` alike and would show every column and menu twice.
+- **Plain install, not pybuild.** The library has no compiled part, no console script and no
+  dependency outside the standard library, so `debian/rules` installs the files and
+  `dh_python3` (`dh-sequence-python3`, `Build-Depends: python3:any`) computes the interpreter
+  dependency, rewrites `moobfs-fm`'s `#!/usr/bin/env python3` to `#! /usr/bin/python3` and
+  byte-compiles at install time, so no `.pyc` is shipped and the build stays reproducible. The
+  `moobfs.mcp` and `moobfs.langgraph` modules ship too; they need the `mcp` and `langgraph`
+  distributions, which Debian does not package; without them their import fails with
+  `ImportError` and the rest of the library is unaffected.
+- **Reproducible**: two builds with different paths, umask and time zone give identical bytes
+  for all seven packages (journal 0357); `make repro-test` compares every package
+  `build-debs.sh` makes, so it covers the new ones.
+- **Tested** by `make package-test` (`vm/package-test/guest.sh`, `fm_smoke`): the five packages
+  are installed, upgraded, rolled back and purged with the other two; apt installed each
+  Recommends; `moobfs-fm` showed and found through the kernel and refused another user's
+  domain; the extension loaded under the distribution's Nautilus 4.0 typelib with the packaged
+  library. The full integration test stays `make fm-vm-test`.
+- **Publication is a release step, not done here.** `site/apt/expected` and the index are not
+  changed. At the next release `scripts/apt-debs.sh` builds the tag twice, and each build now
+  prints seven `MOOBFS_APT_DEB` lines; the seven hashes go into `site/apt/expected` and the
+  index (ADR-0055 §2). `apt-debs.sh` installs `dh-python` only for a tag whose `control` uses
+  `dh-sequence-python3`, so the versions already published are rebuilt at deploy with the
+  toolchain they were built with and keep their hashes.

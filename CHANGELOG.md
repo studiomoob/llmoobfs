@@ -56,7 +56,12 @@
   (`show`, `edit`, `find`). Typed attributes are shown and edited through the layer and "find
   files here where ..." asks the folder's domain as the user; off a layer they show the plain
   `user.*` attributes and KDE's tags, comment and rating, with no search. `make fm-install`,
-  `make fm-test`, `make fm-vm-test`. Not packaged or published.
+  `make fm-test`, `make fm-vm-test`.
+- Debian packages for the Python library and the file-manager integrations (ADR-0058 amendment
+  of 2026-12-19; journal 0357): `python3-moobfs`, `moobfs-file-manager`, `nautilus-moobfs`,
+  `nemo-moobfs` and `dolphin-moobfs`, built with the other two by `make deb`, reproducible, and
+  installed, upgraded, rolled back and purged by `make package-test` with a smoke test of the
+  helper and the extension. Not yet in the apt repository: adding them is a release step.
 - **The apt repository's signing key changed; hosts that use it must replace the key**
   (ADR-0055, journal 0352). The passphrase of the key of 2026-11-17
   (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`) is lost, so it can no longer sign; it is

@@ -2615,3 +2615,16 @@ Placeholder number: the section gets its number when the batch is integrated.
   the VM test of journal 0357. nemo-python 6.4.0 loads extensions only from
   `/usr/share/nemo-python/extensions` and the user's data directory (strings of
   `libnemo-python.so` in Debian 13), unlike nautilus-python, which follows `$XDG_DATA_DIRS`.
+- Debian Python Policy, §2 (module packages named `python3-<module>`, installed in
+  `/usr/lib/python3/dist-packages`) — <https://www.debian.org/doc/packaging-manuals/python-policy/>;
+  `dh_python3(1)` from `dh-python` (interpreter dependency `${python3:Depends}`, byte-compilation
+  at install time, shebang rewriting), as installed in Debian 13. Used by the packaging amendment
+  of ADR-0058 (2026-12-19).
+- Debian Policy §7.2 (Recommends are installed by default, Suggests are not; `Enhances`) —
+  <https://www.debian.org/doc/debian-policy/ch-relationships.html>. Source package
+  `nextcloud-desktop` in Debian 13, whose binaries include `nautilus-nextcloud`,
+  `nemo-nextcloud`, `caja-nextcloud` and `dolphin-nextcloud` (`apt-cache showsrc`, read on
+  2026-12-19): the precedent for one integration package per file manager.
+- `lintian` (Debian 13) tags `executable-not-elf-or-script` (overridden for the Dolphin service
+  menus, which KF6 runs only when executable), `no-manual-page` and
+  `copyright-without-copyright-notice` (both open, journal 0357).

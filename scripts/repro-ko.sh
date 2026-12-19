@@ -36,7 +36,7 @@ if [ "${1:-}" = --in-container ]; then
 	export DEBIAN_FRONTEND=noninteractive
 	pkgs="gcc make libc6-dev openssl"
 	for k in $MOOB_KERNELS; do pkgs="$pkgs linux-headers-$k=$(headers_version "$k")"; done
-	[ "$MOOB_REPRO_DEBS" = 1 ] && pkgs="$pkgs build-essential debhelper dh-dkms"
+	[ "$MOOB_REPRO_DEBS" = 1 ] && pkgs="$pkgs build-essential debhelper dh-dkms dh-python"
 	# shellcheck disable=SC2086 # one word per package
 	{ apt-get update && apt-get install -y --no-install-recommends $pkgs; } >/out/apt.log 2>&1 ||
 		{ tail -n 20 /out/apt.log; exit 1; }

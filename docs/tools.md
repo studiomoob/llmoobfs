@@ -305,6 +305,14 @@ afterwards (`nautilus -q`, `nemo -q`). Nautilus and Nemo then show the columns "
 page in the properties window and Nemo a tab. `make fm-test` runs the headless tests and
 `make fm-vm-test` the VM test (docs/testing.md).
 
+Debian packages (ADR-0058, amendment of 2026-12-19): `make deb` also builds `python3-moobfs`
+(the library), `moobfs-file-manager` (`moobfs-fm` and the Thunar actions), `nautilus-moobfs`,
+`nemo-moobfs` and `dolphin-moobfs`, which install into the system directories each file manager
+reads, so Nemo needs no copy. Each recommends its file manager's Python binding (`kdialog` for
+Dolphin). They are built and tested (`make package-test`) but not yet in the apt repository.
+`make fm-install` refuses to run while `moobfs-file-manager` is installed: Nautilus would load
+both copies.
+
 ## Walking a tree other users can write
 
 `moobfs-check` and `moobfs-index` can be run by root over a lower directory that other users

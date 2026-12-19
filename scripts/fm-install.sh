@@ -26,6 +26,12 @@ put() {	# put <mode> <source> <destination>: refuses to replace an existing entr
 case $ACTION in
 install)
 	[ -n "$DESTDIR" ] || [ "$(id -u)" -eq 0 ] || [ -w "$PREFIX" ] || die "run as root, or set DESTDIR or a writable PREFIX"
+	# Nautilus reads /usr/local/share and /usr/share alike, so a second copy beside the packaged
+	# one would add every column and menu twice (ADR-0058, amendment of 2026-12-19)
+	if [ -z "$DESTDIR" ] && [ "${FORCE:-}" != 1 ] && command -v dpkg-query >/dev/null 2>&1 &&
+		dpkg-query -W -f '${db:Status-Status}' moobfs-file-manager 2>/dev/null | grep -qx installed; then
+		die "the moobfs-file-manager package is installed; remove it first, or FORCE=1"
+	fi
 	put 0755 integrations/helper/moobfs-fm "$D/bin/moobfs-fm"
 	put 0644 integrations/nautilus/moobfs_extension.py "$D/share/nautilus-python/extensions/moobfs_extension.py"
 	put 0644 integrations/nautilus/moobfs_extension.py "$D/share/nemo-python/extensions/moobfs_extension.py"

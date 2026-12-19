@@ -2,7 +2,7 @@ Source: moobfs
 Section: kernel
 Priority: optional
 Maintainer: MoobFS maintainers <claudio@studiomoob.com>
-Build-Depends: debhelper-compat (= 13), dh-sequence-dkms
+Build-Depends: debhelper-compat (= 13), dh-sequence-dkms, dh-sequence-python3, python3:any
 Standards-Version: 4.7.0
 Homepage: https://github.com/studiomoob/llmoobfs
 Rules-Requires-Root: no
@@ -29,5 +29,78 @@ Description: MoobFS user-space tools (experimental)
  moobfs (query and inspect a mount), moobfs-attr (typed attributes),
  moobfs-check (consistency check of a lower directory) and moobfs-index
  (user-space index of a domain), with their manual pages.
+ .
+ Experimental research software, for disposable test hosts only.
+
+Package: python3-moobfs
+Section: python
+Architecture: all
+Depends: ${python3:Depends}, ${misc:Depends}
+Suggests: moobfs-dkms, moobfs-tools
+Description: MoobFS client library for Python 3 (experimental)
+ Typed user.moob.* attributes (read, write, encode and decode), publishing
+ with a final rename, and queries of a directory domain: QUERY2 through the
+ kernel on a MoobFS layer, a directory walk with the same results elsewhere.
+ The moobfs.desktop module serves the file-manager integrations. Standard
+ library only; the moobfs.mcp and moobfs.langgraph adapters also need the mcp
+ and langgraph distributions, which Debian does not package.
+ .
+ Experimental research software, for disposable test hosts only.
+
+Package: moobfs-file-manager
+Section: utils
+Architecture: all
+Depends: python3-moobfs (= ${binary:Version}), ${python3:Depends}, ${misc:Depends}
+Recommends: zenity | kdialog
+Suggests: nautilus-moobfs, nemo-moobfs, dolphin-moobfs, thunar
+Enhances: thunar
+Description: MoobFS attributes in file managers: helper and Thunar actions (experimental)
+ The moobfs-fm dialogs that show and edit a file's attributes and search a
+ directory domain, and Thunar custom actions to merge into
+ ~/.config/Thunar/uca.xml by hand. On a MoobFS layer it shows the typed
+ user.moob.* attributes and searches through the kernel; off a layer, or with
+ the module not loaded, it shows and edits the plain user.* attributes
+ (user.xdg.tags, user.xdg.comment) and offers no search (ADR-0058).
+ nautilus-moobfs, nemo-moobfs and dolphin-moobfs add it to those file
+ managers.
+ .
+ Experimental research software, for disposable test hosts only.
+
+Package: nautilus-moobfs
+Section: gnome
+Architecture: all
+Depends: moobfs-file-manager (= ${binary:Version}), ${misc:Depends}
+Recommends: python3-nautilus
+Enhances: nautilus
+Description: MoobFS attributes in GNOME Files (experimental)
+ A nautilus-python extension: list-view columns with the attributes, a
+ context menu to show, edit and search, and a properties page with each
+ typed value. Off a MoobFS layer it shows the plain user.* attributes.
+ .
+ Experimental research software, for disposable test hosts only.
+
+Package: nemo-moobfs
+Section: x11
+Architecture: all
+Depends: moobfs-file-manager (= ${binary:Version}), ${misc:Depends}
+Recommends: nemo-python
+Enhances: nemo
+Description: MoobFS attributes in Nemo (experimental)
+ A nemo-python extension: list-view columns with the attributes, a context
+ menu to show, edit and search, and a properties page with each typed value.
+ Off a MoobFS layer it shows the plain user.* attributes.
+ .
+ Experimental research software, for disposable test hosts only.
+
+Package: dolphin-moobfs
+Section: kde
+Architecture: all
+Depends: moobfs-file-manager (= ${binary:Version}), ${misc:Depends}
+Recommends: kdialog
+Enhances: dolphin
+Description: MoobFS attributes in Dolphin (experimental)
+ Two service menus, under a "MoobFS" submenu: show and edit a file's
+ attributes, and find files in a directory domain. Off a MoobFS layer they
+ show the plain user.* attributes.
  .
  Experimental research software, for disposable test hosts only.
