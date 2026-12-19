@@ -2683,3 +2683,50 @@ next numbers).
 - Arch package search API, <https://archlinux.org/packages/search/json/>, and the AUR RPC
   (`/rpc/v5/info`), read on 2026-12-18: the versions of `linux`, `linux-lts`, `dkms`, `namcap`,
   `pacman`, and that the names `moobfs`, `moobfs-dkms` and `moobfs-tools` are free.
+
+## §TBD-rpm. RPM packages for Fedora and openSUSE (journal 0355, ADR-0056)
+
+The coordinator gives this section its number when the branch is merged.
+
+- DKMS in Fedora: `dkms` 3.4.3-2.fc45 (Fedora 45's release repository; 3.5.1-1.fc45 in its
+  updates), read in the pinned `fedora:45` image on 2026-12-18: it requires
+  `kernel-devel-matched` for each installed kernel flavour, ships `/usr/lib/dkms/common.postinst`
+  (builds for the running and the newest kernel and reports exit 77, a kernel outside
+  `BUILD_EXCLUSIVE_KERNEL`, as not built), `/usr/lib/kernel/install.d/40-dkms.install` (a build at
+  each kernel install) and `prepare_mok()` with `/var/lib/dkms/mok.key` and `mok.pub` as defaults;
+  `--rpm_safe_upgrade` (`/usr/sbin/dkms`, lines 1241 and 2322) skips a removal during an RPM
+  upgrade of the same version. Upstream: <https://github.com/dkms-project/dkms>.
+- DKMS in openSUSE: `dkms` 3.4.5-1.1 in Tumbleweed's OSS repository and 3.1.7-bp160.1.3 in Leap
+  16.0's OSS repository (directory listings of download.opensuse.org, 2026-12-18).
+- OpenZFS, `rpm/generic/zfs-dkms.spec.in` (master branch, read on 2026-12-18,
+  <https://github.com/openzfs/zfs/blob/master/rpm/generic/zfs-dkms.spec.in>): the reference DKMS
+  spec; `dkms add --rpm_safe_upgrade` and `dkms install` in `%post`, `dkms remove --all
+  --rpm_safe_upgrade` in `%preun` on erase.
+- RPM Fusion, `v4l2loopback-kmod.spec` (<https://github.com/rpmfusion/v4l2loopback-kmod>, master,
+  read on 2026-12-18): akmods and kmodtool, `%global buildforkernels akmod` and the `kmodtool`
+  expansion; needs RPM Fusion's `kmodtool` and `buildsys-build-rpmfusion-kerneldevpkgs-*`.
+- openSUSE Factory, `v4l2loopback.spec` (OBS `openSUSE:Factory/v4l2loopback`, read through the
+  public API on 2026-12-18): the KMP route, `%kernel_module_package -p preamble`, `BuildRequires:
+  %{kernel_module_package_buildreqs}`, and on SUSE products `# needssslcertforbuild` with `-c
+  %_sourcedir/_projectcert.crt`, the OBS project's certificate that signs the modules.
+- RPM 6.1.0 (Fedora 45) and 4.20.1 (Tumbleweed), macros read in the pinned images:
+  `%_pkgverify_level` is `all` on Fedora 45 (a package must carry a valid signature unless the
+  caller relaxes it) and `digest` on Tumbleweed; `source_date_epoch_from_changelog`,
+  `use_source_date_epoch_as_buildtime`, `clamp_mtime_to_source_date_epoch` and `_buildhost` are
+  the reproducibility controls `scripts/build-rpms.sh` sets
+  (<https://rpm-software-management.github.io/rpm/manual/>, "Reproducible builds").
+- Copr (<https://github.com/fedora-copr/copr>, documentation read through Context7 on
+  2026-12-18): `copr-cli create <project> --chroot <chroot>`, `copr-cli build <project> <srpm>`,
+  the API token in `~/.config/copr` from a Fedora account (FAS); packages signed with a key per
+  project that copr-keygen generates and obs-signd uses, kept by Copr (`keygen/docs/README.rst`).
+- openSUSE Build Service tutorial (<https://en.opensuse.org/openSUSE:Build_Service_Tutorial>,
+  read through Context7 on 2026-12-18): `osc meta prj -e home:<user>` to add a repository,
+  `osc meta pkg -e`, `osc co`, `osc add`, `osc commit`; a commit triggers the build.
+- Fedora cloud image `Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2` (SHA-256 from
+  `Fedora-Cloud-45-1.4-x86_64-CHECKSUM`) and openSUSE
+  `openSUSE-Tumbleweed-Minimal-VM.x86_64-1.0.0-Cloud-Snapshot20261216.qcow2` (SHA-256 from its
+  `.sha256`), read on 2026-12-18; Tumbleweed's dated repositories under
+  <https://download.opensuse.org/history/>.
+- SELinux `fs_use_xattr`, already cited in §2 for journal 0104 (the reference policy's
+  `fs_use_xattr overlay`, `security_fs_use()` in `security/selinux/ss/services.c`): the rule of
+  `vm/selinux/moobfs_layer.cil` the Fedora test loads.

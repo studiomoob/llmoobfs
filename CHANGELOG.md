@@ -100,6 +100,13 @@
   container, and `make arch-test` installs them with pacman in an Arch Linux VM. Not published on
   the AUR: no Arch kernel is in `scripts/supported-kernels` yet, so DKMS builds nothing on Arch,
   and `linux-lts` (6.18) is not ported.
+- **RPM packages for Fedora and openSUSE, proposed and built locally, not published** (ADR-0056,
+  journal 0355). `packaging/rpm/moobfs.spec` builds `moobfs-dkms` and `moobfs-tools` with the
+  same DKMS gate as the `.deb`; `scripts/build-rpms.sh` builds them from a tag in pinned
+  containers, byte-identical twice; `make rpm-test` installs them in Fedora 45 and Tumbleweed VMs
+  under Secure Boot and SELinux enforcing. No Fedora or openSUSE kernel is in the matrix, so DKMS
+  builds nothing there yet. The layer does not build on openSUSE Leap 16.0's kernel (recorded,
+  not ported).
 - **The apt repository's signing key changed; hosts that use it must replace the key**
   (ADR-0055, journal 0352). The passphrase of the key of 2026-11-17
   (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`) is lost, so it can no longer sign; it is

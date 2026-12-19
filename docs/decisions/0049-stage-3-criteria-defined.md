@@ -60,6 +60,9 @@ ADR-0042's own rule to work done since that rule was written.
    Arch row enters this list only with its decision 3: an Arch `linux` entry in
    `scripts/supported-kernels` with the evidence of `docs/compatibility.md` rule 3. Until then
    the list above is unchanged.
+   *Note, 2026-12-18:* RPM packages for Fedora and openSUSE are proposed in
+   [ADR-0056](0056-rpm-packages-fedora-opensuse.md) (journal 0355): built and tested locally, not
+   published. No RPM distribution is in the matrix, so this item is unchanged.
 4. **Kernel upgrade with DKMS** is one VM step for each packaged distribution: install, upgrade
    to a newer kernel of the same series, reboot, and check that the module rebuilds, loads and
    mounts.

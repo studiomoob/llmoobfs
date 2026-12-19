@@ -605,6 +605,11 @@ criteria this section left open are defined:
 The AI-assisted review that `QUERY3` and ADR-0048 lacked (ADR-0042 item 3.4) and the four
 exceptions ADR-0042 reopened are preconditions of the tag.
 
+*Note, 2026-12-18 (journal 0355):* [ADR-0056](decisions/0056-rpm-packages-fedora-opensuse.md),
+proposed, describes RPM packages for Fedora and openSUSE: DKMS on both from one spec,
+`packaging/rpm/moobfs.spec`, built by `scripts/build-rpms.sh` and tested by `make rpm-test`.
+Nothing is published, and the `.rpm` rule above is unchanged.
+
 ## 9. Repository files that would need to change
 
 This document creates only `docs/distribution-strategy.md`.
