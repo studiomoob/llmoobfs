@@ -3446,6 +3446,7 @@ static bool query_should_yield(struct moobl_index *ix, u32 visited)
 
 struct moobl_candidate {
 	u64 ino;
+	u32 gen;	/* the record's lower i_generation: the proof's identity, with ino */
 	char *path;	/* mount-relative, or NULL when unknown */
 	struct dentry *held;	/* dropped after the index lock, see result_path() */
 	struct inode *held_inode;	/* likewise */
@@ -3622,11 +3623,13 @@ static int caller_may_get_proj(struct dentry *d, const char (*proj)[MOOB_QUERY_N
  * With terms, each of the nproj projected names is authorized too; one the caller may not read
  * sets its bit in *denied (its value is returned absent), and does not refuse the result.
  * Without perms (a scoped query on a homogeneous domain, spec-query-v2 §4.7), only the proof
- * that path, walked down from the descriptor at one moment, reaches the inode ino: no read,
- * listing or attribute check (terms must then be NULL).
+ * that path, walked down from the descriptor at one moment, reaches the inode (ino, gen): no
+ * read, listing or attribute check (terms must then be NULL). The generation is the lower
+ * inode's, as in the record: a number freed and reused by another file is not that file
+ * (review of E14, F1); a generation changed since (FS_IOC_SETVERSION) costs completeness only.
  */
 static int caller_may_read(struct file *file, struct super_block *sb, const char *path, u64 ino,
-			   bool perms, const struct moob_query_term *terms, u32 nterms,
+			   u32 gen, bool perms, const struct moob_query_term *terms, u32 nterms,
 			   const char *order, const char (*proj)[MOOB_QUERY_NAME_MAX + 1], u32 nproj,
 			   u8 *denied)
 {
@@ -3645,7 +3648,8 @@ static int caller_may_read(struct file *file, struct super_block *sb, const char
 			return err == -ENOMEM ? err : 0;
 		ok = 0;
 		if (p.mnt == file->f_path.mnt && p.dentry->d_sb == sb && d_inode(p.dentry) &&
-		    d_inode(p.dentry)->i_ino == ino) {
+		    d_inode(p.dentry)->i_ino == ino &&
+		    READ_ONCE(moobl_lower_inode(d_inode(p.dentry))->i_generation) == gen) {
 			ok = 1;
 			if (perms) {
 				err = inode_permission(&nop_mnt_idmap, d_inode(p.dentry), MAY_READ);
@@ -3868,6 +3872,7 @@ static int add_candidate(struct moobl_index *ix, struct moobl_ix_entry *e,
 	lockdep_assert_held(&ix->lock);
 	path = result_path(ix, e->owner, pathbuf, &c->held, &c->held_inode);
 	c->ino = e->owner->ino;
+	c->gen = e->owner->gen;
 	c->path = NULL;
 	c->value = NULL;
 	c->vals = NULL;
@@ -4360,7 +4365,7 @@ chunk_done:
 			up_read(&ix->query_sem);
 			for (i = 0; i < ncand && !err; i++) {
 				int readable = caller_may_read(file, sb, cand[i].path, cand[i].ino,
-							       sc->check,
+							       cand[i].gen, sc->check,
 							       sc->xattrs ? terms : NULL, nterms,
 							       sc->ordered ? sc->scan : NULL,
 							       sc->proj, sc->nproj,
@@ -4772,18 +4777,62 @@ static long query2_authorize(struct file *file, const struct moobl_qtarget *qt)
 }
 
 /*
+ * MAY_EXEC | MAY_READ, as on the domain directory of an unscoped request, on every directory
+ * strictly between the domain directory and the scope (decision of 2026-12-18 on ADR-0054,
+ * journal 0354): a scoped answer is then never wider than the unscoped answer on the domain
+ * directory, in fallback as in a homogeneous domain. Once per call. The chain is the one of a
+ * single moment (rename_lock, as where_is() reads it); a rename meanwhile decides it again,
+ * and EAGAIN is returned if renames keep coming, as query2_pin() does. A directory renamed
+ * keeps its depth and its domain, so the walk meets the domain directory unless the scope was
+ * removed meanwhile, which is refused.
+ */
+static long query2_between(struct file *file, const struct moobl_qtarget *qt)
+{
+	struct dentry *p, *q;
+	unsigned int seq, tries, i;
+	long err;
+
+	for (tries = 0; tries < 4; tries++) {
+		seq = read_seqbegin(&rename_lock);
+		err = 0;
+		p = dget_parent(file->f_path.dentry);
+		for (i = 0; p != qt->ddir; i++) {
+			if (IS_ROOT(p) || i >= MOOBL_MAX_DEPTH ||
+			    inode_permission(&nop_mnt_idmap, d_inode(p), MAY_EXEC | MAY_READ)) {
+				err = -EACCES;
+				break;
+			}
+			q = dget_parent(p);
+			dput(p);
+			p = q;
+		}
+		dput(p);
+		if (!read_seqretry(&rename_lock, seq))
+			return err;
+		cond_resched();
+	}
+	return -EAGAIN;
+}
+
+/*
  * Once the request is read: whether it may run on this descriptor. The domain directory was
  * authorized before the request was read, as before §4.7; a directory below it needs the flag
- * (ENOTTY without it, as on a module that predates the flag), and is authorized only then. A
- * scope already removed gets ENOENT: every lookup from it would fail.
+ * (ENOTTY without it, as on a module that predates the flag), and is authorized only then:
+ * the scope, the domain directory, and the directories between them. A scope already removed
+ * gets ENOENT: every lookup from it would fail.
  */
 static long query2_scope(struct file *file, const struct moobl_qtarget *qt, bool scoped)
 {
+	long err;
+
 	if (qt->below && !scoped)
 		return -ENOTTY;
 	if (scoped && d_unlinked(file->f_path.dentry))
 		return -ENOENT;
-	return qt->below ? query2_authorize(file, qt) : 0;
+	if (!qt->below)
+		return 0;
+	err = query2_authorize(file, qt);
+	return err ? err : query2_between(file, qt);
 }
 
 static long query2_validate(const struct moob_query2 *q, u32 version)
