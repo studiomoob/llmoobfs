@@ -1,7 +1,7 @@
 # 0332 — E5 pilot: variant analysis of past fixes with an LLM
 
 Started: 2026-12-12, about 10:55 Brasília time. Ended: 2026-12-12, about 11:35 Brasília time.
-Status: **candidates and reproducer proposals written; nothing run**. Branch
+Status: **candidates and reproducer proposals written; nothing run**. *Note, 2026-12-18, Brasília time (journal 0358):* the five reproduced candidates (V1, V2, V3 and the private P1, P2) were first reproduced under KVM and fixed (journals 0334, 0335); on 2026-12-18 step `e5repro` reproduced all five under KASAN/UBSAN/lockdep/kmemleak on 6.12.116 on the tree before the fixes, with no kernel diagnostic, and none on the current tree. The pilot is done; its yield and cost are in journal 0358. The status line is kept as written. Branch
 `claudiofp/b55-e5`, from `69664c5c`. Written by Claude Code (an AI assistant) for the maintainer.
 Effort recorded: calendar time, about 40 minutes of one AI agent's session (one context
 compaction in between), against the M estimate of ROADMAP item E5 for the whole pilot, which also

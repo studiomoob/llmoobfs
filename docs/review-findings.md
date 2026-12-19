@@ -351,10 +351,17 @@ Candidates found by an AI agent (Claude Code) from the project's own fixed bugs,
 their reproducers under KVM on ext4, btrfs and XFS lowers. Only the candidates fixed so far are
 listed; the private one follows `SECURITY.md`.
 
+*Note, 2026-12-18 (journal 0358):* the table's notes on V2 and V3 said their VM run and negative
+round were pending; both were done on 2026-12-12 (journal 0335), and the notes now say so. The
+other three candidates, V1 and the private P1 and P2, were fixed in journal 0334 (P1 and P2
+disclosed as GHSA-hprj-f5m6-vr5j); their regression steps are `setflcopy`, `e5p1` and `e5p2`. On
+2026-12-18 step `e5repro` reproduced all five under KASAN/UBSAN/lockdep/kmemleak (6.12.116) on the
+tree before the fixes, with no kernel diagnostic, and none of them on the current tree.
+
 | ID | Finding | Triage | Fix | Regression test | Notes |
 | --- | --- | --- | --- | --- | --- |
-| E5-V2 | `domain_drop()` frees the entries of one name with no scheduling point | fixed | journal 0335 | step `walkname`, `tests/walklatency.c` `plantname`, `WALKNAME_PASS`, tags `wn-drop-latency`, `wn-forced-preemption` [opt-in] | Reproduced: 262.5 ms against 3.1 ms in the control (limit 50 ms). VM run and negative round pending (journal 0335) |
-| E5-V3 | A name longer than a page: recorded by the build, dropped by a write through the layer | fixed | journal 0335 | step `longpath`, `tests/longpath.c`, `LONG_PATH_NAME_PASS`, tag `lp-write-dropped-the-name-$fs` [suite] | Reproduced on ext4, btrfs and XFS: name length 255 in the reply after the build, unknown after a write. VM run and negative round pending (journal 0335) |
+| E5-V2 | `domain_drop()` frees the entries of one name with no scheduling point | fixed | journal 0335 | step `walkname`, `tests/walklatency.c` `plantname`, `WALKNAME_PASS`, tags `wn-drop-latency`, `wn-forced-preemption` [opt-in] | Reproduced: 262.5 ms against 3.1 ms in the control (limit 50 ms). VM run passed and negative round failed as required, 2026-12-12 (journal 0335) |
+| E5-V3 | A name longer than a page: recorded by the build, dropped by a write through the layer | fixed | journal 0335 | step `longpath`, `tests/longpath.c`, `LONG_PATH_NAME_PASS`, tag `lp-write-dropped-the-name-$fs` [suite] | Reproduced on ext4, btrfs and XFS: name length 255 in the reply after the build, unknown after a write. VM run passed and negative round failed as required, 2026-12-12 (journal 0335) |
 
 ---
 

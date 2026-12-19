@@ -747,3 +747,6 @@ x86_64 and 6.12 not run
 with the fix and its negative round are pending
 with and without the fix is pending
 Anything until it has run
+its VM run with and without the fix is pending
+the step's run on XFS with the fix and its negative round are pending
+VM run and negative round pending (journal 0335)

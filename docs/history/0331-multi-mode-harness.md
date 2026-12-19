@@ -5,7 +5,7 @@ time. Status: **implemented, not yet run in a VM**. Branch `claudiofp/b55-e4`. *
 17:00 Brasília time:* first VM run on s390x; it passes on ext4 and btrfs and fails on XFS, where
 the layer reports a size the lower does not have for directories, a layer defect (section "VM run,
 2026-12-12"). *Note, 2026-12-12, 17:10 Brasília time:* the fix is written, not yet run in a
-VM (section "Fix, 2026-12-12"). The status line above is kept as written. Written by Claude
+VM (section "Fix, 2026-12-12"). *Note, 2026-12-18, Brasília time (journal 0358):* run on x86-64 at `4c6ba877`, under KVM with the Debian 6.12.111 kernel and under KASAN/UBSAN/lockdep/kmemleak with 6.12.116: `MULTIMODE_PASS` on ext4, btrfs and XFS, 96 differences, all of them listed ones; the negative round (the `getattr` fix reversed) fails at `mm-layer-view-differs-from-lower-xfs` with the four directory sizes above. E4 is done. The status line above is kept as written. Written by Claude
 Code (an AI assistant) for the maintainer. Effort recorded: calendar time, under one hour for
 this round; the roadmap estimate is M.
 
