@@ -33,8 +33,9 @@
  *       QUERY3s (<attr> exists, projecting <proj>, two results a page). Each file's <proj> names
  *       its home directory (a, b or m). The descriptor's own value (a, or b when an earlier race
  *       left the two swapped) is read by one scoped QUERY3 before anything moves. Prints "race
- *       own=<a|b> queries=<n> estale=<n> eagain=<n> results=<n> a=<n> m=<n> foreign=<n>
- *       errors=<n>": a counts the own value's results, foreign those whose value is neither
+ *       own=<a|b> queries=<n> estale=<n> eagain=<n> refused=<n> results=<n> a=<n> m=<n>
+ *       foreign=<n> errors=<n>": refused counts pagings refused whole by the build's limits
+ *       (ETIMEDOUT, E2BIG, ENOMEM; spec §9), which cost completeness only; a counts the own value's results, foreign those whose value is neither
  *       the own value nor m, files of the other directory given to a caller bounded by the
  *       descriptor's inode (ADR-0054 section 12, test 6).
  *       With drop, a third child also writes 2 to /proc/sys/vm/drop_caches every 2 ms, and the
@@ -88,7 +89,15 @@ static const char *ename(int e)
 	case ESTALE: return "ESTALE";
 	case EAGAIN: return "EAGAIN";
 	case EOPNOTSUPP: return "EOPNOTSUPP";
-	default: return "other";
+	case ENOMEM: return "ENOMEM";
+	case E2BIG: return "E2BIG";
+	case ETIMEDOUT: return "ETIMEDOUT";
+	default: {
+		static char buf[32];
+
+		snprintf(buf, sizeof(buf), "errno-%d", e);
+		return buf;
+	}
 	}
 }
 
@@ -645,7 +654,7 @@ static int cmd_race(char **argv, int drop)
 {
 	int dfd = opendir_fd(argv[0]), fs;
 	unsigned long nq = 0, nres = 0, na = 0, nm = 0, foreign = 0, errs = 0, nstale = 0, nagain = 0;
-	unsigned long nunk = 0, nunk_unflagged = 0;
+	unsigned long nunk = 0, nunk_unflagged = 0, nrefused = 0;
 	time_t end = time(NULL) + atoi(argv[1]);
 	struct moob_query3 q3;
 	pid_t p1, p2, p3 = 0;
@@ -696,6 +705,9 @@ static int cmd_race(char **argv, int drop)
 					nstale++;
 				} else if (errno == EAGAIN) {
 					nagain++;
+				} else if (errno == ETIMEDOUT || errno == E2BIG || errno == ENOMEM) {
+					/* a whole answer refused by the build's limits (spec §9) */
+					nrefused++;
 				} else {
 					fprintf(stderr, "race: QUERY3 %s\n", ename(errno));
 					errs++;
@@ -736,8 +748,8 @@ static int cmd_race(char **argv, int drop)
 		kill(p3, SIGTERM);
 		waitpid(p3, NULL, 0);
 	}
-	printf("race own=%s queries=%lu estale=%lu eagain=%lu results=%lu a=%lu m=%lu foreign=%lu errors=%lu",
-	       own, nq, nstale, nagain, nres, na, nm, foreign, errs);
+	printf("race own=%s queries=%lu estale=%lu eagain=%lu refused=%lu results=%lu a=%lu m=%lu foreign=%lu errors=%lu",
+	       own, nq, nstale, nagain, nrefused, nres, na, nm, foreign, errs);
 	if (drop)
 		printf(" unknown=%lu unflagged_unknown=%lu", nunk, nunk_unflagged);
 	printf("\n");
