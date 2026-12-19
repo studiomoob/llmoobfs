@@ -10,24 +10,38 @@
  *       request and <proj> exists, one page of 256 each); QUERY3 (QUERY2's request projecting
  *       <proj>), paged as QUERY2. Prints "q2 <path>", "batch<i> <path>", "q3 <path> <value>"
  *       per result, "<ioctl> truncated" for a batch page that did not hold everything, or
- *       "<ioctl> error <errno>".
+ *       "<ioctl> error <errno>". A result with no name (MOOB_RES_PATH_UNKNOWN or an empty path)
+ *       prints "<ioctl> unknown-name"; with the flag, the exit status is then 3, since a scoped
+ *       answer leaves such results out (spec §4.7).
  *   scoped errors <root> <above|-> <domain> <scope> <scope2> <file> <newdir> <attr> <value>
- *       Invalid inputs and cursor checks, one "<case> <errno>" line each (0 for success).
- *       <scope> must hold at least two results of the request; <newdir> is made, opened,
- *       removed and then queried. Needs write access to the parent of <newdir>.
+ *       Invalid inputs, the order of errors, and cursor checks, one "<case> <errno>" line each
+ *       (0 for success). <scope> must hold at least two results of the request; it is renamed
+ *       to <scope>-mv and back between two pages of one cursor. <newdir> is made, opened,
+ *       removed and then queried; so is the domain directory <root>/sc-newdom. Needs write
+ *       access to <root> and to the parents of <newdir> and <scope>.
  *   scoped hold <dir> <path> <mode> <uid>
  *       As root: open <dir>, chmod <path> to octal <mode>, switch to uid and gid <uid> with no
- *       supplementary groups, then issue a scoped QUERY2 on the descriptor (attribute kind eq
- *       note). Prints "hold <errno>": a process that holds the scope from before a setuid.
- *   scoped race <domain> <secs> <attr> <proj>
+ *       supplementary groups, then issue on the descriptor a scoped QUERY2 (attribute kind eq
+ *       note), the same with an unknown flag bit, and one with an unreadable request. Prints
+ *       "hold <errno>[ <path>...]", "hold-invalid <errno>" and "hold-efault <errno>": a process
+ *       that holds the scope from before a setuid, and the order of EFAULT, EACCES and EINVAL.
+ *   scoped race <domain> <secs> <attr> <proj> [drop]
  *       As root, for <secs> seconds: one child swaps <domain>/a and <domain>/b with
  *       RENAME_EXCHANGE, and every third round renames <domain>/a to <domain>/t and back;
  *       another moves the files <domain>/c/m* into whichever directory is named a and back.
  *       Meanwhile the parent, on one descriptor of <domain>/a opened at the start, pages scoped
  *       QUERY3s (<attr> exists, projecting <proj>, two results a page). Each file's <proj> names
- *       its home directory (a, b or m). Prints "race queries=<n> estale=<n> eagain=<n> results=<n> a=<n> m=<n>
- *       foreign=<n> errors=<n>": foreign counts results whose value is neither a nor m, files
- *       of b's subtree given to a caller bounded by a's inode (ADR-0054 section 12, test 6).
+ *       its home directory (a, b or m). The descriptor's own value (a, or b when an earlier race
+ *       left the two swapped) is read by one scoped QUERY3 before anything moves. Prints "race
+ *       own=<a|b> queries=<n> estale=<n> eagain=<n> results=<n> a=<n> m=<n> foreign=<n>
+ *       errors=<n>": a counts the own value's results, foreign those whose value is neither
+ *       the own value nor m, files of the other directory given to a caller bounded by the
+ *       descriptor's inode (ADR-0054 section 12, test 6).
+ *       With drop, a third child also writes 2 to /proc/sys/vm/drop_caches every 2 ms, and the
+ *       parent issues an unflagged QUERY2 on <domain> after each scoped paging; the line then
+ *       ends with " unknown=<n> unflagged_unknown=<n>": results without a name in the scoped
+ *       answers (must be 0, spec §4.7) and in the unflagged ones (what the scoped rule left
+ *       out under the same conditions).
  *   scoped info <root>
  *       GET_INFO on the mount root: "scoped 1" when MOOB_FLAG_QUERY_SCOPED is set, else
  *       "scoped 0".
@@ -111,12 +125,25 @@ static void base(struct moob_query2 *q, __u32 flags, __u32 limit, const char *at
 		exit(64);
 }
 
+static unsigned long unknown;	/* results printed without a name */
+
+static int nameless(__u32 flags, __u32 path_len)
+{
+	return (flags & MOOB_RES_PATH_UNKNOWN) || !path_len;
+}
+
 static void print_res(const char *tag, const struct moob_query_result *r, __u32 n)
 {
 	__u32 i;
 
-	for (i = 0; i < n; i++)
-		printf("%s %.*s\n", tag, (int)r[i].path_len, r[i].path);
+	for (i = 0; i < n; i++) {
+		if (nameless(r[i].flags, r[i].path_len)) {
+			printf("%s unknown-name\n", tag);
+			unknown++;
+		} else {
+			printf("%s %.*s\n", tag, (int)r[i].path_len, r[i].path);
+		}
+	}
 }
 
 /* The value of a QUERY3 result as text: a string, "-" when absent, "type=<n>" otherwise. */
@@ -244,13 +271,18 @@ static int cmd_q(int argc, char **argv)
 			char v[MOOB_QUERY_VALUE_MAX + 16];
 
 			q3_value(&res3[i], v, sizeof(v));
-			printf("q3 %.*s %s\n", (int)res3[i].path_len, res3[i].path, v);
+			if (nameless(res3[i].flags, res3[i].path_len)) {
+				printf("q3 unknown-name\n");
+				unknown++;
+			} else {
+				printf("q3 %.*s %s\n", (int)res3[i].path_len, res3[i].path, v);
+			}
 		}
 		if (!q3.base.truncated)
 			break;
 	}
 	close(fd);
-	return 0;
+	return flags && unknown ? 3 : 0;
 }
 
 /* errno of one QUERY2 on fd, as text */
@@ -305,6 +337,34 @@ static const char *batchf(int fd, __u32 f0, __u32 f1, const char *attr, const ch
 	return r;
 }
 
+/* errno of a QUERY2_BATCH whose header has the given version, count and reserved byte */
+static const char *batchhdr(int fd, __u32 version, __u32 n, __u8 reserved, void *queries)
+{
+	struct moob_query2 qb[1];
+	struct moob_query2_batch b;
+
+	base(&qb[0], 0, 8, "kind", "note");
+	qb[0].results = (__u64)(uintptr_t)res[1];
+	memset(&b, 0, sizeof(b));
+	b.version = version;
+	b.nqueries = n;
+	b.reserved[0] = reserved;
+	b.queries = (__u64)(uintptr_t)(queries ? queries : qb);
+	return ioctl(fd, MOOB_IOC_QUERY2_BATCH, &b) ? ename(errno) : "0";
+}
+
+/* errno of a QUERY2 with the given flags and request version */
+static const char *q2v(int fd, __u32 flags, __u32 version, const char *attr, const char *value)
+{
+	struct moob_query2 q;
+
+	base(&q, flags, LIMIT_MAX, attr, value);
+	q.version = version;
+	return q2(fd, &q);
+}
+
+#define BADPTR ((void *)8)	/* an address no process maps: copy_from_user() fails */
+
 static int opendir_fd(const char *p)
 {
 	int fd = open(p, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
@@ -356,6 +416,31 @@ static int cmd_errors(char **argv)
 	printf("scope-scoped-batch %s\n",
 	       batchf(fs, MOOB_QUERY2_F_SCOPED, MOOB_QUERY2_F_SCOPED, attr, value, NULL));
 	printf("domain-scoped-q2 %s\n", q2f(fd, MOOB_QUERY2_F_SCOPED, attr, value));
+	printf("domain-scoped-q3 %s\n", q3f(fd, MOOB_QUERY2_F_SCOPED, attr, value));
+	printf("domain-scoped-batch %s\n",
+	       batchf(fd, MOOB_QUERY2_F_SCOPED, MOOB_QUERY2_F_SCOPED, attr, value, NULL));
+	printf("scope-unknown-bit-q3 %s\n", q3f(fs, 0x2, attr, value));
+	printf("scope-scoped-unknown-bit-q3 %s\n", q3f(fs, MOOB_QUERY2_F_SCOPED | 0x2, attr, value));
+
+	/*
+	 * The order of errors (spec §4.7, decision of 2026-12-18): on D, authorization before the
+	 * request is read, as before; on S the request is read first (EFAULT), then the flag
+	 * decides (ENOTTY), then the request is validated (EINVAL). A batch header is read and
+	 * checked before its requests.
+	 */
+	printf("domain-efault-q2 %s\n", ioctl(fd, MOOB_IOC_QUERY2, BADPTR) ? ename(errno) : "0");
+	printf("scope-efault-q2 %s\n", ioctl(fs, MOOB_IOC_QUERY2, BADPTR) ? ename(errno) : "0");
+	printf("scope-efault-q3 %s\n", ioctl(fs, MOOB_IOC_QUERY3, BADPTR) ? ename(errno) : "0");
+	printf("scope-efault-batch %s\n",
+	       ioctl(fs, MOOB_IOC_QUERY2_BATCH, BADPTR) ? ename(errno) : "0");
+	printf("scope-batch-bad-version %s\n", batchhdr(fs, 99, 1, 0, NULL));
+	printf("scope-batch-no-request %s\n", batchhdr(fs, MOOB_QUERY2_VERSION, 0, 0, NULL));
+	printf("scope-batch-reserved %s\n", batchhdr(fs, MOOB_QUERY2_VERSION, 1, 1, NULL));
+	printf("scope-batch-efault-requests %s\n",
+	       batchhdr(fs, MOOB_QUERY2_VERSION, 1, 0, BADPTR));
+	printf("scope-batch-control %s\n", batchhdr(fs, MOOB_QUERY2_VERSION, 1, 0, NULL));
+	printf("scope-unflagged-bad-version %s\n", q2v(fs, 0, 99, attr, value));
+	printf("scope-scoped-bad-version %s\n", q2v(fs, MOOB_QUERY2_F_SCOPED, 99, attr, value));
 
 	/* cursors: scope to scope2, flagged to unflagged and back on the domain */
 	base(&q, MOOB_QUERY2_F_SCOPED, 1, attr, value);
@@ -379,6 +464,27 @@ static int cmd_errors(char **argv)
 	c = q;
 	c.flags = MOOB_QUERY2_F_SCOPED;
 	printf("cursor-domain-unflagged-to-flagged %s\n", q2(fd, &c));
+	/* ADR-0054 section 5: the cursor names the scope's inode, not its name */
+	{
+		char mv[4096];
+
+		snprintf(mv, sizeof(mv), "%s-mv", scope);
+		base(&q, MOOB_QUERY2_F_SCOPED, 1, attr, value);
+		r = q2(fs, &q);
+		printf("cursor-rename-page1 %s truncated=%u\n", r, q.truncated);
+		if (rename(scope, mv)) {
+			perror(mv);
+			return 1;
+		}
+		c = q;
+		printf("cursor-scope-renamed %s\n", q2(fs, &c));
+		if (rename(mv, scope)) {
+			perror(scope);
+			return 1;
+		}
+		c = q;
+		printf("cursor-scope-renamed-back %s\n", q2(fs, &c));
+	}
 
 	/* O_PATH: refused by ioctl(2) itself */
 	fo = open(scope, O_PATH | O_DIRECTORY | O_CLOEXEC);
@@ -398,6 +504,24 @@ static int cmd_errors(char **argv)
 	printf("removed-scoped %s\n", q2f(fn, MOOB_QUERY2_F_SCOPED, attr, value));
 	printf("removed-unflagged %s\n", q2f(fn, 0, attr, value));
 	close(fn);
+	/* a domain directory removed before the call */
+	{
+		char nd[4096];
+
+		snprintf(nd, sizeof(nd), "%s/sc-newdom", root);
+		if (mkdir(nd, 0755)) {
+			perror(nd);
+			return 1;
+		}
+		fn = opendir_fd(nd);
+		if (rmdir(nd)) {
+			perror(nd);
+			return 1;
+		}
+		printf("removed-domain-scoped %s\n", q2f(fn, MOOB_QUERY2_F_SCOPED, attr, value));
+		printf("removed-domain-unflagged %s\n", q2f(fn, 0, attr, value));
+		close(fn);
+	}
 	close(fr);
 	close(fd);
 	close(fs);
@@ -418,7 +542,20 @@ static int cmd_hold(char **argv)
 		perror("setuid");
 		return 1;
 	}
-	printf("hold %s\n", q2f(fd, MOOB_QUERY2_F_SCOPED, "kind", "note"));
+	{
+		struct moob_query2 q;
+		const char *r;
+		__u32 i;
+
+		base(&q, MOOB_QUERY2_F_SCOPED, LIMIT_MAX, "kind", "note");
+		r = q2(fd, &q);
+		printf("hold %s", r);
+		for (i = 0; !strcmp(r, "0") && i < q.count; i++)
+			printf(" %.*s", (int)res[0][i].path_len, res[0][i].path);
+		printf("\n");
+	}
+	printf("hold-invalid %s\n", q2f(fd, MOOB_QUERY2_F_SCOPED | 0x2, "kind", "note"));
+	printf("hold-efault %s\n", ioctl(fd, MOOB_IOC_QUERY2, BADPTR) ? ename(errno) : "0");
 	return 0;
 }
 
@@ -469,13 +606,50 @@ static void mover(int dfd)
 	}
 }
 
-static int cmd_race(char **argv)
+static void dropper(int dfd)
+{
+	struct timespec ts = { 0, 2000000 };
+	int fd = open("/proc/sys/vm/drop_caches", O_WRONLY | O_CLOEXEC);
+
+	(void)dfd;
+	if (fd < 0)
+		return;
+	while (!stop) {
+		if (pwrite(fd, "2\n", 2, 0) < 0)
+			break;
+		nanosleep(&ts, NULL);
+	}
+	close(fd);
+}
+
+/* Results without a name in one unflagged QUERY2 on the domain, paged (drop mode). */
+static unsigned long unflagged_unknown(int dfd, const char *attr)
+{
+	struct moob_query2 q;
+	unsigned long n = 0;
+	__u32 i;
+
+	base(&q, 0, LIMIT_MAX, attr, NULL);
+	for (;;) {
+		if (q2(dfd, &q)[0] != '0')
+			break;
+		for (i = 0; i < q.count; i++)
+			n += nameless(res[0][i].flags, res[0][i].path_len);
+		if (!q.truncated)
+			break;
+	}
+	return n;
+}
+
+static int cmd_race(char **argv, int drop)
 {
 	int dfd = opendir_fd(argv[0]), fs;
 	unsigned long nq = 0, nres = 0, na = 0, nm = 0, foreign = 0, errs = 0, nstale = 0, nagain = 0;
+	unsigned long nunk = 0, nunk_unflagged = 0;
 	time_t end = time(NULL) + atoi(argv[1]);
 	struct moob_query3 q3;
-	pid_t p1, p2;
+	pid_t p1, p2, p3 = 0;
+	char own[MOOB_QUERY_VALUE_MAX + 16] = "";
 	__u32 i;
 
 	fs = openat(dfd, "a", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
@@ -483,8 +657,33 @@ static int cmd_race(char **argv)
 		perror("a");
 		return 1;
 	}
+	/*
+	 * The directory named a now may be b's: an earlier race can end with the two swapped. Its
+	 * own files' value is read before anything moves; a result of any other value but m is
+	 * foreign.
+	 */
+	memset(&q3, 0, sizeof(q3));
+	base(&q3.base, MOOB_QUERY2_F_SCOPED, LIMIT_MAX, argv[2], NULL);
+	q3.base.version = MOOB_QUERY3_VERSION;
+	q3.nproj = 1;
+	strcpy(q3.proj[0], argv[3]);
+	if (q3_page(fs, &q3)) {
+		fprintf(stderr, "race: first QUERY3 %s\n", ename(errno));
+		return 1;
+	}
+	for (i = 0; i < q3.base.count && !own[0]; i++) {
+		q3_value(&res3[i], own, sizeof(own));
+		if (!strcmp(own, "m") || !strcmp(own, "-"))
+			own[0] = 0;
+	}
+	if (!own[0]) {
+		fprintf(stderr, "race: no file of the scope's own before the race\n");
+		return 1;
+	}
 	p1 = child(swapper, dfd);
 	p2 = child(mover, dfd);
+	if (drop)
+		p3 = child(dropper, dfd);
 	while (time(NULL) < end) {
 		memset(&q3, 0, sizeof(q3));
 		base(&q3.base, MOOB_QUERY2_F_SCOPED, 2, argv[2], NULL);
@@ -508,7 +707,11 @@ static int cmd_race(char **argv)
 
 				q3_value(&res3[i], v, sizeof(v));
 				nres++;
-				if (!strcmp(v, "a")) {
+				if (nameless(res3[i].flags, res3[i].path_len)) {
+					nunk++;
+					fprintf(stderr, "race: result without a name, value %s\n", v);
+				}
+				if (!strcmp(v, own)) {
 					na++;
 				} else if (!strcmp(v, "m")) {
 					nm++;
@@ -522,14 +725,23 @@ static int cmd_race(char **argv)
 				break;
 		}
 		nq++;
+		if (drop)
+			nunk_unflagged += unflagged_unknown(dfd, argv[2]);
 	}
 	kill(p1, SIGTERM);
 	kill(p2, SIGTERM);
 	waitpid(p1, NULL, 0);
 	waitpid(p2, NULL, 0);
-	printf("race queries=%lu estale=%lu eagain=%lu results=%lu a=%lu m=%lu foreign=%lu errors=%lu\n",
-	       nq, nstale, nagain, nres, na, nm, foreign, errs);
-	return 0;
+	if (p3) {
+		kill(p3, SIGTERM);
+		waitpid(p3, NULL, 0);
+	}
+	printf("race own=%s queries=%lu estale=%lu eagain=%lu results=%lu a=%lu m=%lu foreign=%lu errors=%lu",
+	       own, nq, nstale, nagain, nres, na, nm, foreign, errs);
+	if (drop)
+		printf(" unknown=%lu unflagged_unknown=%lu", nunk, nunk_unflagged);
+	printf("\n");
+	return nunk ? 3 : 0;
 }
 
 static int cmd_info(const char *root)
@@ -555,11 +767,14 @@ int main(int argc, char **argv)
 	if (argc == 6 && !strcmp(argv[1], "hold"))
 		return cmd_hold(argv + 2);
 	if (argc == 6 && !strcmp(argv[1], "race"))
-		return cmd_race(argv + 2);
+		return cmd_race(argv + 2, 0);
+	if (argc == 7 && !strcmp(argv[1], "race") && !strcmp(argv[6], "drop"))
+		return cmd_race(argv + 2, 1);
 	if (argc == 3 && !strcmp(argv[1], "info"))
 		return cmd_info(argv[2]);
 	fprintf(stderr, "usage: scoped q [-n] [-l LIMIT] [-L READDIR] <dir> <attr> <value> <proj> |\n"
 		"       errors <root> <above|-> <domain> <scope> <scope2> <file> <newdir> <attr> <value> |\n"
-		"       hold <dir> <path> <mode> <uid> | race <domain> <secs> <attr> <proj> | info <root>\n");
+		"       hold <dir> <path> <mode> <uid> | race <domain> <secs> <attr> <proj> [drop] |\n"
+		"       info <root>\n");
 	return 64;
 }
