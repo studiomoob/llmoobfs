@@ -110,6 +110,33 @@ asum=$(sed -n "s/^sha256sums=('\([0-9a-f]*\)')$/\1/p" packaging/arch/PKGBUILD)
 echo "Arch PKGBUILD: pkgver $(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)  sha256 $asum"
 grep -q "sha256sums = $asum\$" packaging/arch/.SRCINFO || bad "packaging/arch/.SRCINFO does not carry the PKGBUILD's sha256sums"
 
+# the kernels of the rolling distributions' rows (ADR-0060, journal 0360): vm/distro-kernel.sh
+# pins each image by digest, the release and every package by SHA-256; the native CI job names
+# the same release (its cache key), the drift job reads the image from the script, and the image
+# is the one the distribution's packages are built in
+dk=vm/distro-kernel.sh
+dpart() { sed -n "/^$1)\$/,/;;/p" "$dk"; }
+for d in arch fedora45 tumbleweed; do
+	dimg=$(dpart "$d" | sed -n 's/^[[:space:]]*IMAGE=//p')
+	drel=$(dpart "$d" | sed -n 's/^[[:space:]]*KREL=//p')
+	echo "$d kernel (vm/distro-kernel.sh): $drel  image $dimg"
+	echo "$dimg" | grep -Eq '^[a-z0-9./:_-]+@sha256:[0-9a-f]{64}$' || bad "$dk: the $d image is not pinned by digest"
+	# every line of PKGS is NAME=SHA256
+	dpkgs=$(dpart "$d" | sed -n '/^[[:space:]]*PKGS="/,/"$/p' | sed 's/^[[:space:]]*PKGS="//; s/"$//')
+	[ -n "$dpkgs" ] || bad "$dk: no PKGS for $d"
+	if printf '%s\n' "$dpkgs" | grep -Evq '^[a-z][a-z0-9._+-]*=[0-9a-f]{64}$'; then
+		bad "$dk: a $d package without a SHA-256"
+	fi
+	grep -q "release: $drel\$" .github/workflows/ci.yml || bad "ci.yml's native_distro_73 does not name $d's release $drel"
+	echo "  $(printf '%s\n' "$dpkgs" | grep -c .) packages pinned by SHA-256"
+done
+[ "$(dpart arch | sed -n 's/^[[:space:]]*IMAGE=//p')" = "$(sed -n 's/^IMAGE=//p' scripts/build-arch.sh)" ] ||
+	bad "$dk's arch image differs from scripts/build-arch.sh's"
+[ "$(dpart fedora45 | sed -n 's/^[[:space:]]*IMAGE=//p')" = "$(sed -n 's/^FEDORA_IMAGE=//p' scripts/build-rpms.sh)" ] ||
+	bad "$dk's fedora45 image differs from scripts/build-rpms.sh's"
+[ "$(dpart tumbleweed | sed -n 's/^[[:space:]]*IMAGE=//p')" = "$(sed -n 's/^TW_IMAGE=//p' scripts/build-rpms.sh)" ] ||
+	bad "$dk's tumbleweed image differs from scripts/build-rpms.sh's"
+
 # the tarballs against kernel.org's signed lists of sums (the signature itself is not checked here)
 if [ "$offline" -eq 0 ]; then
 	for pin in "$kver $ksum" "$k73ver $k73sum" "$k734ver $k734sum" "$k70ver $k70sum"; do

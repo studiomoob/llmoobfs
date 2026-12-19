@@ -12,11 +12,15 @@ ARG MOOB_ARCH=amd64
 # in linux-modules, not -extra) and headers, on the ubuntu:26.04 base that vm/run.sh passes
 # (journal 0281). Python 3.14 there unpacks the zstd modules.
 ARG MOOB_UBUNTU_KERNEL=
+# MOOB_DISTRO_KERNEL=none: no kernel package at all; vm/in-container.sh takes the kernel and the
+# module that vm/distro-kernel.sh made in build/vm/distro (ADR-0060, journal 0360).
+ARG MOOB_DISTRO_KERNEL=
 # apt with retries and, on Ubuntu, a fallback mirror under another domain (journal 0285)
 COPY vm/apt-install.sh /tmp/apt-install.sh
 RUN QEMU=qemu-system-x86 && \
     if [ "$MOOB_ARCH" = s390x ]; then MOOB_DEBIAN_KERNEL="s390x:$MOOB_DEBIAN_KERNEL" QEMU=qemu-system-s390x; fi && \
     if [ -n "$MOOB_UBUNTU_KERNEL" ]; then MOOB_DEBIAN_KERNEL="ubuntu:$MOOB_UBUNTU_KERNEL"; fi && \
+    if [ -n "$MOOB_DISTRO_KERNEL" ]; then MOOB_DEBIAN_KERNEL="distro:$MOOB_DISTRO_KERNEL"; fi && \
     case "$MOOB_DEBIAN_KERNEL" in \
       6.12.111) set -- linux-image-6.12.111+deb13-amd64=6.12.111-1 \
         linux-headers-6.12.111+deb13-amd64=6.12.111-1 ;; \
@@ -35,6 +39,7 @@ RUN QEMU=qemu-system-x86 && \
       ubuntu:7.0.0-43) set -- linux-image-7.0.0-43-generic=7.0.0-43.43 \
         linux-modules-7.0.0-43-generic=7.0.0-43.43 \
         linux-headers-7.0.0-43-generic=7.0.0-43.43 linux-headers-7.0.0-43=7.0.0-43.43 ;; \
+      distro:none) set -- ;; \
       s390x:6.12.111) set -- linux-image-6.12.111+deb13-s390x=6.12.111-1 \
         linux-headers-6.12.111+deb13-s390x=6.12.111-1 ;; \
       *) echo "Unsupported Debian VM kernel: $MOOB_DEBIAN_KERNEL" >&2; exit 1 ;; \

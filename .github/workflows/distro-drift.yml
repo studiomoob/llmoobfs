@@ -1,0 +1,46 @@
+name: Rolling distributions' kernel drift
+# ADR-0060: DKMS and make install accept the 7.3 series of Arch's linux (7.3.*-arch1-*), Fedora 45
+# (7.3.*-*.fc45.x86_64) and Tumbleweed's kernel-default (7.3.*-*-default), while the suite ran on
+# one pinned release of each (vm/distro-kernel.sh). Once a week this job installs the headers of
+# the newest kernel each distribution ships today, in its own image pinned by digest, checks that
+# scripts/supported-kernels still names that release, and builds the layer module against it. It
+# fails when a distribution moves to a kernel outside the list (7.4, for one), or when a new 7.3
+# release no longer builds. It runs no suite: a release that builds is not thereby tested
+# (docs/compatibility.md). Also on demand.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '53 5 * * 3'
+permissions:
+  contents: read
+concurrency:
+  group: distro-drift-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Layer build on the newest ${{ matrix.distro }} kernel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [arch, fedora45, tumbleweed]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build against the newest kernel headers of ${{ matrix.distro }}
+        run: |
+          # the image of vm/distro-kernel.sh for this distribution; its packages come from today's mirrors
+          image=$(sed -n "/^${{ matrix.distro }})\$/,/;;/s/^[[:space:]]*IMAGE=\(.*@sha256:[0-9a-f]\{64\}\)\$/\1/p" vm/distro-kernel.sh)
+          [ -n "$image" ]
+          docker run --rm -v "$PWD:/src:ro" "$image" sh /src/vm/distro-drift.sh "${{ matrix.distro }}" 2>&1 | tee drift.log
+          grep -q '^DISTRO_DRIFT_PASS:' drift.log
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "Tested release (vm/distro-kernel.sh): $(sed -n "/^${{ matrix.distro }})\$/,/;;/s/^[[:space:]]*KREL=//p" vm/distro-kernel.sh)."
+            grep '^newest .* kernel:' drift.log || echo "newest kernel: not reached"
+            grep -E 'warning:|error:|outside scripts|DISTRO_DRIFT_PASS' drift.log || true
+          } >> "$GITHUB_STEP_SUMMARY"
