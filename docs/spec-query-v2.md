@@ -349,11 +349,17 @@ tested, and where, is recorded in journal 0354.
   the same domain. A descriptor that is neither, or a directory above the domain depth, gets
   `ENOTTY`. In a batch on a descriptor other than `D`, every request must carry the flag
   (`EINVAL`).
-- The caller needs `MAY_EXEC | MAY_READ` on `S` and `MAY_EXEC` on `D` (`EACCES`).
-- Results are those of the unscoped request on `D` whose single name lies below `S` and resolves
-  from the descriptor, without crossing a mount or a symbolic link, to the same inode. Paths are
-  relative to `S`. A result whose name is not known, or does not resolve, is left out. `count`,
-  `truncated` and the values of `QUERY3` refer to the scoped results.
+- The caller needs `MAY_EXEC | MAY_READ` on `S`, `MAY_EXEC` on `D`, and `MAY_EXEC | MAY_READ`
+  on every directory strictly between `D` and `S` (`EACCES`). The last is checked once per
+  call (decision of 2026-12-18, journal 0354).
+- Results are those of the unscoped request on `D`, as it is computed for the same caller,
+  whose single name lies below `S` and resolves from the descriptor, without crossing a mount
+  or a symbolic link, to the same inode (number and generation). Paths are relative to `S`. A
+  result whose name is not known, or does not resolve, is left out. `count`, `truncated` and
+  the values of `QUERY3` refer to the scoped results. A scoped answer is therefore never wider
+  than the unscoped answer on `D`, in a homogeneous domain or in fallback. (A caller with
+  search alone on `D` gets `EACCES` for the unscoped request; the subset is that of the answer
+  the unscoped request computes for its credentials.)
 - The cursor digest includes the flag and the scope (lower inode number and generation). A cursor
   presented with another scope, or without the flag, gets `ESTALE`.
 - `GET_INFO` sets `MOOB_FLAG_QUERY_SCOPED`.
@@ -361,13 +367,25 @@ tested, and where, is recorded in journal 0354.
 
 **Implementation details (2026-12-18, journal 0354), within the text above.**
 
-- *Order of the checks.* On `D`, nothing changes: the domain directory is authorized
-  (`MAY_EXEC | MAY_READ`, §4.2) before the request is read. On `S`, the request must be read to
-  know whether it carries the flag, so a request that cannot be read gives `EFAULT` there; a
-  readable request without the flag gives `ENOTTY`, and only a flagged one is authorized. A
-  scope already removed when the call begins gives `ENOENT`, flagged on `D` too. In a batch,
-  a mix of flagged and unflagged requests gives `EINVAL` on any descriptor, before anything
-  runs; on `S`, a batch without any flagged request gives `ENOTTY`.
+- *Order of the checks* (accepted by the maintainer on 2026-12-18, journal 0354; pinned by the
+  step `scopedquery`). On every descriptor, first: no index or domains off, `EOPNOTSUPP`; not a
+  directory at or below the domain depth, `ENOTTY`.
+  - On `D`, nothing changes: `MAY_EXEC | MAY_READ` on `D` (`EACCES`, §4.2) before the request
+    is read; then reading it (`EFAULT`); then, for a removed `D`, `ENOENT` when flagged; then
+    validation (`EINVAL`, an unknown flag bit included); a removed `D` unflagged gets `ENOENT`
+    when the domain is pinned.
+  - On `S`, the request must be read to know whether it carries the flag: reading it
+    (`EFAULT`); without the flag, `ENOTTY`; a removed scope, `ENOENT`; then authorization
+    (`EACCES`: `S`, then `D`, then the directories between them); then validation (`EINVAL`).
+    So an unreadable request on `S` gives `EFAULT`, not `ENOTTY`, and a malformed unflagged
+    one gives `ENOTTY`.
+  - `QUERY2_BATCH`: as above, with the request replaced by the header and then the requests.
+    On `S`: reading the header (`EFAULT`); a header with a wrong version, no request, more than
+    `MOOB_QUERY2_BATCH_MAX` or a reserved field set (`EINVAL`); reading the requests
+    (`EFAULT`); a mix of flagged and unflagged requests (`EINVAL`, on any descriptor, before
+    anything runs); a readable, well-formed batch without any flagged request (`ENOTTY`); then
+    `ENOENT`, `EACCES` and the validation of each request (`EINVAL`).
+  - `QUERY3`: as `QUERY2`, with the projection validated with the request.
 - *`GET_INFO`.* The flag is set when the index is on and `domain_depth` is not 0, where `QUERY2`
   itself is answered; with domains off, a scoped request gets `EOPNOTSUPP` as an unscoped one.
 - *The proof.* Each candidate whose name passes the pre-filter (its name starts with the
@@ -375,13 +393,23 @@ tested, and where, is recorded in journal 0354.
   `LOOKUP_NO_XDEV | LOOKUP_NO_SYMLINKS`, with the index lock and `query_sem` released, and
   retried under the `rename_lock` sequence, as the per-result check of §4.2 is. In a
   homogeneous domain it checks only that the walk stays on the descriptor's mount and reaches
-  the candidate's inode number; the walk itself asks search permission on each directory from
-  `S` down. In fallback, or with an inode-labelling module, it is the per-result check of
-  §4.2, anchored on `S`: it asks `MAY_READ` on the file and on the directories from `S` down,
-  not on those between `D` and `S`, whose names a scoped answer does not disclose. A caller who
-  passes on `D` but meets a search-only directory between `D` and `S` can therefore be given,
-  in fallback, a file below `S` that its unscoped answer on `D` leaves out (journal 0354, open
-  question).
+  the candidate's inode: its number and the lower inode's generation, which the record keeps,
+  so that a number freed and given to another file is not taken for it (review finding F1,
+  journal 0354; a generation changed since, by `FS_IOC_SETVERSION`, costs completeness only).
+  The walk itself asks search permission on each directory from `S` down. In fallback, or with
+  an inode-labelling module, it is the per-result check of §4.2, anchored on `S`: it asks
+  `MAY_READ` on the file and on the directories from `S` down. The directories between `D` and
+  `S` are checked once per call, before the query runs.
+  *Dated note, 2026-12-19 (journal 0354):* this paragraph first said that the directories
+  between `D` and `S` were not checked, so that a caller who meets a search-only directory
+  between them could be given, in fallback, a file below `S` that its unscoped answer on `D`
+  leaves out. That contradicted the bullet on results above (review finding F3). The
+  maintainer decided on 2026-12-18 to check them, which keeps the bullet true.
+- *Directory renames.* Since every scoped query resolves its candidates with `query_sem`
+  released, it can get `EAGAIN` (§9) when directories keep being renamed in the domain between
+  its chunks, as a query in fallback can; an unscoped homogeneous query holds `query_sem` from
+  one chunk to the next and meets `EAGAIN` only when it is first pinned (review finding F8). A scope renamed within `D` keeps its cursor valid: the digest names the scope's inode,
+  not its name.
 - *Candidates the pre-filter refuses* take no room in a chunk when they hold no inode or dentry
   reference to drop; they do not count toward `limit` or `truncated`.
 

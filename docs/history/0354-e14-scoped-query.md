@@ -1,9 +1,11 @@
-# 0354 — E14: the scoped query implemented (ADR-0054, `MOOB_QUERY2_F_SCOPED`)
+# 0354 — E14: the scoped query implemented and reviewed (ADR-0054, `MOOB_QUERY2_F_SCOPED`)
 
-Started: 2026-12-18, 15:40 Brasília time. Ended: 2026-12-18, 20:18 Brasília time. Status:
-**implemented and validated locally** (not reviewed, not pushed, not merged). Written by Claude Code (an AI assistant, a subagent of the session) for the
-maintainer. Effort recorded: calendar time, about 4 h 40 min, of which about 2 h 05 min waiting for the full
-KASAN suite. Estimated effort (ADR-0054): M.
+Started: 2026-12-18, 15:40 Brasília time. First round ended: 2026-12-18, 20:18. Review
+follow-up: 2026-12-19, from 06:08 to 07:20 (validation still running, see below) Brasília time. Status: **implemented and reviewed
+(AI-assisted); validation after the review in progress** (not pushed, not merged). Written by Claude Code (an AI
+assistant, a subagent of the session) for the maintainer. Effort recorded: calendar time, about
+4 h 40 min for the first round, of which about 2 h 05 min waiting for the full KASAN suite, and
+about 1 h 10 min so far for the review follow-up. Estimated effort (ADR-0054): M.
 
 ## Goal
 
@@ -68,7 +70,8 @@ details":
    gives `EINVAL`, on `S` and on `D`.
 3. **`GET_INFO`** sets the flag where `QUERY2` is answered (index on, domains on). The ADR only
    says "when the module accepts the request flag".
-4. **A search-only directory between `D` and `S`, in fallback.** ADR-0054 section 3 says that
+4. **A search-only directory between `D` and `S`, in fallback** (replaced on 2026-12-19 by the
+   maintainer's decision; see "Review" below). ADR-0054 section 3 says that
    results are "exactly" the unflagged answer on `D`, restricted. Section 4 says that the
    per-result check asks `MAY_READ` "from `S` down". For a caller who meets a search-only
    (`0711`) directory between `D` and `S` in a domain in fallback, these differ. The unflagged
@@ -268,12 +271,15 @@ lockdep and kmemleak, 2 vCPUs), on the same tree as the full `make vm-test` belo
 
 ## Limitations
 
-- **Not reviewed.** ADR-0042 item 3.4 requires an AI-assisted review of the feature before its
-  pull request. The coordinator arranges it. This journal is not that review.
+- **Reviewed by AI-assisted means only** (ADR-0042 item 3.4; "Review" below): one Claude Code
+  subagent, the same tool as the author. No human review of the kernel code.
 - The `rename_end_delay_us` window was widened to 20 ms. The race is probabilistic, though n2
   shows that it reaches the unsafe window often.
-- The equivalence oracle is the unflagged kernel answer, on a fixed tree (above).
-- "Unknown names kept" has no negative round.
+- The equivalence oracle is the unflagged kernel answer on a fixed tree, and, since the review,
+  `moobfs-index --domain` on one random tree per lower and run (part 9). The W3 shapes of
+  ADR-0054 test 3 are not run with the flag.
+- The generation check (F1) is tested by a number freed and reused behind the layer (part 10),
+  not by the race of review F1 (a reuse inside the rename window), which no test makes.
 - Cost (ADR-0054 test 8) was not measured. A scoped answer now resolves every candidate below
   the scope, and how its cost compares with the homogeneous and fallback answers of journal
   0319 is still open.
@@ -283,22 +289,207 @@ lockdep and kmemleak, 2 vCPUs), on the same tree as the full `make vm-test` belo
 - The library, the CLI (`moobfs query`) and the MCP adapter have no scoped mode.
 - The syzkaller description (`vm/syzkaller/moobfs.txt`) issues `QUERY2` on domain descriptors
   with `flags` zero only, so fuzzing does not reach the scoped path yet.
-- Public surfaces: `docs/security-roadmap.md` has a dated note. `docs/status.md`,
+- Public surfaces: `docs/security-roadmap.md` has dated notes; since the review,
+  `docs/security-property.md` states the property for scoped calls (it is not listed in
+  `docs/public-surfaces.md`, which this branch leaves to the integration), and
+  `docs/testing.md` has the `SCOPEDQUERY_PASS` row. `docs/status.md`,
   `docs/status.pt-BR.md`, the README and the site still say that ADR-0054 is not implemented
   *in v0.7.0-experimental*, which stays true. They are left for the integration of the branch,
   since another session edits the status pages in parallel (journal 0353). The ROADMAP edit is
   limited to the E14 row.
 
-## Open questions for the maintainer
+## Open questions for the maintainer (first round; answered on 2026-12-18)
 
 1. **Search-only directory between `D` and `S`, in fallback** (precision 4): keep section 4's
    reading (`MAY_READ` from `S` down, as implemented), or also require `MAY_READ` on the
    directories between `D` and `S` per result, which would match section 3's "exactly"?
 2. **`EFAULT` before `ENOTTY` on `S`** for an unreadable request (precision 1): acceptable?
 
+The answers are under "Decisions of 2026-12-18" below.
+
+## Review (ADR-0042 item 3.4)
+
+- **Reviewer:** a Claude Code subagent (an AI assistant), started without the author's notes;
+  the same tool as the author (ADR-0049 item 7 note). No human reviewed the code.
+- **When and what:** 2026-12-18, the range `4c6ba877..a2a6971a` of this branch. The reviewer did
+  not read this journal, by the independence rule. It read ADR-0054, spec §3, §4.1 to §4.3 and
+  §4.7, ADR-0030, `docs/security-property.md`, the query path of `layer/index.c`, the rename
+  check of `layer/main.c`, the UAPI header and the tests, and Linux 6.12.y (`fs/namei.c`,
+  `fs/dcache.c`, `include/linux/namei.h`) fetched read-only from git.kernel.org.
+- **What it did not do:** build, run, use a VM, or compare with 7.x sources. It took
+  `moobl_permission()`, the labelling LSMs, and AppArmor and TOMOYO from the ADRs, untested.
+- **Its report** stays outside the repository. Its technical content is summarized here.
+- **Summary:** no critical or high finding. It confirmed the following:
+  - the walk cannot leave the scope: a preset root, `..` held at it, `LOOKUP_NO_XDEV` before an
+    automount, `LOOKUP_NO_SYMLINKS`;
+  - the `rename_lock` retry makes each positive proof hold for one moment;
+  - the reference to the domain directory is put on every path;
+  - the order of errors on `D` is unchanged;
+  - a refused caller cannot make the domain be built;
+  - the cursor binds the flag and the scope;
+  - the UAPI change is compatible.
+
+### Triage of the findings
+
+| Id | Severity (reviewer) | Finding | Triage and action |
+| --- | --- | --- | --- |
+| F1 | low | The proof compares the inode number, not the generation. A record whose file was freed, with its number taken by another file at the same relative name (behind the layer, or in the rename window of ADR-0054 §4), would be answered for that other file, with the old values. The gap was there already for fallback answers. | **Accepted, fixed.** The candidate carries `e->owner->gen`, the record's lower `i_generation`. `caller_may_read()` requires the resolved inode's lower generation to equal it, in every per-result check, fallback included. Test: part 10. Negative round `ng`. |
+| F2 | medium (documentation) | `docs/security-property.md` no longer describes the interface: the `ENOTTY` sentence, Readable(C, f, D) against a call on `S`, P1's "read and search on D", and H4/H5. | **Accepted, fixed.** Scope S defined; Readable(C, f, S) added; the property, P1, P2, H4, H5, the evidence and the falsification conditions restated. The `ENOTTY` sentence is retired into `docs/retired-claims.txt`, and `scripts/check-retired-claims.sh` now checks this document, which it did not before. |
+| F3 | low | Spec §4.7 contradicts itself: the normative bullet promises a subset of the unflagged answer on `D`; the implementation note says that in fallback a search-only directory between `D` and `S` breaks it. | **Decided by the maintainer** (question (a) below): check the directories between `D` and `S`. The note is replaced by a dated note, and ADR-0054 §3 and §4 carry dated notes. |
+| F4 | low (test gap) | The positive case of the new rule (search without read on `D`) is not tested; Landlock does not cover it. | **Accepted, test added:** `hold au/s au 711` expects `hold 0 x`. Negative round `nr` asks `MAY_READ` on `D`. |
+| F5 | low (test gap) | "A result whose name is not known is left out" is not asserted, and nothing forces the case. | **Accepted, test added:** `scoped q` and `scoped race` count results without a name. `q` exits 3, and `race` fails, when a scoped answer has one. The recipe the reviewer proposed (rename a directory, drop caches, then query) does not make unknown names: a query first builds again a domain whose names went stale (`query2_pin()`, `domain_fresh()`), and the build records fresh names. Unknown names occur only when a directory rename lands between the pin and a chunk's collection, with the file's inode out of memory. Part 8 makes that happen by a race (renames, `drop_caches` every 2 ms, an unflagged query after each scoped paging). The unflagged answers gave between 44 and 329 nameless results per lower; the scoped ones gave none. Negative round `nu`. |
+| F6 | low (test gap) | A search-only directory between `D` and `S` is not tested, however F3 is decided. | **Accepted, test added:** `dom/mid` at 0711 after the build (fallback), `dom/mid/s/f` below it. Uid 1001 on `dom/mid/s` gets **`EACCES`** (the call is refused; it is not an empty answer), and the unflagged answer on `dom` names nothing below `dom/mid`. The same refusal before any build, homogeneous, through `hold au/m/s2 au/m 711`. Negative round `nb`. |
+| F7 | info | On `S` the request is read before `ENOTTY`, so `EFAULT`, and `EINVAL` for a malformed batch header, come first. The spec's batch sentence is too broad. | **Accepted** (the maintainer's answer to question (b)). Spec §4.7 now gives the exact order per command and says "a readable, well-formed batch". Pinned by 13 new lines of `scoped errors` and by `hold-invalid`/`hold-efault`, which show `EFAULT` before `EACCES` before `EINVAL` on `S`. |
+| F8 | info | Homogeneous scoped queries release `query_sem` between chunks, so they can get `EAGAIN` under directory-rename churn, as fallback answers can. | **Accepted, documented** in spec §4.7 ("Directory renames"). No code change. The drop race shows such `EAGAIN` replies (`eagain=` up to 37). |
+| F9 | info | The equivalence oracle is narrower than ADR-0054 test 3: the kernel's own unflagged answer, one fixed tree; test 8 (cost) is absent. | **Accepted in part.** Part 9 adds an independent oracle: one random tree per lower and run, directories 0755 or 0711 and files 0644 or 0600 at random. As root and as uid 1001, every directory's scoped answer equals `moobfs-index --domain` on the lower, filtered and re-rooted. The seed is printed; `MOOB_SC_SEED` fixes it. **Narrowing kept, recorded:** the W3 shapes are not run with the flag, and the cost (test 8) is not measured. |
+| F10 | info | Missing cases: flagged `QUERY3` and batch on `D`; `QUERY3` with an unknown bit on `S`; `ENOENT` for a removed `D`; a cursor across a rename of `S`; the `EFAULT`/`EINVAL` orders. | **Accepted, all added** to `scoped errors`, now 49 lines. |
+
+## Decisions of 2026-12-18 (maintainer)
+
+1. **A search-only directory between `D` and `S`** (question (a), F3). The kernel checks
+   `MAY_READ | MAY_EXEC`, as for `D` in an unflagged request, on every directory strictly
+   between `D` and `S`. The check runs once per call, in `query2_scope()`, after the checks on
+   `S` and `D`. A failure refuses the call with `EACCES`.
+   - The scoped answer is then always a subset of what the unflagged request on `D` computes
+     for the same credentials, as ADR-0054 §3 and spec §4.7 promise.
+   - Alternatives:
+     - The descriptor semantics, as first implemented, with the normative texts amended. The
+       reviewer showed it was not a leak in the POSIX sense, but it made the less common mode
+       the less restrictive one.
+     - A per-result check of those directories. It would give the same answers at a cost per
+       result, for directories that a rename cannot take out of `D`.
+   - `EACCES` tells the caller only that its own credentials lack read or search on some
+     directory between `D` and `S`. It names no directory.
+   - In a homogeneous domain such a caller was given nothing below that directory anyway: the
+     homogeneity rule leaves those files out of the partition.
+   - `MAY_EXEC` alone on `D` stays as accepted (ADR-0054 §2).
+2. **`EFAULT` before `ENOTTY` on `S`** (question (b), F7): accepted. The flag that decides
+   between `ENOTTY` and running is in the request, so the request is read first. A well-formed
+   client is not affected. The order is documented and pinned in tests.
+
+## Changes after the review
+
+- `layer/index.c`:
+  - `struct moobl_candidate` gains `gen`, and `add_candidate()` copies the record's generation
+    into it;
+  - `caller_may_read()` takes `gen` and compares it with the resolved inode's lower
+    `i_generation`;
+  - new `query2_between()`: a `dget_parent()` walk from the scope's parent to the domain
+    directory under a `rename_lock` read sequence. It is retried up to four times and gives
+    `EAGAIN` if renames keep coming, as `query2_pin()` does;
+  - `query2_scope()` calls `query2_between()` after `query2_authorize()`.
+- `tests/scoped.c`: the error-order lines; the cursor across a rename of the scope; the removed
+  domain directory; `hold` prints the answer and two more lines; results without a name are
+  counted; `race` reads its descriptor's own value first and has a `drop` mode.
+- `vm/suite.sh`, step `scopedquery`:
+  - the tree gains `dom/mid/s/f`, `au/m/s2/y` and the domain `gn`;
+  - new authorization cases;
+  - `mid/s` in the equivalence loop, refused in fallback;
+  - parts 8 (unknown names), 9 (random trees against `moobfs-index --domain`) and 10 (a reused
+    inode number: on ext4 the number is required to be reused; on btrfs and XFS the case is
+    recorded as not reached when it is not).
+- Documents:
+  - spec §4.7, ADR-0054 (status note, dated notes in §3 and §4), `docs/security-property.md`,
+    `docs/retired-claims.txt` and `scripts/check-retired-claims.sh`;
+  - `docs/testing.md` (the `SCOPEDQUERY_PASS` row was missing), references §96 and
+    `CHANGELOG.md`.
+
+## Tests after the review
+
+On the Mac mini, as before. The tree was exported with `git archive` under `~/e14`. Times are
+Brasília time, 2026-12-19. There were 2 vCPUs per VM and never more than two VMs of this
+session at once. The other sessions' runs had ended, and the load average was 0.8 to 4.4.
+
+### `MOOB_ONLY=scopedquery`
+
+- **06:15 to 06:18, failed `sc-xfs-race-drop`.** The line was
+  `race queries=3204 eagain=33 results=15364 a=0 m=5092 foreign=10272 ... unknown=0 unflagged_unknown=94`,
+  and every "foreign" result was `f0..f3` with `home=b`. **A test error.** The first race on that
+  lower ended with `rc/a` and `rc/b` swapped, so in the second race the descriptor opened as
+  `rc/a` held `b`'s files. Every result came from the descriptor's own directory, which is
+  correct. ext4 and btrfs had passed the whole step, part 9 included. The helper now reads the
+  descriptor's own value with one scoped `QUERY3` before anything moves, and prints it as
+  `own=`.
+- 06:19 to 06:21, `SCOPEDQUERY_PASS`, before part 10 was written: 54 equivalences, 79
+  comparisons with the oracle, and every drop race with `unknown=0` and `unflagged_unknown`
+  between 44 and 320.
+- **06:22 to 06:24, `SCOPEDQUERY_PASS` on the final code** (`~/e14/only7.log`):
+
+  > 49 invalid-input, error-order and cursor cases give the errno of spec §4.7; a scope held
+  > without MAY_EXEC on the domain, MAY_READ on itself, or read and search on a directory
+  > between them is refused (EACCES before EINVAL, after EFAULT) and builds nothing, and search
+  > alone on the domain is enough; [Landlock, bind mount, mounts as before]; 54 scoped answers
+  > equal the filtered unflagged one, and a scope below a search-only directory was refused (3
+  > times) while the unflagged answer named nothing below it; 97 scoped answers on random trees
+  > equal moobfs-index --domain's (seeds ext4=56433 btrfs=60023 xfs=52716); a file whose number
+  > another took behind the layer is not given in its place: ext4: number reused, left out;
+  > btrfs: number not reused, not tested; xfs: number not reused, not tested; the rename race
+  > gave no file of the other directory: ext4: race own=a queries=345022 results=13582 a=9190
+  > m=4392 foreign=0 errors=0; btrfs: ... results=11948 foreign=0; xfs: ... results=14941
+  > foreign=0; with caches dropped, no result without a name: ext4: own=a queries=5382
+  > eagain=12 results=30575 foreign=0 unknown=0 unflagged_unknown=208; btrfs: own=a
+  > queries=9293 results=56758 foreign=0 unknown=0 unflagged_unknown=329; xfs: own=b
+  > queries=3247 eagain=37 results=16378 foreign=0 unknown=0 unflagged_unknown=64
+
+  The last XFS drop race started with the two directories swapped (`own=b`), the case of the
+  06:15 failure, and passed.
+
+  Part 10 is reached on ext4 only. XFS did not give the freed number to the new file in these
+  runs, and btrfs never reuses numbers. ext4 is required to reach it.
+
+### Negative rounds after the review
+
+Each round ran on a copy of the final tree with one change, `MOOB_ONLY=scopedquery`, and each had
+to fail the step.
+
+| Round | Change | Result |
+| --- | --- | --- |
+| ng | generation not compared in `caller_may_read()` (F1) | failed `sc-ext4-number-reused-answered` (06:22 to 06:25): the scoped `QUERY2` on `gn/s` named `v`, the old record's match, for the new file. The batch and `QUERY3` after it named nothing, because the proof's lookup had instantiated the new inode, and `moobl_index_inode_cached()` drops a record of another generation for that number. Without the comparison the gap is therefore one answer per reuse, until the number's inode is looked up. With it there is no gap. |
+| nb | the check between `D` and `S` removed (`query2_scope()` returns after `query2_authorize()`) | failed `sc-ext4-no-read-between-answered` (06:25 to 06:27): `hold 0` (accepted, with an empty answer, since the build left `au/m/s2/y` out as heterogeneous) instead of `EACCES` |
+| nb2 | as nb, with that first case skipped, to reach the fallback case of F6 | failed `sc-ext4-fallback-search-only-between-1001` (07:14 to 07:18; a first attempt stopped earlier at `sc-ext4-refused-scope-built-the-domain`, which this copy also skips): in fallback, uid 1001 on `dom/mid/s` got `f` from `QUERY2`, both batch requests and `QUERY3` (`home=mid`), a file the unflagged answer on `dom` leaves out |
+| nr | `MAY_EXEC \| MAY_READ` asked on `D` (F4) | failed `sc-ext4-search-only-domain` (06:27 to 06:30): `hold EACCES` for search-only `au` |
+| nu | unknown names kept (the early return of `add_candidate()` removed, and the proof accepting a missing name when it checks no permission): ADR-0054 §12 item 9, the round the first round could not run | failed `sc-ext4-race` (06:30 to 06:32), in the first race, before part 8: `race own=a queries=252744 results=11110 a=7478 m=3562 foreign=70`. All 70 foreign results had no name and `home=b`. Under the widened rename window, the files whose name is unknown include the sibling's, so the rule that leaves them out is needed for soundness, not only for the reason ADR-0054 §3 gives. |
+
+### checkpatch, lint
+
+- On a clone of a bundle of the branch at `e537d797`: `make checkpatch` exit 0 (`checkpatch.pl:
+  OK`), and `make lint` exit 0 (shellcheck, SPDX, steps filter, requirements). The first
+  shellcheck, run locally, reported SC2126 in the new part 10, fixed before the commit.
+- On the documents, `scripts/check-retired-claims.sh` gave `RETIRED_CLAIMS_OK`, with
+  `docs/security-property.md` now checked.
+
+### KASAN/lockdep
+
+- **06:25 to 07:14, failed `sc-btrfs-race-drop`** (`MOOB_KASAN_KERNEL=6.12`, the query steps
+  `scopedquery renamewin sandboxquery pathlsm hidingmount permmatrix permgaps fbchunk ixyield
+  dcname`). The cached 6.12.116 KASAN kernel was rebuilt first, which took about 45 minutes.
+  `IXYIELD_PASS`, `SANDBOXQUERY_PASS`, `PATHLSM_PASS` and `HIDINGMOUNT_PASS` were printed. The
+  drop race on btrfs then got one `QUERY3` refused with an errno the helper printed only as
+  `other` (`race own=a queries=1 ... errors=1`). The console reports no KASAN, lockdep or
+  UBSAN diagnostic up to that point (`~/e14/kasan3-console.log`).
+- Diagnosis, not confirmed: with caches dropped every 2 ms, each query builds the domain again,
+  and under KASAN that build can be refused whole by its limits (`ETIMEDOUT`, `E2BIG` or
+  `ENOMEM`, spec §9), a loss of completeness. The helper now counts such refusals as
+  `refused=`, apart from errors, and prints any other errno by number (commit "tests: scoped
+  race counts pagings refused whole...").
+- **The rerun on that tree (`~/e14/kasan4`) started at 07:18 and had not ended when this
+  journal was written.** Its result is not recorded here.
+
+### Full `make vm-test`
+
+`MOOB_VM_KVM=1 make vm-test` on the code of `e537d797`, the final kernel code, started at 06:35
+(`~/e14/full2.log`). **It had not ended when this journal was written**, so no result is
+recorded. That tree's `tests/scoped.c` predates the race helper's count of refusals.
+`MOOB_ONLY=scopedquery` on the final tree (`~/e14/r4`, run `only8`) is queued after it.
+
 ## Next step
 
-The AI-assisted review of the branch (ADR-0042 3.4), then the pull request. Then: a scoped
-variant in the syzkaller description, the cost measurement of ADR-0054 test 8, a test shape
-that yields an unknown name in a scoped query (for the missing negative round), and the 7.x
-KASAN legs. A user-space scoped mode (library, CLI, MCP) is a separate item.
+The pull request of the branch, which is the maintainer's call. Then, as before:
+
+- a scoped variant in the syzkaller description;
+- the cost measurement of ADR-0054 test 8, and the W3 shapes with the flag;
+- the 7.x KASAN legs;
+- a user-space scoped mode (library, CLI, MCP), a separate item.
+
+`docs/status.md`, `docs/status.pt-BR.md`, the README and the site are updated when the branch is
+integrated (see Limitations).

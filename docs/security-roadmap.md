@@ -172,6 +172,10 @@ through a private advisory.
 >
 > Note from 2026-12-18 (journal 0354): ADR-0054 is implemented on the local branch
 > `claudiofp/e14-scoped` (spec-query-v2 §4.7, VM step `scopedquery`), not yet merged into `main`.
+> Note from 2026-12-19 (journal 0354): the AI-assisted review of the branch found nothing
+> critical or high; after it, the proof compares the inode's generation, a scoped call needs
+> read and search on the directories between the domain directory and the scope, and
+> `docs/security-property.md` states the property for scoped calls.
 
 Precedent: the `override_creds=off` discussion in overlayfs showed that, without a written
 model, reviewers cannot tell whether the credentials scheme is exploitable.

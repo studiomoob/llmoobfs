@@ -2516,3 +2516,13 @@ The design's prior art is §92; this section lists what the implementation itsel
 - `rename(2)`/`renameat2(2)` with `RENAME_EXCHANGE` (man-pages): the swap `tests/scoped.c race`
   makes of the scope and a sibling; `ioctl(2)` on an `O_PATH` descriptor fails with `EBADF`
   (`open(2)`, `O_PATH`), the test's expectation for an `O_PATH` scope.
+- After the review of 2026-12-18 (journal 0354): the proof's identity is (inode number,
+  `i_generation`), the pairing of an NFS file handle (`generic_encode_ino32_fh()`, §17's entry
+  above for `domain_fresh_for()`); the layer copies the lower generation into its inode
+  (`moobl_inode_set()`, `layer/main.c`). The check of the directories between the domain
+  directory and the scope walks `dget_parent()` under a `rename_lock` read sequence, the walk of
+  `caller_may_list_above()` and `where_is()`. ext4's `find_inode_bit()` (`fs/ext4/ialloc.c`,
+  Linux 6.12.116) takes the next free bit of the group's inode bitmap and, with a journal, does
+  not skip recently deleted inodes, which is why a number freed behind the layer is usually
+  given to the next file made in the same directory: the shape of the step's test of the
+  generation (it requires the reuse on ext4 and records whether XFS and btrfs reused it).

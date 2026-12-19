@@ -9,6 +9,12 @@ new: it restates, as one property with explicit hypotheses, what
 [journal 0312](history/0312-stage3-ai-reviews-credentials-and-query2.md) already say. Where this
 text and those documents disagree, they win and this text is corrected with a dated note.
 
+*Dated note, 2026-12-19 (journal 0354):* extended to scoped calls (`MOOB_QUERY2_F_SCOPED`,
+[ADR-0054](decisions/0054-query-scoped-to-an-opened-directory.md), spec §4.7, roadmap E14),
+implemented on the branch `claudiofp/e14-scoped` and not yet on `main`: the caller, the answer,
+the predicate Readable(C, f, S), the property, P1, P2, H4, H5 and the evidence below. The
+sentence that every descriptor other than D gets `ENOTTY` is retired.
+
 The form follows seL4's statement of what is assumed and what is shown (Klein et al., SOSP 2009;
 [references](references.md) §88). The substance does not: seL4's property is proved by a machine-checked
 proof down to the C code, and nothing here is. Each part below is marked as **tested** (a suite
@@ -20,11 +26,18 @@ mechanism), or **argued, not tested**.
 - **Layer.** A `moobfs_layer` mount with domains on (`domain_depth` = N ≥ 1, the default 1),
   over a lower directory of ext4, btrfs or XFS.
 - **Domain directory D.** A directory N levels below the layer's root (spec §2).
+- **Scope S.** A directory below D, in D's domain, on which a request carrying
+  `MOOB_QUERY2_F_SCOPED` is issued (spec §4.7). A directory renamed keeps its depth and domain
+  (spec §5), so S stays below D while it exists. A flagged request may also be issued on D
+  itself; it is then a call on D.
 - **Caller C.** A process, with its credentials (fsuid, fsgid, supplementary groups, LSM
-  label), that holds an open descriptor of D and issues `MOOB_IOC_QUERY2`,
-  `MOOB_IOC_QUERY2_BATCH` or `MOOB_IOC_QUERY3` on it. Other descriptors get `ENOTTY` (spec §4.1).
+  label), that holds an open descriptor of D, or of a scope S, and issues `MOOB_IOC_QUERY2`,
+  `MOOB_IOC_QUERY2_BATCH` or `MOOB_IOC_QUERY3` on it. A request without the flag on any
+  descriptor other than D, and any request on a descriptor that is neither D nor below it, get
+  `ENOTTY` (spec §4.1, §4.7).
 - **Answer.** What a call that returns 0 writes back: for each result, the inode number, the
-  flags and the path relative to D (or no path, journal 0312 R7); the fact that the file
+  flags and the path relative to D, or to S for a call on S (or no path, journal 0312 R7, which
+  a flagged request never gives: spec §4.7); the fact that the file
   matched the terms and its place in the order; `count`, `truncated` and the cursor; with
   `QUERY3`, the projected values.
 - **Readable(C, f, D).** With C's credentials, as the kernel decides through the layer:
@@ -37,6 +50,14 @@ mechanism), or **argued, not tested**.
   open it for reading, and read its attributes with `getxattr`, through the layer, without the
   query. The ancestors of D are not part of it: C already holds a descriptor of D, and the call
   does not check them again (spec §4.2).
+- **Readable(C, f, S)**, for a call on a scope S. As Readable(C, f, D), with two changes: D need
+  grant only search, not read; and f lies below S, reached by name from S's dentry at one moment
+  without crossing a mount or a symbolic link (the proof of spec §4.7). Read and search are
+  still required on every directory between D and S, on S, and on every directory between S and
+  f. So Readable(C, f, S) implies Readable(C, f, D) for every caller who may also read D. A
+  caller with search alone on D, or one that holds S only, can never be named a file below a
+  directory between D and S that it may not list (decision of 2026-12-18, journal 0354). The
+  ancestors of D are not part of it.
 
 ## 2. The property
 
@@ -44,18 +65,27 @@ mechanism), or **argued, not tested**.
 > `QUERY3` that C makes on D and that returns 0, every file the answer names is one for which
 > Readable(C, f, D) held when the call began, unless a change that revoked it ran concurrently
 > with the call; and every value `QUERY3` returns with it is a value C could read with
-> `getxattr` on that file through the layer. This holds under hypotheses H1 to H7 below.**
+> `getxattr` on that file through the layer. For a call on a scope S below D, the same holds
+> with Readable(C, f, S) in place of Readable(C, f, D). This holds under hypotheses H1 to H7
+> below, except that H4 is not needed for a flagged request.**
 
 Three parts, each with its own grounds:
 
 - **P1 (homogeneous partition).** A domain that has not fallen back answers from its partition,
   which holds only files that every process able to traverse D can read (the homogeneity rule,
-  spec §3, as corrected by journals 0116, 0215 and 0222). C passed the check of read and search
-  on D (spec §4.2), so C is one of those processes.
+  spec §3, as corrected by journals 0116, 0215 and 0222). C passed the check of search on D: of
+  read and search for a call on D (spec §4.2), of search alone for a call on S, with read and
+  search on S and on every directory between D and S (spec §4.7). So C is one of those
+  processes, and every directory the rule promises is one C may list. A flagged request adds a
+  proof per result: the file's name, relative to the descriptor, is resolved from it without
+  crossing a mount or a symbolic link and must reach the record's inode (number and
+  generation). What the proof does not reach is left out, a loss of completeness only.
 - **P2 (per-result checks).** A domain in fallback (a permission change of a directory inside
   it, spec §3 "Q2a implementation"), and every domain while a labelling LSM keeps labels for the
   layer's inodes (ADR-0011 F6), check each candidate for C: the path resolved with C's
-  credentials, `MAY_READ` of every directory from D down and of the file, and under a labelling
+  credentials, `MAY_READ` of every directory from the descriptor down and of the file (for a
+  call on S, the directories between D and S are checked once per call instead, spec §4.7),
+  the resolved inode's number and generation compared with the record's, and under a labelling
   LSM `getxattr` permission for each attribute the query reads (ADR-0011, note on F6). A
   candidate that fails is left out; an `ENOMEM` from the check refuses the call rather than
   leaving out a readable result (spec §4.2, journal 0178). `count` and `truncated` refer only
@@ -81,8 +111,8 @@ every readable match (§4).
 | H1 | **Trusted base.** The kernel, the lower filesystem's code, the hardware and the block device are correct; root, holders of `CAP_SYS_ADMIN`, `CAP_DAC_OVERRIDE` or `CAP_DAC_READ_SEARCH` in the initial user namespace, and the mounter are trusted. The adversary is C as an unprivileged local user (ADR-0011 A1), an agent running under some user's uid included. | Assumed | ADR-0011, "Adversaries" |
 | H2 | **Mount configuration.** The layer was mounted with `CAP_SYS_ADMIN` in the initial user namespace; it is not a user-namespace mount, the layer mount is not idmapped, and the lower is not an idmapped mount. | Enforced: user-namespace mounts fail with `EPERM`, an idmapped layer mount and an idmapped `lower=` with `EINVAL` | ADR-0011, "Credentials" and F12 |
 | H3 | **No change behind the layer.** Since D's partition was last built, nothing has changed the lower tree below D except operations through this layer: no `chmod`, `chown`, ACL, attribute, rename or link made on the lower directly, by another mount of it, or by an ACL written outside the VFS. A change behind the layer reaches the index at D's next build (after a release by the budget or the shrinker, a directory rename, or a remount). Until then the answer may name a file made private behind the layer, to other traversers of D, and `QUERY3` may return a value `getxattr` no longer returns. | Assumed; nothing detects it: `moobfs-check` shows the lower's view (`left_out`), not the index's | ADR-0011 non-promise 2 (A2); spec §4.6 and §9 |
-| H4 | **No hiding mount inside D.** In C's mount namespace no mount covers a directory below D. A homogeneous answer is judged on the layer's tree, not on what C's namespace shows: under a tmpfs over a subdirectory, or systemd's `InaccessiblePaths=`, it names the files below (per-result checks, which do not cross a mount, leave them out). To hide part of a tree from a confined process, make it a domain of its own and hide the domain directory. | Assumed; recorded exception R1 | ADR-0011 non-promise 3 (note of 2026-11-19); journals 0312, 0350 |
-| H5 | **Path-based LSMs are not consulted.** Readable is decided by mode bits, ACLs, capabilities and labelling LSMs. AppArmor, Landlock and other path-based policies do not filter answers: a confined process may be named a file it could not open. | Assumed; recorded non-promise | ADR-0011 non-promise 3; journals 0030, 0290, 0346, 0349 |
+| H4 | **No hiding mount inside D.** In C's mount namespace no mount covers a directory below D. A homogeneous answer is judged on the layer's tree, not on what C's namespace shows: under a tmpfs over a subdirectory, or systemd's `InaccessiblePaths=`, it names the files below (per-result checks, which do not cross a mount, leave them out). To hide part of a tree from a confined process, make it a domain of its own and hide the domain directory. A flagged request (spec §4.7), on D or on a scope, does not need H4: its proof does not cross a mount, so R1 is closed for it, homogeneous and in fallback. | Assumed for unflagged requests; recorded exception R1. Not needed for flagged requests (implemented on the branch of journal 0354, not on `main`) | ADR-0011 non-promise 3 (note of 2026-11-19); ADR-0054 section 6; journals 0312, 0350, 0354 |
+| H5 | **Path-based LSMs are not consulted.** Readable is decided by mode bits, ACLs, capabilities and labelling LSMs. AppArmor, Landlock and other path-based policies do not filter answers: a confined process may be named a file it could not open. For a call on a scope S, the open of S is where such a policy decides: an answer on S names only files below S, so a process confined to S is named nothing outside it. Below S, H5 holds as for D. | Assumed; recorded non-promise | ADR-0011 non-promise 3; ADR-0053; ADR-0054 section 2; journals 0030, 0290, 0346, 0349, 0354 |
 | H6 | **Time of check.** Authorization holds when the call runs. A permission change that completed before the call began is reflected; one concurrent with the call may or may not be; a later one is not. A result is not a grant of access: C still opens the file, and may get `EACCES` or `ENOENT`. | Contract (TOCTOU) | spec §4.2; README "Limitations" |
 | H7 | **Domains on.** The statement is made for `domain_depth` ≥ 1. With `domain_depth=0` the mount-wide v1 `QUERY` is open to every user with per-result checks and a timing channel of about 1 µs per hidden match; with domains on, v1 is refused to everyone without `CAP_SYS_ADMIN` (H1). | Configuration chosen by the mounter | ADR-0011 non-promise 4; spec §4.5 |
 
@@ -133,6 +163,8 @@ code without the fix it guards and failed, as recorded in the journal cited.
 | P3 under SELinux | `SELINUX_QUERY3_PASS`: a confined client gets the values of the two files it may read and nothing of the two the policy hides (journal 0324) | Tested, with a negative round |
 | P3: a refused attribute is absent with `MOOB_RES_VALUES_INCOMPLETE` | `caller_may_get_proj()` (journal 0318) | Argued, not tested |
 | P2: an answer names no file of another domain during a rename | `renamewin` (R7, journal 0312) | Tested, with a negative round |
+| Scoped calls: Readable(C, f, S), the proof by lookup, H4 not needed | `SCOPEDQUERY_PASS` (`tests/scoped.c`, journal 0354), on ext4, btrfs and XFS: scoped answers equal the unflagged answer on D filtered by S, homogeneous and in fallback, and `moobfs-index --domain` on a random tree; refusal without search on D, read on S, or read and search on a directory between them; Landlock beneath S; mounts inside S left out; a `RENAME_EXCHANGE` race of S with a sibling, with the window widened, gives no file of the sibling; no result without a name. Negative rounds as journal 0354 records. Implemented on a branch, not on `main` | Tested, with negative rounds |
+| Scoped calls: a number reused by another file is not that file | `caller_may_read()` compares the generation as well as the number (journal 0354, review finding F1) | Argued, not tested as a race (journal 0354) |
 | `QUERY2_BATCH` per request | spec §4.3; the batch runs the same code per request | Argued, not tested as a property of its own |
 | Ancestors of D not re-checked (descriptor passed to C) | spec §4.2 | Argued, not tested |
 | H2 | `IDMAP_REFUSED_EINVAL`, `USERNS_MOUNT_REFUSED_EPERM` (`tests/idmap.c`); `LOWERRO_PASS` with `idmapped lower: refused` when the guest can make one (journal 0117) | Tested |
@@ -154,7 +186,8 @@ The property is false if, under H1 to H7, any of these is shown:
 
 1. A successful `QUERY2`, `QUERY2_BATCH` or `QUERY3` by C on D names a file f for which
    Readable(C, f, D) did not hold when the call began, and no concurrent change explains it: a
-   `permmatrix` or `permchurn` mismatch, or a reproducer.
+   `permmatrix` or `permchurn` mismatch, or a reproducer. For a call on a scope S, the same with
+   Readable(C, f, S), or a file named that does not lie below S.
 2. A value returned by `QUERY3` differs from what `getxattr` through the layer returns to C on
    the same file, with no change behind the layer since D was built.
 3. Under a labelling LSM, an answer reveals a file, a term match or a value that C's `getxattr`

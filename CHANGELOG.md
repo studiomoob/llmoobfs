@@ -20,12 +20,17 @@
   `flags`, a field checked for zero until now; `base.flags` in `QUERY3`), lets `QUERY2`,
   `QUERY2_BATCH` and `QUERY3` run on a directory below the domain directory and answer only for
   files below it, with paths relative to it; each result is proven by a lookup from that
-  directory, so mounts inside the scope hide what they cover. The caller needs read and search on
-  the scope and search on the domain directory. `GET_INFO` sets `MOOB_FLAG_QUERY_SCOPED` (0x80).
+  directory, so mounts inside the scope hide what they cover, and compared by inode number and
+  generation. The caller needs read and search on the scope and on every directory between the
+  domain directory and the scope, and search on the domain directory, so a scoped answer is never
+  wider than the unflagged answer on the domain directory (the maintainer's decision after the
+  AI-assisted review of 2026-12-18). `GET_INFO` sets `MOOB_FLAG_QUERY_SCOPED` (0x80).
   No structure, size, offset or command number changed; unflagged requests are unchanged on
   every descriptor; an older module refuses the flag (`ENOTTY` below the domain, `EINVAL` on it).
   The Python library mirrors the two constants and does not use them yet; the CLI and the MCP
   adapter have no scoped mode. New VM step `scopedquery` (`tests/scoped.c`).
+  `docs/security-property.md` states the property for scoped calls, and
+  `scripts/check-retired-claims.sh` now checks it.
 - **The apt repository's signing key changed; hosts that use it must replace the key**
   (ADR-0055, journal 0352). The passphrase of the key of 2026-11-17
   (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`) is lost, so it can no longer sign; it is
