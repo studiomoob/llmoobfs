@@ -239,6 +239,12 @@ def plain_checks(plain, mnt, absent):
         check([x[1] for x in n["menu_folder"][0]] == ["Show attributes", "Edit attributes…"]
               and n["menu_background"] == [], n)
         ok("module absent", "extension loads, plain attributes shown, no search entry")
+    # Leave the file as seeded, so the next phase (after umount and rmmod) checks the same
+    # values: run 3 failed there on the tags this phase had edited (journal 0357)
+    rc, out = helper("edit", p, stdin="1\nhome\n")
+    after = desktop.file_info(p)
+    check(rc == 0 and (after.tags, after.comment, after.rating) == (["home"], "not on a layer", 6),
+          f"restore: {rc} {out} {after}")
 
 
 def main():

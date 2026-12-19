@@ -161,3 +161,28 @@ query; an untyped value refused with `EINVAL`), the helper, and the extension un
   The on-layer screenshots come from that run (`build/fm-test/screens/`). The screenshots kept so
   far are from the container, off a layer (`MoobFS-local/fm-screens/container-no-layer/`,
   outside the repository), now including Nemo's list view.
+
+## Note of 2026-12-19, about 07:15 Brasília time: VM runs 3 and 4
+
+- **Run 3** (started 2026-12-18 19:44, ended 20:29 Brasília time, under `flock ~/hostvm.lock`,
+  2 vCPUs, 4 GB, KVM) printed `FM_OK` for every check on the layer: locate, `file_info`, the
+  second user's file hidden, find through the kernel, the second user's domain refused, edit
+  through the layer, the helper, the extension under the real `Nautilus 4.0` and `Nemo 3.0`
+  typelibs, the cost of the columns (2,000 files in 87 ms) and the plain directory. A real Nemo
+  under Xvfb listed the folder with the extension's columns (`NEMO_ALIVE`), and 15 screenshots
+  were taken on the layer. It then failed in the module-absent phase:
+  `AssertionError: plain: Info(... tags=['home', 'tagged'] ...)`, `MOOBFS_FM_FAIL: checks.py
+  --module-absent`.
+- **Cause, the test's own.** The first `checks.py` run edits the plain file's tags to
+  `home, tagged` through the helper, to show that editing works off a layer; the module-absent
+  run, after `umount` and `rmmod`, starts from the same file and asserts the seeded `["home"]`,
+  so the two phases depended on each other's state. Fixed without weakening the assertion: the
+  edit check now ends by restoring the seeded tags through the helper and checking tags,
+  comment and rating again, so each phase begins from the seed; the module-absent phase still
+  asserts the seed exactly and still edits.
+- **Run 4** (started 2026-12-19 06:09, ended 07:08 Brasília time, same lock and size; `ELAPSED:
+  3489 s under KVM`, mostly the desktop packages' download and install): every check of run 3
+  again (the columns: 2,000 files in 91 ms), `NEMO_ALIVE`, then `FM_OK: module absent`,
+  `FM_CHECKS_PASS (module absent)` and `MOOBFS_FM_PASS`. Its 15 screenshots (and the three file
+  managers' logs) are in `MoobFS-local/fm-screens/vm-on-layer/`, outside the repository; run 3's
+  are kept on the test host in `~/b57fm/keep/fm-test-run3`.
