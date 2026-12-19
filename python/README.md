@@ -1,12 +1,59 @@
 # moobfs — Python client library
 
-Experimental, version 0.x (roadmap item C5, ADR-0023). LGPL-2.1-or-later; the rest of the
-repository is GPL-2.0-only.
+<!-- mcp-name: io.github.studiomoob/moobfs -->
+
+A client library for [MoobFS](https://github.com/studiomoob/llmoobfs), a Linux kernel
+filesystem that stacks on a directory and indexes typed extended attributes, so that a program
+can ask "which files in this directory have `kind == note`, newest first" without reading every
+file. The library writes those attributes, publishes files the way the index expects, and runs
+the queries.
+
+**Status: experimental, not for production.** Version 0.x: the API may change between minor
+versions. The kernel module is a technical preview, tested in virtual machines, with no
+independent human review of the kernel code yet, only automated tools and AI-assisted reviews
+([status](https://github.com/studiomoob/llmoobfs/blob/main/docs/status.md)). Do not rely on
+either for data you cannot rebuild.
+
+- **Linux only** for anything that touches files; the encoding and matching code runs anywhere.
+- **Works without the kernel module.** On a directory that is not on a mounted MoobFS layer,
+  every query is answered by walking the directory with the kernel's own matching rules, so the
+  answers are the same; it is slower (one `open`, `fstat`, `listxattr` and a `getxattr` per typed
+  attribute of every file, for every query). The indexed queries need the module, installed from
+  the project's [apt repository](https://github.com/studiomoob/llmoobfs/blob/main/docs/apt-repository.md)
+  or built from source, and a mounted layer.
+- **Module versions.** The library keeps its own version numbers (ADR-0059). This release was
+  tested with the module `0.7.0` (`v0.7.0-experimental`); on an older module it detects what the
+  kernel lacks and falls back (to the walk without `QUERY2`, to reading the file without
+  `QUERY3`), which is not tested on every release.
+- Python 3.9 or later, standard library only. Extras: `moobfs[langgraph]` (LangGraph store) and
+  `moobfs[mcp]` (MCP server over stdio).
+- Licence LGPL-2.1-or-later; the rest of the MoobFS repository is GPL-2.0-only.
+
+```sh
+pip install moobfs                         # from PyPI, from the first py-v* tag on (ADR-0059)
+pip install ./python                       # from a clone of the repository
+```
+
+```python
+from datetime import datetime, timezone
+from moobfs import Domain, Order, Term, publish
+
+d = "/srv/memory/alice"                    # a directory you own
+publish(d, "note-1.json", b"{}", {"kind": "note", "t": datetime.now(timezone.utc)})
+for m in Domain(d).query(Term("kind", "==", "note"), order=Order("t", "time", True)):
+    print(m.path)                          # QUERY2 on a mounted layer, the walk otherwise
+```
+
+Design and tests: roadmap item C5,
+[ADR-0023](https://github.com/studiomoob/llmoobfs/blob/main/docs/decisions/0023-python-client-library.md);
+the journals and ADRs named below are in the repository's `docs/`.
+
+## What it does
 
 - **Typed attributes**: `set_attr`, `get_attrs`, `Value`, with the validation of the layer, so
   what this library writes is what `QUERY2` indexes.
 - **Publishing**: `publish(directory, name, data, attrs)` follows the write sequence of the
-  [client contract](../docs/client-contract.md) section 6 and the homogeneity rule, and refuses
+  [client contract](https://github.com/studiomoob/llmoobfs/blob/main/docs/client-contract.md) section 6 and the homogeneity rule, and refuses
   an existing name unless `replace=True`.
 - **Queries**: `Domain(path).query(Term("kind", "==", "note"), order=Order("t", "time", True))`
   asks the kernel (`QUERY2`, every page followed) when the directory is on a mounted layer, and
@@ -40,10 +87,6 @@ repository is GPL-2.0-only.
 python3 -m venv venv && venv/bin/pip install ./python       # from the repository root
 make pylib-test                                             # the same, in build/, plus the tests
 ```
-
-Python 3.9 or later, no dependency outside the standard library (LangGraph only for
-`moobfs.langgraph`, the MCP SDK only for `moobfs.mcp`). Linux for anything that
-touches files; the encoding and matching code runs anywhere. Not on PyPI.
 
 Without the module the walk costs one `open`, one `fstat`, one `listxattr` and a `getxattr` per
 typed attribute of every file in the domain, for every query; `QUERY2` is the fast path. Below

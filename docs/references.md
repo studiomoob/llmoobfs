@@ -2450,3 +2450,43 @@ Read on 2026-12-15 for the step `hidingmount`. Section number confirmed at batch
 - GnuPG 2.4: `gpg --batch --import`, `--show-keys --with-colons`, `--clearsign` with
   `--local-user <fingerprint>!` and `--pinentry-mode loopback`, and `gpgconf --kill`, already
   cited in §70: <https://www.gnupg.org/documentation/manuals/gnupg/>.
+
+## 96. The Python library on PyPI (journal 0359, ADR-0059)
+
+The section number is given when the batch is integrated (other local branches add sections).
+
+- PyPI Trusted Publishing: configuring a publisher (owner, repository, workflow file name,
+  optional environment) and the "pending" publisher that creates a project on first use and
+  does **not** reserve its name (another user creating the project invalidates it).
+  <https://docs.pypi.org/trusted-publishers/>, and the Warehouse sources,
+  `docs/user/trusted-publishers/creating-a-project-through-oidc.md` and
+  `warehouse/templates/manage/account/publishing.html` (<https://github.com/pypi/warehouse>),
+  read through Context7 on 2026-12-18.
+- `pypa/gh-action-pypi-publish` v1.14.3, commit `7245906fb61fa33a13554f9d5fb856fe61758086`
+  (<https://github.com/pypa/gh-action-pypi-publish>): `id-token: write` on the job, the
+  environment `pypi` PyPI's documentation recommends, inputs `attestations` (default `true`),
+  `verify-metadata` and `print-hash`, read from its `action.yml` at that commit and through
+  Context7 on 2026-12-18.
+- PEP 740, "Index support for digital attestations" (<https://peps.python.org/pep-0740/>), and
+  PyPI's publish attestation and its verification (`docs/user/attestations/publish/v1.md`,
+  `docs/dev/security/attestation-internals.md` in Warehouse; `pypi-attestations verify pypi`,
+  <https://github.com/pypi/pypi-attestations>), read through Context7 on 2026-12-18.
+- MCP registry, package types: ownership of a PyPI package is shown by an `mcp-name:
+  <server name>` string in the README (an HTML comment is accepted), followed by a boundary; with
+  GitHub authentication the name starts `io.github.<owner>/`.
+  <https://github.com/modelcontextprotocol/registry>, `docs/modelcontextprotocol-io/package-types.mdx`
+  and `quickstart.mdx`, read through Context7 on 2026-12-18.
+- `build` 1.6.1 (<https://github.com/pypa/build>), `python -m build --no-isolation`; `twine`
+  7.0.0 (<https://github.com/pypa/twine>), `twine check --strict`; `pip-tools`
+  (<https://github.com/jazzband/pip-tools>), `pip-compile --generate-hashes`, which made
+  `python/release-requirements.txt`; pip's hash-checking mode (`--require-hashes`).
+- `SOURCE_DATE_EPOCH` (<https://reproducible-builds.org/specs/source-date-epoch/>), honoured by
+  setuptools 84.2.1 for the wheel's member times; the sdist's times, owner and gzip header are
+  set by `scripts/sdist-normalize.py` with Python's `tarfile` (PAX format) and `gzip`
+  (`GzipFile(mtime=...)`) modules (<https://docs.python.org/3/library/tarfile.html>,
+  <https://docs.python.org/3/library/gzip.html>). Prior art for the same normalization: the
+  `--sort=name --mtime --owner=0 --group=0` tar options and `gzip -n` of the Reproducible Builds
+  "Archive metadata" page (<https://reproducible-builds.org/docs/archives/>).
+- PyPI's yank (PEP 592, <https://peps.python.org/pep-0592/>) and its rule that a file name or
+  version once deleted cannot be uploaded again (<https://pypi.org/help/#file-name-reuse>), for
+  the incident steps of ADR-0059.

@@ -56,6 +56,14 @@ Actions secret. Read back on 2026-12-18 with `gh api
 repos/studiomoob/llmoobfs/environments/github-pages` (deployments only from `main`, by a custom
 branch policy) and `.../environments/github-pages/secrets` (one secret, `APT_SIGNING_KEY`, set at
 16:19 UTC).
+*Planned change, not current state (ADR-0059, proposed, journal 0359):* the Python library is to
+be published on PyPI as `moobfs` by Trusted Publishing from `.github/workflows/pypi.yml`, whose
+publish job runs in a new environment `pypi` that accepts deployments from `py-v*` tags only and
+holds no secret. When the maintainer has made the PyPI account (with two-factor authentication),
+the pending publisher and the environment, this table gains a PyPI row: the account and its 2FA,
+the project's owners, the Trusted Publisher (owner `studiomoob`, repository `llmoobfs`, workflow
+`pypi.yml`, environment `pypi`) and the environment's tag rule. The number of Actions secrets does
+not change. Until then nothing of it exists.
 
 ## 2. Incidents
 

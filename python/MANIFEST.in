@@ -1,0 +1,4 @@
+# Files of the sdist beyond what setuptools adds by default (ADR-0059): the test helpers that
+# the tests import, so that the tests in the sdist run as they do in the repository.
+graft tests
+global-exclude __pycache__ *.py[cod]

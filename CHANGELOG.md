@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **The Python library is prepared for PyPI; nothing is published** (ADR-0059, proposed;
+  journal 0359). `.github/workflows/pypi.yml` builds `moobfs` on a tag `py-v<version>` (the
+  library keeps its own versions; the tag must equal `pyproject.toml` and `__version__`), with
+  `build` and `twine` pinned by hash (`python/release-requirements.txt`), builds twice and
+  requires equal bytes (`scripts/sdist-normalize.py` makes the sdist reproducible; the wheel
+  already is), runs `twine check --strict` and the tests against the installed wheel, then
+  publishes by Trusted Publishing from an environment `pypi` with PEP 740 attestations: no API
+  token, no secret. The library's metadata gains project URLs, keywords and classifiers (Python
+  3.9 to 3.14, where its tests passed); its README opens with what the PyPI page needs (status,
+  Linux only, works without the module through the walk, the module version it was tested
+  with) and carries the MCP registry's `mcp-name:` marker; `python/MANIFEST.in` adds the test
+  helpers to the sdist. Not run on GitHub: the PyPI account, the pending publisher and the
+  environment are the maintainer's steps (journal 0359).
 - **The apt repository's signing key changed; hosts that use it must replace the key**
   (ADR-0055, journal 0352). The passphrase of the key of 2026-11-17
   (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`) is lost, so it can no longer sign; it is

@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: GPL-2.0-only
+name: PyPI
+# On a pushed tag py-v<version>: builds the Python library's sdist and wheel from python/ (the
+# library's own SemVer, not the module's: ADR-0059), checks that the tag, pyproject.toml and
+# moobfs.__version__ agree, builds a second time and requires the same bytes, runs twine check
+# and the library's tests against the installed wheel, then publishes to PyPI by Trusted
+# Publishing (OIDC): no API token and no stored secret. pypa/gh-action-pypi-publish signs and
+# uploads a PEP 740 attestation for each file, bound to this workflow's identity.
+#
+# Only the publish job names the environment `pypi` (deployments limited to py-v* tags, set by
+# the maintainer) and gets `id-token: write`; it runs no code from the repository. The build job
+# has read access only. Tag patterns of release.yml (v*-experimental) do not match py-v*.
+on:
+  push:
+    tags: ['py-v*']
+permissions:
+  contents: read
+concurrency:
+  group: pypi-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    name: Build, check and test the distributions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag, pyproject.toml and __version__ agree
+        run: |
+          set -eu
+          tag=${GITHUB_REF_NAME#py-v}
+          proj=$(sed -n 's/^version = "\(.*\)"$/\1/p' python/pyproject.toml)
+          mod=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' python/src/moobfs/__init__.py)
+          echo "tag $tag, pyproject.toml $proj, __version__ $mod"
+          [ -n "$tag" ] && [ "$tag" = "$proj" ] && [ "$tag" = "$mod" ] || { echo "versions differ" >&2; exit 1; }
+      - name: Build tools, pinned by hash
+        run: |
+          set -eu
+          python3 --version
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install -q --require-hashes --only-binary :all: \
+              -r python/build-requirements.txt -r python/release-requirements.txt
+      - name: Build twice from the tag's commit time and compare
+        run: |
+          set -eu
+          # every timestamp in the archives is the tag's commit time (journal 0236 does the same for the .deb)
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          export SOURCE_DATE_EPOCH
+          for out in dist dist2; do
+              rm -rf "$RUNNER_TEMP/src" && cp -R python "$RUNNER_TEMP/src"
+              # the sdist, then the wheel from the sdist; --no-isolation: the backend is the pinned
+              # setuptools above, not one fetched at build time
+              "$RUNNER_TEMP/tools/bin/python" -m build --no-isolation \
+                  --outdir "$GITHUB_WORKSPACE/$out" "$RUNNER_TEMP/src"
+              # setuptools leaves file times, owner and the gzip time in the sdist; the wheel needs nothing
+              "$RUNNER_TEMP/tools/bin/python" scripts/sdist-normalize.py "$out"/*.tar.gz
+          done
+          (cd dist && sha256sum -- *) | tee sums1
+          (cd dist2 && sha256sum -- *) > sums2
+          cmp sums1 sums2 || { echo "the two builds differ" >&2; diff sums1 sums2 >&2; exit 1; }
+          v=${GITHUB_REF_NAME#py-v}
+          set -- dist/*
+          [ "$*" = "dist/moobfs-$v-py3-none-any.whl dist/moobfs-$v.tar.gz" ] \
+              || { echo "expected one sdist and one pure-Python wheel of $v: $*" >&2; exit 1; }
+      - name: twine check
+        run: '"$RUNNER_TEMP/tools/bin/twine" check --strict dist/*'
+      - name: Install the wheel in a fresh venv and run the library's tests against it
+        run: |
+          set -eu
+          python3 -m venv "$RUNNER_TEMP/test"
+          "$RUNNER_TEMP/test/bin/pip" install -q --no-index --no-deps dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/test/bin/python" -c 'import moobfs, sys; print(moobfs.__version__, moobfs.__file__); sys.exit(not moobfs.__file__.startswith(sys.prefix))'
+          cd "$GITHUB_WORKSPACE"
+          MOOBFS_TEST_INSTALLED=1 "$RUNNER_TEMP/test/bin/python" -m unittest discover -s python/tests -v
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    name: Publish to PyPI (Trusted Publishing)
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/moobfs/
+    permissions:
+      id-token: write          # the OIDC token PyPI exchanges for a short-lived upload token; also signs the attestations
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          attestations: true   # the default, stated: PEP 740 publish attestations
+          print-hash: true
