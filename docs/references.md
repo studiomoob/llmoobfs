@@ -2526,3 +2526,32 @@ The design's prior art is §92; this section lists what the implementation itsel
   not skip recently deleted inodes, which is why a number freed behind the layer is usually
   given to the next file made in the same directory: the shape of the step's test of the
   generation (it requires the reuse on ext4 and records whether XFS and btrfs reused it).
+
+## §TBD-e14lib. The scoped query in the Python library and the MCP server (journal 0361, ADR-0054)
+
+Read on 2026-12-19, while adding `moobfs.Scope` and `moobfs.mcp --scope`; the section number is
+given when the batch is integrated. The kernel contract is §97 and spec-query-v2 §4.7.
+
+- Robert N. M. Watson, Jonathan Anderson, Ben Laurie, Kris Kennaway, "Capsicum: practical
+  capabilities for UNIX", USENIX Security 2010
+  (<https://www.usenix.org/conference/usenixsecurity10/tech/full_papers/Watson.pdf>): a file
+  descriptor as the authority for what it names, and lookups relative to it that cannot climb
+  out. Prior art for the choice that a `Scope` is its descriptor, opened once, not its path,
+  and that the MCP server opens its scope at start and never again by name; not used as code.
+- The layer's dispatch, `moobl_root_ioctl()` in `layer/index.c` (this branch): `GET_INFO` is
+  answered only on the mount root (`ENOTTY` elsewhere), so a client holding only its scope may
+  not read it; the reason `Scope` falls back to one probe query, and why `info_near()` looks for
+  the root by opening `..` until the device changes.
+- path_resolution(7) and open(2) (man-pages 6.9): `..` at the root of a mount resolves in the
+  parent mount (so the device changes there), and at the process's root stays at the root;
+  `O_PATH` descriptors serve `openat()`'s `dir_fd` and `fstat()` but not `ioctl()` (`EBADF`),
+  so the MCP server holds the domain as `O_PATH` (for its mode) and the scope opened for
+  reading (for the query).
+- Python 3.13 standard library documentation, `os` (<https://docs.python.org/3/library/os.html>):
+  `os.open(..., dir_fd=)` and `os.O_NOFOLLOW` for the walk below a scope, one component at a
+  time, as §29 (journal 0231) does for the scan: Python offers no `openat2()`;
+  `os.dup()` returns a non-inheritable descriptor, so `Scope(fd)` keeps its own copy.
+- MCP Python SDK 2.3.0 documentation, read through Context7 (library
+  `/modelcontextprotocol/python-sdk`) on 2026-12-19: a client's `list_tools()` gives each
+  tool's `name` and `input_schema`, which `test_mcp.py` reads to check that the scoped tools
+  take no `domain` argument.

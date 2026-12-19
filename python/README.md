@@ -69,7 +69,11 @@ the journals and ADRs named below are in the repository's `docs/`.
   list of terms), more than four ANDed terms and `Not(term)`, and returns a `Page` (`results`,
   `cursor`). Every result is one the kernel returned; the library only drops, deduplicates and
   orders (below).
-- **Detection**: `layer_mounted(path)`, `get_info(mount_root)`, `usable_info(info)`.
+- **Scoped queries** (roadmap E14, ADR-0054, spec-query-v2 §4.7): `Scope(directory)` queries
+  only below a directory of a domain, with paths relative to it, for a client that holds only
+  that directory (below).
+- **Detection**: `layer_mounted(path)`, `get_info(mount_root)`, `usable_info(info)`,
+  `scope_supported(info)`.
 - **LangGraph**: `moobfs.langgraph.MoobStore`, a `BaseStore` on the same files as the G1
   adapter, with filters pushed into `QUERY2` where they can be and checked again after the read.
   Optional: `pip install "./python[langgraph]"`. G1's mounted gate passed on it (journal 0207).
@@ -81,7 +85,8 @@ the journals and ADRs named below are in the repository's `docs/`.
   agent host starts it like any stdio MCP server, under the agent's uid. A directory it makes
   in a domain the agent does not own (a shared `2770` domain) is group- and world-searchable
   and readable, since the index leaves out files under a directory that is not (homogeneity,
-  journal 0344); the root itself need only be searchable.
+  journal 0344); the root itself need only be searchable. `--scope alice/notes` confines every
+  tool to that directory (below).
 
 ```sh
 python3 -m venv venv && venv/bin/pip install ./python       # from the repository root
@@ -151,3 +156,73 @@ d.find(Term("a", "==", 1), Term("b", "==", 2), Term("c", ">", 0), Term("d", "exi
 - The cost: one `QUERY3` call per conjunction for each page, so many values with a small `limit`
   cost many calls; a kernel `IN` on one term would make it one call (to be measured, E11 step 3).
 - The scan backend gives the same answers from the walk.
+
+## Scoped queries: `Scope`
+
+A client given one directory of a domain, for example an agent given `notes/` and nothing else,
+queries it with `Scope` (roadmap E14, journal 0361). The kernel answers with the results the same
+query would give on the domain directory that lie below the scope and that it reaches by name
+from the scope without crossing a mount or a symbolic link (spec-query-v2 §4.7).
+
+```python
+from moobfs import Order, Scope, Term
+
+with Scope("/srv/memory/alice/notes") as notes:     # or Scope(fd), a descriptor you opened
+    for m in notes.query(Term("kind", "==", "decision")):
+        ...                                          # m.path is relative to notes/
+    page = notes.find(Term("kind", "exists"), order=Order("t", "time", True), limit=20)
+```
+
+- **Paths are relative to the scope**, as the kernel re-roots them; a result the kernel cannot
+  name below the scope is left out, so `path` is never `None` here. `query`, `batch`, `find` and
+  `values=` work as on a `Domain`.
+- **Permissions.** Read and search on the scope and on every directory between the domain
+  directory and the scope, and search on the domain directory (`PermissionError` otherwise). The
+  client need not be able to list the domain.
+- **The descriptor names the scope.** A path is opened once, when the `Scope` is made (a symbolic
+  link in it is followed then, as by any `open`); after that, a rename of the directory or of a
+  parent, or a link or another directory put in place of its old name, does not move it. A
+  directory cannot be renamed into another domain (`EXDEV`), so the scope stays in its domain. A
+  scope removed raises `ScopeRemoved` (a `FileNotFoundError`, `ENOENT`). Close it with `close()`
+  or a `with` block.
+- **Never wider than asked.** A `Scope` uses the kernel only. When the module cannot serve the
+  scoped query it raises `ScopeUnsupported` (a `KernelUnavailable`): a module older than E14, a
+  directory that is not the domain directory or below it (`ENOTTY`), domains or the index off.
+  It never answers from the domain directory or from a walk instead. A client that confines an
+  agent to a directory and fell back to the whole domain would hand the agent every answer of
+  the domain: a widening of the scope, which is a privilege bug in that client. Code that catches
+  `KernelUnavailable` to fall back must not do so for a scope.
+- **Detection.** `GET_INFO` sets `MOOB_FLAG_QUERY_SCOPED` (`scope_supported(info)`). `GET_INFO`
+  is answered only on the mount root, which a confined client may not open: `Scope(dir,
+  info=get_info(root))` uses what the caller read; without it the `Scope` reads `GET_INFO` from
+  the layer's root when it can, and otherwise sends one scoped probe query (which may build the
+  domain's index, as any first query does). An older module refuses that probe with `EINVAL`
+  on the domain directory and `ENOTTY` below it; both raise `ScopeUnsupported`. `check()` runs
+  the detection; `detected` says which way it went.
+- **Cursors.** The kernel binds a cursor to the scope and the flag: one presented on another
+  scope, or without the flag, is `ESTALE`. `find`'s cursor is bound to the scope too: one made
+  on another directory raises `ValueError`. Pages follow the same keyset rules as on a domain.
+- **Errors**, as spec-query-v2 §4.7 lists them: `ENOTTY` raises `ScopeUnsupported`, `ENOENT`
+  `ScopeRemoved`, `EACCES` `PermissionError`, `ESTALE` an `OSError`; `ENOMEM` and the other
+  resource limits `QueryRefused`, never answered by the walk. The library flags every request of
+  a batch, so the `EINVAL` of a mixed batch cannot come from it.
+
+### The MCP server confined to a scope
+
+```sh
+python -m moobfs.mcp --root /srv/memory --scope alice/notes [--read-only]
+```
+
+The operator chooses the scope when starting the server; the model cannot change it. With
+`--scope`, the tools take no `domain` argument and every path, given or returned, is relative
+to the scope; no tool names a directory above it, and `info` lists nothing beside it. The
+scope is opened once, at start, one component at a time relative to `--root` and never through
+a symbolic link (a scope that is a link, or goes through one, is refused); the server then holds
+that directory's descriptor, so a rename after start does not move it, and a scope removed makes
+the tools fail. The server refuses to start when the module does not serve scoped queries,
+rather than serve the whole domain. `read`, `write` and `delete` walk from the scope as they
+walk from a domain; a directory `write` makes takes the domain's mode, as without a scope.
+Like the rest of the server, this confines the tools, not the agent's user: a process of the
+same uid can still open what the kernel lets that uid open. To confine the agent itself, run it
+(and the server) under a path-based policy such as Landlock that grants only the scope; the
+scoped query is what lets such a confined process query at all (ADR-0054 section 2).

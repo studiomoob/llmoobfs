@@ -31,6 +31,18 @@
   adapter have no scoped mode. New VM step `scopedquery` (`tests/scoped.c`).
   `docs/security-property.md` states the property for scoped calls, and
   `scripts/check-retired-claims.sh` now checks it.
+- **Python library and MCP server: scoped queries (roadmap E14, journal 0361; local branch
+  `claudiofp/e14-lib`, on top of the kernel branch).** `moobfs.Scope(directory)` opens a
+  directory of a domain once and sends every `QUERY2`, `QUERY2_BATCH` and `QUERY3` on that
+  descriptor with `MOOB_QUERY2_F_SCOPED`; paths come back relative to it, and `query`, `batch`,
+  `find` (whose cursor is bound to the scope) and `values=` work as on a `Domain`. An older
+  module, detected by `GET_INFO`'s `MOOB_FLAG_QUERY_SCOPED` or by one probe query when the
+  mount root is out of reach, raises `ScopeUnsupported`; the library never answers a scope from
+  the domain or from a walk, which would widen it. `ENOENT` raises `ScopeRemoved`, `EACCES`
+  `PermissionError`. `python -m moobfs.mcp --scope DOMAIN/DIR` confines every tool to one
+  directory, opened at start without following links; the tools then take no domain argument
+  and the server refuses to start without scoped queries. The C tool `moobfs query` has no
+  scoped mode yet.
 - **The apt repository's signing key changed; hosts that use it must replace the key**
   (ADR-0055, journal 0352). The passphrase of the key of 2026-11-17
   (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`) is lost, so it can no longer sign; it is
