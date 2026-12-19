@@ -85,7 +85,7 @@ No decision of ADR-0054 turned out unworkable.
 
 ## Prior art read for the implementation
 
-References §96. The design's prior art is §92 (journal 0347), which already compared 6.12.116,
+References §97. The design's prior art is §92 (journal 0347), which already compared 6.12.116,
 7.0.14 and 7.3.4. For the implementation, the 6.12.116 tree cached by `vm/kasan-local.sh` on the
 test host was read again:
 
@@ -391,7 +391,7 @@ The answers are under "Decisions of 2026-12-18" below.
 - Documents:
   - spec §4.7, ADR-0054 (status note, dated notes in §3 and §4), `docs/security-property.md`,
     `docs/retired-claims.txt` and `scripts/check-retired-claims.sh`;
-  - `docs/testing.md` (the `SCOPEDQUERY_PASS` row was missing), references §96 and
+  - `docs/testing.md` (the `SCOPEDQUERY_PASS` row was missing), references §97 and
     `CHANGELOG.md`.
 
 ## Tests after the review
