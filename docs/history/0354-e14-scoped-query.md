@@ -1,8 +1,8 @@
 # 0354 — E14: the scoped query implemented and reviewed (ADR-0054, `MOOB_QUERY2_F_SCOPED`)
 
 Started: 2026-12-18, 15:40 Brasília time. First round ended: 2026-12-18, 20:18. Review
-follow-up: 2026-12-19, from 06:08 to 07:20 (validation still running, see below) Brasília time. Status: **implemented and reviewed
-(AI-assisted); validation after the review in progress** (not pushed, not merged). Written by Claude Code (an AI
+follow-up: 2026-12-19, from 06:08 to 07:20; its validation ended at 11:47, Brasília time. Status: **implemented, reviewed
+(AI-assisted) and validated locally** (not pushed, not merged). Written by Claude Code (an AI
 assistant, a subagent of the session) for the maintainer. Effort recorded: calendar time, about
 4 h 40 min for the first round, of which about 2 h 05 min waiting for the full KASAN suite, and
 about 1 h 10 min so far for the review follow-up. Estimated effort (ADR-0054): M.
@@ -472,15 +472,31 @@ to fail the step.
   `ENOMEM`, spec §9), a loss of completeness. The helper now counts such refusals as
   `refused=`, apart from errors, and prints any other errno by number (commit "tests: scoped
   race counts pagings refused whole...").
-- **The rerun on that tree (`~/e14/kasan4`) started at 07:18 and had not ended when this
-  journal was written.** Its result is not recorded here.
+- *Note, 2026-12-19, by the coordinating session:* **the rerun on that tree (`~/e14/kasan4`,
+  tree `~/e14/r4`, the code of `9a99d948`) passed, 07:18 to 07:45**: `MOOBFS_KASAN_ONLY_PASS:
+  steps scopedquery renamewin sandboxquery pathlsm hidingmount permmatrix permgaps fbchunk
+  ixyield dcname under KASAN, UBSAN and lockdep with no kernel diagnostics`. In its console
+  (`~/e14/r4/build/vng/console.log`) every race reports `errors=0`; one paging was refused whole
+  by the build's limits (`refused=1`), the case the helper now counts apart. The 07:14 refusal is therefore
+  counted as a loss of completeness under KASAN, not a finding.
 
 ### Full `make vm-test`
 
 `MOOB_VM_KVM=1 make vm-test` on the code of `e537d797`, the final kernel code, started at 06:35
-(`~/e14/full2.log`). **It had not ended when this journal was written**, so no result is
-recorded. That tree's `tests/scoped.c` predates the race helper's count of refusals.
-`MOOB_ONLY=scopedquery` on the final tree (`~/e14/r4`, run `only8`) is queued after it.
+(`~/e14/full2.log`). That tree's `tests/scoped.c` predates the race helper's count of refusals.
+
+*Note, 2026-12-19, by the coordinating session:*
+
+- **full2 did not complete.** At 07:38 the harness's 3600 s timeout killed QEMU (`terminating on
+  signal 15 ... (timeout)`); no check had failed and no `MOOBFS_VM_FAIL` line was printed. It was
+  launched without the host's VM lock (`flock ~/hostvm.lock`) and ran alongside the KASAN rerun
+  and another session's VM, so the time limit was spent waiting for CPUs. Not a finding.
+- `MOOB_ONLY=scopedquery` on the final tree (`~/e14/r4`, run `only8`), 07:38 to 07:41:
+  `SCOPEDQUERY_PASS` on ext4, btrfs and XFS, then `MOOBFS_ONLY_PASS`.
+- **The full run on the final tree (`~/e14/r4`, run `full3`) passed**, under the host's VM lock:
+  queued 10:17, ran 11:26 to 11:47, rc 0, 356 `_PASS` lines, `SCOPEDQUERY_PASS`,
+  `MOOBFS_ACCEPTANCE_PASS` and `MOOBFS_LAYER_PASS`; the only skip is `PYLIB_SKIPPED`, by design
+  (`~/e14/full3.log`).
 
 ## Next step
 
