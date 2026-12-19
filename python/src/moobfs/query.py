@@ -22,8 +22,10 @@ RESOURCE_ERRNO = frozenset({errno.ENOMEM, errno.E2BIG, errno.ETIMEDOUT, errno.ED
 UNAVAILABLE_ERRNO = frozenset({errno.ENOTTY, errno.ENODEV, errno.EOPNOTSUPP})
 
 Match = namedtuple("Match", "path ino")
-Match.__doc__ = """One answer: path relative to the domain directory (None when the kernel had no
-name for the inode or the name was longer than 256 bytes), and inode number."""
+Match.__doc__ = """One answer: path relative to the directory the query was issued on, the domain
+directory or, for a scoped query, the scope (None when the kernel had no name for the inode or
+the name was longer than 256 bytes; a scoped query leaves such a result out instead), and inode
+number."""
 
 
 Valued = namedtuple("Valued", "path ino values incomplete")
@@ -40,6 +42,19 @@ class QueryRefused(OSError):
 class KernelUnavailable(OSError):
     """The descriptor does not serve QUERY2: not on a layer (ENOTTY, ENODEV), or domains or
     the index are off (EOPNOTSUPP)."""
+
+
+class ScopeUnsupported(KernelUnavailable):
+    """A scoped query (spec-query-v2 section 4.7, ADR-0054) cannot be issued on this directory:
+    the module predates scoped queries (GET_INFO lacks MOOB_FLAG_QUERY_SCOPED, or a probe was
+    refused as an unknown flag), or the directory is not the domain directory or a directory
+    below it on a mounted layer (ENOTTY). The library never answers such a query from the
+    whole domain or from a walk instead: that would widen what the caller asked for."""
+
+
+class ScopeRemoved(FileNotFoundError):
+    """The scope directory was removed (ENOENT from a scoped query, spec-query-v2 section 4.7).
+    The descriptor stays open but no longer names a directory of the domain."""
 
 
 class Term:
@@ -135,8 +150,9 @@ def check_projection(names):
     return names
 
 
-def _fill(q, terms, order, limit, results):
+def _fill(q, terms, order, limit, results, scoped=False):
     q.version, q.nterms, q.limit, q.results = u.QUERY2_VERSION, len(terms), limit, results
+    q.flags = u.QUERY2_F_SCOPED if scoped else 0
     for i, t in enumerate(terms):
         c = q.terms[i]
         c.name, c.op = t.name.encode(), OPS[t.op]
@@ -161,7 +177,13 @@ def _matches(buf, count):
     return out
 
 
-def _ioctl_error(err, what="QUERY2"):
+def _ioctl_error(err, what="QUERY2", scoped=False):
+    if scoped and err.errno == errno.ENOTTY:
+        raise ScopeUnsupported(err.errno, f"scoped {what} not served on this directory: not the "
+                               "domain directory or one below it on a mounted layer, or a module "
+                               "that predates scoped queries") from err
+    if scoped and err.errno == errno.ENOENT:
+        raise ScopeRemoved(err.errno, f"scoped {what}: the scope directory was removed") from err
     if err.errno in RESOURCE_ERRNO:
         raise QueryRefused(err.errno, f"{what} refused: {os.strerror(err.errno)}") from err
     if err.errno in UNAVAILABLE_ERRNO:
@@ -169,37 +191,40 @@ def _ioctl_error(err, what="QUERY2"):
     raise err
 
 
-def _ioctl(fd, request, arg):
+def _ioctl(fd, request, arg, scoped=False):
     try:
         fcntl.ioctl(fd, request, arg)
     except OSError as err:
-        _ioctl_error(err)
+        _ioctl_error(err, scoped=scoped)
 
 
-def kernel_page(fd, terms, order=None, cursor=None, limit=u.MAX_LIMIT, stats=None):
+def kernel_page(fd, terms, order=None, cursor=None, limit=u.MAX_LIMIT, stats=None, scoped=False):
     """One QUERY2 call from cursor (None: the start): (list of Match, the cursor of the next
     page, or None when this was the last). Raises as kernel_query; a cursor the kernel no longer
-    accepts raises OSError ESTALE."""
+    accepts raises OSError ESTALE. scoped sets MOOB_QUERY2_F_SCOPED (spec-query-v2 section
+    4.7): fd may then be a directory below the domain directory, the paths are relative to it,
+    and the cursor is bound to it (ESTALE on another scope or without the flag); a refusal
+    raises ScopeUnsupported (ENOTTY) or ScopeRemoved (ENOENT), EACCES a PermissionError."""
     terms = list(terms)
     check_request(terms, order)
     q = u.Query2()
     buf = (u.Result * limit)()
-    _fill(q, terms, order, limit, ctypes.addressof(buf))
+    _fill(q, terms, order, limit, ctypes.addressof(buf), scoped)
     if cursor:
         ctypes.memmove(q.cursor, cursor, u.CURSOR)
-    _ioctl(fd, u.IOC_QUERY2, q)
+    _ioctl(fd, u.IOC_QUERY2, q, scoped)
     if stats is not None:
         stats["query2_calls"] = stats.get("query2_calls", 0) + 1
     return _matches(buf, q.count), (bytes(q.cursor) if q.truncated else None)
 
 
-def kernel_query(fd, terms, order=None, page=u.MAX_LIMIT, stats=None):
-    """Every answer of one QUERY2 on an open domain directory, all pages followed. Raises
-    QueryRefused or KernelUnavailable with no partial list. stats, a dict, counts the ioctl
-    calls in "query2_calls"."""
+def kernel_query(fd, terms, order=None, page=u.MAX_LIMIT, stats=None, scoped=False):
+    """Every answer of one QUERY2 on an open domain directory (or, scoped, a directory below
+    it), all pages followed. Raises QueryRefused or KernelUnavailable with no partial list.
+    stats, a dict, counts the ioctl calls in "query2_calls"."""
     out, cursor = [], None
     while True:
-        got, cursor = kernel_page(fd, terms, order, cursor, page, stats)
+        got, cursor = kernel_page(fd, terms, order, cursor, page, stats, scoped)
         out.extend(got)
         if cursor is None:
             return out
@@ -228,7 +253,8 @@ def _values(buf, r, names):
     return out
 
 
-def kernel_page3(fd, terms, names, order=None, cursor=None, limit=u.MAX_LIMIT, stats=None):
+def kernel_page3(fd, terms, names, order=None, cursor=None, limit=u.MAX_LIMIT, stats=None,
+                 scoped=False):
     """One QUERY3 call from cursor (None: the start): (list of Valued, the cursor of the next
     page, or None when this was the last). Raises as kernel_query3."""
     terms, names = list(terms), check_projection(names)
@@ -237,7 +263,7 @@ def kernel_page3(fd, terms, names, order=None, cursor=None, limit=u.MAX_LIMIT, s
     buf = (u.Result3 * limit)()
     size = min(u.QUERY3_VALUES_MAX, limit * len(names) * (4 + u.VALUE_MAX))
     vals = (ctypes.c_uint8 * size)()
-    _fill(q3.base, terms, order, limit, ctypes.addressof(buf))
+    _fill(q3.base, terms, order, limit, ctypes.addressof(buf), scoped)
     q3.base.version = u.QUERY3_VERSION
     if cursor:
         ctypes.memmove(q3.base.cursor, cursor, u.CURSOR)
@@ -247,9 +273,11 @@ def kernel_page3(fd, terms, names, order=None, cursor=None, limit=u.MAX_LIMIT, s
     try:
         fcntl.ioctl(fd, u.IOC_QUERY3, q3)
     except OSError as err:
-        if err.errno in (errno.ENOTTY, errno.EINVAL):
+        # scoped: a module that serves scoped queries knows QUERY3, so ENOTTY is the
+        # descriptor's (ScopeUnsupported), not an older module's
+        if err.errno == errno.EINVAL or (err.errno == errno.ENOTTY and not scoped):
             raise Query3Unsupported() from err
-        _ioctl_error(err, "QUERY3")
+        _ioctl_error(err, "QUERY3", scoped)
     if stats is not None:
         stats["query3_calls"] = stats.get("query3_calls", 0) + 1
     if q3.base.count > q3.base.limit or q3.values_used > q3.values_size:
@@ -262,22 +290,23 @@ def kernel_page3(fd, terms, names, order=None, cursor=None, limit=u.MAX_LIMIT, s
     return out, (bytes(q3.base.cursor) if q3.base.truncated else None)
 
 
-def kernel_query3(fd, terms, names, order=None, page=u.MAX_LIMIT, stats=None):
+def kernel_query3(fd, terms, names, order=None, page=u.MAX_LIMIT, stats=None, scoped=False):
     """Every answer of one QUERY3 on an open domain directory, as Valued, all pages followed.
     The values are the index's (spec-query-v2 section 4.6). Raises Query3Unsupported when the
     module does not know QUERY3, else as kernel_query. stats counts "query3_calls"."""
     out, cursor = [], None
     while True:
-        got, cursor = kernel_page3(fd, terms, names, order, cursor, page, stats)
+        got, cursor = kernel_page3(fd, terms, names, order, cursor, page, stats, scoped)
         out.extend(got)
         if cursor is None:
             return out
 
 
-def kernel_batch(fd, requests, page=u.MAX_LIMIT, stats=None):
+def kernel_batch(fd, requests, page=u.MAX_LIMIT, stats=None, scoped=False):
     """Answers of up to 8 (terms, order) requests in QUERY2_BATCH calls, all pages followed.
     Only a zero return is used: on any error every output of that call is dropped, and the
-    error is raised (spec-query-v2 section 4.3)."""
+    error is raised (spec-query-v2 section 4.3). scoped flags every request of the batch, never
+    some of them (a mixed batch is EINVAL, spec-query-v2 section 4.7)."""
     requests = [(list(t), o) for t, o in requests]
     if not 0 < len(requests) <= u.BATCH_MAX:
         raise ValueError("a batch holds 1 to 8 requests")
@@ -290,11 +319,12 @@ def kernel_batch(fd, requests, page=u.MAX_LIMIT, stats=None):
         qs = (u.Query2 * len(pending))()
         bufs = [(u.Result * page)() for _ in pending]
         for slot, i in enumerate(pending):
-            _fill(qs[slot], requests[i][0], requests[i][1], page, ctypes.addressof(bufs[slot]))
+            _fill(qs[slot], requests[i][0], requests[i][1], page, ctypes.addressof(bufs[slot]),
+                  scoped)
             ctypes.memmove(qs[slot].cursor, cursors[i], u.CURSOR)
         b = u.Query2Batch(version=u.QUERY2_VERSION, nqueries=len(pending),
                           queries=ctypes.addressof(qs))
-        _ioctl(fd, u.IOC_QUERY2_BATCH, b)
+        _ioctl(fd, u.IOC_QUERY2_BATCH, b, scoped)
         if stats is not None:
             stats["query2_calls"] = stats.get("query2_calls", 0) + 1
         nxt = []

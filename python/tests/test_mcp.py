@@ -157,6 +157,26 @@ class Server(unittest.TestCase):
         self.assertEqual(tools(ro), ["info", "query", "read"])
         self.assertEqual(tools(self.server), ["delete", "info", "query", "read", "write"])
 
+    def test_scoped_tools_take_no_domain(self):
+        """With --scope the tools take no domain, so the model has no argument that names a
+        directory above the scope (roadmap E14); the behavior is test_mcp_scope.py's."""
+        os.mkdir(os.path.join(self.root, "alice", "notes"))
+        with mock.patch("moobfs.scope.Scope.check", return_value=None):
+            scoped = srv.build_server(srv.Memory(self.root, scope="alice/notes"))
+
+        async def schemas():
+            async with Client(scoped) as client:
+                return {t.name: t.input_schema for t in (await client.list_tools()).tools}
+        got = asyncio.run(schemas())
+        self.assertEqual(sorted(got), ["delete", "info", "query", "read", "write"])
+        for name, schema in got.items():
+            self.assertNotIn("domain", schema.get("properties", {}), name)
+        err, out, text = call(scoped, "write", {"path": "a.md", "content": "x"})
+        self.assertFalse(err, text)
+        self.assertTrue(os.path.exists(os.path.join(self.root, "alice", "notes", "a.md")))
+        err, _, _ = call(scoped, "read", {"path": "../notes/a.md"})
+        self.assertTrue(err)
+
     def test_info(self):
         err, out, _ = call(self.server, "info", {})
         self.assertFalse(err)
