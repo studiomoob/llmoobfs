@@ -81,6 +81,14 @@ grep -q "linux-headers-$(sarg DEBIAN_KERNEL)+deb13-amd64=" vm/Dockerfile ||
 echo "static analysis (tests/static/Dockerfile): Debian headers $(sarg DEBIAN_KERNEL), smatch $(sarg SMATCH_COMMIT)"
 echo "  $(grep -o 'sparse=[^ ]*' tests/static/Dockerfile) $(grep -o 'coccinelle=[^ ]*' tests/static/Dockerfile)"
 
+# the images and the Tumbleweed snapshot of the RPM builds (ADR-0056, journal 0355)
+for v in FEDORA_IMAGE TW_IMAGE; do
+	img=$(sed -n "s/^$v=//p" scripts/build-rpms.sh)
+	echo "RPM build image ($v, scripts/build-rpms.sh): $img"
+	echo "$img" | grep -Eq '^[a-z0-9./:_-]+@sha256:[0-9a-f]{64}$' || bad "scripts/build-rpms.sh $v is not pinned by digest"
+done
+echo "Tumbleweed snapshot (scripts/build-rpms.sh): $(sed -n 's/^TW_SNAPSHOT=//p' scripts/build-rpms.sh)"
+
 # virtme-ng for the KASAN harness
 echo "virtme-ng (vm/kasan-requirements.txt): $(sed -n 's/^virtme-ng==\([^ ]*\).*/\1/p' vm/kasan-requirements.txt)"
 
