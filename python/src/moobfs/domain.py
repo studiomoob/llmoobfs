@@ -185,6 +185,10 @@ class Domain:
         """A descriptor of the result at path (relative to this directory)."""
         return os.open(os.path.join(self.path, path), flags)
 
+    def _same_file(self, st, ino):
+        """Whether st, of the file opened at a result's path, is the result's inode."""
+        return st.st_ino == ino
+
     def _file_values(self, path, ino, names):
         """{name: Value or None} of names read from the file at path (relative to the domain),
         or None when path no longer names inode ino: renamed, replaced or removed since the
@@ -194,11 +198,13 @@ class Domain:
         try:
             fd = self._open_result(path, flags)
         except OSError as err:
-            if err.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.ESTALE):
+            # EXDEV: a Scope's lookup would leave its descriptor's subtree or mount
+            if err.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.ESTALE,
+                             errno.EXDEV):
                 return None
             raise
         try:
-            if os.fstat(fd).st_ino != ino:
+            if not self._same_file(os.fstat(fd), ino):
                 return None
             out = {}
             for n in names:

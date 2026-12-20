@@ -150,6 +150,12 @@ def _file_error(domain, path, err):
     return ToolError(f"{domain}/{path}: {os.strerror(err.errno)}")
 
 
+def _os_error(err):
+    """A stable tool error text for an OSError no tool mapped (review finding R3)."""
+    name = errno.errorcode.get(err.errno, str(err.errno)) if err.errno else type(err).__name__
+    return f"{name}: {err.strerror or err}"
+
+
 class Memory:
     def __init__(self, root, read_only=False, scope=None):
         self.root = os.path.realpath(root)
@@ -180,9 +186,9 @@ class Memory:
                 flags = _DIR_FLAGS if last else os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | \
                     os.O_CLOEXEC
                 fds.append(os.open(part, flags, dir_fd=fds[-1]))
-            # the domain's own descriptor; when the scope is the domain, an O_PATH one
-            self._domain_fd = os.open(parts[0], os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW |
-                                      os.O_CLOEXEC, dir_fd=fds[0])
+            # the domain's descriptor is the one the walk went through, not a second lookup of
+            # its name, which a rename could point elsewhere (review finding R4)
+            self._domain_fd = os.dup(fds[1])
             self.scope = Scope(fds[-1])
         except OSError as err:
             what = "a symbolic link is refused" if err.errno == errno.ELOOP else \
@@ -195,9 +201,11 @@ class Memory:
         try:
             self.scope.check()
         except ScopeUnsupported as err:
+            self.close()
             raise SystemExit(f"moobfs.mcp: --scope {scope!r}: {err.strerror}; refusing to start "
                              "rather than serve the whole domain") from None
         except OSError as err:
+            self.close()
             raise SystemExit(f"moobfs.mcp: --scope {scope!r}: the scoped query was refused: "
                              f"{os.strerror(err.errno)}") from None
 
@@ -241,6 +249,8 @@ class Memory:
         """(descriptor to walk from, descriptor of the domain): the operator's scope when
         there is one (domain is then unused), else the domain under the root."""
         if self.scope is not None:
+            if os.fstat(self.scope.fd).st_nlink == 0:
+                raise ToolError(f"{self.scope_name}: the scope directory was removed")
             return self.scope.fd, self._domain_fd
         self.domain_dir(domain)
         # O_PATH: the root is only a starting point for the domain's openat, which needs no
@@ -294,7 +304,8 @@ class Memory:
     def info(self):
         if self.scope is not None:
             # no listing of the root: the agent is told its scope and nothing beside it
-            return {"root": self.root, "scope": self.scope_name, "layer_mounted": True,
+            return {"root": self.root, "scope": self.scope_name,
+                    "layer_mounted": layer_mounted(f"/proc/self/fd/{self.scope.fd}"),
                     "uid": os.getuid(), "gid": os.getgid(), "read_only": self.read_only}
         domains = []
         try:
@@ -339,13 +350,18 @@ class Memory:
             raise ToolError(str(err)) from None
         except QueryRefused as err:
             raise ToolError(f"query refused: {errno.errorcode.get(err.errno, err.errno)} "
-                            "(a resource limit; nothing returned)") from None
+                            "(a resource limit, or the domain kept changing; nothing returned)") \
+                from None
         except PermissionError:
             raise ToolError(f"{label}: permission denied") from None
         except ScopeRemoved:
             raise ToolError(f"{label}: the scope directory was removed") from None
         except ScopeUnsupported as err:
             raise ToolError(f"{label}: {err.strerror}") from None
+        except OSError as err:     # ESTALE, EINVAL, ...: a stable message, not a raw exception
+            raise ToolError(f"{label}: query failed: "
+                            f"{errno.errorcode.get(err.errno, err.errno)} "
+                            f"({os.strerror(err.errno) if err.errno else err})") from None
         return {"backend": d.last_backend, "count": len(found), "truncated": len(found) > limit,
                 "matches": [{"path": m.path, "ino": m.ino} for m in found[:limit]]}
 
@@ -449,6 +465,8 @@ def build_server(memory):
             return fn(*args)
         except ToolError as err:
             raise SDKToolError(str(err)) from None     # the agent sees it as the tool's error
+        except OSError as err:
+            raise SDKToolError(_os_error(err)) from None
 
     @server.tool()
     def info() -> dict[str, Any]:
@@ -503,6 +521,8 @@ def _build_scoped(memory, MCPServer, SDKToolError):
             return fn(*args)
         except ToolError as err:
             raise SDKToolError(str(err)) from None
+        except OSError as err:
+            raise SDKToolError(_os_error(err)) from None
 
     @server.tool()
     def info() -> dict[str, Any]:

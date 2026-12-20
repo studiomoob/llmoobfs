@@ -36,6 +36,7 @@ import moobfs.mcp as srv  # noqa: E402   (the Memory class; the MCP SDK is not n
 from moobfs import Order, Term  # noqa: E402
 from moobfs import query as q  # noqa: E402
 from moobfs import scan  # noqa: E402
+from moobfs import scope as sm  # noqa: E402
 
 OWNER, OTHER, GROUP = 2001, 2002, 2100
 SEED, FILES, REQUESTS, BATCHES = 1, 600, 400, 60
@@ -259,6 +260,9 @@ def expect_errno(fn, cls, code):
     return f"no {cls.__name__}"
 
 
+LIBRARY_READS = [0]      # results whose values the library read below a scope
+
+
 def scoped_equal(dom, rel, requests, batches, rng):
     """Scope(dom/rel) against the unscoped kernel answer on dom filtered below rel: QUERY2
     with pages 7 and 4096, QUERY3 values, QUERY2_BATCH, and find paged by its cursor."""
@@ -266,6 +270,7 @@ def scoped_equal(dom, rel, requests, batches, rng):
     fd = os.open(dom, os.O_RDONLY | os.O_DIRECTORY)
     sc = moobfs.Scope(os.path.join(dom, rel) if rel else dom)
     calls = nonempty = 0
+    reads = LIBRARY_READS
     try:
         for terms, order in requests:
             want = norm(rebase(q.kernel_query(fd, terms, order), prefix), order)
@@ -284,6 +289,16 @@ def scoped_equal(dom, rel, requests, batches, rng):
             got = norm_values(sc.query(*terms, order=order, values=names), order)
             if got != want or sc.query3 is not True:
                 return f"scope {rel!r} values {names}: {q.describe(terms, order)}", calls, nonempty
+            # the library's own read below the scope (openat2 where offered, device and inode
+            # checked, review finding R5) gives the index's values for unchanged files
+            for r in sc.query(*terms, order=order, values=names)[:5]:
+                if r.incomplete:
+                    continue
+                mine = sc._read_values(r.path, r.ino, names)
+                if mine.values != r.values:
+                    return (f"scope {rel!r}: values read below the scope {mine.values} differ "
+                            f"from QUERY3's {r.values} for {r.path}"), calls, nonempty
+                reads[0] += 1
         for reqs in batches[:20]:
             want = q.kernel_batch(fd, reqs)
             got = sc.batch(reqs)
@@ -475,6 +490,8 @@ def scoped_checks(mnt, lower, doms, requests, batches):
     calls += n
     if diff:
         return diff, ""
+    if LIBRARY_READS[0] < 10:
+        return f"only {LIBRARY_READS[0]} results' values read below a scope: too weak", ""
     if nonempty["sub"] < 30:
         return f"only {nonempty['sub']} requests have answers below sub: too weak", ""
     for fn, args in ((scoped_cursors, (doms[0],)), (scoped_errors, (mnt, lower, doms[0]))):
@@ -489,6 +506,8 @@ def scoped_checks(mnt, lower, doms, requests, batches):
     return None, (f"{calls} scoped QUERY2 calls on sub, sub/deeper and the domain (requests with "
                   f"answers: {nonempty}) equal the unscoped answer below the scope, with values, "
                   "batches and find pages; cursors bound to the scope (ESTALE, ValueError); "
+                  f"values of {LIBRARY_READS[0]} results read by the library below the scope "
+                  f"(openat2 used: {sm._openat2_works}) equal QUERY3's; "
                   "ENOTTY, ENOENT and an older module's GET_INFO raise the typed errors; another "
                   "uid queries notes/ of a 0711 domain (detected by probe), gets EACCES below a "
                   "search-only directory and on a scope without read; the MCP scoped server "

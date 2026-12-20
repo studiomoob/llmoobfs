@@ -28,10 +28,15 @@ OLD = {"flags": u.FLAG_DOMAINS}
 
 class FakeIoctl:
     """Records (fd, request, flags of each request) and answers QUERY2, QUERY2_BATCH and
-    QUERY3 with the paths in answers (each its index + 1 as inode), or raises error."""
+    QUERY3 with the paths in answers (inodes from inos, else each its index + 1), or raises
+    error; errors, a list, gives the error of each call in turn (None: answer)."""
 
-    def __init__(self, answers=("a", "b/c"), error=None, query3=True):
+    def __init__(self, answers=("a", "b/c"), error=None, query3=True, inos=None, errors=None,
+                 hold=None):
         self.answers, self.error, self.query3 = list(answers), error, query3
+        self.inos = list(inos) if inos else [i + 1 for i in range(len(self.answers))]
+        self.errors = list(errors) if errors is not None else None
+        self.hold = hold            # (started, release) events: the call waits for release
         self.calls = []
 
     def _fill(self, q, results, size):
@@ -39,7 +44,7 @@ class FakeIoctl:
         n = min(len(self.answers), q.limit)
         for i, p in enumerate(self.answers[:n]):
             raw = p.encode()
-            buf[i].ino, buf[i].path_len = i + 1, len(raw)
+            buf[i].ino, buf[i].path_len = self.inos[i], len(raw)
             buf[i].path = raw
         q.count, q.truncated = n, 0
 
@@ -55,8 +60,12 @@ class FakeIoctl:
                 raise OSError(errno.EINVAL, "no QUERY3")
         else:
             raise OSError(errno.ENOTTY, "not a query")
-        if self.error is not None:
-            raise OSError(self.error, os.strerror(self.error))
+        if self.hold is not None:
+            self.hold[0].set()
+            self.hold[1].wait(10)
+        err = self.errors.pop(0) if self.errors else self.error
+        if err is not None:
+            raise OSError(err, os.strerror(err))
         if request == u.IOC_QUERY2:
             self._fill(arg, arg.results, u.Result)
         elif request == u.IOC_QUERY2_BATCH:
@@ -121,8 +130,9 @@ class Flag(Base):
     def test_values_read_below_the_descriptor(self):
         """A value QUERY3 left out is read from the file found below the Scope's descriptor,
         not by the path the Scope was opened with."""
-        fake = FakeIoctl(answers=["b/c"], query3=False)
         open(os.path.join(self.s, "b", "c"), "w").close()
+        fake = FakeIoctl(answers=["b/c"], query3=False,
+                         inos=[os.stat(os.path.join(self.s, "b", "c")).st_ino])
         seen = []
 
         def getxattr(target, name, follow_symlinks=True):
@@ -132,8 +142,22 @@ class Flag(Base):
         with moobfs.Scope(self.s, info=NEW) as sc, \
                 mock.patch("moobfs.scope.os.getxattr", getxattr, create=True):
             got = self.run_with(fake, lambda: sc.query(Term("n", "exists"), values=["n"]))
-        self.assertEqual(got, [qm.Valued("b/c", 1, {"n": Value.of(7)}, False)])
+        self.assertEqual(got, [qm.Valued("b/c", fake.inos[0], {"n": Value.of(7)}, False)])
         self.assertEqual(len(seen), 1)
+
+    def test_values_of_another_file_are_not_read(self):
+        """A name that now holds another inode, or another device, gives no value (R5)."""
+        f = os.path.join(self.s, "b", "c")
+        open(f, "w").close()
+        ino = os.stat(f).st_ino
+        fake = FakeIoctl(answers=["b/c"], query3=False, inos=[ino + 1000])
+        with moobfs.Scope(self.s, info=NEW) as sc, \
+                mock.patch("moobfs.domain.os.getxattr", create=True,
+                           side_effect=AssertionError("read")):
+            got = self.run_with(fake, lambda: sc.query(Term("n", "exists"), values=["n"]))
+            self.assertEqual(got[0].values, {"n": None})
+            sc._dev += 1
+            self.assertIsNone(sc._file_values("b/c", ino, ["n"]))
 
 
 class OlderModule(Base):
@@ -166,6 +190,26 @@ class OlderModule(Base):
             self.assertEqual(e.exception.errno, err)
             self.assertEqual(len(fake.calls), 1)        # the probe only
             self.assertEqual(fake.calls[0][2], [u.QUERY2_F_SCOPED])
+
+    def test_probe_domains_off_or_changing(self):
+        """Without GET_INFO (a confined client): domains or index off on the probe is
+        ScopeUnsupported (R2); EAGAIN is retried, and when it lasts is QueryRefused."""
+        for err in (errno.EOPNOTSUPP, errno.ENODEV):
+            fake = FakeIoctl(error=err)
+            with moobfs.Scope(self.s) as sc:
+                with self.assertRaises(moobfs.ScopeUnsupported) as e:
+                    self.run_with(fake, lambda: sc.query(Term("a", "exists")))
+                self.assertIsNone(sc.detected)
+            self.assertEqual(e.exception.errno, err)
+        fake = FakeIoctl(errors=[errno.EAGAIN])
+        with moobfs.Scope(self.s) as sc:
+            self.run_with(fake, lambda: sc.query(Term("a", "exists")))
+            self.assertEqual(sc.detected, "probe")
+        fake = FakeIoctl(error=errno.EAGAIN)
+        with moobfs.Scope(self.s) as sc:
+            with self.assertRaises(moobfs.QueryRefused):
+                self.run_with(fake, lambda: sc.query(Term("a", "exists")))
+            self.assertIsNone(sc.detected)
 
     def test_probe_passes(self):
         fake = FakeIoctl()
@@ -208,11 +252,41 @@ class Errors(Base):
         self.assertIsInstance(self.check(errno.ENOENT, moobfs.ScopeRemoved), FileNotFoundError)
         self.check(errno.EACCES, PermissionError)
         self.check(errno.ENOMEM, moobfs.QueryRefused)
-        self.check(errno.EOPNOTSUPP, moobfs.KernelUnavailable)  # domains or index off
+        for err in (errno.EOPNOTSUPP, errno.ENODEV, errno.ENOTTY):   # off, not a layer
+            e = self.check(err, moobfs.ScopeUnsupported)
+            self.assertNotIsInstance(e, moobfs.KernelUnavailable)   # R1
         e = self.check(errno.EINVAL, OSError)                   # after detection: raw
         self.assertNotIsInstance(e, moobfs.KernelUnavailable)
         e = self.check(errno.ESTALE, OSError)
         self.assertNotIsInstance(e, moobfs.KernelUnavailable)
+
+    def test_eagain_retried_then_refused(self):
+        """EAGAIN (directories renamed between chunks, spec 4.7) is sent again fresh, then is
+        a QueryRefused, never answered by a walk (R3)."""
+        fake = FakeIoctl(errors=[errno.EAGAIN, errno.EAGAIN])
+        with moobfs.Scope(self.s, info=NEW) as sc:
+            got = self.run_with(fake, lambda: sc.query(Term("a", "exists")))
+            self.assertEqual(len(got), 2)
+            self.assertEqual(len(fake.calls), 3)
+            n = qm.SCOPED_EAGAIN_RETRIES + 1
+            for call in (lambda: sc.query(Term("a", "exists")),
+                         lambda: sc.batch([([Term("a", "exists")], None)]),
+                         lambda: sc.query(Term("a", "exists"), values=["a"])):
+                fake = FakeIoctl(error=errno.EAGAIN)
+                with self.assertRaises(moobfs.QueryRefused) as e:
+                    self.run_with(fake, call)
+                self.assertEqual(e.exception.errno, errno.EAGAIN)
+                self.assertEqual(len(fake.calls), n)
+
+    def test_domain_fallback_idiom_does_not_catch_a_scope(self):
+        """The idiom 'except KernelUnavailable: fall back' must not widen a scope (R1)."""
+        fake = FakeIoctl(error=errno.ENOTTY)
+        with moobfs.Scope(self.s, info=NEW) as sc:
+            with self.assertRaises(moobfs.ScopeUnsupported):
+                try:
+                    self.run_with(fake, lambda: sc.query(Term("a", "exists")))
+                except moobfs.KernelUnavailable:
+                    self.fail("caught as KernelUnavailable: a caller would fall back")
 
     def test_query3_enotty_is_the_descriptor(self):
         """A module with scoped queries knows QUERY3: ENOTTY there is not 'no QUERY3'."""
@@ -275,6 +349,63 @@ class Descriptor(Base):
                 with self.assertRaises(OSError, msg=bad):
                     os.close(sc._open_result(bad, os.O_RDONLY))
             self.assertIsNone(sc._file_values("link/f", 1, ["n"]))
+
+
+class Threads(Base):
+    def test_close_waits_for_a_query(self):
+        """close() does not release the descriptor while a query uses it (R7)."""
+        import threading
+        started, release = threading.Event(), threading.Event()
+        fake = FakeIoctl(hold=(started, release))
+        sc = moobfs.Scope(self.s, info=NEW)
+        fd = sc.fd
+        out = []
+        with mock.patch.object(qm.fcntl, "ioctl", fake):
+            t = threading.Thread(target=lambda: out.append(sc.query(Term("a", "exists"))))
+            t.start()
+            self.assertTrue(started.wait(10))
+            c = threading.Thread(target=sc.close)
+            c.start()
+            c.join(0.3)
+            self.assertTrue(c.is_alive(), "close() did not wait for the query")
+            os.fstat(fd)                  # still open
+            release.set()
+            t.join(10)
+            c.join(10)
+        self.assertEqual(len(out[0]), 2)
+        self.assertEqual(sc.fd, -1)
+        with self.assertRaises(ValueError):
+            sc.query(Term("a", "exists"))
+
+
+class Beneath(Base):
+    def test_step_walk_refuses_another_device(self):
+        """Without openat2, each step's device is checked (R5)."""
+        os.makedirs(os.path.join(self.s, "x"))
+        open(os.path.join(self.s, "x", "f"), "w").close()
+        with moobfs.Scope(self.s, info=NEW) as sc, \
+                mock.patch.object(sm, "_openat2_works", False):
+            os.close(sc._open_result("x/f", os.O_RDONLY))
+            sc._dev += 1
+            with self.assertRaises(OSError) as e:
+                sc._open_result("x/f", os.O_RDONLY)
+            self.assertEqual(e.exception.errno, errno.EXDEV)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "openat2 is Linux's")
+    def test_openat2_refuses_links_and_escapes(self):
+        os.makedirs(os.path.join(self.s, "real"))
+        open(os.path.join(self.s, "real", "f"), "w").close()
+        os.symlink("real", os.path.join(self.s, "link"))
+        os.symlink("/etc", os.path.join(self.s, "out"))
+        with moobfs.Scope(self.s, info=NEW) as sc:
+            fd = sm.openat2_beneath(sc.fd, "real/f", os.O_RDONLY)
+            if fd is None:
+                self.skipTest("openat2 not offered here")
+            os.close(fd)
+            for bad in ("link/f", "out/passwd"):
+                with self.assertRaises(OSError, msg=bad) as e:
+                    sm.openat2_beneath(sc.fd, bad, os.O_RDONLY)
+                self.assertIn(e.exception.errno, (errno.ELOOP, errno.EXDEV))
 
 
 class Cursor(Base):

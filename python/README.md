@@ -184,14 +184,16 @@ with Scope("/srv/memory/alice/notes") as notes:     # or Scope(fd), a descriptor
   parent, or a link or another directory put in place of its old name, does not move it. A
   directory cannot be renamed into another domain (`EXDEV`), so the scope stays in its domain. A
   scope removed raises `ScopeRemoved` (a `FileNotFoundError`, `ENOENT`). Close it with `close()`
-  or a `with` block.
+  or a `with` block. A `Scope` may be shared between threads: `close()` waits for a query that
+  is using the descriptor, and a query after it raises `ValueError`.
 - **Never wider than asked.** A `Scope` uses the kernel only. When the module cannot serve the
-  scoped query it raises `ScopeUnsupported` (a `KernelUnavailable`): a module older than E14, a
-  directory that is not the domain directory or below it (`ENOTTY`), domains or the index off.
-  It never answers from the domain directory or from a walk instead. A client that confines an
-  agent to a directory and fell back to the whole domain would hand the agent every answer of
-  the domain: a widening of the scope, which is a privilege bug in that client. Code that catches
-  `KernelUnavailable` to fall back must not do so for a scope.
+  scoped query it raises `ScopeUnsupported`: a module older than E14, a directory that is not
+  the domain directory or below it (`ENOTTY`, `ENODEV`), domains or the index off
+  (`EOPNOTSUPP`). It never answers from the domain directory or from a walk instead. A client
+  that confines an agent to a directory and fell back to the whole domain would hand the agent
+  every answer of the domain: a widening of the scope, which is a privilege bug in that client.
+  So `ScopeUnsupported` is an `OSError` and deliberately not a `KernelUnavailable`: the
+  `Domain` idiom of catching `KernelUnavailable` to fall back does not catch it.
 - **Detection.** `GET_INFO` sets `MOOB_FLAG_QUERY_SCOPED` (`scope_supported(info)`). `GET_INFO`
   is answered only on the mount root, which a confined client may not open: `Scope(dir,
   info=get_info(root))` uses what the caller read; without it the `Scope` reads `GET_INFO` from
@@ -200,12 +202,22 @@ with Scope("/srv/memory/alice/notes") as notes:     # or Scope(fd), a descriptor
   on the domain directory and `ENOTTY` below it; both raise `ScopeUnsupported`. `check()` runs
   the detection; `detected` says which way it went.
 - **Cursors.** The kernel binds a cursor to the scope and the flag: one presented on another
-  scope, or without the flag, is `ESTALE`. `find`'s cursor is bound to the scope too: one made
-  on another directory raises `ValueError`. Pages follow the same keyset rules as on a domain.
-- **Errors**, as spec-query-v2 §4.7 lists them: `ENOTTY` raises `ScopeUnsupported`, `ENOENT`
-  `ScopeRemoved`, `EACCES` `PermissionError`, `ESTALE` an `OSError`; `ENOMEM` and the other
-  resource limits `QueryRefused`, never answered by the walk. The library flags every request of
-  a batch, so the `EINVAL` of a mixed batch cannot come from it.
+  scope, or without the flag, is `ESTALE`. `find`'s cursor is bound to the scope too, by its
+  inode number: one made on another directory raises `ValueError`. After a remount the kernel's
+  cursor is `ESTALE` and `find` starts that stream again, as on a domain. Pages follow the same
+  keyset rules as on a domain.
+- **Values read by the library** (a value `QUERY3` did not give) come from the file reached
+  below the scope as the kernel's proof reaches it: `openat2(2)` with `RESOLVE_BENEATH`,
+  `RESOLVE_NO_XDEV` and `RESOLVE_NO_SYMLINKS` where the kernel has it, else one component at a
+  time with `O_NOFOLLOW` and the device checked at each step (which does not see a bind mount
+  of the same filesystem); and only when the file's device and inode are the result's. A name
+  that now holds another file gives an absent value.
+- **Errors**, as spec-query-v2 §4.7 lists them: `ENOTTY`, `ENODEV` and `EOPNOTSUPP` raise
+  `ScopeUnsupported`, `ENOENT` `ScopeRemoved`, `EACCES` `PermissionError`, `ESTALE` an
+  `OSError`; `ENOMEM` and the other resource limits `QueryRefused`, never answered by the walk.
+  `EAGAIN` (directories renamed between the call's chunks, more likely for a scoped call) is
+  sent again, fresh, up to four times, then is a `QueryRefused`. The library flags every
+  request of a batch, so the `EINVAL` of a mixed batch cannot come from it.
 
 ### The MCP server confined to a scope
 
@@ -219,9 +231,12 @@ to the scope; no tool names a directory above it, and `info` lists nothing besid
 scope is opened once, at start, one component at a time relative to `--root` and never through
 a symbolic link (a scope that is a link, or goes through one, is refused); the server then holds
 that directory's descriptor, so a rename after start does not move it, and a scope removed makes
-the tools fail. The server refuses to start when the module does not serve scoped queries,
-rather than serve the whole domain. `read`, `write` and `delete` walk from the scope as they
-walk from a domain; a directory `write` makes takes the domain's mode, as without a scope.
+every tool fail with "the scope directory was removed". The server refuses to start when the
+module does not serve scoped queries, rather than serve the whole domain. `read`, `write` and
+`delete` walk from the scope as they walk from a domain; a directory `write` makes takes the
+mode of the domain the scope was found in (the descriptor of that walk, not a later lookup of
+its name), as without a scope. Every error reaches the model as a tool error with the errno's
+name, never as a raw exception.
 Like the rest of the server, this confines the tools, not the agent's user: a process of the
 same uid can still open what the kernel lets that uid open. To confine the agent itself, run it
 (and the server) under a path-based policy such as Landlock that grants only the scope; the

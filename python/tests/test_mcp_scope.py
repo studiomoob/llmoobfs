@@ -116,11 +116,49 @@ class ScopedServer(unittest.TestCase):
         self.assertTrue(all(f == moobfs._uapi.QUERY2_F_SCOPED
                             for _, _, flags in fake.calls for f in flags))
         for err, text in ((errno.ENOENT, "removed"), (errno.EACCES, "permission denied"),
-                          (errno.ENOTTY, "not served")):
+                          (errno.ENOTTY, "not served"), (errno.EOPNOTSUPP, "off"),
+                          (errno.EAGAIN, "kept changing"), (errno.ESTALE, "ESTALE"),
+                          (errno.EINVAL, "EINVAL")):
             with mock.patch.object(qm.fcntl, "ioctl", FakeIoctl(error=err)), \
                     self.assertRaises(srv.ToolError) as e:
                 m.query(None, [{"name": "kind", "op": "exists"}])
             self.assertIn(text, str(e.exception))
+
+    def test_read_and_write_after_the_scope_is_removed(self):
+        m = self.memory()
+        m.write(None, "a.md", "x")
+        os.unlink(os.path.join(self.notes, "a.md"))
+        os.rmdir(self.notes)
+        os.mkdir(self.notes)              # a new directory under the old name
+        for call in (lambda: m.read(None, "a.md"), lambda: m.write(None, "b.md", "y"),
+                     lambda: m.delete(None, "a.md")):
+            with self.assertRaises(srv.ToolError) as e:
+                call()
+            self.assertIn("the scope directory was removed", str(e.exception))
+        self.assertEqual(os.listdir(self.notes), [])
+
+    def test_domain_descriptor_is_the_walked_one(self):
+        """The domain whose mode write follows is the one the scope was found in, even if its
+        name is given to another directory later (review finding R4)."""
+        m = self.memory()
+        self.assertEqual(os.fstat(m._domain_fd).st_ino, os.stat(self.dom).st_ino)
+        os.rename(self.dom, self.dom + "-old")
+        os.mkdir(self.dom, 0o777)
+        os.chmod(self.dom, 0o777)
+        m.write(None, "sub/f.md", "x")
+        made = os.path.join(self.dom + "-old", "notes", "sub")
+        self.assertEqual(os.stat(made).st_mode & 0o777, 0o750)
+
+    def test_refusal_closes_its_descriptors(self):
+        closed = []
+        real = srv.Memory.close
+
+        def close(self_):
+            closed.append(self_.scope is not None and self_._domain_fd >= 0)
+            real(self_)
+        with mock.patch.object(srv.Memory, "close", close), self.assertRaises(SystemExit):
+            self.memory(info=OLD)
+        self.assertEqual(closed, [True])
 
     def test_renamed_after_start(self):
         m = self.memory()
