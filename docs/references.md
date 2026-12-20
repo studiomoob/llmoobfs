@@ -2527,10 +2527,9 @@ The design's prior art is §92; this section lists what the implementation itsel
   given to the next file made in the same directory: the shape of the step's test of the
   generation (it requires the reuse on ext4 and records whether XFS and btrfs reused it).
 
-## §TBD-e14lib. The scoped query in the Python library and the MCP server (journal 0361, ADR-0054)
+## 98. The scoped query in the Python library and the MCP server (journal 0361, ADR-0054)
 
-Read on 2026-12-19, while adding `moobfs.Scope` and `moobfs.mcp --scope`; the section number is
-given when the batch is integrated. The kernel contract is §97 and spec-query-v2 §4.7.
+Read on 2026-12-19, while adding `moobfs.Scope` and `moobfs.mcp --scope`. The kernel contract is §97 and spec-query-v2 §4.7.
 
 - Robert N. M. Watson, Jonathan Anderson, Ben Laurie, Kris Kennaway, "Capsicum: practical
   capabilities for UNIX", USENIX Security 2010

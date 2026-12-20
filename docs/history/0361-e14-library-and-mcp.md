@@ -155,7 +155,7 @@ mode yet (next step).
   kernel takes `scoped`); `test_mcp.py` (the scoped tools take no `domain`);
   `kernel_equal.py` (the scoped section, `MOOBFS_PYLIB_SCOPED_PASS`).
 - Docs: `python/README.md` (section "Scoped queries"), `docs/testing.md`, `CHANGELOG.md`,
-  `docs/references.md` (§TBD-e14lib), `docs/history/README.md`.
+  `docs/references.md` (§98), `docs/history/README.md`.
 
 ## Tests
 
