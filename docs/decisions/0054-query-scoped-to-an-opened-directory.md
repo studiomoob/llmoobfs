@@ -7,6 +7,20 @@ The status line first read "proposed" on the same day. Estimated effort: S (hour
 (one to three days) for the implementation, its specification and its tests, if accepted. These
 are estimates, not labor time.
 
+*Status note, 2026-12-18 (journal 0354):* **implemented locally** on the branch
+`claudiofp/e14-scoped`, not yet in a pull request or on `main`, and not yet given the
+AI-assisted review that ADR-0042 item 3.4 requires before the pull request. The specification
+text of section 10 is now `docs/spec-query-v2.md` §4.7, with the implementation's precisions.
+What was tested, the negative rounds, and the one point where the implementation is more
+precise than section 3 (a search-only directory between `D` and `S` in a fallback domain) are
+recorded in journal 0354. The decision text below is unchanged.
+
+*Status note, 2026-12-19 (journal 0354):* the AI-assisted review of ADR-0042 item 3.4 was made
+on 2026-12-18 (a Claude Code subagent, started without the author's notes; the same tool as the
+author). It found nothing critical or high. The maintainer's decisions of 2026-12-18 on its two
+questions are recorded as dated notes in sections 3 and 4 below, and the review's findings and
+the changes they led to in journal 0354. Still local, not in a pull request.
+
 Numbering: `main` ends at ADR-0049, and other local branches use numbers up to ADR-0053, so this
 proposal takes 0054. The number is confirmed when the batch is integrated.
 
@@ -221,6 +235,19 @@ The authorization above comes first, so a caller refused here cannot make the do
   leave out: results whose name is unknown, and files the descriptor cannot reach by name, which
   in practice means files below a mount inside `D`. Its paths are relative to `D`, as today.
 
+*Dated note, 2026-12-18 (maintainer's decision, journal 0354).* The first bullet holds as
+written, in fallback too: the kernel also checks `MAY_EXEC | MAY_READ`, as for `D` in an
+unflagged request, on every directory strictly between `D` and `S`, once per call, and refuses
+the call with `EACCES` if one fails. Without that check, a caller that meets a search-only
+directory between `D` and `S` in a domain in fallback was given files below `S` that the
+unflagged answer on `D` leaves out, since section 4's per-result check asks `MAY_READ` from `S`
+down only (the implementation's first reading, journal 0354, and review finding F3). Section 2's
+sentence "The caller needs ... no permission on the directories between `D` and `S`" is
+replaced by this note; `MAY_EXEC` alone on `D` is unchanged. The scoped answer is then always a
+subset of what the unflagged request on `D` computes for the same credentials. The order of
+errors on `S`, where the request is read before `ENOTTY` can be decided (`EFAULT` and a
+malformed batch header's `EINVAL` come first), was accepted the same day; spec §4.7 records it.
+
 ### 4. The descendant test: a pre-filter on names, a proof by lookup
 
 The reference meaning of "below `S`" is the layer's dentry tree, which is what the VFS and
@@ -287,6 +314,14 @@ pre-filter keeps `S`'s old name until the query ends, so files of `S` may be dro
 completeness only. A scope that is already removed (`d_unlinked()`) when the call begins gets
 `ENOENT`. After that point, every lookup from a removed directory fails, and the answer is
 empty.
+
+*Dated note, 2026-12-18 (journal 0354, review finding F1).* The proof compares the inode's
+generation as well as its number, as section 5 already treats (number, `i_generation`) as a
+file's identity: the candidate carries its record's lower generation, and the resolved inode's
+lower generation must equal it. Otherwise a record of a file whose number was freed and taken by
+another file at the same name (behind the layer, or in the window above) would be answered for
+that other file. The directories between `D` and `S` are checked once per call (note in
+section 3), not by the per-result check described above.
 
 ### 5. Cursors and paging
 

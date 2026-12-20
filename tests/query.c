@@ -264,7 +264,9 @@ int main(int argc, char **argv)
 		Q2BAD(q2.nterms = 5);
 		Q2BAD(q2.limit = 0);
 		Q2BAD(q2.limit = MOOB_QUERY_MAX_LIMIT + 1);
-		Q2BAD(q2.flags = 1);
+		/* bit 0 is MOOB_QUERY2_F_SCOPED since journal 0354 (spec §4.7); other bits stay refused */
+		Q2BAD(q2.flags = 2);
+		Q2BAD(q2.flags = MOOB_QUERY2_F_SCOPED | 0x80000000U);
 		Q2BAD(q2.order = MOOB_ORDER_ASC);			/* order without order_by */
 		Q2BAD(q2.order_type = MOOB_T_INT64);
 		Q2BAD(strcpy(q2.order_by, "created"));			/* order_by without order */
