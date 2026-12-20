@@ -25,7 +25,7 @@ interoperability findings of journal 0140 and journal 0296. It replaces none of 
 - The layer answers "files of this domain where ..." in the kernel (`QUERY2`, `QUERY2_BATCH`,
   `QUERY3`), with the caller's permission checked on the domain directory (spec §4.2). A file
   manager is a natural place for that question, asked of the folder the user is in.
-- Prior art read for this decision (`docs/references.md` §TBD-fm):
+- Prior art read for this decision (`docs/references.md` §99):
   - **GNOME Files (Nautilus) 43 and later, API 4.0.** Extensions in Python through
     nautilus-python 4 (Debian 13: `nautilus 48.3`, `python3-nautilus 4.0.1`, typelib
     `Nautilus-4.0`). Providers: `ColumnProvider` (`get_columns` returns `Nautilus.Column`s

@@ -54,7 +54,7 @@ User space only: nothing under `layer/`, `include/` or the on-disk conventions c
   `fm-vm-test`.
 - Documentation: ADR-0058; `docs/tools.md` "moobfs-fm and the file-manager integrations";
   `docs/testing.md` (two rows); `python/README.md`; `docs/public-surfaces.md` (the integrations,
-  and the store pages once published); `docs/references.md` §TBD-fm; `CHANGELOG.md`.
+  and the store pages once published); `docs/references.md` §99; `CHANGELOG.md`.
 
 ## Evidence
 
@@ -143,7 +143,7 @@ query; an untyped value refused with `EINVAL`), the helper, and the extension un
   c = Nemo.Column(name='a::b', attribute='x', label='L', description='D')` aborts the same way at
   exit (`Nemo.MenuItem` does not; `os._exit` before teardown does not). Nemo 6.4.5's
   `nemo_column_finalize()` calls `g_free (column->details)` on instance-private memory; the
-  `master` branch no longer has that line (`docs/references.md` §TBD-fm). Nemo itself keeps its
+  `master` branch no longer has that line (`docs/references.md` §99). Nemo itself keeps its
   columns, and a real Nemo 6.4.5 under Xvfb listed a folder with the extension's columns without
   the abort in its log.
 - **What changed.** The probe of `checks.py` leaves with `os._exit(0)` after printing its result,

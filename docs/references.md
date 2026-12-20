@@ -2555,9 +2555,7 @@ Read on 2026-12-19, while adding `moobfs.Scope` and `moobfs.mcp --scope`. The ke
   tool's `name` and `input_schema`, which `test_mcp.py` reads to check that the scoped tools
   take no `domain` argument.
 
-## §TBD-fm. File-manager integrations (journal 0357, ADR-0058)
-
-Placeholder number: the section gets its number when the batch is integrated.
+## 99. File-manager integrations (journal 0357, ADR-0058)
 
 - nautilus-python 4, reference for 4.2.0 and "Migrating to Nautilus API 4.0" (`MenuProvider`
   without the window argument, `PropertyPageProvider` and `LocationWidgetProvider` removed,
