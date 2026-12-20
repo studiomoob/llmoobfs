@@ -751,3 +751,7 @@ its VM run with and without the fix is pending
 the step's run on XFS with the fix and its negative round are pending
 VM run and negative round pending (journal 0335)
 Other descriptors get `ENOTTY` (spec §4.1)
+# 2026-12-20 (journal 0361): the Python library and the MCP server have a scoped mode
+the library, CLI and MCP scoped mode are separate user-space work
+mirrors the two constants and does not use them yet
+the CLI and the MCP adapter have no scoped mode
