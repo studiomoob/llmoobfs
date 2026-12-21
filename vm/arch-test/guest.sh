@@ -44,7 +44,8 @@ built_for() {
 	dkms status moobfs | grep -q "^moobfs/$1, $2, x86_64: installed" || fail "dkms status for $2: $(dkms status moobfs | tr '\n' ' ')"
 	ko=$(modinfo -k "$2" -F filename moobfs_layer) || fail "modinfo -k $2 finds no moobfs_layer"
 	case $ko in
-	"/usr/lib/modules/$2/updates/dkms/moobfs_layer.ko"*) ;;
+	# /lib is a link to /usr/lib on Arch; modinfo names either
+	"/lib/modules/$2/updates/dkms/moobfs_layer.ko"* | "/usr/lib/modules/$2/updates/dkms/moobfs_layer.ko"*) ;;
 	*) fail "modinfo -k $2 finds $ko, not the DKMS module" ;;
 	esac
 	cmp -s "$ko" "/var/lib/dkms/moobfs/$1/$2/x86_64/module/$(basename "$ko")" || fail "$ko is not DKMS's build"
