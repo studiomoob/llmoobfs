@@ -57,7 +57,15 @@ This branch is `main` plus the four commits of the RPM and Arch branches (journa
   pointer (ADR-0056, ADR-0057, journals 0355 and 0356); this journal's sources are §103. §96 to
   §99 are on `main` (journals 0359, 0354, 0361 and 0357); §100 is the C tool's scoped query
   (journal 0362, pull request 248), so the numbers move down by one if this branch is merged
-  before it.
+  before it. *Note, 2026-12-21:* pull request 248 entered `main` first (`192201eb`), so §101 to
+  §103 stand.
+- Rebased again on 2026-12-21 onto `main` at `4a01a26f` (pull requests 248, 249 and 250: E14's C
+  tool, the surfaces and the access table, the module version `0.8.0` and the scoped syzkaller
+  calls). Conflicts were only in documents and `scripts/site-journey.py`; the latter keeps both
+  milestones in date order, and the journey pages were regenerated from it. The changed lines of
+  every non-document file are the same before and after the rebase; two duplicate lines it left
+  in the journal index are removed. The VM evidence above was run on the trees named there, not
+  on this rebased tree; the branch's CI runs the suite on it.
 - Rebased on 2026-12-21 onto `main` with the file-manager integrations (pull request 247). Both
   branches had added a way to size the guest of `vm/install-test/`: `MOOB_SMP` and `MOOB_MEM`
   there, `MOOB_VM_CPUS` and `MOOB_VM_MEM` here (the names `vm/arch-test/` uses). The guest now
