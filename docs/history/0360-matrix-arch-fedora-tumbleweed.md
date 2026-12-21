@@ -2,7 +2,7 @@
 
 Started: 2026-12-19, 06:37 Brasília time. Ended: 2026-12-21, 12:20 Brasília time (the test host
 was down from about 14:20 on 2026-12-19 to 06:02 on 2026-12-21); the kernel-upgrade step,
-2026-12-21 13:55 to 16:30. Status: **implemented and
+2026-12-21 13:55 to 17:20. Status: **implemented and
 validated locally** on branch `claudiofp/b57-matrix`, not pushed. Written by Claude Code (an AI assistant, a subagent of the
 coordinating session) for the maintainer. Effort recorded: calendar time. Estimated effort: M
 (ADR-0060).
@@ -121,7 +121,7 @@ stand for them); the packages' publication.
 
 ## Kernel upgrade with DKMS on the three rows (ADR-0049 item 4), 2026-12-21
 
-Started 13:55, ended 16:30 Brasília time (calendar time; the test host was shared, and the first
+Started 13:55, ended 17:20 Brasília time (calendar time; the test host was shared, and the first
 run waited about 50 minutes for its lock). Written by Claude Code (an AI assistant, a subagent of
 the coordinating session). The maintainer decided on 2026-12-21 that this branch merges before
 the stage-3 tag, with the RPM and Arch packages tested but not published; this step adds item 4
@@ -203,11 +203,41 @@ openSUSE's `dkms` 3.4.5 installs a `kernel-install` plugin (`/usr/lib/kernel/ins
 `dkms.service` is disabled (`systemctl is-enabled`: `disabled`). A user who upgrades the kernel
 boots a listed kernel without the module, as the failing run shows; with `dkms.service` enabled
 the module is built and signed at the first boot of the new kernel, as the diagnostic run shows.
-Nothing in `layer/` or in the module is involved. The test is left strict, so `make rpm-test
-MOOB_DISTRO=tumbleweed` fails until a decision: the package enabling `dkms.service` on openSUSE
-(a systemd preset or the spec's `%post`), or the documented step `systemctl enable dkms.service`
-done by the administrator and by the test. That choice is the maintainer's; ADR-0049 item 4 is
-not met on Tumbleweed meanwhile. `docs/operations.md` states the behaviour as found.
+Nothing in `layer/` or in the module is involved.
+
+**Decision (maintainer, 2026-12-21).** The RPM package does not enable `dkms.service` on openSUSE
+(no `%post` enable, no preset file). `docs/operations.md` tells the administrator, on openSUSE with
+GRUB, to enable `dkms.service` or to run `dkms autoinstall` for the new release before rebooting;
+`make rpm-test`, on the Tumbleweed row only, does that documented step (`systemctl enable
+dkms.service`) before the upgrade, marked `ADMIN_STEP` in the guest script and its output as the
+administrator's step, not the package's; every surface that says DKMS rebuilds the module on a
+kernel upgrade carries the Tumbleweed caveat.
+
+Reason, from openSUSE's own packages (snapshot 20261216, read on 2026-12-21; `docs/references.md`
+§103): a package's services are enabled at install only through `%service_add_post`
+(`systemd-rpm-macros` 26), which calls `systemd-update-helper install-system-units`, that is
+`systemctl preset`; the distribution's presets decide, and `systemd-presets-common-SUSE` 15 ends
+with `99-default-disable.preset`, `disable *`, while neither its `95-default-SUSE.preset` nor
+`systemd-presets-branding-openSUSE`'s `90-default-openSUSE.preset` names `dkms.service`.
+openSUSE's own `dkms` package follows that path (its `%post` is `%service_add_post
+dkms.service`), so `dkms.service` stays disabled. A package of ours that enabled it would bypass
+the distribution's preset policy. The openSUSE wiki pages on this policy
+(`openSUSE:Systemd_packaging_guidelines`, the URL `systemd-rpm-macros` names as its home, and
+`openSUSE:Packaging_Conventions_RPM_Macros`) answer automated requests with a proof-of-work
+challenge and could not be read; the packages above are the primary source used. Nothing found
+says otherwise.
+
+Runs after the decision, tree `1c36e53e`, same host and sizes:
+
+| Run | Time | Result |
+| --- | --- | --- |
+| `make rpm-test MOOB_DISTRO=tumbleweed` | 16:41 to 16:53, 644 s | `MOOBFS_RPM_PASS`; `ADMIN_STEP: systemctl enable dkms.service, the documented administrator step on openSUSE (docs/operations.md), not done by the package; it was 'disabled'`; `KERNEL_UPGRADE_NOT_BUILT_AT_INSTALL: 7.3.9-1-default`; `KERNEL_UNLISTED_SKIPPED: 7.3.9-1-kvmsmall installed with its headers, exit 0; dkms autoinstall --kernelver 7.3.9-1-kvmsmall, dkms.service's command, exit 0`; `KERNEL_UPGRADE_BUILT: 7.3.9-1-default; dkms.service built and signed /usr/lib/modules/7.3.9-1-default/updates/moobfs_layer.ko.zst at the first boot of 7.3.9-1-default` (journal: "Autoinstall of module moobfs/0.7.0 for kernel 7.3.9-1-default", signed with `/var/lib/dkms/mok.key`); `SIGNED_LOADED: 7.3.9-1-default`; `KERNEL_UPGRADED: 7.3.8-1-default to 7.3.9-1-default` |
+| Tumbleweed, negative: `AUTOINSTALL="no"` in the installed `dkms.conf` before the upgrade (uncommitted, reverted) | 16:53 to 17:06 | `MOOBFS_RPM_FAIL: dkms status for 7.3.9-1-default: moobfs/0.7.0, 7.3.8-1-default, x86_64: installed` (phase 2) |
+
+The negative round keeps the administrator's step and removes what it relies on: `dkms.service`
+runs `dkms autoinstall`, which builds only modules with `AUTOINSTALL="yes"`, so the round shows
+that the build checked in phase 2 is `dkms.service`'s autoinstall of the package's tree. The
+other way to make it fail, `dkms.service` left disabled, is the run of 15:22 above.
 
 The unlisted half on Tumbleweed is weaker than on the others: its install runs no DKMS step, so
 the check is `dkms autoinstall --kernelver 7.3.9-1-kvmsmall` run by hand (exit 0, nothing built),
@@ -215,12 +245,13 @@ not a boot of that kernel.
 
 ### Changes
 
-- `vm/rpm-test/guest.sh`: pins, `built_for()`, `fetch_pinned()`, `boot_default()`,
+- `vm/rpm-test/guest.sh`: the administrator's step on Tumbleweed (`ADMIN_STEP`), pins, `built_for()`, `fetch_pinned()`, `boot_default()`,
   `kernel_upgrade()`, `phase2()`, `remove_all()`; `curl` added to Tumbleweed's phase `p`.
 - `vm/install-test/in-container.sh`: `MOOB_TEST=rpm` has phases `p 0 1 2`; its pass line.
 - `vm/arch-test/guest.sh`, `vm/arch-test/in-container.sh`: the override takes the Arch row, the
   upgrade at the end of phase 0, the reboot and phase 1; `scripts/supported-kernels` copied in.
-- ADR-0060 (dated note on its item-4 sentence), ADR-0057 (dated note on decision 4),
+- ADR-0060 (dated note on its item-4 sentence), ADR-0057 (dated note on decision 4), ADR-0056
+  (dated note: the package does not enable `dkms.service`),
   `docs/testing.md`, `docs/operations.md`, `docs/when-not-to-use.md`,
   `docs/distribution-strategy.md` §8, `CHANGELOG.md`, `docs/references.md` §103,
   `docs/retired-claims.txt`.
@@ -232,13 +263,15 @@ not a boot of that kernel.
 - Fedora's target is a Koji build not yet in `updates`; the Tumbleweed target's snapshot expires
   from `download.opensuse.org` in about three weeks, as phase `p`'s already does.
 - No negative round for the unlisted check (a listed flavour); journal 0325 ran none either.
-- No negative round on Tumbleweed: its positive run fails as shipped.
+- On Tumbleweed the module for the new kernel exists only after its first boot (dkms.service),
+  and only once the administrator has enabled the service; a host where it is not enabled boots
+  the new kernel without the module.
 
 ### Next step
 
-The maintainer decides how DKMS follows a kernel upgrade on Tumbleweed; then `make rpm-test
-MOOB_DISTRO=tumbleweed` runs again, with a negative round (`AUTOINSTALL="no"`, which
-`dkms autoinstall` honours).
+None for item 4 on these rows: it is met on Fedora 45 and Arch and, with the documented
+administrator step, on Tumbleweed. The Arch step leaves its test-only override once a tag carries
+the Arch row.
 
 ## Limitations
 

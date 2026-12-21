@@ -782,3 +782,4 @@ other distro 6.12.x or 7.3.x
 an Ubuntu series whose one
 kernel upgrade with DKMS is not tested
 the kernel-upgrade step does not yet
+fails on Tumbleweed, where nothing rebuilds

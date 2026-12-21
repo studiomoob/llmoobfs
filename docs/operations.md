@@ -143,7 +143,13 @@ builds nothing; the package still installs.
 other package. Install the headers with it (on Debian `linux-headers-amd64` next to
 `linux-image-amd64`, on Ubuntu `linux-headers-generic` next to `linux-image-generic`, or
 `linux-headers-<release>` for one release): DKMS's kernel hook then builds and signs the
-module for the new release, if it is listed, before the reboot. Check with
+module for the new release, if it is listed, before the reboot. On Fedora (`dnf`) and Arch
+(`pacman`) the same happens with the distribution's own package manager. **On openSUSE with
+GRUB it does not:** the kernel's install does not run DKMS's hook, and `dkms.service`, which builds
+for the running kernel at boot, is disabled by openSUSE's presets and is not enabled by
+`moobfs-dkms`. Enable it once, `sudo systemctl enable dkms.service`, and the module is built and
+signed at the first boot of each new kernel; or run `sudo dkms autoinstall -k <release>` for the
+new release before rebooting. Check with
 `dkms status moobfs`, which shows one `installed` line per kernel. A release that is not listed
 installs normally, without the module; keep a listed one as the default boot entry until the
 list names the new release.
@@ -155,10 +161,9 @@ on Debian 13, in a VM.
 *Fedora 45, Arch and Tumbleweed (2026-12-21, [journal 0360](history/0360-matrix-arch-fedora-tumbleweed.md)), in VMs:* on Fedora 45 (`dnf`,
 7.3.9 to 7.3.10) and Arch (`pacman`, 7.3.8 to 7.3.9) DKMS built the module for the new kernel
 during its install and skipped an unlisted flavour (`+debug`, `-zen`). On openSUSE Tumbleweed
-nothing builds it: the kernel's install does not run DKMS's hook on a GRUB system, and
-`dkms.service`, which builds for the running kernel at boot, is disabled on the cloud image. With
-`systemctl enable dkms.service` the module was built and signed at the first boot of the new
-kernel; without it, run `dkms autoinstall` for the new release before rebooting.
+nothing builds it on its own (as above); after `systemctl enable dkms.service`, the step above,
+the module was built and signed at the first boot of 7.3.9-1-default and loaded under Secure
+Boot.
 
 **Secure Boot.** DKMS signs the module with a key it creates once on this host,
 `/var/lib/dkms/mok.key`; the key never leaves the host and the project has none. Until the

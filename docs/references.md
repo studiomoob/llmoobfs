@@ -2772,5 +2772,17 @@ Numbered at integration (journal 0360); written as `§TBD-rpm` on its branch.
   `suse-module-tools-scriptlets` 16.1.7 (`kernel-scriptlets/rpm-script`), snapshot 20261216, read
   on 2026-12-21: the kernel's `post` runs `weak-modules2` and the boot loader update, and calls
   `sdbootutil` only on systemd-boot systems, never `kernel-install`.
+- openSUSE's systemd preset policy, read on 2026-12-21 in the packages of snapshot 20261216:
+  `systemd-rpm-macros` 26, `/usr/lib/rpm/macros.d/macros.systemd` (`%service_add_post` calls
+  `systemd-update-helper install-system-units`) and `systemd` 262.2's
+  `/usr/lib/systemd/systemd-update-helper` (`install-system-units` runs `systemctl --no-reload
+  preset` on a first install); `systemd-presets-common-SUSE` 15 (`95-default-SUSE.preset`,
+  `99-default-disable.preset`: `disable *`) and `systemd-presets-branding-openSUSE` 12.2
+  (`90-default-openSUSE.preset`), none naming `dkms.service`; openSUSE's `dkms` 3.4.5 scriptlets
+  (`%service_add_pre`/`%service_add_post dkms.service`). The wiki pages
+  <https://en.opensuse.org/openSUSE:Systemd_packaging_guidelines> (named as `systemd-rpm-macros`'
+  URL) and <https://en.opensuse.org/openSUSE:Packaging_Conventions_RPM_Macros> answered automated
+  requests with a proof-of-work challenge and were not read. Basis of the decision that
+  `moobfs-dkms` does not enable `dkms.service` (journal 0360, ADR-0056 note).
 - The weekly drift job follows `ubuntu-drift.yml` (ADR-0036, journal 0281), which builds the layer
   against the newest Ubuntu 26.04 kernel and fails when it leaves the list.

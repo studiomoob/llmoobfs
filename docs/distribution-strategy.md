@@ -622,9 +622,10 @@ be repeated for these three distributions as for the others (their install tests
 OBS, the AUR) wait for the maintainer's accounts.
 
 *Note, 2026-12-21 (journal [0360](history/0360-matrix-arch-fedora-tumbleweed.md)):* the
-kernel-upgrade step (ADR-0049 item 4) runs in `make rpm-test` and `make arch-test`; it passes on
-Fedora 45 and Arch and fails on Tumbleweed, where nothing rebuilds the module after a kernel
-upgrade unless `dkms.service` is enabled (a decision for the maintainer).
+kernel-upgrade step (ADR-0049 item 4) runs in `make rpm-test` and `make arch-test` and passes on
+all three. On Tumbleweed nothing rebuilds the module after a kernel upgrade unless the
+administrator enables `dkms.service` (or runs `dkms autoinstall` before rebooting); the package
+does not enable it (maintainer's decision, 2026-12-21), and the test does that documented step.
 
 ## 9. Repository files that would need to change
 

@@ -108,10 +108,12 @@
 - Kernel upgrade with DKMS on the three new rows (ADR-0049 item 4, journal 0360): `make rpm-test`
   and `make arch-test` upgrade to a newer listed 7.3 from pinned packages, check that DKMS built
   and signed the module for it and nothing for an unlisted flavour, reboot and load it. Passes on
-  Fedora 45 (7.3.9 to 7.3.10) and Arch (7.3.8 to 7.3.9), each with a negative round that fails.
-  **Fails on Tumbleweed**: nothing rebuilds the module after a kernel upgrade while
-  `dkms.service` is disabled, as on the image; with it enabled the module is built at the first
-  boot. `docs/operations.md` says so; how the package handles it is open.
+  Fedora 45 (7.3.9 to 7.3.10), Arch (7.3.8 to 7.3.9) and Tumbleweed (7.3.8 to 7.3.9), each with
+  a negative round that fails. **On openSUSE with GRUB nothing rebuilds the module after a kernel
+  upgrade unless the administrator enables `dkms.service`** (or runs `dkms autoinstall` before
+  rebooting): the kernel's install does not run DKMS's hook, and openSUSE's presets keep the
+  service disabled. The package does not enable it (maintainer's decision, ADR-0056 note);
+  `docs/operations.md` gives the step, and the Tumbleweed test does it as the administrator's.
 - Arch Linux packages proposed (ADR-0057, journal 0356): `packaging/arch/PKGBUILD` builds
   `moobfs-dkms` and `moobfs-tools` from the `v0.7.0-experimental` release tarball pinned by
   SHA-256; `make arch` (`scripts/build-arch.sh`) builds them reproducibly in a pinned `archlinux`

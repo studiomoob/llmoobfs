@@ -116,8 +116,10 @@ conventions changes.
   upgrade with DKMS on the three rows"):* item 4 now runs in `make rpm-test` and `make arch-test`.
   It is met on Fedora 45 (7.3.9 to 7.3.10 by dnf, built and signed by the `kernel-install` plugin)
   and on Arch (7.3.8 to 7.3.9 by pacman, built by the dkms hook, under the test-only override
-  while the tag predates the row), each with a negative round. It is not met on Tumbleweed: its
-  kernel scriptlets do not call `kernel-install` on a GRUB system and `dkms.service` is disabled,
-  so nothing builds the module for the new kernel; how the package should handle that is open.
+  while the tag predates the row), and on Tumbleweed (7.3.8 to 7.3.9 by zypper, built and signed
+  by `dkms.service` at the first boot, after the administrator's documented step `systemctl
+  enable dkms.service`: its kernel scriptlets do not call `kernel-install` on a GRUB system, and
+  the package does not enable the service, by the maintainer's decision of 2026-12-21), each
+  with a negative round.
 - `make rpm-test` no longer overrides `BUILD_EXCLUSIVE_KERNEL`; `make arch-test` still does
   while the PKGBUILD's tag, `v0.7.0-experimental`, predates the Arch entry.

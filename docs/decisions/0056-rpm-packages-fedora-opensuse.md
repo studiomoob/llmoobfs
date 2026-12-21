@@ -171,3 +171,12 @@ own MOK), [ADR-0041](0041-signed-apt-repository-on-pages.md) and
 - Limitations: one architecture (x86-64); the tag's `scripts/supported-kernels` decides what DKMS
   builds, so a package built from `v0.7.0-experimental` cannot learn a kernel listed later; a
   Tumbleweed build can be repeated only while its snapshot is kept (about one month).
+- *Note, 2026-12-21 (maintainer's decision, journal
+  [0360](../history/0360-matrix-arch-fedora-tumbleweed.md)):* `moobfs-dkms` does not enable
+  `dkms.service` on openSUSE, neither in `%post` nor with a preset. On openSUSE with GRUB the
+  kernel's install does not run DKMS's `kernel-install` plugin, and openSUSE's presets leave
+  `dkms.service` disabled (`99-default-disable.preset`, `disable *`), so after a kernel upgrade
+  the module is built only if the administrator has enabled `dkms.service` (it builds at the
+  first boot of the new kernel) or runs `dkms autoinstall` before rebooting;
+  `docs/operations.md` says so, and `make rpm-test` does that step on Tumbleweed as the
+  administrator's.
