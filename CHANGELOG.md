@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Stage-3 campaign prepared; module version `0.8.0`** (journal 0363). The maintainer named
+  the stage-3 tag `v0.8.0-experimental` and decided that the 72-hour campaign's replay must
+  finish (ADR-0051, note of 2026-12-21). `layer/main.c` carries `MODULE_VERSION("0.8.0")` before
+  the campaign's snapshot. The syzkaller description gains `QUERY2`, `QUERY2_NEXT`,
+  `QUERY2_BATCH` and `QUERY3` calls with `MOOB_QUERY2_F_SCOPED` always set and two seeds that
+  query a directory below the domain; `vm/syzkaller-local.sh` enables `QUERY3`, which the manager
+  had never generated, and the scoped calls. The campaign itself has not started.
 - **The Python library is prepared for PyPI; nothing is published** (ADR-0059, proposed;
   journal 0359). `.github/workflows/pypi.yml` builds `moobfs` on a tag `py-v<version>` (the
   library keeps its own versions; the tag must equal `pyproject.toml` and `__version__`), with

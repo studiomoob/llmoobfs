@@ -71,7 +71,11 @@ of four weeks.
   on 2026-12-18 that the stage-3 tag waits for one new 72-hour campaign after roadmap item E14
   (ADR-0054), which changes `layer/` anyway, rather than a campaign now. Item 1 does not say
   whether a replay stopped by its deadline (journal 0327: 952 of 1,211 programs) counts; open for
-  the next campaign.*
+  the next campaign.* *Note, 2026-12-21 (journal 0363): the maintainer decided that a replay stopped by its
+  deadline does not count; the replay must finish. The campaign's driver reserves 12 hours for it
+  and, if it still stops, continues it from its cache until it finishes. The stage-3 tag will be
+  `v0.8.0-experimental`; the module version `0.8.0` is set in `layer/` before the snapshot, so
+  the tag needs no later `layer/` change.*
 - Every surface that stated four weekly rounds states the 72-hour campaign (journal 0327); the
   old wording is in `docs/retired-claims.txt`.
 - The host fuzzes most of the time. Benchmark campaigns, which must not overlap a syzkaller run

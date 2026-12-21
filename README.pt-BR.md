@@ -195,7 +195,7 @@ Fatos em 2026-11-12:
   ([0327](docs/history/0327-stage3-syzkaller-campaign.md)). *Nota, 2026-12-18:* ela não conta
   para uma tag da `main`, cujo `layer/` mudou depois dela (um apelido de tipo para o Linux 7.4 e a
   string de versão); a tag da etapa 3 espera uma nova campanha de 72 horas depois do item E14 do
-  roadmap (ADR-0054).
+  roadmap (ADR-0054). *Atualização, 2026-12-21 (diário 0363):* a tag da etapa 3 será a `v0.8.0-experimental`; a campanha roda na `main` depois que a versão `0.8.0` do módulo e as chamadas com escopo da descrição do syzkaller entrarem, e seu replay precisa terminar; não iniciada.
 - **Kernels**, em VM, a cada pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 e 7.3.4 e o
   7.0.0-43 do Ubuntu 26.04 no QEMU, e os upstream 6.12.116, 7.0.14, 7.3.3 e 7.3.4 sob
   KASAN/UBSAN/lockdep; no 7.0 e no 7.3 só o módulo da camada; x86-64; sistemas de arquivos de

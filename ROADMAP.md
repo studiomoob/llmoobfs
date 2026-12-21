@@ -69,7 +69,11 @@ maintainer edits the issue). *Update, 2026-12-21 ([journal
 `main` (the kernel part in PR 245, the Python library and MCP server in PR 246, the C tool in
 PR 248). The maintainer decided on 2026-12-21 that E10's measurement runs after the 72-hour
 campaign, not in parallel with it, because the benchmark host must be idle
-(`docs/e10-fuse-comparison-plan.md` §6).
+(`docs/e10-fuse-comparison-plan.md` §6). *Update, 2026-12-21 ([journal
+0363](docs/history/0363-stage3-campaign-on-main.md)):* the maintainer
+named the stage-3 tag `v0.8.0-experimental`; the module version `0.8.0` and the scoped calls of
+the syzkaller description go to `main` first, then the snapshot of `main` is taken and the
+campaign starts; its replay must finish.
 
 | Item | Current evidence | Remaining work |
 | --- | --- | --- |

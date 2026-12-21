@@ -185,7 +185,7 @@ Facts as of 2026-11-12:
   2026-12-14 to 2026-12-17 on the integrated tree, ended with no crash and a coverage plateau
   ([0327](docs/history/0327-stage3-syzkaller-campaign.md)). *Note, 2026-12-18:* it does not count
   for a tag of `main`, whose `layer/` changed after it (a type alias for Linux 7.4 and the version
-  string); the stage-3 tag waits for a new 72-hour campaign after roadmap item E14 (ADR-0054).
+  string); the stage-3 tag waits for a new 72-hour campaign after roadmap item E14 (ADR-0054). *Update, 2026-12-21 (journal 0363):* the stage-3 tag will be `v0.8.0-experimental`; the campaign runs on `main` after the module version `0.8.0` and the scoped calls of the syzkaller description are merged, and its replay must finish; not started.
 - **Kernels**, in VMs, on every pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 and 7.3.4
   and Ubuntu 26.04's 7.0.0-43 in QEMU, and upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 under
   KASAN/UBSAN/lockdep; on 7.0 and 7.3 the layer module only; x86-64; lower filesystems ext4,
