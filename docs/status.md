@@ -12,9 +12,10 @@ meets what the project is before its status history. The facts are unchanged. Th
 human review of the kernel code yet, only automated tools and AI-assisted reviews ([ADR-0030](decisions/0030-stage-2-review-criterion.md)): two source reviews by AI assistants, journals 0111 and 0114; the two stage-3 reviews of the credential paths and the `QUERY2` authorization, by Claude Code and by Codex, whose findings are fixed with regression tests or recorded exceptions, journal 0312;
 an external reviewer's AI-assisted private reports, triaged and reproduced by the reviewer, found three kernel defects, and the reviewer wrote the fix of one, F16, journals 0215, 0216 and 0218;
 an outside contributor reviewed the scripts, tools and Python library with an AI assistant, pull requests 161 to 163. The latest
-tag, `v0.7.0-experimental` (2026-12-18), a release of stage 2 (technical preview,
-[ADR-0039](decisions/0039-stage-2-declared-reproduction-pending.md)), contains the corrections made before that tag; later changes below identify their own publication state. Earlier tags are
-`v0.6.2-experimental` (2026-11-17), `v0.6.1-experimental` (2026-11-17), `v0.6.0-experimental` (2026-11-15), the first of stage 2, `v0.5.0-experimental` (2026-10-28) and `v0.4.1-experimental` (2026-10-20), a source snapshot before this review batch.
+tag, `v0.8.0-experimental` (TODO(v0.8.0): tag date), the first tag of stage 3
+([ADR-0049](decisions/0049-stage-3-criteria-defined.md); TODO(v0.8.0): campaign result), contains the corrections made before that tag; later changes below identify their own publication state. Earlier tags are
+`v0.7.0-experimental` (2026-12-18), the last of stage 2 (technical preview,
+[ADR-0039](decisions/0039-stage-2-declared-reproduction-pending.md)), `v0.6.2-experimental` (2026-11-17), `v0.6.1-experimental` (2026-11-17), `v0.6.0-experimental` (2026-11-15), the first of stage 2, `v0.5.0-experimental` (2026-10-28) and `v0.4.1-experimental` (2026-10-20), a source snapshot before this review batch.
 The two findings of the [independent review](history/0144-independent-review.md)
 have corrections on `main`; the review batch passed the full integrated VM suite
 and local KASAN/UBSAN/lockdep. The required pull-request checks passed before merge.
@@ -209,7 +210,7 @@ it (`docs/operations.md`); the new fingerprint is in `SECURITY.md`.
 
 *Update, 2026-12-21 ([journal 0364](history/0364-e14-merged-surfaces-and-access-table.md)):*
 roadmap item E14 ([ADR-0054](decisions/0054-query-scoped-to-an-opened-directory.md)) is on
-`main`, not yet in a tag. A request flag, `MOOB_QUERY2_F_SCOPED`, lets `QUERY2`, `QUERY2_BATCH`
+`main`, not in a tag on that date; it is in `v0.8.0-experimental` (next update). A request flag, `MOOB_QUERY2_F_SCOPED`, lets `QUERY2`, `QUERY2_BATCH`
 and `QUERY3` run on a directory below the domain directory and answer only for files below it,
 each proven by a lookup from it (spec-query-v2 §4.7; PR 245, journal 0354). Its step
 `scopedquery` passed in that pull request's CI on every kernel of the matrix and under
@@ -218,3 +219,12 @@ MCP server's `--scope` (PR 246, journal 0361) and the C tool's `moobfs query --s
 journal 0362) use it, never falling back to an unscoped answer. The stage-3 tag waits for a new
 72-hour campaign on a `layer/` with E14; E10's measurement against FUSE runs after that campaign,
 since the benchmark host must be idle.
+
+*Update, TODO(v0.8.0): tag date ([journal 0365](history/0365-v0-8-0-release-preparation.md)):*
+`v0.8.0-experimental`, the first tag of stage 3 (ADR-0049), carries every change on `main` up to
+journal 0364: roadmap item E14 (`MOOB_QUERY2_F_SCOPED`, ADR-0054) in the kernel, the Python
+library, the MCP server and the C tool, and Arch Linux, Fedora 45 and openSUSE Tumbleweed on 7.3
+in the matrix (ADR-0060). The module version is `0.8.0`. Stage 3's syzkaller criterion
+(ADR-0051, journal 0363): TODO(v0.8.0): campaign result. Full VM suite and local KASAN/lockdep suite on the tagged commit:
+TODO(v0.8.0): tests on the tag commit. The latest stage-3 tag and `main` are supported (`SECURITY.md`); the packages of this
+version are a separate decision.

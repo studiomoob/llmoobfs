@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## v0.8.0-experimental — TODO(v0.8.0): tag date
+
+The first tag of stage 3, the public release ([ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md)),
+named by the maintainer on 2026-12-21 (journal 0363) and prepared the same day (journal 0365).
+A minor version by journal 0284's rule: since `v0.7.0-experimental` the UAPI header gained the
+request flag `MOOB_QUERY2_F_SCOPED` of `QUERY2`, `QUERY2_BATCH` and `QUERY3` and the feature bit
+`MOOB_FLAG_QUERY_SCOPED` (roadmap E14, ADR-0054, journal 0354), an addition that leaves the
+earlier commands' sizes, offsets and numbers unchanged; the on-disk conventions did not change;
+the module version is `0.8.0`. It carries every change on `main` since `v0.7.0-experimental`
+listed below: E14 in the kernel, the Python library, the MCP server and the C tool; Arch Linux,
+Fedora 45 and openSUSE Tumbleweed on 7.3 in the matrix (ADR-0060), with the recipes and install
+tests of their packages (ADR-0056, ADR-0057), not published; the Python library prepared for
+PyPI, not published (ADR-0059). Stage 3's syzkaller criterion (ADR-0051, journal 0363):
+TODO(v0.8.0): campaign result. Full VM suite and local KASAN/lockdep suite on the tagged commit: TODO(v0.8.0): tests on the tag commit. From this tag the
+latest stage-3 tag and `main` are supported, with no backports (`SECURITY.md`, ADR-0049 item
+6). Its source archive is to be signed with Sigstore and to carry SLSA provenance, as before; no
+binaries are attached, and its packages are a separate decision. No independent human review of
+the kernel code.
+
 - **The VM suite's Debian 6.12 kernels come from snapshot.debian.org** (journal 0366). On
   2026-12-22 Debian's mirrors dropped `6.12.111`, `6.12.113` and `6.12.115+deb13.1` (trixie-security
   lists only 6.12.122), and `make vm-test`, the required `Native Linux VM` check, the 6.12.113 and

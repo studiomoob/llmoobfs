@@ -8,13 +8,14 @@ a problem and what to expect; the longer-term plan is in
 
 ## Supported versions
 
-From the first stage-3 tag ([ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md)), the
-latest stage-3 tag is supported together with `main`; a security fix comes out as a new tag, with
-no backports. Until then, only `main` is supported:
+Since the first stage-3 tag, `v0.8.0-experimental` ([ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md)
+item 6), the latest stage-3 tag is supported together with `main`; a security fix comes out as a
+new tag, with no backports, and an older tag is not supported once a newer one exists:
 
 | Version | Supported |
 | --- | --- |
-| `main` | Use this. Fixes land here only; there are no backports and no maintenance branches. |
+| `main` | Supported. Fixes land here first and come out as a new tag; there are no backports and no maintenance branches. |
+| `v0.8.0-experimental` | Supported, with `main`: source snapshot of TODO(v0.8.0): tag date, the first tag of stage 3 (ADR-0049, journal 0365). It has every fix of the rows below and every change on `main` up to journal 0364, roadmap item E14 (`MOOB_QUERY2_F_SCOPED`, ADR-0054) among them. TODO(v0.8.0): campaign result. Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |
 | `v0.7.0-experimental` | Source snapshot of 2026-12-18, not supported, a release of stage 2 with the fix batch of journal 0334: a recorded exception, as `v0.6.1-experimental` was, so that the packages built from it carry the fixes of [GHSA-vv68-5wvq-3c3q](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-vv68-5wvq-3c3q) and [GHSA-hprj-f5m6-vr5j](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-hprj-f5m6-vr5j) (both severity low). It also has the fixes of [GHSA-59qj-q6gj-8p72](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-59qj-q6gj-8p72) (journal 0312) and every change on `main` up to journal 0350 (journal 0351). Its packages are published in the signed apt repository from the first deploy after journal 0352. Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |
 | `v0.6.2-experimental` | Source snapshot of 2026-11-17, not supported: it has the defects of [GHSA-59qj-q6gj-8p72](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-59qj-q6gj-8p72) (fixed on `main` and in `v0.7.0-experimental`, journal 0312), and those of [GHSA-vv68-5wvq-3c3q](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-vv68-5wvq-3c3q) and [GHSA-hprj-f5m6-vr5j](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-hprj-f5m6-vr5j) (fixed in `v0.7.0-experimental`, journal 0334); the kernel code of `v0.6.1-experimental` (the module version aside) with the packaging and scripts of the signed apt repository (ADR-0041, journal 0301); its packages were the first published there (journal 0302) and stay there for a roll back. Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |
 | `v0.6.1-experimental` | Source snapshot of 2026-11-17, not supported, a patch release of stage 2: everything in `v0.6.0-experimental` and the fix of [GHSA-w7w8-m49c-vrvr](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-w7w8-m49c-vrvr) (journals 0299, 0300). Its source archive is signed with Sigstore and has SLSA provenance (`docs/security-operations.md`). |

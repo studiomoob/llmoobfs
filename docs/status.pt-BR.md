@@ -15,9 +15,10 @@ seção [Estado](../README.pt-BR.md#estado) do README mantém a lista-resumo, e
 revisão humana independente do código do kernel, só ferramentas automáticas e revisões assistidas por IA ([ADR-0030](decisions/0030-stage-2-review-criterion.md)): duas revisões do código, feitas por
 assistentes de IA, diários 0111 e 0114; as duas revisões da etapa 3 dos caminhos de credenciais e da autorização da `QUERY2`, pelo Claude Code e pelo Codex, cujos achados estão corrigidos com testes de regressão ou registrados como exceções, diário 0312; os relatos privados de um revisor externo, assistidos por IA e triados e reproduzidos por ele, acharam três defeitos do kernel, e o revisor
 escreveu a correção de um deles, F16, diários 0215, 0216 e 0218; um colaborador de fora revisou scripts,
-ferramentas e a biblioteca Python com um assistente de IA, pull requests 161 a 163. A tag mais recente, `v0.7.0-experimental` (2026-12-18), uma versão da etapa 2 (prévia técnica,
-[ADR-0039](decisions/0039-stage-2-declared-reproduction-pending.md)), contém as correções anteriores à tag; as mudanças posteriores abaixo indicam seu próprio estado de publicação. Tags anteriores:
-`v0.6.2-experimental` (2026-11-17), `v0.6.1-experimental` (2026-11-17), `v0.6.0-experimental` (2026-11-15), a primeira da etapa 2, `v0.5.0-experimental` (2026-10-28) e `v0.4.1-experimental` (2026-10-20), um retrato do
+ferramentas e a biblioteca Python com um assistente de IA, pull requests 161 a 163. A tag mais recente, `v0.8.0-experimental` (TODO(v0.8.0): tag date), a primeira tag da etapa 3
+([ADR-0049](decisions/0049-stage-3-criteria-defined.md); TODO(v0.8.0): campaign result), contém as correções anteriores à tag; as mudanças posteriores abaixo indicam seu próprio estado de publicação. Tags anteriores:
+`v0.7.0-experimental` (2026-12-18), a última da etapa 2 (prévia técnica,
+[ADR-0039](decisions/0039-stage-2-declared-reproduction-pending.md)), `v0.6.2-experimental` (2026-11-17), `v0.6.1-experimental` (2026-11-17), `v0.6.0-experimental` (2026-11-15), a primeira da etapa 2, `v0.5.0-experimental` (2026-10-28) e `v0.4.1-experimental` (2026-10-20), um retrato do
 código anterior a elas. Os dois achados da
 [revisão independente](history/0144-independent-review.md) têm correções na
 `main`. Esse lote passou na suíte completa integrada em VM e na
@@ -221,7 +222,7 @@ novo está no `SECURITY.md`.
 
 *Atualização, 2026-12-21 ([diário 0364](history/0364-e14-merged-surfaces-and-access-table.md)):*
 o item E14 do roadmap ([ADR-0054](decisions/0054-query-scoped-to-an-opened-directory.md)) está na
-`main`, ainda sem tag. Uma flag de pedido, `MOOB_QUERY2_F_SCOPED`, deixa `QUERY2`, `QUERY2_BATCH`
+`main`, sem tag nessa data; está na `v0.8.0-experimental` (próxima atualização). Uma flag de pedido, `MOOB_QUERY2_F_SCOPED`, deixa `QUERY2`, `QUERY2_BATCH`
 e `QUERY3` rodarem num diretório abaixo do diretório do domínio e responderem só pelos arquivos
 abaixo dele, cada um provado por uma busca a partir dele (spec-query-v2 §4.7; PR 245, diário
 0354). O passo `scopedquery` passou no CI desse pull request em todos os kernels da matriz e com
@@ -230,3 +231,12 @@ KASAN/lockdep no 6.12.116, 7.0.14, 7.3.3 e 7.3.4. O `moobfs.Scope` da biblioteca
 (PR 248, diário 0362) usam a flag, sem nunca cair numa resposta sem escopo. A tag da etapa 3
 espera uma nova campanha de 72 horas num `layer/` com a E14; a medição da E10 contra o FUSE roda
 depois dessa campanha, porque a máquina de benchmark precisa estar ociosa.
+
+*Atualização, TODO(v0.8.0): tag date ([diário 0365](history/0365-v0-8-0-release-preparation.md)):*
+a `v0.8.0-experimental`, a primeira tag da etapa 3 (ADR-0049), traz todas as mudanças da `main`
+até o diário 0364: o item E14 do roadmap (`MOOB_QUERY2_F_SCOPED`, ADR-0054) no kernel, na
+biblioteca Python, no servidor MCP e na ferramenta em C, e o Arch Linux, o Fedora 45 e o openSUSE
+Tumbleweed no 7.3 na matriz (ADR-0060). A versão do módulo é `0.8.0`. Critério de syzkaller da
+etapa 3 (ADR-0051, diário 0363): TODO(v0.8.0): campaign result. Suíte completa em VM e suíte local de KASAN/lockdep no
+commit da tag: TODO(v0.8.0): tests on the tag commit. Têm suporte a tag mais recente da etapa 3 e a `main` (`SECURITY.md`); os
+pacotes desta versão são uma decisão à parte.

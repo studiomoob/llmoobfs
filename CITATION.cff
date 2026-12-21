@@ -8,8 +8,9 @@ authors:
 repository-code: "https://github.com/studiomoob/llmoobfs"
 url: "https://studiomoob.github.io/llmoobfs/"
 license: GPL-2.0-only
-version: "v0.7.0-experimental"
-date-released: "2026-12-18"
+version: "v0.8.0-experimental"
+# TODO(v0.8.0): tag date: date-released below is the preparation date (journal 0365); set it to the tag's date
+date-released: "2026-12-21"
 abstract: >-
   Experimental Linux kernel module (no FUSE): a stacked filesystem layer over
   ext4, btrfs or XFS that adds typed extended attributes, an in-memory index and
