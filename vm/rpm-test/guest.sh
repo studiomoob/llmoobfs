@@ -301,7 +301,7 @@ kernel_upgrade() {
 	pm_install kernel-upgrade.log $(pinned_files "$KPKGS2") ||
 		{ tail -n 30 kernel-upgrade.log; fail "install kernel $KVER2"; }
 	[ -d "/lib/modules/$KVER2/build/include" ] || fail "no headers for $KVER2 after its install"
-	mark "KERNEL_UPGRADE_INSTALLED: $KVER2, $(rpm -q --whatprovides "kernel-uname-r = $KVER2" 2>/dev/null | head -n 1); dkms.service $(systemctl is-enabled dkms.service 2>&1)"
+	mark "KERNEL_UPGRADE_INSTALLED: $KVER2, $(rpm -qf "/lib/modules/$KVER2/vmlinuz" 2>/dev/null | head -n 1); dkms.service $(systemctl is-enabled dkms.service 2>&1)"
 	if dkms status moobfs | grep -q "^moobfs/$V, $KVER2, x86_64: installed"; then
 		built_for "$KVER2"
 		echo install >upgrade-built
