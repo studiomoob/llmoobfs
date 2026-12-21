@@ -13,7 +13,7 @@
 %global debug_package %{nil}
 
 Name:           moobfs
-Version:        0.7.0
+Version:        0.8.0
 Release:        1%{?dist}
 Summary:        MoobFS stacked filesystem with typed attributes (experimental)
 License:        GPL-2.0-only
@@ -129,5 +129,9 @@ dkms remove -m %{name} -v %{version} --all --rpm_safe_upgrade >/dev/null 2>&1 ||
 %{_datadir}/moobfs/supported-kernels
 
 %changelog
+* Mon Dec 21 2026 MoobFS maintainers - 0.8.0-1
+- Version 0.8.0, the module version on main since pull request 250 (journal 0363), for the
+  tag v0.8.0-experimental.
+
 * Fri Dec 18 2026 MoobFS maintainers <claudio@studiomoob.com> - 0.7.0-1
 - First RPM packaging of tag v0.7.0-experimental (ADR-0056, journal 0355).

@@ -66,6 +66,18 @@ This branch is `main` plus the four commits of the RPM and Arch branches (journa
   every non-document file are the same before and after the rebase; two duplicate lines it left
   in the journal index are removed. The VM evidence above was run on the trees named there, not
   on this rebased tree; the branch's CI runs the suite on it.
+- Found on 2026-12-21 while preparing the release commit (journal 0365): `main` carries
+  `MODULE_VERSION("0.8.0")` since pull request 250, and `scripts/build-rpms.sh` refuses a spec
+  whose `Version` differs from the revision's module version, so `make rpm-test` on the rebased
+  tree stopped at that check. The CI does not build the RPMs, so it would not have shown it.
+  `packaging/rpm/moobfs.spec` goes to `0.8.0` with a changelog entry, and `vm/rpm-test/guest.sh`
+  expects `0.8.0`. The Arch recipe stays at `0.7.0`: it builds the published release tarball,
+  pinned by SHA-256, and moves after the tag (ADR-0057 decision 5).
+  Run on the test host on 2026-12-21 with this change (`692cb56e`, `build-rpms: HEAD
+  (692cb56ebb2a), version 0.8.0`), under the VM lock, guest at 2 vCPUs and 3 GiB, on host CPUs
+  0-3: `MOOB_DISTRO=tumbleweed make rpm-test` 17:53 to 18:06 Brasília time, ELAPSED 652 s,
+  `MOOBFS_RPM_PASS` with the kernel upgrade and the administrator's step; `MOOB_DISTRO=fedora45
+  make rpm-test` 18:06 to 18:27, ELAPSED 1189 s, `MOOBFS_RPM_PASS` with the kernel upgrade.
 - Rebased on 2026-12-21 onto `main` with the file-manager integrations (pull request 247). Both
   branches had added a way to size the guest of `vm/install-test/`: `MOOB_SMP` and `MOOB_MEM`
   there, `MOOB_VM_CPUS` and `MOOB_VM_MEM` here (the names `vm/arch-test/` uses). The guest now

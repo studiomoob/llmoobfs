@@ -30,7 +30,7 @@ set -eu
 cd /home/tester
 export LC_ALL=C
 DISTRO=${MOOB_DISTRO:-fedora45}
-V=0.7.0
+V=0.8.0
 case $DISTRO in
 fedora45)
 	KVER=7.3.9-300.fc45.x86_64   # Fedora 45 `updates` on 2026-12-18; the image ships 7.2.11-300.fc45
