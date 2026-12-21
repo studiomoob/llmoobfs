@@ -35,6 +35,7 @@ until a coordinated disclosure) is named in the journal of the change, with the 
 | `site/apt/` (public key, `Release` and `Packages`, `expected`, `builds`; `InRelease` is made at deploy), `docs/apt-repository.md`, the key fingerprint in `SECURITY.md`, `docs/security-operations.md` §1, `docs/operations.md` and `vm/apt-test/live.sh` | the published packages and the key that signs them (ADR-0041, ADR-0055) | a version is published or dropped, the key is extended, rotated or revoked; every place that gives the fingerprint at once |
 | `docs/references.md` | works used | something new is used (same commit) |
 | `python/README.md` (also the PyPI page's text, from the first `py-v*` tag: planned, ADR-0059) and the metadata of `python/pyproject.toml` (version, classifiers, URLs) | what the library does, its status, the module version it was tested with, the Python versions its tests pass on | the library's API, status or version changes, it is tested with a new module or Python version; a version already on PyPI keeps its text, so a correction needs a new release |
+| `integrations/` (Nautilus/Nemo extension, Dolphin service menus, Thunar actions, `moobfs-fm`), `make fm-install`, the packages `python3-moobfs`, `moobfs-file-manager`, `nautilus-moobfs`, `nemo-moobfs`, `dolphin-moobfs` (`packaging/debian/control`), `docs/tools.md` "moobfs-fm" (ADR-0058) | what a file manager shows of a file and how it searches | the core's display or search rules, a file manager's API, or an install path changes; the store pages below at once |
 
 ## On GitHub, outside the tree
 
@@ -56,3 +57,4 @@ until a coordinated disclosure) is named in the journal of the change, with the 
 | PyPI project `moobfs` (planned, ADR-0059; not published yet): its page (the README of each version), owners, Trusted Publisher and yanked versions | a library version is published or yanked, an owner or the publisher changes; the access table of `docs/security-operations.md` §1 at the same time |
 | Mailing-list threads and e-mails awaiting answers | a promise made there is kept or changes (for example a test promised on a list) |
 | Working pages for the maintainer (plan maps, studies) and drafts of posts and talks | before publishing a draft, check it against the current state |
+| KDE Store page of the Dolphin service menus, and distribution packages of the integrations, once published (ADR-0058; none is published yet) | the service menus, the helper's requirements or the project's status change |

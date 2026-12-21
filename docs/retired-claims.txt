@@ -755,3 +755,5 @@ Other descriptors get `ENOTTY` (spec §4.1)
 the library, CLI and MCP scoped mode are separate user-space work
 mirrors the two constants and does not use them yet
 the CLI and the MCP adapter have no scoped mode
+# 2026-12-19 (journal 0357): the file-manager integrations are packaged (.deb)
+Not packaged or published

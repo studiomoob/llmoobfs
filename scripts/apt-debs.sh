@@ -1,8 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# ADR-0041: builds the moobfs-dkms and moobfs-tools packages of a tag for the apt repository, in
-# the pinned debian:trixie-slim image with the Debian archive pinned to a snapshot.debian.org
-# time, so that the same tag and time give the same packages on any host and at any later date.
+# ADR-0041: builds the Debian packages of a tag for the apt repository (moobfs-dkms and
+# moobfs-tools; from the amendment of ADR-0058 of 2026-12-19 on, also python3-moobfs and
+# moobfs-file-manager), in the pinned debian:trixie-slim image with the Debian archive pinned to
+# a snapshot.debian.org time, so that the same tag and time give the same packages on any host
+# and at any later date.
 # Needs Docker and git with the tag. Nothing is installed on the host.
 #
 #   sh scripts/apt-debs.sh TAG SNAPSHOT OUTDIR
@@ -10,7 +12,7 @@
 # SNAPSHOT is a snapshot.debian.org time, YYYYMMDDTHHMMSSZ; site/apt/builds lists the one each
 # published version was built with. The source is `git archive TAG`; SOURCE_DATE_EPOCH is the
 # tag's commit time and MOOB_COMMIT its 12-digit abbreviation, so neither depends on the clone.
-# OUTDIR gets the two packages and packages.txt (the build's toolchain); it must not exist
+# OUTDIR gets the packages and packages.txt (the build's toolchain); it must not exist
 # (AGENTS.md). Prints MOOBFS_APT_DEB: <sha256> <file> per package.
 set -eu
 IMAGE=debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f
@@ -24,8 +26,12 @@ if [ "${1:-}" = --in-container ]; then
 	# slim image has no CA certificates, and apt checks the archive's signature either way.
 	echo "deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/$MOOB_SNAPSHOT trixie main" \
 		>/etc/apt/sources.list
+	# dh-python only for a tag that builds python3-moobfs (ADR-0058, amendment of 2026-12-19), so
+	# the toolchain of the tags already published stays the one they were built with
+	py=
+	tar -xOf /src.tar packaging/debian/control | grep -q dh-sequence-python3 && py=dh-python
 	{ apt-get -o Acquire::Retries=5 update &&
-		apt-get -o Acquire::Retries=5 install -y --no-install-recommends build-essential debhelper dh-dkms; } \
+		apt-get -o Acquire::Retries=5 install -y --no-install-recommends build-essential debhelper dh-dkms $py; } \
 		>/out/apt.log 2>&1 || { tail -n 20 /out/apt.log; exit 1; }
 	dpkg-query -W -f '${Package} ${Version}\n' | sort >/out/packages.txt
 	mkdir -p /build/moobfs /out/deb

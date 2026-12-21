@@ -43,6 +43,12 @@ esac
 V1=0.5.0~c6test1
 V2=0.5.0~c6test2
 mark() { echo "$*"; }
+# ADR-0058, amendment of 2026-12-19: the library and the file-manager packages, installed,
+# upgraded, rolled back and purged with the other two
+FM_PKGS="python3-moobfs moobfs-file-manager nautilus-moobfs nemo-moobfs dolphin-moobfs"
+fm_debs() {   # fm_debs <v1|v2> <version>: their files, one word each
+	for p in $FM_PKGS; do printf './debs/%s/%s_%s_all.deb ' "$1" "$p" "$2"; done
+}
 # DKMS's signing certificate: the one framework.conf names, if any; else Ubuntu's, made by
 # shim-signed's update-secureboot-policy (/var/lib/shim-signed/mok/MOK.der); else the one
 # Debian's dkms makes, /var/lib/dkms/mok.pub. The signer modinfo shows is its common name.
@@ -80,6 +86,9 @@ installed() {   # installed <version>
 	[ "$(echo "$st" | grep -vc "^moobfs/$1, ")" -eq 0 ] || fail "dkms status: $st"
 	[ "$(dpkg-query -W -f '${Version}' moobfs-dkms)" = "$1" ] || fail "moobfs-dkms is not $1"
 	[ "$(dpkg-query -W -f '${Version}' moobfs-tools)" = "$1" ] || fail "moobfs-tools is not $1"
+	for p in $FM_PKGS; do
+		[ "$(dpkg-query -W -f '${Version}' "$p" 2>/dev/null)" = "$1" ] || fail "$p is not $1"
+	done
 	# DKMS may compress the module as the kernel's own are (moobfs_layer.ko.xz)
 	ko=$(modinfo -k "$KVER" -F filename moobfs_layer)
 	case $ko in
@@ -232,10 +241,12 @@ phase0() {
 	secure_boot
 	tar -xf debs.tar
 	# section "Packages": apt resolves dkms and the compiler
+	# shellcheck disable=SC2046   # fm_debs prints one file name per word
 	apt-get install -y -q ./debs/v1/moobfs-dkms_${V1}_all.deb ./debs/v1/moobfs-tools_${V1}_amd64.deb \
+		$(fm_debs v1 "$V1") \
 		>install-v1.log 2>&1 || { tail -n 30 install-v1.log; fail "apt-get install $V1"; }
 	installed "$V1"
-	mark "INSTALLED: moobfs-dkms and moobfs-tools $V1; dkms built and signed $(modinfo -k "$KVER" -F filename moobfs_layer)"
+	mark "INSTALLED: moobfs-dkms, moobfs-tools and $FM_PKGS $V1; dkms built and signed $(modinfo -k "$KVER" -F filename moobfs_layer)"
 	rc=0
 	dkms build "moobfs/$V1" -k 6.12.999+deb13-amd64 >unlisted.log 2>&1 || rc=$?
 	[ "$rc" -eq 77 ] || fail "dkms build for an unlisted kernel exited $rc, not 77"
@@ -248,6 +259,70 @@ phase0() {
 	# what `mokutil --import` would be given; the host enrols it while the guest is off
 	install -m 0644 "$(mok_cert)" /home/tester/mok.der
 	mark "PHASE_DONE: 0"
+}
+
+# ADR-0058, amendment of 2026-12-19: the library and the file-manager integrations from their
+# packages. A smoke test; the full one is make fm-vm-test. apt installs the Recommends (the
+# bindings and kdialog) as for a user, so each must exist in the distribution. The extension
+# loads under the distribution's real Nautilus 4.0 typelib with a stub file object, as
+# vm/fm-test/checks.py does.
+fm_smoke() {
+	for f in /usr/lib/python3/dist-packages/moobfs/desktop.py /usr/bin/moobfs-fm \
+		/usr/share/nautilus-python/extensions/moobfs_extension.py \
+		/usr/share/nemo-python/extensions/moobfs_extension.py /usr/share/moobfs/thunar/uca-moobfs.xml; do
+		[ -f "$f" ] || fail "$f not installed"
+	done
+	# KF6 runs a service menu only when its file is executable
+	for f in moobfs-attributes moobfs-find; do
+		[ -x "/usr/share/kio/servicemenus/$f.desktop" ] || fail "service menu $f is not executable"
+	done
+	# dh_python3 rewrites the shebang to "#! /usr/bin/python3"
+	[ "$(head -n 1 /usr/bin/moobfs-fm | tr -d ' ')" = '#!/usr/bin/python3' ] ||
+		fail "moobfs-fm: $(head -n 1 /usr/bin/moobfs-fm)"
+	v=$(as alice python3 -c 'import importlib.metadata as m, moobfs.desktop as d; print(m.version("moobfs"), d.__file__)') ||
+		fail "import moobfs.desktop"
+	[ "$v" = "0.1.0 /usr/lib/python3/dist-packages/moobfs/desktop.py" ] || fail "python3-moobfs: $v"
+	out=$(as alice moobfs-fm --ui text show /srv/memory/alice/note-3.md 2>&1) || fail "moobfs-fm show: $out"
+	echo "$out" | grep -q 'kind (string) = decision' || fail "moobfs-fm show: $out"
+	out=$(as alice moobfs-fm --ui text find /srv/memory/alice 'kind = decision' 2>&1 </dev/null) ||
+		fail "moobfs-fm find: $out"
+	{ echo "$out" | grep -q '20 files match' && echo "$out" | grep -q 'answered by the kernel'; } ||
+		fail "moobfs-fm find: $out"
+	rc=0
+	out=$(as bob moobfs-fm --ui text find /srv/memory/alice 'kind = decision' 2>&1 </dev/null) || rc=$?
+	{ [ "$rc" -eq 1 ] && echo "$out" | grep -q 'Permission denied'; } || fail "bob's find exited $rc: $out"
+	# apt installed each package's Recommends, as it does for a user
+	for p in python3-nautilus nemo-python kdialog; do
+		[ "$(dpkg-query -W -f '${db:Status-Status}' "$p" 2>/dev/null)" = installed ] ||
+			fail "$p, recommended, was not installed"
+	done
+	# in /srv, not the tester's home (0700): alice runs it
+	cat >/srv/ext-probe.py <<'PROBE'
+import importlib.util, json, os, sys, types
+import gi
+gi.require_version("Nautilus", "4.0")
+from gi.repository import Nautilus  # noqa: F401
+spec = importlib.util.spec_from_file_location(
+    "moobfs_extension", "/usr/share/nautilus-python/extensions/moobfs_extension.py")
+ext = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ext)
+class F:
+    def __init__(s, p): s.p, s.a = p, {}
+    def get_uri_scheme(s): return "file"
+    def get_location(s): return types.SimpleNamespace(get_path=lambda: s.p)
+    def add_string_attribute(s, k, v): s.a[k] = v
+f = F(sys.argv[1])
+ext.MoobfsColumns().update_file_info(f)
+items = ext.MoobfsMenu().get_background_items(F(os.path.dirname(sys.argv[1])))
+print(json.dumps({"host": ext.HOST, "library": ext.desktop.__file__, "values": f.a,
+                  "background": [i.props.label for it in items for i in it.props.menu.get_items()]}))
+PROBE
+	chmod 0644 /srv/ext-probe.py
+	out=$(as alice python3 /srv/ext-probe.py /srv/memory/alice/note-3.md 2>&1) || fail "extension probe: $out"
+	echo "$out" | grep -q '"host": "Nautilus"' && echo "$out" | grep -q '"library": "/usr/lib/python3/dist-packages/moobfs/desktop.py"' &&
+		echo "$out" | grep -q '"moobfs_summary": "kind=decision"' && echo "$out" | grep -q 'Find files here' ||
+		fail "extension probe: $out"
+	mark "FM_PACKAGES: $FM_PKGS $(dpkg-query -W -f '${Version}' moobfs-file-manager); moobfs-fm showed and found alice's decisions through the kernel, refused bob; the extension loaded under Nautilus $(dpkg-query -W -f '${Version}' python3-nautilus) with the packaged library"
 }
 
 phase1() {
@@ -285,25 +360,36 @@ phase1() {
 	oracle >query-oracle.txt
 	moobfs-check /srv/memory >check-installed.json || fail "moobfs-check exit $?"
 	verify installed
+	fm_smoke
 	# upgrade: the guide unmounts and unloads first, so the new build is the one loaded
 	unmount_layer
+	# shellcheck disable=SC2046   # fm_debs prints one file name per word
 	apt-get install -y -q ./debs/v2/moobfs-dkms_${V2}_all.deb ./debs/v2/moobfs-tools_${V2}_amd64.deb \
+		$(fm_debs v2 "$V2") \
 		>install-v2.log 2>&1 || { tail -n 30 install-v2.log; fail "upgrade to $V2"; }
 	installed "$V2"
 	mount_layer
 	verify upgraded
 	unmount_layer
+	# shellcheck disable=SC2046   # fm_debs prints one file name per word
 	apt-get install -y -q --allow-downgrades ./debs/v1/moobfs-dkms_${V1}_all.deb \
-		./debs/v1/moobfs-tools_${V1}_amd64.deb >rollback.log 2>&1 || { tail -n 30 rollback.log; fail "roll back to $V1"; }
+		./debs/v1/moobfs-tools_${V1}_amd64.deb $(fm_debs v1 "$V1") \
+		 >rollback.log 2>&1 || { tail -n 30 rollback.log; fail "roll back to $V1"; }
 	installed "$V1"
 	mount_layer
 	verify "rolled-back"
 	unmount_layer
 	backup_restore
-	apt-get purge -y -q moobfs-dkms moobfs-tools >purge.log 2>&1 || { tail -n 30 purge.log; fail "purge"; }
+	# shellcheck disable=SC2086   # one package name per word
+	apt-get purge -y -q moobfs-dkms moobfs-tools $FM_PKGS >purge.log 2>&1 ||
+		{ tail -n 30 purge.log; fail "purge"; }
 	if modinfo -k "$KVER" moobfs_layer >/dev/null 2>&1; then fail "module still installed after purge"; fi
 	[ -z "$(dkms status moobfs)" ] || fail "dkms still lists moobfs"
 	[ ! -e /usr/bin/moobfs ] || fail "tools still installed"
+	for f in /usr/bin/moobfs-fm /usr/lib/python3/dist-packages/moobfs \
+		/usr/share/nautilus-python/extensions/moobfs_extension.py /usr/share/kio/servicemenus/moobfs-find.desktop; do
+		[ ! -e "$f" ] || fail "$f still installed after purge"
+	done
 	getfattr -n user.moob.kind /srv/moobfs/lower/alice/note-3.md | grep -q '^user.moob.kind=' ||
 		fail "attribute not on the lower"
 	grep -q 'note 3' /srv/moobfs/lower/alice/note-3.md || fail "content not on the lower"
@@ -325,7 +411,9 @@ phase1() {
 # kernel upgrade is an ordinary apt upgrade; DKMS's kernel hook builds and signs the module for
 # a listed kernel, and skips any other without failing the upgrade.
 kernel_upgrade() {
+	# shellcheck disable=SC2046   # fm_debs prints one file name per word
 	apt-get install -y -q ./debs/v1/moobfs-dkms_${V1}_all.deb ./debs/v1/moobfs-tools_${V1}_amd64.deb \
+		$(fm_debs v1 "$V1") \
 		>reinstall.log 2>&1 || { tail -n 30 reinstall.log; fail "install $V1 again"; }
 	installed "$V1"
 	mount_layer

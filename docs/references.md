@@ -2554,3 +2554,75 @@ Read on 2026-12-19, while adding `moobfs.Scope` and `moobfs.mcp --scope`. The ke
   `/modelcontextprotocol/python-sdk`) on 2026-12-19: a client's `list_tools()` gives each
   tool's `name` and `input_schema`, which `test_mcp.py` reads to check that the scoped tools
   take no `domain` argument.
+
+## 99. File-manager integrations (journal 0357, ADR-0058)
+
+- nautilus-python 4, reference for 4.2.0 and "Migrating to Nautilus API 4.0" (`MenuProvider`
+  without the window argument, `PropertyPageProvider` and `LocationWidgetProvider` removed,
+  `PropertiesModelProvider`, GTK 4 or a separate program for dialogs), and the overview
+  (extension directories): <https://gnome.pages.gitlab.gnome.org/nautilus-python/>,
+  <https://gnome.pages.gitlab.gnome.org/nautilus-python/nautilus-python-migrating-to-4.html>
+  (read on 2026-12-18). The examples shipped by Debian 13's `python3-nautilus 4.0.1-2`
+  (`md5sum-properties-model.py`, `block-size-column.py`, `submenu.py`,
+  `update-file-info-async.py`) and its `README.Debian`, read in a `debian:trixie` container;
+  `nautilus 48.3-2`, typelib `Nautilus-4.0`. GPL-2.0-or-later; not vendored.
+- Nemo and nemo-python 6.4.0 (Debian 13), Caja and python3-caja 1.26: the Nautilus 3 family of
+  providers; package versions from `apt-cache policy` in the same container. Nemo's typelib
+  `Nemo-3.0` is exercised by `make fm-vm-test`.
+- Thunar, "Part V. Providers" (`ThunarxMenuProvider`, `ThunarxPropertyPageProvider`,
+  `ThunarxPreferencesProvider`, `ThunarxRenamerProvider`; no column provider):
+  <https://developer.xfce.org/thunar/thunarx-providers.html>; thunarx-python 0.5.2 examples
+  (<https://sources.debian.org/src/thunarx-python/0.5.2-3/>) and Thunar's custom actions
+  (`~/.config/Thunar/uca.xml`).
+- KDE, "Creating Dolphin service menus" (KF6 locations `~/.local/share/kio/servicemenus` and
+  `/usr/share/kio/servicemenus`, executable files, `X-KDE-Submenu`, `X-KDE-Protocols`,
+  `X-KDE-RequiredNumberOfUrls`, `%u`/`%U`, `KAbstractFileItemActionPlugin` for dynamic menus):
+  <https://develop.kde.org/docs/apps/dolphin/service-menus/> (read on 2026-12-18).
+- KFileMetaData, `src/properties.h` (the fixed `Property` enum) and `src/usermetadata.h`
+  (`attribute`, `hasAttribute` since 6.2, `queryAttributes`):
+  <https://invent.kde.org/frameworks/kfilemetadata> (master, read on 2026-12-18); Debian 13 has
+  `libkf6filemetadata-dev 6.13.0`. Journal 0140 already observed `UserMetaData` on the layer.
+- KDE bug 473808 (Dolphin and more `user.xdg.*` attributes), as reported by the connections
+  research; not read for this ADR.
+- freedesktop.org, "Common Extended Attributes" (`user.xdg.comment`, `user.xdg.origin.url`;
+  the page defines no `user.xdg.tags` and no rating):
+  <https://wiki.freedesktop.org/CommonExtendedAttributes/> (read on 2026-12-18). The
+  comma-separated `user.xdg.tags` and `user.baloo.rating` are KDE's usage, written by
+  KFileMetaData (journal 0140).
+- `org.freedesktop.FileManager1` D-Bus interface (`ShowFolders`, `ShowItems`,
+  `ShowItemProperties`); the page lists Nautilus 3.4 and Dolphin 15.08 as implementations:
+  <https://wiki.freedesktop.org/Specifications/file-manager-interface/> (read on 2026-12-18).
+  Nemo, Thunar and Caja are said to serve it too; not checked from their sources here.
+- GNOME Shell extensions site, about page ("find and install GNOME Shell extensions"; no Nautilus
+  extensions): <https://extensions.gnome.org/about/> (read on 2026-12-18).
+- zenity 4.1.90 and kdialog 25.04 (Debian 13), the helper's dialogs; Xvfb, ImageMagick `import`
+  and xdotool for the VM test's screenshots.
+- Linux `include/uapi/linux/magic.h`: the `statfs` magic numbers of the remote and FUSE
+  filesystems the core does not read for a view (NFS `0x6969`, SMB2 `0xfe534d42`, CIFS
+  `0xff534d42`, FUSE `0x65735546`, Ceph `0x00c36400`, 9p `0x01021997`, AFS `0x5346414f` and
+  `0x6b414653`, Coda `0x73757245`, NCP `0x564c`).
+- KDE Store, category "Dolphin Service Menus" (installed from Dolphin's "Download New Services"):
+  <https://store.kde.org/browse/cat/102/>; the upload path from Dolphin's "Contribute" button,
+  <https://discuss.kde.org/t/how-to-upload-to-kde-store/36690> (search results read on
+  2026-12-18; the upload form itself not read).
+- Nemo, `libnemo-extension/nemo-column.c`, tag 6.4.5 (Debian 13's `libnemo-extension1
+  6.4.5-1`): `nemo_column_finalize()` calls `g_free (column->details)` on the struct that
+  `nemo_column_init()` takes from `G_TYPE_INSTANCE_GET_PRIVATE`, so the last unref of a
+  `Nemo.Column` aborts ("free(): double free detected in tcache 2"); the `master` branch no
+  longer has that line (<https://github.com/linuxmint/nemo>, both read on 2026-12-18). Found by
+  the VM test of journal 0357. nemo-python 6.4.0 loads extensions only from
+  `/usr/share/nemo-python/extensions` and the user's data directory (strings of
+  `libnemo-python.so` in Debian 13), unlike nautilus-python, which follows `$XDG_DATA_DIRS`.
+- Debian Python Policy, §2 (module packages named `python3-<module>`, installed in
+  `/usr/lib/python3/dist-packages`) — <https://www.debian.org/doc/packaging-manuals/python-policy/>;
+  `dh_python3(1)` from `dh-python` (interpreter dependency `${python3:Depends}`, byte-compilation
+  at install time, shebang rewriting), as installed in Debian 13. Used by the packaging amendment
+  of ADR-0058 (2026-12-19).
+- Debian Policy §7.2 (Recommends are installed by default, Suggests are not; `Enhances`) —
+  <https://www.debian.org/doc/debian-policy/ch-relationships.html>. Source package
+  `nextcloud-desktop` in Debian 13, whose binaries include `nautilus-nextcloud`,
+  `nemo-nextcloud`, `caja-nextcloud` and `dolphin-nextcloud` (`apt-cache showsrc`, read on
+  2026-12-19): the precedent for one integration package per file manager.
+- `lintian` (Debian 13) tags `executable-not-elf-or-script` (overridden for the Dolphin service
+  menus, which KF6 runs only when executable), `no-manual-page` and
+  `copyright-without-copyright-notice` (both open, journal 0357).

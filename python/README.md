@@ -88,6 +88,13 @@ the journals and ADRs named below are in the repository's `docs/`.
   journal 0344); the root itself need only be searchable. `--scope alice/notes` confines every
   tool to that directory (below).
 
+- **File managers** (ADR-0058, proposed; journal 0357): `moobfs.desktop`, without any toolkit,
+  is what the integrations under `integrations/` call: `file_info(path)` (typed and plain
+  `user.*` attributes, freedesktop tags, comment and rating; never raises), `locate(path)` (the
+  mount, `domain_depth` and domain directory), editing, and `find(directory, "kind = note and
+  score >= 3")` through the domain's query, or a walk of the folder when the domain cannot be
+  asked. Off a layer it still shows the plain attributes; search needs a layer.
+
 ```sh
 python3 -m venv venv && venv/bin/pip install ./python       # from the repository root
 make pylib-test                                             # the same, in build/, plus the tests

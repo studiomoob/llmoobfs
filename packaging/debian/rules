@@ -1,11 +1,15 @@
 #!/usr/bin/make -f
 # SPDX-License-Identifier: GPL-2.0-only
-# Builds moobfs-dkms and moobfs-tools (ADR-0028). Run through scripts/build-debs.sh, which
+# Builds moobfs-dkms and moobfs-tools (ADR-0028), python3-moobfs, moobfs-file-manager,
+# nautilus-moobfs, nemo-moobfs and dolphin-moobfs (ADR-0058, amendment of 2026-12-19). Run through scripts/build-debs.sh, which
 # copies the sources and writes debian/changelog with the version.
 include /usr/share/dpkg/pkg-info.mk
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 SRC = debian/moobfs-dkms/usr/src/moobfs-$(DEB_VERSION_UPSTREAM)
 TOOLS = moobfs moobfs-attr moobfs-check moobfs-index
+PYLIB = debian/python3-moobfs/usr/lib/python3/dist-packages
+PYVER = $(shell sed -n 's/^version = "\(.*\)"$$/\1/p' python/pyproject.toml)
+FM = debian/moobfs-file-manager
 
 %:
 	dh $@
@@ -37,6 +41,31 @@ override_dh_auto_install:
 	install -m 0644 layer/*.c layer/*.h layer/Makefile $(SRC)/layer/
 	install -m 0644 include/*.h $(SRC)/include/
 	install -m 0644 common/attr.c $(SRC)/common/
+	# The library as plain files in the default Python 3 path; dh_python3 adds the interpreter
+	# dependency and byte-compiles at install, so no .pyc is shipped. The dist-info lets
+	# importlib.metadata and pip see the package; without RECORD, pip will not remove it.
+	install -d $(PYLIB)/moobfs $(PYLIB)/moobfs-$(PYVER).dist-info
+	install -m 0644 python/src/moobfs/*.py $(PYLIB)/moobfs/
+	printf 'Metadata-Version: 2.1\nName: moobfs\nVersion: %s\nRequires-Python: >=3.9\nLicense: LGPL-2.1-or-later\n' \
+		$(PYVER) >$(PYLIB)/moobfs-$(PYVER).dist-info/METADATA
+	echo dpkg >$(PYLIB)/moobfs-$(PYVER).dist-info/INSTALLER
+	# The integrations at the paths each file manager reads; nemo-python 6.4 reads only
+	# /usr/share/nemo-python/extensions and the user's directory (journal 0357).
+	install -D -m 0755 integrations/helper/moobfs-fm $(FM)/usr/bin/moobfs-fm
+	install -D -m 0644 integrations/nautilus/moobfs_extension.py \
+		debian/nautilus-moobfs/usr/share/nautilus-python/extensions/moobfs_extension.py
+	install -D -m 0644 integrations/nautilus/moobfs_extension.py \
+		debian/nemo-moobfs/usr/share/nemo-python/extensions/moobfs_extension.py
+	for f in moobfs-attributes moobfs-find; do \
+		install -D -m 0755 integrations/dolphin/$$f.desktop debian/dolphin-moobfs/usr/share/kio/servicemenus/$$f.desktop; \
+	done
+	install -D -m 0644 integrations/thunar/uca-moobfs.xml $(FM)/usr/share/moobfs/thunar/uca-moobfs.xml
+
+# KF6 runs a service menu only when its file is executable: the mode is set again after
+# dh_fixperms, whatever it does to files under /usr/share
+override_dh_fixperms:
+	dh_fixperms
+	chmod 0755 debian/dolphin-moobfs/usr/share/kio/servicemenus/*.desktop
 
 # no -dbgsym package: nothing is published (ADR-0028)
 override_dh_strip:

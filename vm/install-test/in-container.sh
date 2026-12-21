@@ -20,6 +20,10 @@
 #     build/bench-test/results/
 #   MOOB_TEST=workspace          vm/workspace-test/guest.sh, phase 0 (ADR-0035, journal 0273):
 #     make install, then moobfs mount, workspace create, grant, revoke and list, and status
+#   MOOB_TEST=fm                 vm/fm-test/guest.sh, phase 0 (ADR-0058, journal 0357): the
+#     file-manager integrations with Nautilus, Nemo and Dolphin against a mounted layer; the
+#     screenshots are copied out to build/fm-test/screens/
+# MOOB_SMP and MOOB_MEM (default 4 and 4096) size the guest, for a host shared with other runs.
 # With /dev/kvm writable the guest runs under KVM, otherwise under TCG emulation. MOOB_WORK is the
 # repository root (default /work, the container's bind mount; run.sh sets it for MOOB_HOST_QEMU=1).
 set -eu
@@ -37,6 +41,7 @@ apt) OUT=build/apt-test GUEST=vm/apt-test/guest.sh PHASES=0 NAME=APT ;;
 apt-live) OUT=build/apt-live-test GUEST=vm/apt-test/live.sh PHASES=0 NAME=APTLIVE ;;
 bench) OUT=build/bench-test GUEST=vm/bench-test/guest.sh PHASES=0 NAME=BENCH ;;
 workspace) OUT=build/workspace-test GUEST=vm/workspace-test/guest.sh PHASES=0 NAME=WORKSPACE ;;
+fm) OUT=build/fm-test GUEST=vm/fm-test/guest.sh PHASES=0 NAME=FM ;;
 *) echo "unknown MOOB_TEST ${MOOB_TEST}" >&2; exit 64 ;;
 esac
 CACHE=build/install-test	# the base image is shared by both tests
@@ -191,7 +196,7 @@ HPID=$!
 
 boot() {
 	# shellcheck disable=SC2086   # $ACCEL, $UEFI and $DISKS hold several options or none
-	qemu-system-x86_64 $ACCEL $UEFI -smp 4 -m 4096 \
+	qemu-system-x86_64 $ACCEL $UEFI -smp "${MOOB_SMP:-4}" -m "${MOOB_MEM:-4096}" \
 		-drive file="$OUT/disk.qcow2",if=virtio,format=qcow2 $DISKS \
 		-smbios 'type=1,serial=ds=nocloud;s=http://10.0.2.2:8000/' \
 		-nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22 \
@@ -232,8 +237,16 @@ enrol_mok() {
 	boot "$1"
 	wait_ssh "$1"
 }
-# bench: the guest's results.tar into $OUT/results/, after a failed phase too (what there is)
+# bench: the guest's results.tar into $OUT/results/, after a failed phase too (what there is);
+# fm: its screens.tar into $OUT/screens/
 fetch_results() {
+	if [ "$NAME" = FM ]; then
+		rm -rf "$OUT/screens"
+		scp -q -i "$KEY" -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+			tester@127.0.0.1:screens.tar "$OUT/screens.tar" 2>/dev/null || return 1
+		tar -xf "$OUT/screens.tar" -C "$OUT"	# build/fm-test/screens/
+		return 0
+	fi
 	[ "$NAME" = BENCH ] || return 0
 	scp -q -i "$KEY" -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
 		tester@127.0.0.1:results.tar "$OUT/results.tar" 2>/dev/null || return 1
@@ -267,12 +280,16 @@ log "ELAPSED: $(($(date +%s) - START)) s under $ACCEL_NAME"
 if [ "$NAME" = BENCH ]; then
 	fetch_results || { log "MOOBFS_BENCH_FAIL: no results.tar"; exit 1; }
 fi
+if [ "$NAME" = FM ]; then
+	fetch_results || log "FM_NOTE: no screens.tar"
+fi
 case $NAME in
 INSTALL) log "MOOBFS_INSTALL_PASS: docs/operations.md followed on Debian 13; refused an unlisted kernel release, installed on the image's 6.12.113, mounted by hand, by fstab at boot and by a mount unit, two users isolated, MemoryMax= set on their slices by the drop-in and read by moobfs diagnose, uninstalled with the lower readable" ;;
 APTLIVE) log "MOOBFS_APTLIVE_PASS: docs/operations.md followed on Debian 13 against the published apt repository; the key's fingerprint is SECURITY.md's, both packages installed by apt, DKMS built the module for 6.12.113, a layer mounted and passed a typed attribute to the lower, purged" ;;
 APT) log "MOOBFS_APT_PASS: moobfs-dkms and moobfs-tools from a signed apt repository on Debian 13 (ADR-0041); installed from a deb822 source with Signed-By, upgraded and rolled back by apt; an index signed by another key, a package changed after signing and a source without Signed-By refused; purged" ;;
-PACKAGE) log "MOOBFS_PACKAGE_PASS: moobfs-dkms and moobfs-tools on $DISTRO_NAME under Secure Boot; DKMS refused an unlisted kernel, the module was refused before its key was enrolled and loaded after, an unsigned build was refused, two users isolated, upgrade and roll back with the query and moobfs-check equal to the oracle, purge left the lower readable; after a kernel upgrade by apt, DKMS had built and signed the module for the new listed kernel by its hook, built for Debian's newest kernel if listed or skipped it if not (KERNEL_NEWEST_LISTED or KERNEL_UNLISTED_SKIPPED), and the layer loaded on the new kernel with the data equal to the oracle" ;;
+PACKAGE) log "MOOBFS_PACKAGE_PASS: moobfs-dkms and moobfs-tools on $DISTRO_NAME under Secure Boot, with python3-moobfs, moobfs-file-manager, nautilus-moobfs, nemo-moobfs and dolphin-moobfs installed, upgraded, rolled back and purged alongside (moobfs-fm and the Nautilus extension ran from the packages, FM_PACKAGES); DKMS refused an unlisted kernel, the module was refused before its key was enrolled and loaded after, an unsigned build was refused, two users isolated, upgrade and roll back with the query and moobfs-check equal to the oracle, purge left the lower readable; after a kernel upgrade by apt, DKMS had built and signed the module for the new listed kernel by its hook, built for Debian's newest kernel if listed or skipped it if not (KERNEL_NEWEST_LISTED or KERNEL_UNLISTED_SKIPPED), and the layer loaded on the new kernel with the data equal to the oracle" ;;
 BENCH) log "MOOBFS_BENCH_PASS: bench/ondemand.sh on a $BENCH_FS lower, Debian 13, kernel 6.12.113, under KVM; results in $OUT/results" ;;
 WORKSPACE) log "MOOBFS_WORKSPACE_PASS: moobfs mount, workspace and status on Debian 13, kernel 6.12.113, after make install; an open lower, an unlisted kernel, a layer as lower and a depth-1 mount refused; create with --create-users made the ADR-0035 layout and default ACL; agents isolated, shared files written through the group; ro and rw grants given and revoked; list counted per area as the caller; status matched /sys/module" ;;
+FM) log "MOOBFS_FM_PASS: file-manager integrations on Debian 13, kernel 6.12.113: make fm-install refused to overwrite; the core, moobfs-fm and the extension under the real Nautilus 4.0 and Nemo 3.0 typelibs showed alice's typed and xdg attributes, searched her domain through the kernel (below the domain, five terms, missing_ok), refused bob's domain, edited through the layer (an untyped value refused with EINVAL); a plain directory and the module unloaded gave plain attributes and no search" ;;
 CONTAINER) log "MOOBFS_CONTAINER_PASS: docs/container-integration.md followed on Debian 13 with Docker and Podman" ;;
 esac

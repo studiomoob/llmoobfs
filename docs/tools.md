@@ -259,6 +259,60 @@ produces a document that strict JSON parsers reject; `moobfs query --json` behav
 | 64 | usage error |
 | 65 | invalid query terms |
 
+## moobfs-fm and the file-manager integrations
+
+```
+moobfs-fm [--ui auto|zenity|kdialog|text] show FILE...
+moobfs-fm [--ui auto|zenity|kdialog|text] edit FILE
+moobfs-fm [--ui auto|zenity|kdialog|text] find DIRECTORY [QUERY]
+make fm-install      # PREFIX (default /usr/local), DESTDIR, FORCE=1
+make fm-uninstall
+```
+
+The dialogs of the file-manager integrations ([ADR-0058](decisions/0058-file-manager-integrations.md),
+proposed; journal 0357), in a process of their own, as the user who clicked. `--ui auto` picks
+kdialog in a KDE session and zenity elsewhere, and a text interface (prompts on standard error,
+answers on standard input) when neither is installed. Exit status: 0 done, 1 refused or failed
+(the dialog said why), 2 usage, 3 cancelled.
+
+- `show` lists, per file, the typed `user.moob.*` attributes with their types, the freedesktop
+  tags, comment and rating, and the other `user.*` attributes as text. It works off a layer too.
+- `edit` sets or removes a typed attribute (on a layer only; the layer validates the value
+  again), or edits `user.xdg.tags` and `user.xdg.comment` (anywhere).
+- `find` asks the folder's domain, as the user, and lists the files below the folder that
+  match; the chosen ones are shown in the file manager through
+  `org.freedesktop.FileManager1.ShowItems`. Conditions are joined by `and` or `;`: `name =
+  value`, `<`, `<=`, `>`, `>=`, `name ^= text` (starts with), `name exists`; an operator followed
+  by `?` also matches files without the attribute (`due >? now`). A value is read as a number,
+  `true`/`false`, an ISO 8601 date or time (`now`), or text; quote it or write `string:42` for
+  the text `42`. The kernel compares only values of the same type. Off a layer it refuses with
+  a sentence. When the domain cannot be asked (domains off, a bind mount below the domain, the
+  domain directory not readable, or the module without the query) the folder is walked with the
+  kernel's rules instead.
+
+`make fm-install` copies `moobfs-fm` to `$PREFIX/bin`, the extension to
+`$PREFIX/share/nautilus-python/extensions` and `$PREFIX/share/nemo-python/extensions`, the two
+Dolphin service menus to `$PREFIX/share/kio/servicemenus`, the Thunar actions to
+`$PREFIX/share/moobfs/thunar/uca-moobfs.xml` (merge them into `~/.config/Thunar/uca.xml`) and the
+Python library to `$PREFIX/share/moobfs/python`, where the adapters look when `import moobfs`
+fails. It refuses to replace an existing file without `FORCE=1`. Nemo (nemo-python 6.4) reads
+extensions only from `/usr/share/nemo-python/extensions` and `~/.local/share/nemo-python/extensions`,
+not from `$XDG_DATA_DIRS`: with another `PREFIX`, copy the file to the user's directory, as the
+script reminds. Restart the file manager
+afterwards (`nautilus -q`, `nemo -q`). Nautilus and Nemo then show the columns "User attributes",
+"Tags" and "Comment" (list view, "Visible columns"), and one column per name in
+`~/.config/moobfs/file-manager.conf` (`columns = kind, score`); Nautilus has a "User attributes"
+page in the properties window and Nemo a tab. `make fm-test` runs the headless tests and
+`make fm-vm-test` the VM test (docs/testing.md).
+
+Debian packages (ADR-0058, amendment of 2026-12-19): `make deb` also builds `python3-moobfs`
+(the library), `moobfs-file-manager` (`moobfs-fm` and the Thunar actions), `nautilus-moobfs`,
+`nemo-moobfs` and `dolphin-moobfs`, which install into the system directories each file manager
+reads, so Nemo needs no copy. Each recommends its file manager's Python binding (`kdialog` for
+Dolphin). They are built and tested (`make package-test`) but not yet in the apt repository.
+`make fm-install` refuses to run while `moobfs-file-manager` is installed: Nautilus would load
+both copies.
+
 ## Walking a tree other users can write
 
 `moobfs-check` and `moobfs-index` can be run by root over a lower directory that other users
