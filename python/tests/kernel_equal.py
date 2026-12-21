@@ -410,9 +410,10 @@ def scoped_tree(mnt):
 
 def scoped_permissions(d):
     """As OTHER: the domain cannot be listed (PermissionError unscoped); notes/ answers as root's
-    scoped answer, detected by the probe since GET_INFO's root is out of reach; inner/, below a
-    directory OTHER may only search, EACCES (decision of 2026-12-18); mine/, its own, EACCES
-    once it takes read away from itself."""
+    scoped answer, detected by GET_INFO on the mount root, reached through the search-only
+    domain (review finding R8, journal 0361), and by the probe once the mount root itself may
+    not be read; inner/, below a directory OTHER may only search, EACCES (decision of
+    2026-12-18); mine/, its own, EACCES once it takes read away from itself."""
     t = Term("kind", "exists")
     with moobfs.Scope(os.path.join(d, "notes")) as sc:
         want = sorted((m.path, m.ino) for m in sc.query(t))
@@ -426,7 +427,7 @@ def scoped_permissions(d):
             return f"unscoped on the domain: {bad}"
         with moobfs.Scope(os.path.join(d, "notes")) as sc:
             got = sorted((m.path, m.ino) for m in sc.query(t))
-            if got != want or sc.detected != "probe":
+            if got != want or sc.detected != "get_info":
                 return f"notes as another uid: {len(got)} answers, detected {sc.detected}"
         with moobfs.Scope(os.path.join(d, "mid", "inner")) as sc:
             bad = expect_errno(lambda: sc.query(t), PermissionError, errno.EACCES)
@@ -442,6 +443,23 @@ def scoped_permissions(d):
                 return f"mine without read: {bad}"
         return None
     got = as_uid(OTHER, [OTHER], other)
+    if got != "ok":
+        return got
+
+    def other_probe():
+        with moobfs.Scope(os.path.join(d, "notes")) as sc:
+            got = sorted((m.path, m.ino) for m in sc.query(t))
+            if got != want or sc.detected != "probe":
+                return (f"notes as another uid, mount root not readable: {len(got)} answers, "
+                        f"detected {sc.detected}")
+        return None
+    mnt = os.path.dirname(d)
+    mode = os.stat(mnt).st_mode & 0o7777
+    os.chmod(mnt, 0o711)
+    try:
+        got = as_uid(OTHER, [OTHER], other_probe)
+    finally:
+        os.chmod(mnt, mode)
     return None if got == "ok" else got
 
 
@@ -509,7 +527,8 @@ def scoped_checks(mnt, lower, doms, requests, batches):
                   f"values of {LIBRARY_READS[0]} results read by the library below the scope "
                   f"(openat2 used: {sm._openat2_works}) equal QUERY3's; "
                   "ENOTTY, ENOENT and an older module's GET_INFO raise the typed errors; another "
-                  "uid queries notes/ of a 0711 domain (detected by probe), gets EACCES below a "
+                  "uid queries notes/ of a 0711 domain (detected by GET_INFO through the search-only "
+                  "domain, and by the probe when the mount root may not be read), gets EACCES below a "
                   "search-only directory and on a scope without read; the MCP scoped server "
                   "follows its descriptor across a rename and refuses a scope through a link")
 
