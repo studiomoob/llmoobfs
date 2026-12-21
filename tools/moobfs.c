@@ -4,8 +4,8 @@
  * ADR-0022). User space only, over the existing ioctls and tools; no new interface.
  *
  *   moobfs info [--json] <path>
- *   moobfs query [--json] [--ino] [--order NAME TYPE asc|desc] [--limit N] [--page N]
- *                [--values NAME[,NAME...]] <dir> [terms...]
+ *   moobfs query [--json] [--ino] [--scoped] [--order NAME TYPE asc|desc] [--limit N]
+ *                [--page N] [--values NAME[,NAME...]] <dir> [terms...]
  *   moobfs check [moobfs-check arguments]
  *   moobfs diagnose [--json] <path>
  *   moobfs mount <lower> <mountpoint> [--domain-depth N] [--nolinks] [--noindex]
@@ -24,8 +24,16 @@
  * object per name with its type and value, or null), from QUERY3 (spec-query-v2 section 4.6):
  * the index's values; a value the kernel is not sure is absent, and every value on a module
  * without QUERY3 or of the mount-wide QUERY, is read from the file with getxattr, as the
- * caller (opening it, so a file the caller cannot open shows its values as absent). check
- * runs moobfs-check. diagnose reports,
+ * caller (opening it, so a file the caller cannot open shows its values as absent).
+ * --scoped (roadmap E14, ADR-0054, spec-query-v2 section 4.7, journal 0362) sets
+ * MOOB_QUERY2_F_SCOPED on every request: <dir> may then be the domain directory or a directory
+ * below it, the answer is that of the domain filtered to the files below <dir> that the kernel
+ * reaches by name from it, and paths are relative to <dir>. A scoped query never falls back to
+ * an unscoped one (not to the domain, not to the mount-wide QUERY): a module older than E14,
+ * told by GET_INFO on the mount root (MOOB_FLAG_QUERY_SCOPED) or by a probe, is an error, as
+ * in the Python library's Scope. A value read from the file is then read beneath <dir> only
+ * (openat2 RESOLVE_BENEATH, no symbolic link, no other mount) and only from the result's inode.
+ * check runs moobfs-check. diagnose reports,
  * without changing anything, the limits that apply to the caller of a query on <path>: the
  * mount's index settings, the memory cgroup limits above the calling process and how often they
  * were reached, the descriptor limit, test-only module parameters left set and, for an
@@ -63,6 +71,7 @@
 #include <sys/mount.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/sysmacros.h>
 #include <sys/utsname.h>
 #include <sys/vfs.h>
@@ -76,8 +85,8 @@
 
 static const char synopsis[] =
 	"usage: moobfs info [--json] <path>\n"
-	"       moobfs query [--json] [--ino] [--order NAME TYPE asc|desc] [--limit N] [--page N]\n"
-	"                    [--values NAME[,NAME...]] <dir> [name op type value]...\n"
+	"       moobfs query [--json] [--ino] [--scoped] [--order NAME TYPE asc|desc] [--limit N]\n"
+	"                    [--page N] [--values NAME[,NAME...]] <dir> [name op type value]...\n"
 	"       moobfs check [moobfs-check arguments]\n"
 	"       moobfs diagnose [--json] <path>\n"
 	"       moobfs mount <lower> <mountpoint> [--domain-depth N] [--nolinks] [--noindex]\n"
@@ -314,14 +323,15 @@ static int show_info(const struct mnt *m, int json)
 		printf(", \"uapi_version\": %u, \"format_version\": %u, \"domain_depth\": %u,"
 		       " \"index\": %s, \"nolinks\": %s, \"on_demand\": %s, \"paths_stale\": %s,"
 		       " \"index_budget\": %" PRIu64 ", \"index_build_work\": %s, \"index_idle\": %s,"
-		       " \"attr_name_max\": %u, \"attr_string_max\": %u, \"attr_max_per_file\": %u",
+		       " \"attr_name_max\": %u, \"attr_string_max\": %u, \"attr_max_per_file\": %u,"
+		       " \"scoped_queries\": %s",
 		       info.uapi_version, info.format_version, info.domain_depth,
 		       (f & MOOB_FLAG_INDEX_OFF) ? "false" : "true",
 		       (f & MOOB_FLAG_NOLINKS) ? "true" : "false",
 		       (f & MOOB_FLAG_ON_DEMAND) ? "true" : "false",
 		       (f & MOOB_FLAG_PATHS_STALE) ? "true" : "false",
 		       (uint64_t)info.index_budget, work, idle, info.attr_name_max, info.attr_string_max,
-		       info.attr_max_per_file);
+		       info.attr_max_per_file, (f & MOOB_FLAG_QUERY_SCOPED) ? "true" : "false");
 		if (f & MOOB_FLAG_COUNTERS)
 			printf(", \"counters\": {\"index_used\": %" PRIu64 ", \"index_entries\": %u,"
 			       " \"index_inodes\": %u, \"heterogeneous\": %u, \"fallback_domains\": %u,"
@@ -345,6 +355,11 @@ static int show_info(const struct mnt *m, int json)
 		       "moobfs query\n", info.domain_depth, info.domain_depth > 1 ? "s" : "", m->point);
 	else
 		printf("domains:          off; the mount-wide query is the only one\n");
+	printf("scoped queries:   %s\n", (f & MOOB_FLAG_QUERY_SCOPED) ?
+	       "yes: moobfs query --scoped on a domain directory or one below it" :
+	       info.domain_depth && !(f & MOOB_FLAG_INDEX_OFF) ?
+	       "no: this module is older than scoped queries (roadmap E14)" :
+	       "no: they need the index and domains");
 	printf("links:            %s\n", (f & MOOB_FLAG_NOLINKS) ? "refused (nolinks)" : "allowed");
 	printf("index budget:     %" PRIu64 " MiB\n", (uint64_t)info.index_budget >> 20);
 	if (m->record)
@@ -482,13 +497,21 @@ static int append(struct results *r, const struct moob_query_result *page, size_
 	return 0;
 }
 
-/* Retries a call that failed with EAGAIN, as spec-query-v2 allows: three tries, 50 ms apart. */
+/*
+ * Tries of a call refused with EAGAIN: three, or five for a scoped query, which resolves its
+ * candidates with the domain's lock released and so meets EAGAIN more often when directories
+ * are renamed meanwhile (spec-query-v2 section 4.7, "Directory renames"; as the Python
+ * library's SCOPED_EAGAIN_RETRIES, journal 0361).
+ */
+static int eagain_tries = 3;
+
+/* Retries a call that failed with EAGAIN, as spec-query-v2 allows: eagain_tries, 50 ms apart. */
 static int ioctl_retry(int fd, unsigned long cmd, void *arg)
 {
 	const struct timespec pause = { 0, 50 * 1000 * 1000 };
 	int i, r = -1;
 
-	for (i = 0; i < 3; i++) {
+	for (i = 0; i < eagain_tries; i++) {
 		r = ioctl(fd, cmd, arg);
 		if (!r || errno != EAGAIN)
 			break;
@@ -767,13 +790,82 @@ static int run_query3(int fd, const struct moob_query3 *proto, size_t max, __u32
 	}
 }
 
+/* openat2(2) (include/uapi/linux/openat2.h, Linux 5.6), declared here for older headers */
+#ifndef SYS_openat2
+#define SYS_openat2 437		/* the same number on every architecture */
+#endif
+struct moob_open_how {
+	__u64 flags, mode, resolve;
+};
+#define MOOB_RESOLVE_NO_XDEV 0x01
+#define MOOB_RESOLVE_NO_SYMLINKS 0x04
+#define MOOB_RESOLVE_BENEATH 0x08
+
+/*
+ * A result of a scoped query, opened below the scope as the kernel's proof reaches it (spec-
+ * query-v2 section 4.7): never through a symbolic link, never onto another mount, never out
+ * of dirfd; -1 when that is not possible. Where openat2 is missing (ENOSYS, or EPERM from a
+ * seccomp filter), one component at a time with O_NOFOLLOW and the device of dirfd checked at
+ * each step, which does not see a bind mount of the same filesystem (as moobfs.Scope, journal
+ * 0361). The caller also checks that the file is the result's inode.
+ */
+static int open_beneath(int dirfd, const char *path, int flags)
+{
+	struct moob_open_how how = { (__u64)(flags | O_NOFOLLOW | O_CLOEXEC), 0,
+				     MOOB_RESOLVE_BENEATH | MOOB_RESOLVE_NO_XDEV |
+				     MOOB_RESOLVE_NO_SYMLINKS };
+	char part[MOOB_QUERY_PATH_MAX];
+	const char *p = path, *slash;
+	struct stat st;
+	int fd, cur;
+	dev_t dev;
+
+	fd = (int)syscall(SYS_openat2, dirfd, path, &how, sizeof how);
+	if (fd >= 0 || (errno != ENOSYS && errno != EPERM))
+		return fd;
+	if (fstat(dirfd, &st))
+		return -1;
+	dev = st.st_dev;
+	cur = dirfd;
+	while ((slash = strchr(p, '/'))) {
+		size_t len = (size_t)(slash - p);
+		int next;
+
+		if (!len || len >= sizeof part || (len == 1 && p[0] == '.') ||
+		    (len == 2 && p[0] == '.' && p[1] == '.'))
+			goto out;
+		memcpy(part, p, len);
+		part[len] = 0;
+		next = openat(cur, part, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+		if (cur != dirfd)
+			close(cur);
+		cur = next;
+		if (cur < 0)
+			return -1;
+		if (fstat(cur, &st) || st.st_dev != dev)
+			goto out;
+		p = slash + 1;
+	}
+	if (!*p || !strcmp(p, ".") || !strcmp(p, ".."))
+		goto out;
+	fd = openat(cur, p, flags | O_NOFOLLOW | O_CLOEXEC);
+	if (cur != dirfd)
+		close(cur);
+	return fd;
+out:
+	if (cur != dirfd)
+		close(cur);
+	return -1;
+}
+
 /*
  * One value read from the file as the caller, through the path the kernel returned: absent
  * when the path is unknown, the file cannot be opened or has no such attribute, or the
- * attribute is raw or not validly encoded, which the index never holds either.
+ * attribute is raw or not validly encoded, which the index never holds either. Scoped
+ * (beneath), the file is opened by open_beneath and used only when it is the result's inode.
  */
 static void read_value(int dirfd, const struct moob_query_result *r, const char *name,
-		       unsigned char *out, struct moob_value_head *h)
+		       unsigned char *out, struct moob_value_head *h, int beneath)
 {
 	char full[MOOB_ATTR_PREFIX_LEN + MOOB_QUERY_NAME_MAX + 1];
 	unsigned char raw[1 + MOOB_QUERY_VALUE_MAX];
@@ -789,7 +881,17 @@ static void read_value(int dirfd, const struct moob_query_result *r, const char 
 	memcpy(full, MOOB_ATTR_PREFIX, MOOB_ATTR_PREFIX_LEN);
 	memcpy(full + MOOB_ATTR_PREFIX_LEN, name, nl);
 	full[MOOB_ATTR_PREFIX_LEN + nl] = '\0';
-	fd = openat(dirfd, r->path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+	if (beneath) {
+		struct stat st;
+
+		fd = open_beneath(dirfd, r->path, O_RDONLY | O_NONBLOCK);
+		if (fd >= 0 && (fstat(fd, &st) || st.st_ino != r->ino)) {
+			close(fd);
+			fd = -1;
+		}
+	} else {
+		fd = openat(dirfd, r->path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+	}
 	if (fd >= 0) {
 		n = fgetxattr(fd, full, raw, sizeof raw);
 		close(fd);
@@ -807,7 +909,7 @@ static void read_value(int dirfd, const struct moob_query_result *r, const char 
  * of (MOOB_RES_VALUES_INCOMPLETE). Builds a new packed run per result into vs.
  */
 static int complete_values(int dirfd, const struct results *res, struct values *vs, int kernel,
-			   char proj[][MOOB_QUERY_NAME_MAX + 1], int nproj)
+			   char proj[][MOOB_QUERY_NAME_MAX + 1], int nproj, int beneath)
 {
 	struct values nv = { NULL, 0, 0, NULL, 0, 0 };
 	unsigned char payload[MOOB_QUERY_VALUE_MAX];
@@ -826,7 +928,7 @@ static int complete_values(int dirfd, const struct results *res, struct values *
 			if (kernel)
 				p = value_at(vs->v + vs->off[i], j, &h);
 			if (h.type == MOOB_VALUE_ABSENT && ask) {
-				read_value(dirfd, &res->v[i], proj[j], payload, &h);
+				read_value(dirfd, &res->v[i], proj[j], payload, &h, beneath);
 				p = payload;
 			}
 			memcpy(nv.v + nv.n, &h, sizeof h);
@@ -917,6 +1019,97 @@ static int parse_values(const char *arg, char proj[][MOOB_QUERY_NAME_MAX + 1])
 	}
 }
 
+/*
+ * Whether the module serves scoped queries, from GET_INFO on the mount root, which alone
+ * answers it (spec-m2 section 4): 1 yes; 0 no, a module older than roadmap E14 (index and
+ * domains on, no MOOB_FLAG_QUERY_SCOPED); 2 no, the index or domains off; -1 unknown (the
+ * root cannot be opened for reading, or it is not the root, as through a bind mount).
+ */
+static int scoped_served(const char *point)
+{
+	struct moob_info info;
+	int fd = open(point, O_RDONLY | O_DIRECTORY | O_CLOEXEC), r;
+
+	if (fd < 0)
+		return -1;
+	memset(&info, 0, sizeof info);
+	r = ioctl(fd, MOOB_IOC_GET_INFO, &info);
+	close(fd);
+	if (r)
+		return -1;
+	if (info.flags & MOOB_FLAG_QUERY_SCOPED)
+		return 1;
+	return (info.flags & MOOB_FLAG_INDEX_OFF) || !info.domain_depth ? 2 : 0;
+}
+
+/*
+ * A module older than E14 refuses the flag as an unknown bit (EINVAL) on the domain directory:
+ * a scoped probe that every module accepts but for the flag tells that EINVAL from one the
+ * terms caused (as moobfs.Scope's probe, journal 0361). 1 when the probe is refused EINVAL.
+ */
+static int scoped_probe_refused(int fd)
+{
+	struct moob_query2 q;
+	struct moob_query_result r;
+	static const char probe[] = "moobfs_scope_probe";
+
+	memset(&q, 0, sizeof q);
+	q.version = MOOB_QUERY2_VERSION;
+	q.flags = MOOB_QUERY2_F_SCOPED;
+	q.nterms = 1;
+	memcpy(q.terms[0].name, probe, sizeof probe);
+	q.terms[0].op = MOOB_OP_EXISTS;
+	q.limit = 1;
+	q.results = (__u64)(uintptr_t)&r;
+	return ioctl_retry(fd, MOOB_IOC_QUERY2, &q) && errno == EINVAL;
+}
+
+/*
+ * An errno from a scoped query as a sentence and an exit status. Nothing else is queried in
+ * its place: an answer of the domain, or of the mount-wide QUERY, would be wider than <dir>.
+ */
+static int scoped_error(int err, const char *dir, int fd, const char *point, const char *op,
+			int depth)
+{
+	int served = (err == ENOTTY || err == EINVAL) ? scoped_served(point) : 1;
+
+	if ((err == ENOTTY || err == EINVAL) &&
+	    (!served || (served < 0 && err == EINVAL && scoped_probe_refused(fd)))) {
+		fprintf(stderr, "moobfs: %s: this module does not serve scoped queries (it is older "
+			"than roadmap E14: %s); nothing else is queried in their place\n", dir,
+			served ? "it refused MOOB_QUERY2_F_SCOPED as unknown" :
+			"GET_INFO has no MOOB_FLAG_QUERY_SCOPED");
+		return EX_UNAVAILABLE;
+	}
+	switch (err) {
+	case ENOTTY:
+		if (depth > 0)
+			fprintf(stderr, "moobfs: %s cannot be queried scoped: give a domain directory "
+				"(%d level%s below the mount root) or a directory below one%s\n", dir,
+				depth, depth == 1 ? "" : "s",
+				served < 0 ? ", on a module that serves scoped queries" : "");
+		else
+			fprintf(stderr, "moobfs: %s cannot be queried scoped: give a domain directory or "
+				"a directory below one%s\n", dir,
+				served < 0 ? ", on a module that serves scoped queries" : "");
+		return EX_UNAVAILABLE;
+	case EOPNOTSUPP:
+		fprintf(stderr, "moobfs: %s: the index or domains are off on this mount, and a scoped "
+			"query needs both; nothing else is queried in its place\n", dir);
+		return EX_UNAVAILABLE;
+	case ENOENT:
+		fprintf(stderr, "moobfs: %s: the directory was removed while it was queried\n", dir);
+		return EX_UNAVAILABLE;
+	case EACCES:
+		fprintf(stderr, "moobfs: %s: permission denied; a scoped query needs read and search "
+			"permission on the directory and on every directory between the domain "
+			"directory and it, and search on the domain directory\n", dir);
+		return EX_NOPERM;
+	default:
+		return query_error(err, dir, op, depth);
+	}
+}
+
 static const struct moob_query_result *sort_base;
 
 static int by_ino_idx_cmp(const void *a, const void *b)
@@ -937,6 +1130,7 @@ static int cmd_query(int argc, char **argv)
 	struct mnt m;
 	struct diag_chain *cg;
 	int json = 0, ino = 0, n, k = 1, fd, rc, truncated = 0, v1 = 0, nproj = 0, q3 = 0;
+	int scoped = 0, hint;
 	unsigned long max = 0, page = MOOB_QUERY_MAX_LIMIT;
 	const char *op;
 	size_t i, *idx = NULL;
@@ -951,6 +1145,9 @@ static int cmd_query(int argc, char **argv)
 			k++;
 		} else if (!strcmp(argv[k], "--ino")) {
 			ino = 1;
+			k++;
+		} else if (!strcmp(argv[k], "--scoped")) {
+			scoped = 1;
 			k++;
 		} else if (!strcmp(argv[k], "--order") && k + 3 < argc) {
 			int t = parse_type(argv[k + 2]);
@@ -996,7 +1193,10 @@ static int cmd_query(int argc, char **argv)
 		return rc;
 	/* -1: unknown without the mount record; GET_INFO tells it below if <dir> is the root */
 	depth = m.record ? (int)opt_uint(m.opts, "domain_depth", 1) : -1;
-	fd = open(argv[k], O_RDONLY | O_DIRECTORY);
+	/* the descriptor names the scope from here on: a rename of <dir> does not move it */
+	fd = open(argv[k], O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+	if (fd < 0 && errno == EACCES && scoped)
+		return scoped_error(EACCES, argv[k], -1, m.point, "open", depth);
 	if (fd < 0 && errno == EACCES)
 		return query_error(EACCES, argv[k], "open", depth);
 	if (fd < 0) {
@@ -1008,6 +1208,11 @@ static int cmd_query(int argc, char **argv)
 		return 1;
 	q2.version = MOOB_QUERY2_VERSION;
 	q2.nterms = (__u32)n;
+	if (scoped) {
+		/* every request carries the flag (QUERY3 copies it in base.flags) */
+		q2.flags = MOOB_QUERY2_F_SCOPED;
+		eagain_tries = 5;
+	}
 	/* the caller's memory cgroups before the query, to tell an ENOMEM's cause afterwards */
 	cg = malloc(sizeof *cg);
 	if (cg && diag_chain_read(PROC_CGROUP, CGROUP_ROOT, cg)) {
@@ -1038,15 +1243,16 @@ static int cmd_query(int argc, char **argv)
 	}
 	if (!nproj || rc == ENOTTY || rc == EINVAL)
 		rc = run_query2(fd, &q2, max, (__u32)page, buf, &res);
-	if ((rc == ENOTTY || rc == EOPNOTSUPP) && depth < 0) {
+	if ((rc == ENOTTY || rc == EOPNOTSUPP) && depth < 0 && !scoped) {
 		struct moob_info info;
 
 		memset(&info, 0, sizeof info);
 		if (!ioctl(fd, MOOB_IOC_GET_INFO, &info))	/* only the mount root answers it */
 			depth = (int)info.domain_depth;
 	}
-	if ((rc == ENOTTY || rc == EOPNOTSUPP) && !depth && !q2.order_by[0]) {
-		/* no domains: the mount root answers the mount-wide QUERY, without a cursor */
+	if ((rc == ENOTTY || rc == EOPNOTSUPP) && !depth && !q2.order_by[0] && !scoped) {
+		/* no domains: the mount root answers the mount-wide QUERY, without a cursor; never
+		 * for a scoped query, whose answer it would widen */
 		struct moob_query q;
 
 		memset(&q, 0, sizeof q);
@@ -1064,7 +1270,14 @@ static int cmd_query(int argc, char **argv)
 		truncated = q.truncated && !(max && res.n >= max);
 	}
 	if (!rc && nproj)
-		rc = complete_values(fd, &res, &vs, q3, proj, nproj);
+		rc = complete_values(fd, &res, &vs, q3, proj, nproj, scoped);
+	if (rc && scoped && rc != ENOMEM) {
+		rc = scoped_error(rc, argv[k], fd, m.point, q3 ? "QUERY3" : "QUERY2", depth);
+		close(fd);
+		free(cg);
+		return rc;
+	}
+	hint = rc == ENOTTY && !scoped && scoped_served(m.point) == 1;
 	close(fd);
 	op = v1 ? "QUERY" : q3 ? "QUERY3" : "QUERY2";
 	if (rc == ENOMEM) {
@@ -1073,8 +1286,13 @@ static int cmd_query(int argc, char **argv)
 		return rc;
 	}
 	free(cg);
-	if (rc)
-		return query_error(rc, argv[k], op, depth);
+	if (rc) {
+		rc = query_error(rc, argv[k], op, depth);
+		if (hint)
+			fprintf(stderr, "moobfs: a directory below a domain directory is queried with "
+				"moobfs query --scoped\n");
+		return rc;
+	}
 	idx = malloc((res.n ? res.n : 1) * sizeof *idx);
 	if (!idx)
 		return 1;
@@ -1087,8 +1305,9 @@ static int cmd_query(int argc, char **argv)
 	if (json) {
 		printf("{\"dir\": ");
 		json_str(argv[k]);
-		printf(", \"ioctl\": \"%s\", \"complete\": %s, \"count\": %zu, \"results\": [",
-		       op, truncated ? "false" : "true", res.n);
+		printf(", \"ioctl\": \"%s\", \"complete\": %s, \"count\": %zu, \"scoped\": %s, "
+		       "\"results\": [", op, truncated ? "false" : "true", res.n,
+		       scoped ? "true" : "false");
 	}
 	for (i = 0; i < res.n; i++) {
 		const struct moob_query_result *r = &res.v[idx[i]];

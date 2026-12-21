@@ -1,5 +1,5 @@
 .\" SPDX-License-Identifier: GPL-2.0-only
-.Dd November 8, 2026
+.Dd December 21, 2026
 .Dt MOOBFS 1
 .Os
 .Sh NAME
@@ -14,6 +14,7 @@
 .Cm query
 .Op Fl -json
 .Op Fl -ino
+.Op Fl -scoped
 .Op Fl -order Ar name type Cm asc | desc
 .Op Fl -limit Ar N
 .Op Fl -page Ar N
@@ -66,8 +67,8 @@ MoobFS is an experimental research project.
 finds the moobfs_layer mount that holds
 .Ar path
 and prints what GET_INFO reports on its root: lower filesystem, interface versions, whether the
-index is on, the domain depth, the index budget and build work, the attribute limits, and for an
-administrator the index counters.
+index is on, the domain depth, whether the module serves scoped queries, the index budget and
+build work, the attribute limits, and for an administrator the index counters.
 .It Cm query
 asks QUERY2 on a domain
 .Ar directory
@@ -81,6 +82,28 @@ the results are sorted by inode number.
 also prints, after each path, the values of up to four attributes, tab-separated and empty
 when absent, as the index holds them (QUERY3); on a module without QUERY3 they are read with
 .Xr getxattr 2 .
+.Fl -scoped
+asks the scoped query of a module that serves it
+.Pq Nm info No shows Dq scoped queries :
+.Ar directory
+may then be a domain directory or any directory below one, and the answer is that of its
+domain restricted to the files below
+.Ar directory
+that the kernel reaches by name from it, without crossing a mount or a symbolic link, with
+paths relative to it.
+The caller needs read and search permission on
+.Ar directory
+and on every directory between the domain directory and it, and search permission on the
+domain directory.
+A scoped query is never answered by anything wider: on a module older than scoped queries,
+on a mount with the index or domains off, or on a directory that is not in a domain, it fails
+with exit status 69 and a message that says which.
+A value read with
+.Xr getxattr 2
+is then read only from a file reached below
+.Ar directory
+.Pq Xr openat2 2 No with Dv RESOLVE_BENEATH
+and only when it is the result's inode.
 .It Cm check
 runs
 .Xr moobfs-check 1
@@ -238,6 +261,7 @@ The message on standard error names the cause.
 .Dl $ moobfs info /srv/memory
 .Dl $ moobfs query /srv/memory/alice kind eq string decision
 .Dl $ moobfs query --order created time desc --limit 10 /srv/memory/alice
+.Dl $ moobfs query --scoped /srv/memory/alice/notes kind eq string decision
 .Dl $ moobfs diagnose /srv/memory/alice
 .Dl # moobfs mount /srv/moobfs/lower /srv/memory --nolinks
 .Dl # moobfs workspace create /srv/memory proj --agents planner,coder --create-users

@@ -10,7 +10,7 @@ rest of the project.
 
 ```
 moobfs info [--json] <path>
-moobfs query [--json] [--ino] [--order NAME TYPE asc|desc] [--limit N] [--page N]
+moobfs query [--json] [--ino] [--scoped] [--order NAME TYPE asc|desc] [--limit N] [--page N]
              [--values NAME[,NAME...]] <dir> [terms...]
 moobfs check [moobfs-check arguments]
 moobfs diagnose [--json] <path>
@@ -29,9 +29,9 @@ adds no kernel interface. Errors start with `moobfs:` and say what to do. `mount
 journal 0273) and pass in a disposable Debian 13 VM (`make workspace-test`).
 
 - `info` finds the layer mount that holds `<path>` and prints its `GET_INFO`: lower filesystem,
-  interface versions, whether the index is on, the domain depth, the index budget and build
-  work, attribute limits, and for an administrator the index counters. `--json` prints one
-  object. Through a bind mount of a subdirectory the mount root is not reachable, and `info`
+  interface versions, whether the index is on, the domain depth, whether the module serves
+  scoped queries (journal 0362), the index budget and build work, attribute limits, and for an
+  administrator the index counters. `--json` prints one object. Through a bind mount of a subdirectory the mount root is not reachable, and `info`
   says so (client contract, section 7).
 - `query` issues `QUERY2` on a domain directory and follows the cursor until the answer is
   complete or `--limit` results were printed; `--page` sets the results per call (default
@@ -52,6 +52,27 @@ journal 0273) and pass in a disposable Debian 13 VM (`make workspace-test`).
   or of the mount-wide `QUERY`. Those reads open the file, so a file the caller cannot open
   shows them as absent. A raw or invalid attribute is absent, as the index never holds it.
   Use `--json` to tell an empty string from an absent value.
+- `query --scoped` (roadmap E14, [ADR-0054](decisions/0054-query-scoped-to-an-opened-directory.md),
+  spec-query-v2 §4.7; journal 0362) sets `MOOB_QUERY2_F_SCOPED` on every request (`QUERY2`,
+  and `QUERY3` with `--values`). `<dir>` may then be a domain directory or any directory below
+  one; the answer is the domain's, restricted to the files below `<dir>` that the kernel reaches
+  by name from it without crossing a mount or a symbolic link, with paths relative to `<dir>`.
+  `<dir>` is opened once; the cursor is bound to it, and `EAGAIN` is retried five times instead
+  of three, since a scoped query meets it more often while directories are renamed. The caller
+  needs read and search on `<dir>` and on every directory between the domain directory and it,
+  and search on the domain directory (exit 77 otherwise). A scoped query is never answered by an
+  unscoped one, of the domain or the mount-wide `QUERY`: a module older than E14 (told by
+  `GET_INFO` on the mount root lacking `MOOB_FLAG_QUERY_SCOPED`, or, when the root cannot be
+  read, by a scoped probe refused with `EINVAL`), a mount with the index or domains off, a
+  directory outside every domain, or a directory removed meanwhile, exit 69 with a message that
+  says which. A value read from the file (see `--values`) is read only through `openat2` with
+  `RESOLVE_BENEATH | RESOLVE_NO_XDEV | RESOLVE_NO_SYMLINKS` (one component at a time with
+  `O_NOFOLLOW` and a device check where `openat2` is missing) and only from the result's inode;
+  otherwise it is absent. `--json` carries `"scoped": true` (false without the option). Without
+  `--scoped`, a directory below a domain is refused as before (exit 69), and when the module
+  serves scoped queries the message names `--scoped`. `info` shows whether the module serves
+  them (`scoped queries:`, `"scoped_queries"` in `--json`). The Python library's equivalent is
+  `moobfs.Scope` (journal 0361).
 - `check` runs `moobfs-check` from the same directory, else from `PATH`, with its arguments
   and exit status.
 - `diagnose` (roadmap item G2, journal 0243) reports, without changing anything, what bounds a
@@ -152,7 +173,7 @@ directory listing (`READ_DIR` under Landlock) on `<dir>`, `info` on the mount ro
 | 3 | `query`: the mount-wide `QUERY` had more than 4096 results and cannot return the rest; those returned were printed |
 | 64 | usage |
 | 65 | invalid terms, or a query the kernel refused as invalid (`EINVAL`); `workspace`: an invalid name, a missing user or group, or a namespace that is not a workspace; `mount`: a lower refused (a layer, reachable by others, a comma in its path) or options the layer refused |
-| 69 | no layer there: the module is not loaded, `<path>` is on another filesystem, `<dir>` is not a domain directory (`ENOTTY`), or the index is off (`noindex`); `workspace create`: the mount's domain depth is not 2; `mount`: a kernel outside the list, or no list |
+| 69 | no layer there: the module is not loaded, `<path>` is on another filesystem, `<dir>` is not a domain directory (`ENOTTY`), or the index is off (`noindex`); `query --scoped`: a module older than scoped queries, the index or domains off, a directory outside every domain, or one removed; `workspace create`: the mount's domain depth is not 2; `mount`: a kernel outside the list, or no list |
 | 75 | temporary: the domain does not fit `index_budget`, or the caller's memory cgroup reached its `memory.max` (`ENOMEM`; the message says which), too many first queries in a minute (`EDQUOT`), the build needs more than `index_build_work` in one walk (`E2BIG`) or took longer than its deadline (`ETIMEDOUT`), or the domain kept changing (`EAGAIN`) |
 | 77 | permission denied (`EACCES`, or `EPERM` for the mount-wide `QUERY` of a user when domains are on); `mount`, `workspace create`, `grant` and `revoke` run by a user other than root |
 
