@@ -39,7 +39,7 @@ own MOK), [ADR-0041](0041-signed-apt-repository-on-pages.md) and
 
   None of these releases is in `scripts/supported-kernels`, so DKMS refuses them today
   (`BUILD_EXCLUSIVE_KERNEL`, exit 77), as it refuses any unlisted Debian or Ubuntu release.
-- Prior art inspected (`docs/references.md`, §101):
+- Prior art inspected (`docs/references.md`, §102):
   - **DKMS** is in Fedora's own repositories (`dkms` 3.4.3 in Fedora 45's release repository,
     3.5.1 in its updates) and in openSUSE's (`dkms` 3.4.5 in Tumbleweed's OSS, 3.1.7 from the
     backports in Leap 16.0's OSS). Fedora's `dkms` requires `kernel-devel-matched`, ships

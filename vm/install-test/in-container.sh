@@ -23,12 +23,12 @@
 #   MOOB_TEST=fm                 vm/fm-test/guest.sh, phase 0 (ADR-0058, journal 0357): the
 #     file-manager integrations with Nautilus, Nemo and Dolphin against a mounted layer; the
 #     screenshots are copied out to build/fm-test/screens/
-# MOOB_SMP and MOOB_MEM (default 4 and 4096) size the guest, for a host shared with other runs.
 #   MOOB_TEST=rpm                vm/rpm-test/guest.sh, phases p 0 1 (ADR-0056, journal 0355): the
 #     RPM packages run.sh built (build/rpm-test/rpms) on Fedora 45 or openSUSE Tumbleweed
 #     (MOOB_DISTRO=fedora45|tumbleweed) under Secure Boot and SELinux enforcing; the MOK is enrolled
 #     between phases 0 and 1 as for the package test
-# MOOB_VM_CPUS and MOOB_VM_MEM (MiB) size the guest; 4 and 4096 by default.
+# MOOB_VM_CPUS and MOOB_VM_MEM (MiB) size the guest, 4 and 4096 by default, for a host shared with
+# other runs; MOOB_SMP and MOOB_MEM are the same knobs under their earlier names (journal 0357).
 # With /dev/kvm writable the guest runs under KVM, otherwise under TCG emulation. MOOB_WORK is the
 # repository root (default /work, the container's bind mount; run.sh sets it for MOOB_HOST_QEMU=1).
 set -eu
@@ -241,8 +241,7 @@ HPID=$!
 
 boot() {
 	# shellcheck disable=SC2086   # $ACCEL, $UEFI and $DISKS hold several options or none
-	qemu-system-x86_64 $ACCEL $UEFI -smp "${MOOB_SMP:-4}" -m "${MOOB_MEM:-4096}" \
-	qemu-system-x86_64 $ACCEL $UEFI -smp "${MOOB_VM_CPUS:-4}" -m "${MOOB_VM_MEM:-4096}" \
+	qemu-system-x86_64 $ACCEL $UEFI -smp "${MOOB_VM_CPUS:-${MOOB_SMP:-4}}" -m "${MOOB_VM_MEM:-${MOOB_MEM:-4096}}" \
 		-drive file="$OUT/disk.qcow2",if=virtio,format=qcow2 $DISKS \
 		-smbios 'type=1,serial=ds=nocloud;s=http://10.0.2.2:8000/' \
 		-nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22 \
@@ -338,7 +337,6 @@ PACKAGE) log "MOOBFS_PACKAGE_PASS: moobfs-dkms and moobfs-tools on $DISTRO_NAME 
 BENCH) log "MOOBFS_BENCH_PASS: bench/ondemand.sh on a $BENCH_FS lower, Debian 13, kernel 6.12.113, under KVM; results in $OUT/results" ;;
 WORKSPACE) log "MOOBFS_WORKSPACE_PASS: moobfs mount, workspace and status on Debian 13, kernel 6.12.113, after make install; an open lower, an unlisted kernel, a layer as lower and a depth-1 mount refused; create with --create-users made the ADR-0035 layout and default ACL; agents isolated, shared files written through the group; ro and rw grants given and revoked; list counted per area as the caller; status matched /sys/module" ;;
 FM) log "MOOBFS_FM_PASS: file-manager integrations on Debian 13, kernel 6.12.113: make fm-install refused to overwrite; the core, moobfs-fm and the extension under the real Nautilus 4.0 and Nemo 3.0 typelibs showed alice's typed and xdg attributes, searched her domain through the kernel (below the domain, five terms, missing_ok), refused bob's domain, edited through the layer (an untyped value refused with EINVAL); a plain directory and the module unloaded gave plain attributes and no search" ;;
-RPM) log "MOOBFS_RPM_PASS: moobfs-dkms and moobfs-tools RPM packages on $DISTRO_NAME, kernel $(sed -n 's/^KERNEL_START: \([^;]*\);.*/\1/p' "$LOG" | head -n 1), under Secure Boot and SELinux enforcing; installed; DKMS left the module unbuilt for the unlisted kernel; with the list overridden for this guest only, DKMS built and signed it, it was refused before its key was enrolled and loaded after; a layer over ext4 mounted with the rule of vm/selinux/moobfs_layer.cil and passed a typed attribute to the lower (the outcome under the shipped policy and the AVC records are in the log); removed with the lower readable" ;;
 RPM) log "MOOBFS_RPM_PASS: moobfs-dkms and moobfs-tools RPM packages on $DISTRO_NAME, kernel $(sed -n 's/^KERNEL_START: \([^;]*\);.*/\1/p' "$LOG" | head -n 1), under Secure Boot and SELinux enforcing; installed; the kernel is listed (ADR-0060), so the package's own install had DKMS build and sign the module, with nothing overridden; it was refused before its key was enrolled and loaded after; a layer over ext4 mounted with the rule of vm/selinux/moobfs_layer.cil and passed a typed attribute to the lower (the outcome under the shipped policy and the AVC records are in the log); removed with the lower readable" ;;
 CONTAINER) log "MOOBFS_CONTAINER_PASS: docs/container-integration.md followed on Debian 13 with Docker and Podman" ;;
 esac

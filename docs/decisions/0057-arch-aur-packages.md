@@ -26,7 +26,7 @@ distribution's own channel, to reach users and contributors. Arch's channel for 
 its official repositories is the AUR: a git repository per `pkgbase` holding a `PKGBUILD` and its
 `.SRCINFO`, built by each user with `makepkg`.
 
-Prior art read on 2026-12-18 (cited in `docs/references.md`, §100):
+Prior art read on 2026-12-18 (cited in `docs/references.md`, §101):
 
 - **Arch's DKMS package guidelines** (developer manual): a DKMS package is named `<name>-dkms`,
   depends on `dkms` and on no headers package (each kernel has its own, and `dkms` lists them as

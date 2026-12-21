@@ -52,11 +52,17 @@ This branch is `main` plus the four commits of the RPM and Arch branches (journa
   must build the module (`LISTED_KERNEL_BUILT_AT_INSTALL`). `make arch-test` keeps it,
   conditionally: its packages come from the PKGBUILD's tag `v0.7.0-experimental`, whose list has
   no Arch entry; it expects the hook's build when the installed list names the guest kernel.
-- References renumbered at integration: `§TBD-arch` became §100 and `§TBD-rpm` §101, with every
-  pointer (ADR-0056, ADR-0057, journals 0355 and 0356); this journal's sources are §102. §96
-  (PyPI, journal 0359), §97 (E14, journal 0354) and §98 (the library's scoped query, journal
-  0361) are on `main`; §99 (file-manager integrations, journal 0357) is taken by another local
-  branch, so the numbers may move again if this branch is merged before it.
+- References renumbered at integration: `§TBD-arch` became §101 and `§TBD-rpm` §102, with every
+  pointer (ADR-0056, ADR-0057, journals 0355 and 0356); this journal's sources are §103. §96 to
+  §99 are on `main` (journals 0359, 0354, 0361 and 0357); §100 is the C tool's scoped query
+  (journal 0362, pull request 248), so the numbers move down by one if this branch is merged
+  before it.
+- Rebased on 2026-12-21 onto `main` with the file-manager integrations (pull request 247). Both
+  branches had added a way to size the guest of `vm/install-test/`: `MOOB_SMP` and `MOOB_MEM`
+  there, `MOOB_VM_CPUS` and `MOOB_VM_MEM` here (the names `vm/arch-test/` uses). The guest now
+  takes `MOOB_VM_CPUS`/`MOOB_VM_MEM`, falling back to `MOOB_SMP`/`MOOB_MEM` and then to 4 and
+  4096, so both spellings work; the `.PHONY` line, duplicated by the merges, is one line again,
+  and an `RPM` pass line of the pre-ADR-0060 test that the merge had brought back is gone.
 
 ## Evidence
 

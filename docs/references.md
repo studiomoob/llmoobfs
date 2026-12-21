@@ -2643,9 +2643,7 @@ spec-query-v2 §4.7; the behaviour copied is the Python library's `moobfs.Scope`
 - `tests/fake-query2.c` (journal 0283), an `LD_PRELOAD` stand-in for the kernel, extended to
   answer as a module that serves (or predates) `MOOB_QUERY2_F_SCOPED`; dlsym(3) `RTLD_NEXT`.
 
-## §TBD-arch. Arch Linux packages for the AUR (journal 0356, ADR-0057)
-
-## 100. Arch Linux packages for the AUR (journal 0356, ADR-0057)
+## 101. Arch Linux packages for the AUR (journal 0356, ADR-0057)
 
 Numbered at integration (journal 0360); written as `§TBD-arch` on its branch.
 
@@ -2685,7 +2683,7 @@ Numbered at integration (journal 0360); written as `§TBD-arch` on its branch.
   (`/rpc/v5/info`), read on 2026-12-18: the versions of `linux`, `linux-lts`, `dkms`, `namcap`,
   `pacman`, and that the names `moobfs`, `moobfs-dkms` and `moobfs-tools` are free.
 
-## 101. RPM packages for Fedora and openSUSE (journal 0355, ADR-0056)
+## 102. RPM packages for Fedora and openSUSE (journal 0355, ADR-0056)
 
 Numbered at integration (journal 0360); written as `§TBD-rpm` on its branch.
 
@@ -2732,7 +2730,7 @@ Numbered at integration (journal 0360); written as `§TBD-rpm` on its branch.
   `fs_use_xattr overlay`, `security_fs_use()` in `security/selinux/ss/services.c`): the rule of
   `vm/selinux/moobfs_layer.cil` the Fedora test loads.
 
-## 102. The 7.3 series of Arch Linux, Fedora 45 and openSUSE Tumbleweed (journal 0360, ADR-0060)
+## 103. The 7.3 series of Arch Linux, Fedora 45 and openSUSE Tumbleweed (journal 0360, ADR-0060)
 
 - Arch Linux Archive, <https://archive.archlinux.org/>: `repos/2026/12/18/` (the day the
   distribution kernel bundle and its toolchain are read from) and
@@ -2755,7 +2753,7 @@ Numbered at integration (journal 0360); written as `§TBD-rpm` on its branch.
 - virtme-ng 1.42, `virtme_ng/mkinitramfs.py`, <https://github.com/arighi/virtme-ng> (the version
   pinned in `vm/kasan-requirements.txt`): it decompresses `.ko.zst` modules only, so the bundle for
   Fedora, whose modules are `.ko.xz`, decompresses them for `vm/fstests-ubuntu.sh`.
-- DKMS `BUILD_EXCLUSIVE_KERNEL`, already cited in §100 and §101: the regular expression each
+- DKMS `BUILD_EXCLUSIVE_KERNEL`, already cited in §101 and §102: the regular expression each
   package builds from `scripts/supported-kernels`, now with several `*` per entry.
 - The weekly drift job follows `ubuntu-drift.yml` (ADR-0036, journal 0281), which builds the layer
   against the newest Ubuntu 26.04 kernel and fails when it leaves the list.
