@@ -4192,6 +4192,11 @@ if want scopedquery; then
 #     search alone on the domain directory, and the order EFAULT, EACCES, EINVAL on a scope;
 # also, on ext4: a directory above the domain depth (domain_depth=2) gives ENOTTY, and a mount
 # with domains off EOPNOTSUPP.
+# (11) since journal 0362, the C tool: moobfs query --scoped on every scope of (6), paged one
+#     result at a time and with the values of home, equals moobfs query on dom filtered and
+#     re-rooted, as root and as uid 1001, homogeneous and in fallback; unscoped below the
+#     domain it names --scoped; above the domain depth and with domains off it exits 69, the
+#     latter without falling back to the mount-wide QUERY that answers unscoped.
 sc_bin=/tmp/sc-bin
 sc_param=/sys/module/moobfs_layer/parameters/rename_end_delay_us
 [ -w "$sc_param" ] || fail "sc-no-param (module without rename_end_delay_us)"
@@ -4231,6 +4236,29 @@ sceq() {
         cmp -s /tmp/sc-got.txt /tmp/sc-want.txt && [ -s /tmp/sc-want.txt ] ||
             { echo "scope $s:"; cat /tmp/sc-got.txt; echo "want:"; cat /tmp/sc-want.txt; fail "sc-$fs-$2-equivalence-$1-$s"; }
         sc_eq=$((sc_eq + 1))
+    done
+}
+# sccli <uid> <what>: moobfs query --scoped (journal 0362), one result a page, with the values
+# of home, on every scope equals moobfs query on dom filtered by the scope's name and re-rooted;
+# a scope the caller cannot open or query (exit 77) is accepted only where sceq accepts it
+sccli() {
+    if [ "$1" = root ]; then sc_as=; else sc_as="$BIN/asuid $1"; fi
+    # shellcheck disable=SC2086
+    $sc_as "$BIN/moobfs" query --values home "$LAYER/dom" kind eq string note > /tmp/sc-cfull.txt 2> /tmp/sc-e.txt || { cat /tmp/sc-e.txt; fail "sc-$fs-$2-cli-full-$1"; }
+    for s in pub pub/deep sec mid/s -; do
+        if [ "$s" = - ]; then d=$LAYER/dom; p=; else d=$LAYER/dom/$s; p=$s/; fi
+        # shellcheck disable=SC2086
+        $sc_as "$BIN/moobfs" query --scoped --page 1 --values home "$d" kind eq string note > /tmp/sc-cli.txt 2> /tmp/sc-e.txt; rc=$?
+        if [ $rc -eq 77 ] && [ "$1" != root ] && [ "$2" = fallback ] && { [ "$s" = sec ] || [ "$s" = mid/s ]; }; then
+            grep -q 'permission denied' /tmp/sc-e.txt || { cat /tmp/sc-e.txt; fail "sc-$fs-$2-cli-refusal-$1-$s"; }
+            continue
+        fi
+        [ $rc -eq 0 ] || { cat /tmp/sc-e.txt; fail "sc-$fs-$2-cli-$1-$s (exit $rc)"; }
+        LC_ALL=C sort /tmp/sc-cli.txt > /tmp/sc-got.txt
+        awk -F '\t' -v p="$p" 'substr($1, 1, length(p)) == p { print substr($0, length(p) + 1) }' /tmp/sc-cfull.txt | LC_ALL=C sort > /tmp/sc-want.txt
+        cmp -s /tmp/sc-got.txt /tmp/sc-want.txt && [ -s /tmp/sc-want.txt ] ||
+            { echo "cli scope $s:"; cat /tmp/sc-got.txt; echo "want:"; cat /tmp/sc-want.txt; fail "sc-$fs-$2-cli-equivalence-$1-$s"; }
+        sc_cli=$((sc_cli + 1))
     done
 }
 # scm <tag> <dir> [-n]: the answer on <dir> in a private mount namespace with a tmpfs over
@@ -4279,7 +4307,7 @@ scrnd() {
     done
     sc_seeds="$sc_seeds $1=$sc_seed"
 }
-sc_eq=0; sc_race=; sc_ll=; sc_between=0; sc_oracle=0; sc_drop=; sc_seeds=; sc_gen=
+sc_eq=0; sc_cli=0; sc_race=; sc_ll=; sc_between=0; sc_oracle=0; sc_drop=; sc_seeds=; sc_gen=
 for fs in ext4 btrfs xfs; do
     case $fs in ext4) dev=$DEV_EXT4 ;; btrfs) dev=$DEV_BTRFS ;; xfs) dev=$DEV_XFS ;; esac
     mount -t "$fs" "$dev" "$LOWER" || fail "sc-$fs-lower-mount"
@@ -4292,6 +4320,7 @@ for fs in ext4 btrfs xfs; do
     find "$LOWER/sc" -type d -exec chmod 755 {} + && find "$LOWER/sc" -type f -exec chmod 644 {} + || fail "sc-$fs-modes"
     mount -t moobfs_layer -o lower="$LOWER/sc",domain_depth=1 none "$LAYER" || fail "sc-$fs-mount"
     [ "$("$sc_bin/scoped" info "$LAYER")" = "scoped 1" ] || fail "sc-$fs-info-flag"
+    "$BIN/moobfs" info --json "$LAYER" | grep -q '"scoped_queries": true' || fail "sc-$fs-cli-info-flag"
     # (2) authorization, first, so that no domain is built yet; in a domain of its own, au,
     # since a chmod through the layer leaves a domain in fallback. schold <tag> <scope> <path>
     # <mode> <expected>: the three answers of "scoped hold", joined by '|'
@@ -4362,6 +4391,10 @@ for fs in ext4 btrfs xfs; do
     scm m-domn "$LAYER/dom" -n; scmq m-domn "f0 mid/s/f pub/deep/p2 pub/p0 pub/p1 sec/s0 sec/s1 "
     # (6) equivalence, homogeneous
     sceq root homogeneous; sceq 1001 homogeneous
+    sccli root homogeneous; sccli 1001 homogeneous
+    # unscoped below the domain: refused (69), and the message names --scoped
+    "$BIN/moobfs" query "$LAYER/dom/pub" kind eq string note > /tmp/sc-cli.txt 2> /tmp/sc-e.txt; rc=$?
+    [ $rc -eq 69 ] && [ ! -s /tmp/sc-cli.txt ] && grep -q 'queried with moobfs query --scoped' /tmp/sc-e.txt || { cat /tmp/sc-e.txt; fail "sc-$fs-cli-unscoped-hint (exit $rc)"; }
     # (7) the rename race
     echo 20000 > "$sc_param" || fail "sc-$fs-param"
     "$sc_bin/scoped" race "$LAYER/rc" 6 kind home > /tmp/sc-race.txt 2> /tmp/sc-e.txt; rc=$?
@@ -4390,22 +4423,31 @@ for fs in ext4 btrfs xfs; do
     chmod 750 "$LAYER/dom/sec" && chmod 711 "$LAYER/dom/mid" || fail "sc-$fs-chmod"
     "$BIN/query" "$LAYER" info | grep -q "fallback_domains=$((sc_fb0 + 1)) " || { "$BIN/query" "$LAYER" info; fail "sc-$fs-no-fallback"; }
     sceq root fallback; sceq 1001 fallback
+    sccli root fallback; sccli 1001 fallback
     scm f-pub "$LAYER/dom/pub"; scmq f-pub "p0 "
     scm f-dom "$LAYER/dom"; scmq f-dom "f0 pub/p0 "
     umount "$LAYER" || fail "sc-$fs-umount"
     if [ $fs = ext4 ]; then
         mount -t moobfs_layer -o lower="$LOWER/sc",domain_depth=2 none "$LAYER" || fail sc-depth2-mount
         scr above root "$LAYER/dom" kind note home && grep -qx 'q2 error ENOTTY' /tmp/sc-above.txt || { cat /tmp/sc-above.txt; fail sc-above-domain-depth; }
+        "$BIN/moobfs" query --scoped "$LAYER/dom" kind eq string note > /tmp/sc-cli.txt 2> /tmp/sc-e.txt; rc=$?
+        [ $rc -eq 69 ] && [ ! -s /tmp/sc-cli.txt ] && grep -q 'cannot be queried scoped' /tmp/sc-e.txt || { cat /tmp/sc-e.txt; fail "sc-cli-above-domain-depth (exit $rc)"; }
         umount "$LAYER" || fail sc-depth2-umount
         mount -t moobfs_layer -o lower="$LOWER/sc",domain_depth=0 none "$LAYER" || fail sc-depth0-mount
         scr off root "$LAYER/dom/pub" kind note home && grep -qx 'q2 error EOPNOTSUPP' /tmp/sc-off.txt || { cat /tmp/sc-off.txt; fail sc-domains-off; }
         [ "$("$sc_bin/scoped" info "$LAYER")" = "scoped 0" ] || fail sc-depth0-info-flag
+        "$BIN/moobfs" info --json "$LAYER" | grep -q '"scoped_queries": false' || fail sc-depth0-cli-info-flag
+        # domains off: the unscoped query on the root answers by the mount-wide QUERY; the
+        # scoped one is refused and does not fall back to it
+        "$BIN/moobfs" query "$LAYER" kind eq string note > /tmp/sc-cli.txt 2> /tmp/sc-e.txt && [ -s /tmp/sc-cli.txt ] || { cat /tmp/sc-e.txt; fail sc-depth0-cli-control; }
+        "$BIN/moobfs" query --scoped "$LAYER" kind eq string note > /tmp/sc-cli.txt 2> /tmp/sc-e.txt; rc=$?
+        [ $rc -eq 69 ] && [ ! -s /tmp/sc-cli.txt ] && grep -q 'index or domains are off' /tmp/sc-e.txt || { cat /tmp/sc-cli.txt /tmp/sc-e.txt; fail "sc-depth0-cli-scoped-widened (exit $rc)"; }
         umount "$LAYER" || fail sc-depth0-umount
     fi
     rm -rf "$LOWER/sc" && umount "$LOWER" || fail "sc-$fs-cleanup"
 done
 rm -rf "$sc_bin" /tmp/sc-*.txt
-echo "SCOPEDQUERY_PASS: on ext4, btrfs and XFS: GET_INFO sets the flag; 49 invalid-input, error-order and cursor cases give the errno of spec §4.7; a scope held without MAY_EXEC on the domain, MAY_READ on itself, or read and search on a directory between them is refused (EACCES before EINVAL, after EFAULT) and builds nothing, and search alone on the domain is enough; $sc_ll; a bind mount of the scope answers as the scope; mounts inside the scope hide their files from scoped answers (homogeneous and fallback) while the unflagged homogeneous answer keeps them (R1); $sc_eq scoped answers equal the filtered unflagged one, and a scope below a search-only directory was refused ($sc_between times) while the unflagged answer named nothing below it; $sc_oracle scoped answers on random trees equal moobfs-index --domain's (seeds$sc_seeds); a file whose number another took behind the layer is not given in its place:$sc_gen the rename race gave no file of the other directory:$sc_race with caches dropped, no result without a name:$sc_drop above the domain depth ENOTTY, domains off EOPNOTSUPP"
+echo "SCOPEDQUERY_PASS: on ext4, btrfs and XFS: GET_INFO sets the flag; 49 invalid-input, error-order and cursor cases give the errno of spec §4.7; a scope held without MAY_EXEC on the domain, MAY_READ on itself, or read and search on a directory between them is refused (EACCES before EINVAL, after EFAULT) and builds nothing, and search alone on the domain is enough; $sc_ll; a bind mount of the scope answers as the scope; mounts inside the scope hide their files from scoped answers (homogeneous and fallback) while the unflagged homogeneous answer keeps them (R1); $sc_eq scoped answers equal the filtered unflagged one, and $sc_cli of moobfs query --scoped (values of home included) equal moobfs query's on the domain filtered (journal 0362), and a scope below a search-only directory was refused ($sc_between times) while the unflagged answer named nothing below it; $sc_oracle scoped answers on random trees equal moobfs-index --domain's (seeds$sc_seeds); a file whose number another took behind the layer is not given in its place:$sc_gen the rename race gave no file of the other directory:$sc_race with caches dropped, no result without a name:$sc_drop above the domain depth ENOTTY, domains off EOPNOTSUPP (moobfs query --scoped: exit 69 for both, no mount-wide fallback; moobfs info shows scoped_queries)"
 fi
 if want pylib && ! command -v python3 > /dev/null 2>&1; then
     echo "PYLIB_SKIPPED: no python3 in this guest (the KASAN harness boots the host's root)"

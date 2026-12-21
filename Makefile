@@ -113,7 +113,8 @@ bench-smoke: bench-tools attr-tools
 $(BUILD)/hostile: tests/hostile.c | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Wall -Wextra -Werror tests/hostile.c $(LDFLAGS) -o $@
 # Findings 0213-2 and 0213-3 (journal 0283): --uid of the oracle, and the CLI against a QUERY2
-# answer that breaks the UAPI header's bounds (an LD_PRELOAD stand-in for the kernel; Linux, glibc)
+# answer that breaks the UAPI header's bounds (an LD_PRELOAD stand-in for the kernel; Linux, glibc);
+# since journal 0362 also moobfs query --scoped against the same stand-in (tests/tools-scoped.sh)
 $(BUILD)/fake-query2.so: tests/fake-query2.c include/moobfs_ioctl.h tools/moobfs-cli.h | $(BUILD)
 	$(CC) -O2 -Wall -Wextra -Werror -fPIC -shared -Iinclude tests/fake-query2.c -o $@ -ldl
 hostile-test: attr-tools $(BUILD)/hostile $(BUILD)/fake-query2.so
@@ -122,6 +123,7 @@ hostile-test: attr-tools $(BUILD)/hostile $(BUILD)/fake-query2.so
 	sh tests/tools-walk.sh $(BUILD)
 	sh tests/tools-uid.sh $(BUILD)
 	sh tests/tools-uapi.sh $(BUILD)
+	sh tests/tools-scoped.sh $(BUILD)
 json-test: attr-tools $(BUILD)/hostile
 	sh tests/tools-json.sh $(BUILD)
 test: tools
