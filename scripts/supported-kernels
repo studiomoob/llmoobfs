@@ -1,15 +1,20 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Kernel releases (uname -r) that `make install` accepts without MOOB_ALLOW_UNSUPPORTED=1, and
-# the only releases DKMS builds for (packaging/debian/rules turns this list into
-# BUILD_EXCLUSIVE_KERNEL). The rule is docs/compatibility.md section 1: a kernel is supported
-# when the full suite and the KASAN job pass on it in CI, with one fstests quick run per lower
-# filesystem (rule 3). Three series: Debian 13's 6.12 builds, Debian's 7.3.3 (sid on 2026-11-09,
-# journal 0277) and 7.3.4 (sid on 2026-11-12, journal 0287) and Ubuntu 26.04's 7.0 (journal 0281); on 7.0 and 7.3 the layer module only, the
-# M1 module (kernel/) stays 6.12-only. The upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 KASAN kernels are
-# test builds, not installation targets, so they are not listed. One entry per line: an exact
-# release, or (Ubuntu only, ADR-0036) a series whose one '*' stands for one or more digits, the
-# ABI number. 7.0.0-*-generic was tested on 7.0.0-43-generic; .github/workflows/ubuntu-drift.yml
-# builds weekly against the newest release of the series.
+# the only releases DKMS builds for (packaging/debian/rules, packaging/rpm/moobfs.spec and
+# packaging/arch/PKGBUILD turn this list into BUILD_EXCLUSIVE_KERNEL). The rule is
+# docs/compatibility.md section 1: a kernel is supported when the full suite and the KASAN job pass
+# on it in CI, with one fstests quick run per lower filesystem (rule 3). Three series: Debian 13's
+# 6.12 builds, Debian's 7.3.3 (sid on 2026-11-09, journal 0277) and 7.3.4 (sid on 2026-11-12,
+# journal 0287), Ubuntu 26.04's 7.0 (journal 0281), and the 7.3 kernels of Arch Linux, Fedora 45
+# and openSUSE Tumbleweed (journal 0360, ADR-0060); on 7.0 and 7.3 the layer module only, the M1
+# module (kernel/) stays 6.12-only. The upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 KASAN kernels
+# are test builds, not installation targets, so they are not listed. One entry per line: an exact
+# release, or a series whose each '*' stands for one or more digits and is never followed by a
+# digit: Ubuntu's ABI number (ADR-0036), or a rolling distribution's 7.3 stable release and
+# package release (ADR-0060). 7.0.0-*-generic was tested on 7.0.0-43-generic,
+# 7.3.*-arch1-* on 7.3.9-arch1-1, 7.3.*-*.fc45.x86_64 on 7.3.9-300.fc45.x86_64 and 7.3.*-*-default
+# on 7.3.8-1-default; .github/workflows/ubuntu-drift.yml and distro-drift.yml build weekly against
+# the newest release each distribution ships and fail when it leaves its entry (7.4, for one).
 # docs/matrix-and-limits.md lists the same entries; scripts/check-matrix-page.sh checks it (CI).
 6.12.111+deb13-amd64
 6.12.113+deb13-amd64
@@ -17,3 +22,6 @@
 7.3.3+deb14-amd64
 7.3.4+deb14-amd64
 7.0.0-*-generic
+7.3.*-arch1-*
+7.3.*-*.fc45.x86_64
+7.3.*-*-default

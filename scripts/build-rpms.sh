@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# ADR-0056 (proposed): builds the moobfs-dkms and moobfs-tools RPM packages of a tag, and the
+# ADR-0056 (accepted 2026-12-19): builds the moobfs-dkms and moobfs-tools RPM packages of a tag, and the
 # source package COPR or OBS would take, in pinned containers, so that the same tag gives the
 # same packages on any host. Needs Docker and git with the tag. Nothing is installed on the host
 # and nothing is published.

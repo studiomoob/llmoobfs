@@ -1,15 +1,16 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# Runs as root inside the disposable guest of `make rpm-test` (ADR-0056, proposed; journal 0355):
+# Runs as root inside the disposable guest of `make rpm-test` (ADR-0056, accepted; journal 0355):
 # the moobfs-dkms and moobfs-tools RPM packages on Fedora 45 or openSUSE Tumbleweed
 # (MOOB_DISTRO), booted with UEFI Secure Boot and SELinux enforcing. Prints markers.
 #   phase p: the kernel the test runs on (Fedora: the image's 7.2 is in the #error window of
 #            layer/moobl_compat.h, so the 7.3 build of `updates`; Tumbleweed: the image's own,
 #            with the headers from the image's dated snapshot); the host reboots into it
-#   phase 0: packages installed; DKMS leaves the module unbuilt, because no Fedora or openSUSE
-#            kernel is in scripts/supported-kernels; with that list overridden for this guest
-#            only (TEST_OVERRIDE), DKMS builds and signs the module, which Secure Boot refuses
-#            while its key is not enrolled
+#   phase 0: packages installed; the guest's kernel is in scripts/supported-kernels (the 7.3 rows
+#            of ADR-0060), so the package's own %post has DKMS build, sign and install the
+#            module, with nothing overridden; Secure Boot refuses it while its key is not
+#            enrolled. The packages must come from a revision whose list has those rows
+#            (MOOB_RPM_REV, default HEAD; v0.7.0-experimental has not).
 #   (the host powers the guest off and enrols DKMS's certificate in the firmware's MokList)
 #   phase 1: the signed module loads; a layer mounts over an ext4 directory, first under the
 #            distribution's policy as shipped, then with the rule of vm/selinux/moobfs_layer.cil;
@@ -129,23 +130,13 @@ phase0() {
 	fi
 	sed 's/^/  install: /' install.log | tail -n 15
 	mark "INSTALLED: $(rpm -q moobfs-dkms moobfs-tools | tr '\n' ' ')"
-	# scripts/supported-kernels lists Debian and Ubuntu kernels only: DKMS must not build here
+	# The guest's kernel is listed (ADR-0060): %post built and installed the module for it, through
+	# BUILD_EXCLUSIVE_KERNEL as the package wrote it, with no override (journal 0360).
+	grep -q '^BUILD_EXCLUSIVE_KERNEL=' "/usr/src/moobfs-$V/dkms.conf" || fail "no BUILD_EXCLUSIVE_KERNEL in dkms.conf"
 	st=$(dkms status moobfs)
-	echo "$st" | grep -q "^moobfs/$V: added" || fail "dkms status after install: $st"
-	[ -z "$(find "/lib/modules/$KVER/" -name 'moobfs_layer.ko*' 2>/dev/null)" ] ||
-		fail "a module was installed for the unlisted $KVER"
-	rc=0
-	dkms build "moobfs/$V" -k "$KVER" >unlisted.log 2>&1 || rc=$?
-	[ "$rc" -eq 77 ] || { cat unlisted.log; fail "dkms build for $KVER exited $rc, not 77"; }
-	grep -q BUILD_EXCLUSIVE unlisted.log || fail "unlisted kernel: unexpected message"
-	mark "UNLISTED_KERNEL_NOT_BUILT: dkms status '$st'; dkms build exit 77 for $KVER"
-	# TEST_OVERRIDE: this guest's kernel added to BUILD_EXCLUSIVE_KERNEL of the installed dkms.conf.
-	# Not a support claim: the kernel is not in the matrix (docs/compatibility.md rule 3).
-	k=$(echo "$KVER" | sed 's/[.+]/\\\\&/g')
-	sed -i "s/^BUILD_EXCLUSIVE_KERNEL=\"^(/BUILD_EXCLUSIVE_KERNEL=\"^($k|/" "/usr/src/moobfs-$V/dkms.conf"
-	mark "TEST_OVERRIDE: $(grep ^BUILD_EXCLUSIVE_KERNEL "/usr/src/moobfs-$V/dkms.conf")"
-	dkms install "moobfs/$V" -k "$KVER" >build.log 2>&1 || { tail -n 40 build.log; tail -n 40 "/var/lib/dkms/moobfs/$V/build/make.log" 2>/dev/null; fail "dkms install for $KVER"; }
-	dkms status moobfs | grep -q "^moobfs/$V, $KVER, x86_64: installed" || fail "dkms status: $(dkms status moobfs)"
+	echo "$st" | grep -q "^moobfs/$V, $KVER, x86_64: installed" ||
+		{ sed 's/^/  install: /' install.log | tail -n 30; fail "dkms status after install: $st"; }
+	mark "LISTED_KERNEL_BUILT_AT_INSTALL: dkms status '$st'"
 	ko=$(modinfo -k "$KVER" -F filename moobfs_layer)
 	# Debian's dkms installs under updates/dkms/, openSUSE's under updates/ and Fedora's under extra/
 	# (journal 0355); each compresses as the kernel's own modules are (.ko.xz, .ko.zst)

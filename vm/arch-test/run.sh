@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# `make arch-test` (ADR-0057, proposed): builds the Arch packages with scripts/build-arch.sh from
+# `make arch-test` (ADR-0057, accepted 2026-12-19): builds the Arch packages with scripts/build-arch.sh from
 # the PKGBUILD's tag, then installs them in a disposable Arch Linux VM (the official cloud image,
 # pinned by SHA-256, booting Arch's own kernel). Needs Docker and git; nothing is installed or
 # loaded on the host. Log: build/arch-test/log.txt; final marker MOOBFS_ARCH_PASS.

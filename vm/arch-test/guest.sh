@@ -1,12 +1,14 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# Runs as root inside the disposable Arch Linux guest of `make arch-test` (ADR-0057, proposed).
+# Runs as root inside the disposable Arch Linux guest of `make arch-test` (ADR-0057, accepted).
 # Phase 0: pacman reads the Arch Linux Archive of the image's day; the headers of the running
-# kernel and dkms are installed; pacman installs moobfs-dkms and moobfs-tools and the dkms hook
-# skips the kernel, which is not in scripts/supported-kernels; for the test only, the release is
-# added to the installed dkms.conf and DKMS builds the module; it loads, a layer mounts over an
-# ext4 directory, a typed attribute set through it reaches the lower and a query finds it;
-# pacman removes both packages and the dkms hook removes the module. Prints markers.
+# kernel and dkms are installed; pacman installs moobfs-dkms and moobfs-tools. If the package's
+# scripts/supported-kernels has the Arch row (ADR-0060, from the first tag after it), the dkms
+# hook must have built the module for the running kernel. The PKGBUILD's tag,
+# v0.7.0-experimental, predates the row: then the hook skips the kernel, and for the test only the
+# release is added to the installed dkms.conf (TEST_OVERRIDE) and DKMS builds the module. It
+# loads, a layer mounts over an ext4 directory, a typed attribute set through it reaches the lower
+# and a query finds it; pacman removes both packages and the dkms hook removes the module.
 set -eu
 ARCHIVE_DAY=2026/12/15	# the cloud image's day; scripts/build-arch.sh reads the same one
 mark() { echo "$*"; }
@@ -32,23 +34,32 @@ cat /tmp/i.log
 ver=$(pacman -Q moobfs-dkms | cut -d' ' -f2)
 pver=${ver%-*}
 mark "ARCH_INSTALL: $(pacman -Q moobfs-dkms moobfs-tools | tr '\n' ' ')"
-# the kernel is outside scripts/supported-kernels: the hook must have built nothing
-ls /usr/lib/modules/"$K"/updates/dkms/moobfs_layer.ko* >/dev/null 2>&1 && fail "the hook built the module for unlisted $K"
-dkms status moobfs | grep -q installed && fail "dkms status: $(dkms status moobfs)"
-mark "ARCH_UNLISTED_SKIPPED: $K is not in BUILD_EXCLUSIVE_KERNEL; the dkms hook built nothing; dkms status lists '$(dkms status moobfs | tr '\n' ' ')'"
-
-# For the test only: the release added to the installed dkms.conf (ADR-0057, decision 3); the
-# package itself is unchanged.
 conf=/usr/src/moobfs-$pver/dkms.conf
-esc=$(printf '%s' "$K" | sed 's/[.+]/\\&/g')
-# awk with substr, not a substitution: a replacement text would lose the release's backslashes
-E=$esc awk '/^BUILD_EXCLUSIVE_KERNEL="\^\(.*\)\$"$/ { $0 = substr($0, 1, length($0) - 3) "|" ENVIRON["E"] ")$\"" } { print }' \
-	"$conf" >/tmp/dkms.conf && cat /tmp/dkms.conf >"$conf"
-grep -qF "|$esc)" "$conf" || fail "could not add $K to $conf"
-# Arch's hook skips an excluded kernel before `dkms add`, so the module is not added yet
-[ -n "$(dkms status moobfs)" ] || dkms add "moobfs/$pver" >/dev/null || fail "dkms add"
-dkms install "moobfs/$pver" -k "$K" >/tmp/b.log 2>&1 || { tail -n 40 /tmp/b.log; cat /var/lib/dkms/moobfs/"$pver"/build/make.log 2>/dev/null | tail -n 40; fail "dkms install"; }
-dkms status moobfs | grep -q "^moobfs/$pver, $K, x86_64: installed" || fail "dkms status: $(dkms status moobfs)"
+re=$(sed -n 's/^BUILD_EXCLUSIVE_KERNEL="\(.*\)"$/\1/p' "$conf")
+[ -n "$re" ] || fail "no BUILD_EXCLUSIVE_KERNEL in $conf"
+if printf '%s\n' "$K" | grep -Eq "$re"; then
+	# the package's list has the Arch row: the hook built the module, nothing overridden
+	dkms status moobfs | grep -q "^moobfs/$pver, $K, x86_64: installed" ||
+		fail "listed $K, but dkms status: $(dkms status moobfs)"
+	mark "ARCH_LISTED_BUILT_BY_HOOK: $K is in BUILD_EXCLUSIVE_KERNEL; the dkms hook built and installed the module"
+else
+	# the package's tag predates the Arch row: the hook must have built nothing
+	ls /usr/lib/modules/"$K"/updates/dkms/moobfs_layer.ko* >/dev/null 2>&1 && fail "the hook built the module for unlisted $K"
+	dkms status moobfs | grep -q installed && fail "dkms status: $(dkms status moobfs)"
+	mark "ARCH_UNLISTED_SKIPPED: $K is not in this package's BUILD_EXCLUSIVE_KERNEL; the dkms hook built nothing; dkms status lists '$(dkms status moobfs | tr '\n' ' ')'"
+	# TEST_OVERRIDE, for the test only: the release added to the installed dkms.conf; the package
+	# itself is unchanged.
+	esc=$(printf '%s' "$K" | sed 's/[.+]/\\&/g')
+	# awk with substr, not a substitution: a replacement text would lose the release's backslashes
+	E=$esc awk '/^BUILD_EXCLUSIVE_KERNEL="\^\(.*\)\$"$/ { $0 = substr($0, 1, length($0) - 3) "|" ENVIRON["E"] ")$\"" } { print }' \
+		"$conf" >/tmp/dkms.conf && cat /tmp/dkms.conf >"$conf"
+	grep -qF "|$esc)" "$conf" || fail "could not add $K to $conf"
+	mark "TEST_OVERRIDE: $K added to the installed dkms.conf"
+	# Arch's hook skips an excluded kernel before `dkms add`, so the module is not added yet
+	[ -n "$(dkms status moobfs)" ] || dkms add "moobfs/$pver" >/dev/null || fail "dkms add"
+	dkms install "moobfs/$pver" -k "$K" >/tmp/b.log 2>&1 || { tail -n 40 /tmp/b.log; cat /var/lib/dkms/moobfs/"$pver"/build/make.log 2>/dev/null | tail -n 40; fail "dkms install"; }
+	dkms status moobfs | grep -q "^moobfs/$pver, $K, x86_64: installed" || fail "dkms status: $(dkms status moobfs)"
+fi
 modprobe moobfs_layer || fail "modprobe"
 mver=$(modinfo -F version moobfs_layer)
 [ "$mver" = "$pver" ] || fail "module version $mver, package $pver"

@@ -10,6 +10,7 @@ BUILD ?= build/host
 .PHONY: all help tools attr-tools bench-tools userspace-tools bench-smoke hostile-test json-test test fuzz fuzz-build lint man-lint checkpatch module layer vm-test sqlite-ext install uninstall install-test install-unit image-setup-unit container-test package-test apt-test apt-live-test workspace-test bench-test deb pylib-test repro-test static mutants-check fstests-auto tla-check e10-tools fm-test fm-install fm-uninstall fm-vm-test
 .PHONY: all help tools attr-tools bench-tools userspace-tools bench-smoke hostile-test json-test test fuzz fuzz-build lint man-lint checkpatch module layer vm-test sqlite-ext install uninstall install-test install-unit image-setup-unit container-test package-test apt-test apt-live-test arch arch-test workspace-test bench-test deb pylib-test repro-test static mutants-check fstests-auto tla-check e10-tools
 .PHONY: all help tools attr-tools bench-tools userspace-tools bench-smoke hostile-test json-test test fuzz fuzz-build lint man-lint checkpatch module layer vm-test sqlite-ext install uninstall install-test install-unit image-setup-unit container-test package-test apt-test apt-live-test workspace-test rpm-test bench-test debpylib-test repro-test static mutants-check fstests-auto tla-check e10-tools
+.PHONY: all help tools attr-tools bench-tools userspace-tools bench-smoke hostile-test json-test test fuzz fuzz-build lint man-lint checkpatch module layer vm-test sqlite-ext install uninstall install-test install-unit image-setup-unit container-test package-test apt-test apt-live-test arch arch-test workspace-test rpm-test bench-test deb pylib-test repro-test static mutants-check fstests-auto tla-check e10-tools
 all: tools
 help:
 	@echo 'Host targets (macOS or Linux; never load a module on the host):'
@@ -221,7 +222,7 @@ deb:
 	sh scripts/build-debs.sh
 package-test:
 	MOOB_TEST=package sh vm/install-test/run.sh
-# ADR-0057 (proposed): Arch packages from the PKGBUILD's tag, built in a pinned container and
+# ADR-0057 (accepted 2026-12-19): Arch packages from the PKGBUILD's tag, built in a pinned container and
 # installed with pacman in a disposable Arch Linux VM; not published
 arch:
 	sh scripts/build-arch.sh v$$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)-experimental build/arch
@@ -236,7 +237,7 @@ apt-live-test:
 # ADR-0035 (journal 0273): the user-space workspace commands in the same disposable Debian 13 VM
 workspace-test:
 	MOOB_TEST=workspace sh vm/install-test/run.sh
-# ADR-0056 (proposed, journal 0355): the RPM packages built by scripts/build-rpms.sh, installed in a
+# ADR-0056 (accepted 2026-12-19, journal 0355): the RPM packages built by scripts/build-rpms.sh, installed in a
 # disposable Fedora 45 VM (MOOB_DISTRO=tumbleweed: openSUSE Tumbleweed) under Secure Boot and SELinux
 rpm-test:
 	MOOB_TEST=rpm MOOB_DISTRO=$${MOOB_DISTRO:-fedora45} sh vm/install-test/run.sh

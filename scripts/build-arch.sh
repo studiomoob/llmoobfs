@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# ADR-0057 (proposed): builds the Arch packages moobfs-dkms and moobfs-tools from
+# ADR-0057 (accepted 2026-12-19): builds the Arch packages moobfs-dkms and moobfs-tools from
 # packaging/arch/PKGBUILD, that is from the release tarball of TAG pinned there by SHA-256, in an
 # archlinux container pinned by digest whose pacman reads the Arch Linux Archive of one fixed
 # day. Needs Docker and git; nothing is installed on the host. Writes to OUTDIR:
