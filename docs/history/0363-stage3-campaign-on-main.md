@@ -25,6 +25,9 @@ campaign, then the stage-3 tag).
    (`vm/` only).
 4. The matrix branch (Arch, Fedora, Tumbleweed packages) merges before the tag; it does not touch
    `layer/`.
+5. The campaign starts from the corpus of `fix-99dc380b` (1,194 programs) plus the seeds,
+   which now include the two scoped ones: `SEED_CORPUS=~/b11night/fix-99dc380b/source/build/syzkaller/workdir/corpus.db`
+   on the first start, as ADR-0051 item 2's "corpus kept" reads.
 
 Consequence: this branch becomes a pull request; the snapshot is taken from `main` after it
 merges, with the script below, and only then the campaign starts.
@@ -71,8 +74,10 @@ campaign started from the seeds, as above. Item 1 restarts the campaign on a cha
 it says nothing about the corpus. Starting from the seeds is what the previous campaign did, and
 its coverage plateau then measures this code alone; starting from the 1,194 programs of
 `fix-99dc380b` would reach the old plateau sooner. The driver starts from the seeds by default
-and takes `SEED_CORPUS=<corpus.db>` on its first start for the other choice. **Left to the
-maintainer**; this journal proposes the default, as before.
+and takes `SEED_CORPUS=<corpus.db>` on its first start for the other choice. The maintainer
+decided on 2026-12-21 for the old corpus plus the seeds (decision 5): a corpus is a set of input
+programs and does not depend on the `layer/` it was found on, and ADR-0051 item 2 names the kept
+corpus. The coverage plateau is then measured on a campaign that starts from the old plateau.
 
 ## The syzkaller description and E14
 
@@ -168,7 +173,7 @@ description work; they are not campaign evidence.
    (whose campaign has `report.done`, so it exits at once):
    `@reboot sleep 240; sh "$HOME/b11night/stage3-72h-main.sh" resume >> "$HOME/b11night/stage3-72h-main.cron.log" 2>&1`;
    then the start, detached:
-   `cd ~/b11night && setsid nohup sh stage3-72h-main.sh start main-<sha8> >> stage3-72h-main.launch.log 2>&1 < /dev/null &`.
+   `cd ~/b11night && SEED_CORPUS=$HOME/b11night/fix-99dc380b/source/build/syzkaller/workdir/corpus.db setsid nohup sh stage3-72h-main.sh start main-<sha8> >> stage3-72h-main.launch.log 2>&1 < /dev/null &`.
 4. Seventy-two hours of fuzzing and the complete replay; the result in this journal, the
    surfaces, then the tag `v0.8.0-experimental` with its release commit (changelog section,
    `CITATION.cff`, the Arch and RPM recipe versions, surfaces naming the latest tag).
