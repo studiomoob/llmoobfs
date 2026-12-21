@@ -63,6 +63,15 @@ This branch is `main` plus the four commits of the RPM and Arch branches (journa
   takes `MOOB_VM_CPUS`/`MOOB_VM_MEM`, falling back to `MOOB_SMP`/`MOOB_MEM` and then to 4 and
   4096, so both spellings work; the `.PHONY` line, duplicated by the merges, is one line again,
   and an `RPM` pass line of the pre-ADR-0060 test that the merge had brought back is gone.
+  Validated on 2026-12-21 on the test host with the rebased tree at `9128df9a` (a clone from a
+  bundle, image cache hardlinked): `MOOB_VM_CPUS=2 MOOB_VM_MEM=3072 MOOB_DISTRO=tumbleweed make
+  rpm-test`, 13:41 to 13:50 Brasília time, rc 0, `MOOBFS_RPM_PASS`, ELAPSED 381 s under KVM;
+  `MOOB_SMP=2 MOOB_MEM=3072 make fm-vm-test`, 13:50 to 14:15, rc 0, `MOOBFS_FM_PASS`, ELAPSED
+  1471 s under KVM. The running `qemu` was sampled with `ps` in both runs and showed `-smp 2 -m
+  3072`, so both spellings reach the guest. A first attempt at 12:41 failed before any VM
+  started, because the image cache of that clone was a symlink outside Docker's bind mount
+  (`mkdir: cannot create directory 'build/install-test': File exists`): a setup error of the
+  coordinating session, not of the scripts.
 
 ## Evidence
 
