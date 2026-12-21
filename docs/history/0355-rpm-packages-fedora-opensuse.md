@@ -33,7 +33,7 @@ ADR-0056 (proposed) records them with the alternatives:
 
 ## Prior art
 
-Read on 2026-12-18 and cited in `docs/references.md` §TBD-rpm: Fedora's `dkms` 3.4.3 (in the
+Read on 2026-12-18 and cited in `docs/references.md` §101 (the placeholder `§TBD-rpm` until journal 0360): Fedora's `dkms` 3.4.3 (in the
 pinned image: `common.postinst`, the `kernel-install` hook, `kernel-devel-matched`,
 `--rpm_safe_upgrade`), openSUSE's `dkms` 3.4.5 and 3.1.7, OpenZFS's `zfs-dkms.spec.in`, RPM
 Fusion's `v4l2loopback-kmod.spec` (akmods), openSUSE Factory's `v4l2loopback.spec` (KMP), the rpm
@@ -67,7 +67,7 @@ macros of Fedora 45 (rpm 6.1.0) and Tumbleweed (rpm 4.20.1), and the Copr and OB
   snapshot file. `MOOB_VM_CPUS` and `MOOB_VM_MEM` size the guest (defaults unchanged, 4 and 4096;
   this run used 2 and 3072, the shared host's limit).
 - `docs/decisions/0056-rpm-packages-fedora-opensuse.md` (new, proposed); a dated note on ADR-0049
-  item 3; a dated note in `docs/distribution-strategy.md` §8; `docs/references.md` §TBD-rpm;
+  item 3; a dated note in `docs/distribution-strategy.md` §8; `docs/references.md` §101 (`§TBD-rpm` until journal 0360);
   `docs/testing.md` (row of `make rpm-test`); `CHANGELOG.md` (Unreleased).
 
 ## Builds and hashes

@@ -37,7 +37,7 @@ and recorded, not fixed.
 
 ## Prior art
 
-Read on 2026-12-18 and cited in `docs/references.md` under the placeholder `§TBD-arch`: Arch's
+Read on 2026-12-18 and cited in `docs/references.md` §100 (the placeholder `§TBD-arch` until journal 0360): Arch's
 DKMS package guidelines (developer manual), the AUR submission guidelines (ArchWiki, wikitext;
 the HTML pages and the GitLab/AUR web views answered with a bot check, so git clones and
 `action=raw` were used), the `dkms` 3.5.1-1 package's hooks, and the PKGBUILDs of
@@ -62,7 +62,7 @@ the HTML pages and the GitLab/AUR web views answered with a bot check, so git cl
 - `Makefile`: `make arch`, `make arch-test`, help lines.
 - `scripts/check-pins.sh`: prints the Arch pins; checks that the guest and the build read the same
   Archive day and that `.SRCINFO` carries the PKGBUILD's hash.
-- `docs/references.md` (`§TBD-arch`), `CHANGELOG.md` (Unreleased), `docs/history/README.md`.
+- `docs/references.md` (§100; `§TBD-arch` until journal 0360), `CHANGELOG.md` (Unreleased), `docs/history/README.md`.
 - No public surface states Arch packages, so none changed (`docs/public-surfaces.md`): this is a
   proposal; README, status pages and the site are to be updated when the ADR is accepted and
   the packages are published.

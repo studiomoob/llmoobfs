@@ -94,6 +94,17 @@
   against GitHub (S22), gains the organization's GitHub Apps, the Actions settings, the
   `github-pages` environment's administrator bypass and two rules of `main`; `GOVERNANCE.md` no
   longer says administrators keep a bypass (the ruleset has none).
+- **Arch Linux, Fedora 45 and openSUSE Tumbleweed join the kernel matrix on 7.3, layer module
+  only** (ADR-0060, journal 0360). `scripts/supported-kernels` lists `7.3.*-arch1-*`,
+  `7.3.*-*.fc45.x86_64` and `7.3.*-*-default`; an entry may now hold several `*`, read the same
+  way by `make install`, `moobfs mount` and the DKMS packages. Tested on `7.3.9-arch1-1`,
+  `7.3.9-300.fc45.x86_64` and `7.3.8-1-default`: each runs the VM suite in CI on the
+  distribution's own kernel and build (`MOOB_DISTRO_KERNEL`), fstests `quick` passed on ext4,
+  btrfs and XFS over each, and `distro-drift.yml` builds weekly against each distribution's newest
+  kernel. ADR-0056 and ADR-0057 are accepted, so the two entries below are no longer only
+  proposals: DKMS now builds on these kernels, and `make rpm-test` runs without its override.
+  Their packages are still not published (COPR, OBS and the AUR need the maintainer's accounts).
+  Arch's `linux-lts` (6.18) and openSUSE Leap 16.0 are not supported.
 - Arch Linux packages proposed (ADR-0057, journal 0356): `packaging/arch/PKGBUILD` builds
   `moobfs-dkms` and `moobfs-tools` from the `v0.7.0-experimental` release tarball pinned by
   SHA-256; `make arch` (`scripts/build-arch.sh`) builds them reproducibly in a pinned `archlinux`

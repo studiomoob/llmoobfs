@@ -11,7 +11,7 @@ seção [Estado](../README.pt-BR.md#estado) do README mantém a lista-resumo, e
 
 ## Última tag e correções posteriores
 
-**Experimental. Não é para produção.** Três séries de kernel (6.12; o 7.0 do Ubuntu e o 7.3 do Debian só para o módulo da camada), testadas só em VM; ainda sem
+**Experimental. Não é para produção.** Três séries de kernel (6.12; o 7.0 do Ubuntu, e o 7.3 do Debian, do Arch Linux, do Fedora 45 e do openSUSE Tumbleweed, só para o módulo da camada), testadas só em VM; ainda sem
 revisão humana independente do código do kernel, só ferramentas automáticas e revisões assistidas por IA ([ADR-0030](decisions/0030-stage-2-review-criterion.md)): duas revisões do código, feitas por
 assistentes de IA, diários 0111 e 0114; as duas revisões da etapa 3 dos caminhos de credenciais e da autorização da `QUERY2`, pelo Claude Code e pelo Codex, cujos achados estão corrigidos com testes de regressão ou registrados como exceções, diário 0312; os relatos privados de um revisor externo, assistidos por IA e triados e reproduzidos por ele, acharam três defeitos do kernel, e o revisor
 escreveu a correção de um deles, F16, diários 0215, 0216 e 0218; um colaborador de fora revisou scripts,

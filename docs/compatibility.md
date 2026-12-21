@@ -15,9 +15,14 @@ There are three interfaces, each with its own version and its own rule.
 
 **Today.** Three series, x86-64: Debian 13's 6.12 builds, Debian's 7.3.3 (journal
 [0277](history/0277-kernels-6-12-115-and-7-3-supported.md)) and 7.3.4 (journal
-[0287](history/0287-debian-7-3-4.md)) and Ubuntu 26.04's 7.0 series
+[0287](history/0287-debian-7-3-4.md)), Ubuntu 26.04's 7.0 series
 `7.0.0-*-generic`, of which `7.0.0-43-generic` was tested (journal
-[0281](history/0281-port-ubuntu-7-0.md), [ADR-0036](decisions/0036-ubuntu-abi-series-policy.md)).
+[0281](history/0281-port-ubuntu-7-0.md), [ADR-0036](decisions/0036-ubuntu-abi-series-policy.md)),
+and the 7.3 series of Arch Linux (`7.3.*-arch1-*`, tested on `7.3.9-arch1-1`), Fedora 45
+(`7.3.*-*.fc45.x86_64`, tested on `7.3.9-300.fc45.x86_64`) and openSUSE Tumbleweed
+(`7.3.*-*-default`, tested on `7.3.8-1-default`) (journal
+[0360](history/0360-matrix-arch-fedora-tumbleweed.md),
+[ADR-0060](decisions/0060-rolling-distributions-7-3-series.md)).
 On 7.0 and 7.3 only the layer module (`layer/`) builds and is tested; the M1 read-only module
 (`kernel/`) stays 6.12-only.
 
@@ -33,6 +38,9 @@ On 7.0 and 7.3 only the layer module (`layer/`) builds and is tested; the M1 rea
 | Upstream 7.3.4, `vm/kasan.config` | yes, every pull request that touches `layer/` or `vm/` (job added in journal 0287) | yes | yes, three lower filesystems, built with `vm/fstests.config` (journal 0287) |
 | Ubuntu 26.04 `7.0.0-*-generic` series (layer module only; ADR-0036) | `7.0.0-43-generic`, every pull request (job added in journal 0281) | no (distribution kernel) | `7.0.0-43-generic`, three lower filesystems, Ubuntu's own build (journal 0281; `generic/798` excluded) |
 | Upstream 7.0.14, `vm/kasan.config` | yes, every pull request that touches `layer/` or `vm/` (job added in journal 0281) | yes | no |
+| Arch Linux `7.3.*-arch1-*` series (layer module only; ADR-0060) | `7.3.9-arch1-1`, every pull request (job added in journal 0360) | no (distribution kernel; the upstream 7.3 legs stand for it, ADR-0049 item 2) | `7.3.9-arch1-1`, three lower filesystems, Arch's own build (journal 0360) |
+| Fedora 45 `7.3.*-*.fc45.x86_64` series (layer module only; ADR-0060) | `7.3.9-300.fc45.x86_64`, every pull request (job added in journal 0360) | no (distribution kernel; the upstream 7.3 legs stand for it, ADR-0049 item 2) | `7.3.9-300.fc45.x86_64`, three lower filesystems, Fedora's own build (journal 0360) |
+| openSUSE Tumbleweed `7.3.*-*-default` series (layer module only; ADR-0060) | `7.3.8-1-default`, every pull request (job added in journal 0360) | no (distribution kernel; the upstream 7.3 legs stand for it, ADR-0049 item 2) | `7.3.8-1-default`, three lower filesystems, openSUSE's own build (journal 0360) |
 | Anything else | no | no | no |
 
 **Rules.**
@@ -48,6 +56,13 @@ On 7.0 and 7.3 only the layer module (`layer/`) builds and is tested; the M1 rea
    (`.github/workflows/ubuntu-drift.yml`) builds the layer against the newest Ubuntu 26.04
    kernel, and moving the native job to a newer ABI reruns rule 3's evidence. Debian entries stay
    exact releases.
+   *Note, 2026-12-19 ([ADR-0060](decisions/0060-rolling-distributions-7-3-series.md), journal
+   [0360](history/0360-matrix-arch-fedora-tumbleweed.md)):* series entries are no longer
+   Ubuntu's alone. The 7.3 kernels of Arch Linux, Fedora 45 and openSUSE Tumbleweed are listed as
+   `7.3.*-arch1-*`, `7.3.*-*.fc45.x86_64` and `7.3.*-*-default`; an entry may hold several `*`,
+   each one or more digits. The suite ran on one release of each, which the documents name, and
+   `.github/workflows/distro-drift.yml` builds weekly against each distribution's newest kernel
+   and fails when it leaves its entry, as on the move to 7.4.
    *Note, 2026-12-12 (journal 0326):* a second weekly job (`.github/workflows/mainline-canary.yml`,
    `vm/mainline-canary.sh`) builds the layer against the newest mainline tag, a release or an
    -rc. It is a warning, not support: `layer/moobl_compat.h` takes any release from 7.3 on through

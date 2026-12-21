@@ -1,7 +1,13 @@
 # ADR-0057 — Arch Linux packages for the AUR: moobfs-dkms and moobfs-tools from the release tarball
 
-Date: 2026-12-18. Status: **proposed** (journal 0356). Not accepted by the maintainer; nothing is
-published. Estimated effort: M (one to three days) for this decision, the PKGBUILD, the build
+Date: 2026-12-18. Status: **accepted** by the maintainer on 2026-12-19 (journal
+[0360](../history/0360-matrix-arch-fedora-tumbleweed.md)); proposed on 2026-12-18 (journal 0356).
+*Note, 2026-12-19:* publication on the AUR (decisions 5 and 6) stays a later step: it needs the
+maintainer's AUR account and a tag that carries the Arch entry. Decision 3's row was taken by
+[ADR-0060](0060-rolling-distributions-7-3-series.md) as `7.3.*-arch1-*`, with a list syntax of
+several `*` (the widening decision 3 left open). Until that tag, the PKGBUILD's
+`v0.7.0-experimental` has no Arch entry, and `make arch-test` keeps its test-only override. The
+text below is kept as proposed. Nothing is published. Estimated effort: M (one to three days) for this decision, the PKGBUILD, the build
 script and the VM test, done in journal 0356; M again for the Arch row of decision 3 (a native CI
 job on an Arch kernel and the weekly drift build), when the maintainer takes it; S per tag for the
 AUR update of decision 5. Estimates, not labor time.
@@ -20,7 +26,7 @@ distribution's own channel, to reach users and contributors. Arch's channel for 
 its official repositories is the AUR: a git repository per `pkgbase` holding a `PKGBUILD` and its
 `.SRCINFO`, built by each user with `makepkg`.
 
-Prior art read on 2026-12-18 (cited in `docs/references.md`, §TBD-arch):
+Prior art read on 2026-12-18 (cited in `docs/references.md`, §100):
 
 - **Arch's DKMS package guidelines** (developer manual): a DKMS package is named `<name>-dkms`,
   depends on `dkms` and on no headers package (each kernel has its own, and `dkms` lists them as

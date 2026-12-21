@@ -1,6 +1,13 @@
 # ADR-0056 — RPM packages for Fedora and openSUSE: DKMS on both, built in pinned containers, published later through COPR and OBS
 
-Date: 2026-12-18. Status: **proposed** (journal 0355). Estimated effort: M (one to three days)
+Date: 2026-12-18. Status: **accepted** by the maintainer on 2026-12-19 (journal
+[0360](../history/0360-matrix-arch-fedora-tumbleweed.md)); proposed on 2026-12-18 (journal 0355).
+*Note, 2026-12-19:* publication on COPR and OBS (decision 8) stays a later step, because it needs
+the maintainer's accounts. Decision 3's series rule was taken by
+[ADR-0060](0060-rolling-distributions-7-3-series.md): Fedora 45's `7.3.*-*.fc45.x86_64` and
+Tumbleweed's `7.3.*-*-default` are in `scripts/supported-kernels`, so DKMS builds there, and
+`make rpm-test` no longer overrides `BUILD_EXCLUSIVE_KERNEL`. The text below is kept as proposed.
+Estimated effort: M (one to three days)
 for the packaging, the reproducible build and the VM test of this step; L (a week or more) until a
 Fedora or openSUSE kernel is in the matrix and the packages are on COPR and OBS, because that needs
 the evidence of `docs/compatibility.md` rule 3 for each kernel and the maintainer's accounts. These
@@ -32,7 +39,7 @@ own MOK), [ADR-0041](0041-signed-apt-repository-on-pages.md) and
 
   None of these releases is in `scripts/supported-kernels`, so DKMS refuses them today
   (`BUILD_EXCLUSIVE_KERNEL`, exit 77), as it refuses any unlisted Debian or Ubuntu release.
-- Prior art inspected (`docs/references.md`, §TBD-rpm):
+- Prior art inspected (`docs/references.md`, §101):
   - **DKMS** is in Fedora's own repositories (`dkms` 3.4.3 in Fedora 45's release repository,
     3.5.1 in its updates) and in openSUSE's (`dkms` 3.4.5 in Tumbleweed's OSS, 3.1.7 from the
     backports in Leap 16.0's OSS). Fedora's `dkms` requires `kernel-devel-matched`, ships

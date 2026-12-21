@@ -2645,8 +2645,9 @@ spec-query-v2 §4.7; the behaviour copied is the Python library's `moobfs.Scope`
 
 ## §TBD-arch. Arch Linux packages for the AUR (journal 0356, ADR-0057)
 
-The section number is a placeholder, to be given at integration (other branches may take the
-next numbers).
+## 100. Arch Linux packages for the AUR (journal 0356, ADR-0057)
+
+Numbered at integration (journal 0360); written as `§TBD-arch` on its branch.
 
 - Arch Linux developer manual, "DKMS package guidelines",
   <https://manual.archlinux.page/package-guidelines/dkms/> (the ArchWiki's
@@ -2684,9 +2685,9 @@ next numbers).
   (`/rpc/v5/info`), read on 2026-12-18: the versions of `linux`, `linux-lts`, `dkms`, `namcap`,
   `pacman`, and that the names `moobfs`, `moobfs-dkms` and `moobfs-tools` are free.
 
-## §TBD-rpm. RPM packages for Fedora and openSUSE (journal 0355, ADR-0056)
+## 101. RPM packages for Fedora and openSUSE (journal 0355, ADR-0056)
 
-The coordinator gives this section its number when the branch is merged.
+Numbered at integration (journal 0360); written as `§TBD-rpm` on its branch.
 
 - DKMS in Fedora: `dkms` 3.4.3-2.fc45 (Fedora 45's release repository; 3.5.1-1.fc45 in its
   updates), read in the pinned `fedora:45` image on 2026-12-18: it requires
@@ -2730,3 +2731,31 @@ The coordinator gives this section its number when the branch is merged.
 - SELinux `fs_use_xattr`, already cited in §2 for journal 0104 (the reference policy's
   `fs_use_xattr overlay`, `security_fs_use()` in `security/selinux/ss/services.c`): the rule of
   `vm/selinux/moobfs_layer.cil` the Fedora test loads.
+
+## 102. The 7.3 series of Arch Linux, Fedora 45 and openSUSE Tumbleweed (journal 0360, ADR-0060)
+
+- Arch Linux Archive, <https://archive.archlinux.org/>: `repos/2026/12/18/` (the day the
+  distribution kernel bundle and its toolchain are read from) and
+  `packages/l/linux/linux-7.3.9.arch1-1-x86_64.pkg.tar.zst` and
+  `packages/l/linux-headers/linux-headers-7.3.9.arch1-1-x86_64.pkg.tar.zst`, pinned by the SHA-256
+  in `vm/distro-kernel.sh`; the Arch package search API,
+  <https://archlinux.org/packages/search/json/?name=linux>, read on 2026-12-19: `linux`
+  7.3.9.arch1-1 in `core`, `linux-lts` 6.18 (not ported, out of this decision).
+- Fedora's Koji, <https://koji.fedoraproject.org/koji/>, build `kernel-7.3.9-300.fc45`, read from
+  <https://kojipkgs.fedoraproject.org/packages/kernel/7.3.9/300.fc45/x86_64/> (the build's RPMs `kernel-core`, `kernel-modules-core`,
+  `kernel-modules`, `kernel-modules-extra`, `kernel-modules-internal` and `kernel-devel`, unsigned
+  copies, pinned by SHA-256), and Bodhi, <https://bodhi.fedoraproject.org/>, where the update
+  carrying that build was marked stable for Fedora 45 on 2026-12-16; read on 2026-12-19.
+- openSUSE Tumbleweed's history repository, <https://download.opensuse.org/history/> (snapshot
+  `20261216`, `kernel-default-7.3.8-1.1`, `kernel-default-devel` and the noarch `kernel-devel`,
+  pinned by SHA-256); on 2026-12-19 the history held the snapshots from 20261123 to 20261216, so a
+  pinned snapshot expires in about three weeks (ADR-0060 decision 7).
+- `kernel.release` forms read from the packages themselves: `7.3.9-arch1-1`,
+  `7.3.9-300.fc45.x86_64` (Fedora's release carries the architecture) and `7.3.8-1-default`.
+- virtme-ng 1.42, `virtme_ng/mkinitramfs.py`, <https://github.com/arighi/virtme-ng> (the version
+  pinned in `vm/kasan-requirements.txt`): it decompresses `.ko.zst` modules only, so the bundle for
+  Fedora, whose modules are `.ko.xz`, decompresses them for `vm/fstests-ubuntu.sh`.
+- DKMS `BUILD_EXCLUSIVE_KERNEL`, already cited in §100 and §101: the regular expression each
+  package builds from `scripts/supported-kernels`, now with several `*` per entry.
+- The weekly drift job follows `ubuntu-drift.yml` (ADR-0036, journal 0281), which builds the layer
+  against the newest Ubuntu 26.04 kernel and fails when it leaves the list.

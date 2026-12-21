@@ -60,9 +60,20 @@ ADR-0042's own rule to work done since that rule was written.
    Arch row enters this list only with its decision 3: an Arch `linux` entry in
    `scripts/supported-kernels` with the evidence of `docs/compatibility.md` rule 3. Until then
    the list above is unchanged.
+
    *Note, 2026-12-18:* RPM packages for Fedora and openSUSE are proposed in
    [ADR-0056](0056-rpm-packages-fedora-opensuse.md) (journal 0355): built and tested locally, not
    published. No RPM distribution is in the matrix, so this item is unchanged.
+
+   *Note, 2026-12-19 (journal [0360](../history/0360-matrix-arch-fedora-tumbleweed.md),
+   [ADR-0060](0060-rolling-distributions-7-3-series.md)):* ADR-0056 and ADR-0057 are accepted, and
+   three rows entered the matrix with the evidence of `docs/compatibility.md` rule 3: Arch Linux
+   on 7.3 (`7.3.*-arch1-*`), Fedora 45 on 7.3 (`7.3.*-*.fc45.x86_64`) and openSUSE Tumbleweed on
+   7.3 (`7.3.*-*-default`). They join this list, each with its install test in a VM of that
+   distribution (`make arch-test`; `make rpm-test` for Fedora 45 and Tumbleweed), and `.rpm` is
+   again a deliverable of stage 3. Their packages are not published (the channels need the
+   maintainer's accounts), so item 4's kernel-upgrade step is still to be added for them; under
+   item 2 the upstream 7.3 legs stand for their KASAN evidence.
 4. **Kernel upgrade with DKMS** is one VM step for each packaged distribution: install, upgrade
    to a newer kernel of the same series, reboot, and check that the module rebuilds, loads and
    mounts.
