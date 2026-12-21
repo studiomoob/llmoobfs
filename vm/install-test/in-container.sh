@@ -23,10 +23,11 @@
 #   MOOB_TEST=fm                 vm/fm-test/guest.sh, phase 0 (ADR-0058, journal 0357): the
 #     file-manager integrations with Nautilus, Nemo and Dolphin against a mounted layer; the
 #     screenshots are copied out to build/fm-test/screens/
-#   MOOB_TEST=rpm                vm/rpm-test/guest.sh, phases p 0 1 (ADR-0056, journal 0355): the
+#   MOOB_TEST=rpm                vm/rpm-test/guest.sh, phases p 0 1 2 (ADR-0056, journal 0355): the
 #     RPM packages run.sh built (build/rpm-test/rpms) on Fedora 45 or openSUSE Tumbleweed
 #     (MOOB_DISTRO=fedora45|tumbleweed) under Secure Boot and SELinux enforcing; the MOK is enrolled
-#     between phases 0 and 1 as for the package test
+#     between phases 0 and 1 as for the package test, and phase 2 runs on the upgraded kernel
+#     (journal 0360)
 # MOOB_VM_CPUS and MOOB_VM_MEM (MiB) size the guest, 4 and 4096 by default, for a host shared with
 # other runs; MOOB_SMP and MOOB_MEM are the same knobs under their earlier names (journal 0357).
 # With /dev/kvm writable the guest runs under KVM, otherwise under TCG emulation. MOOB_WORK is the
@@ -47,7 +48,7 @@ apt-live) OUT=build/apt-live-test GUEST=vm/apt-test/live.sh PHASES=0 NAME=APTLIV
 bench) OUT=build/bench-test GUEST=vm/bench-test/guest.sh PHASES=0 NAME=BENCH ;;
 workspace) OUT=build/workspace-test GUEST=vm/workspace-test/guest.sh PHASES=0 NAME=WORKSPACE ;;
 fm) OUT=build/fm-test GUEST=vm/fm-test/guest.sh PHASES=0 NAME=FM ;;
-rpm) OUT=build/rpm-test GUEST=vm/rpm-test/guest.sh PHASES="0 1" NAME=RPM ;;
+rpm) OUT=build/rpm-test GUEST=vm/rpm-test/guest.sh PHASES="0 1 2" NAME=RPM ;;
 *) echo "unknown MOOB_TEST ${MOOB_TEST}" >&2; exit 64 ;;
 esac
 CACHE=build/install-test	# the base image is shared by both tests
@@ -337,6 +338,6 @@ PACKAGE) log "MOOBFS_PACKAGE_PASS: moobfs-dkms and moobfs-tools on $DISTRO_NAME 
 BENCH) log "MOOBFS_BENCH_PASS: bench/ondemand.sh on a $BENCH_FS lower, Debian 13, kernel 6.12.113, under KVM; results in $OUT/results" ;;
 WORKSPACE) log "MOOBFS_WORKSPACE_PASS: moobfs mount, workspace and status on Debian 13, kernel 6.12.113, after make install; an open lower, an unlisted kernel, a layer as lower and a depth-1 mount refused; create with --create-users made the ADR-0035 layout and default ACL; agents isolated, shared files written through the group; ro and rw grants given and revoked; list counted per area as the caller; status matched /sys/module" ;;
 FM) log "MOOBFS_FM_PASS: file-manager integrations on Debian 13, kernel 6.12.113: make fm-install refused to overwrite; the core, moobfs-fm and the extension under the real Nautilus 4.0 and Nemo 3.0 typelibs showed alice's typed and xdg attributes, searched her domain through the kernel (below the domain, five terms, missing_ok), refused bob's domain, edited through the layer (an untyped value refused with EINVAL); a plain directory and the module unloaded gave plain attributes and no search" ;;
-RPM) log "MOOBFS_RPM_PASS: moobfs-dkms and moobfs-tools RPM packages on $DISTRO_NAME, kernel $(sed -n 's/^KERNEL_START: \([^;]*\);.*/\1/p' "$LOG" | head -n 1), under Secure Boot and SELinux enforcing; installed; the kernel is listed (ADR-0060), so the package's own install had DKMS build and sign the module, with nothing overridden; it was refused before its key was enrolled and loaded after; a layer over ext4 mounted with the rule of vm/selinux/moobfs_layer.cil and passed a typed attribute to the lower (the outcome under the shipped policy and the AVC records are in the log); removed with the lower readable" ;;
+RPM) log "MOOBFS_RPM_PASS: moobfs-dkms and moobfs-tools RPM packages on $DISTRO_NAME, kernel $(sed -n 's/^KERNEL_START: \([^;]*\);.*/\1/p' "$LOG" | head -n 1), under Secure Boot and SELinux enforcing; installed; the kernel is listed (ADR-0060), so the package's own install had DKMS build and sign the module, with nothing overridden; it was refused before its key was enrolled and loaded after; a layer over ext4 mounted with the rule of vm/selinux/moobfs_layer.cil and passed a typed attribute to the lower (the outcome under the shipped policy and the AVC records are in the log); after a kernel upgrade by the package manager to $(sed -n 's/^KERNEL_UPGRADE_INSTALLED: \([^,]*\),.*/\1/p' "$LOG" | head -n 1), DKMS had built and signed the module for it (KERNEL_UPGRADE_BUILT), built nothing for an unlisted kernel installed with its headers (KERNEL_UNLISTED_SKIPPED), and the layer loaded on the new kernel under Secure Boot and passed a typed attribute (KERNEL_UPGRADED); removed with the lower readable" ;;
 CONTAINER) log "MOOBFS_CONTAINER_PASS: docs/container-integration.md followed on Debian 13 with Docker and Podman" ;;
 esac

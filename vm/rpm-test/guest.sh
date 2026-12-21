@@ -15,7 +15,15 @@
 #   phase 1: the signed module loads; a layer mounts over an ext4 directory, first under the
 #            distribution's policy as shipped, then with the rule of vm/selinux/moobfs_layer.cil;
 #            a typed attribute set through it reaches the lower; the AVC records of each step
-#            are printed; the rule and the packages are removed
+#            are printed. Then the kernel upgrade of ADR-0049 item 4 (journal 0360): a newer
+#            listed kernel of the same series, then a kernel the list does not name, both from
+#            pinned packages, installed by the package manager; DKMS must build and sign the
+#            module for the first and build nothing for the second; GRUB's default goes to the
+#            first
+#   (the host reboots the guest)
+#   phase 2: booted into the upgraded kernel under Secure Boot: the module DKMS built loads, the
+#            layer mounts with the rule and passes a typed attribute; the rule and the packages
+#            are removed
 # A failure under SELinux is printed with its records, not hidden: such a finding stops at a
 # marker, and the coordinator decides; this script changes nothing of the module.
 set -eu
@@ -27,10 +35,34 @@ case $DISTRO in
 fedora45)
 	KVER=7.3.9-300.fc45.x86_64   # Fedora 45 `updates` on 2026-12-18; the image ships 7.2.11-300.fc45
 	KNEVRA=7.3.9-300.fc45
+	# The kernel upgrade (journal 0360): Koji's 7.3.10-300.fc45, the build after `updates`' 7.3.9
+	# (Koji keeps every build; its copies are unsigned, so these SHA-256 pins stand for the
+	# signature), and its +debug flavour, which the list does not name
+	KVER2=7.3.10-300.fc45.x86_64
+	KBASE2=https://kojipkgs.fedoraproject.org/packages/kernel/7.3.10/300.fc45/x86_64
+	KPKGS2="kernel-7.3.10-300.fc45.x86_64.rpm=1abf30ba63f4f59e31daafad61e0f69e8bb8538d66adad7bcad6dd2bd08f2f63
+kernel-core-7.3.10-300.fc45.x86_64.rpm=1b2930b27e5396f96fa45822491218ab26d1ecf4168860d364311db0986cdf43
+kernel-modules-7.3.10-300.fc45.x86_64.rpm=e9ad0cf6f3c58f1be7076d6991159d3c0cb775d0b2020142c4de67a96a00893f
+kernel-modules-core-7.3.10-300.fc45.x86_64.rpm=f84db35c4e273618748f20d6bffb9fa68ac6b16ef35ca51b0822be27286be75d
+kernel-devel-7.3.10-300.fc45.x86_64.rpm=33e0ef9f7bed8684f53922f08bbb32310cdd1e9abd80b6f4b40d14a117deef6b"
+	KUNL=7.3.10-300.fc45.x86_64+debug
+	KUNLPKGS="kernel-debug-core-7.3.10-300.fc45.x86_64.rpm=a63d511f6841b37497c395cead737f17ae1b6111a88442224cbf6e73adb30676
+kernel-debug-modules-core-7.3.10-300.fc45.x86_64.rpm=e6e1c5904cfa584f8aaf3f93e13ab1ba25223e58fb2f5f208ab8809c39f56396
+kernel-debug-devel-7.3.10-300.fc45.x86_64.rpm=8e45385a0f692f1ab67a8ac97ce2acde6c453676e396872cbcd78474368be51f"
 	;;
 tumbleweed)
 	KVER=   # the image's own kernel, read in phase p
 	SNAP=20261216   # the image's snapshot (openSUSE-Tumbleweed-Minimal-VM ... Snapshot20261216)
+	# The kernel upgrade (journal 0360): kernel-default 7.3.9-1.1 of snapshot 20261218, and the
+	# kvmsmall flavour of the same build, which the list does not name
+	KVER2=7.3.9-1-default
+	KBASE2=https://download.opensuse.org/history/20261218/tumbleweed/repo/oss
+	KPKGS2="x86_64/kernel-default-7.3.9-1.1.x86_64.rpm=058f11dbb32e372dd60991a27f0a975214a980b99271fddb3367c7facf6b0a6c
+x86_64/kernel-default-devel-7.3.9-1.1.x86_64.rpm=dfbdf53fb009d23bd43bfe6aeaba36cd869a22107f2e613dd444a1220d5cfd88
+noarch/kernel-devel-7.3.9-1.1.noarch.rpm=963bba4abfacdde6aa4dffe023a13ece2d0d0792cc11e7aece86948bfc97cb6c"
+	KUNL=7.3.9-1-kvmsmall
+	KUNLPKGS="x86_64/kernel-kvmsmall-7.3.9-1.1.x86_64.rpm=626dbc4ddff183740c90fed931f2b67740398eec832ae514132f3440d2851be2
+x86_64/kernel-kvmsmall-devel-7.3.9-1.1.x86_64.rpm=7feb0e394d2b0298fa415af78a021fc23ad11a5bb79971b1cde5ef71533046e4"
 	;;
 *) echo "MOOBFS_RPM_FAIL: MOOB_DISTRO=$DISTRO"; exit 1 ;;
 esac
@@ -61,6 +93,50 @@ pm_install() {   # pm_install <log> <package or file>...
 	esac
 }
 kver() { [ -n "$KVER" ] || KVER=$(cat kver); }
+# built_for <kernel>: DKMS's build of moobfs $V for <kernel>, installed under that kernel's tree
+# (Debian's dkms installs under updates/dkms/, openSUSE's under updates/ and Fedora's under
+# extra/, journal 0355; each compresses as the kernel's own modules are, .ko.xz or .ko.zst),
+# equal to DKMS's own copy, signed by DKMS's key and built for <kernel>. Sets $ko.
+built_for() {
+	st=$(dkms status moobfs)
+	echo "$st" | grep -q "^moobfs/$V, $1, x86_64: installed" || fail "dkms status for $1: $(echo "$st" | tr '\n' ' ')"
+	ko=$(modinfo -k "$1" -F filename moobfs_layer) || fail "modinfo -k $1 finds no moobfs_layer"
+	case $ko in
+	"/lib/modules/$1/"*moobfs_layer.ko* | "/usr/lib/modules/$1/"*moobfs_layer.ko*) ;;
+	*) fail "modinfo finds $ko, not a module of $1" ;;
+	esac
+	cmp -s "$ko" "/var/lib/dkms/moobfs/$V/$1/x86_64/module/$(basename "$ko")" || fail "$ko is not DKMS's build"
+	[ "$(modinfo -F signer "$ko")" = "$(signer_cn)" ] || fail "$ko is signed by '$(modinfo -F signer "$ko")', not DKMS's key '$(signer_cn)'"
+	[ "$(modinfo -F vermagic "$ko" | cut -d ' ' -f 1)" = "$1" ] || fail "$ko was built for $(modinfo -F vermagic "$ko")"
+}
+# fetch_pinned <base URL> <PATH=SHA256 list>: into kpkgs/, each checked against its pin
+fetch_pinned() {
+	mkdir -p kpkgs
+	for p in $2; do
+		n=$(basename "${p%%=*}")
+		[ -f "kpkgs/$n" ] || curl -fsSL --retry 3 -o "kpkgs/$n" "$1/${p%%=*}" || fail "download $1/${p%%=*}"
+		echo "${p#*=}  kpkgs/$n" | sha256sum -c --status - || fail "$n: SHA-256 differs from the pin"
+	done
+}
+pinned_files() { for p in $1; do echo "kpkgs/$(basename "${p%%=*}")"; done; }
+# GRUB's saved default set to <kernel>
+boot_default() {
+	case $DISTRO in
+	fedora45) grubby --set-default "/boot/vmlinuz-$1" >/dev/null || fail "grubby --set-default $1" ;;
+	tumbleweed)
+		if grep -q '^GRUB_DEFAULT=' /etc/default/grub; then
+			sed -i 's/^GRUB_DEFAULT=.*/GRUB_DEFAULT=saved/' /etc/default/grub
+		else
+			echo GRUB_DEFAULT=saved >>/etc/default/grub
+		fi
+		grub2-mkconfig -o /boot/grub2/grub.cfg >grub.log 2>&1 || { tail -n 20 grub.log; fail "grub2-mkconfig"; }
+		sub=$(sed -n "s/^submenu '\([^']*\)'.*/\1/p" /boot/grub2/grub.cfg | head -n 1)
+		ent=$(sed -n "s/^[[:space:]]*menuentry '\([^']*with Linux $1\)'.*/\1/p" /boot/grub2/grub.cfg | head -n 1)
+		[ -n "$ent" ] || fail "no GRUB entry for $1"
+		grub2-set-default "${sub:+$sub>}$ent" || fail "grub2-set-default $1"
+		;;
+	esac
+}
 
 secure_boot() {
 	mokutil --sb-state 2>/dev/null | grep -q 'SecureBoot enabled' || fail "Secure Boot is not enabled"
@@ -99,7 +175,7 @@ phasep() {
 		KVER=$(uname -r)
 		v=${KVER%-default}
 		pm_install kernel.log "kernel-default-devel=$v" "kernel-devel=$v" mokutil openssl audit \
-			policycoreutils attr diffutils e2fsprogs || { tail -n 30 kernel.log; fail "zypper kernel-default-devel $v"; }
+			policycoreutils attr diffutils e2fsprogs curl || { tail -n 30 kernel.log; fail "zypper kernel-default-devel $v"; }
 		;;
 	esac
 	echo "$KVER" >kver
@@ -137,15 +213,7 @@ phase0() {
 	echo "$st" | grep -q "^moobfs/$V, $KVER, x86_64: installed" ||
 		{ sed 's/^/  install: /' install.log | tail -n 30; fail "dkms status after install: $st"; }
 	mark "LISTED_KERNEL_BUILT_AT_INSTALL: dkms status '$st'"
-	ko=$(modinfo -k "$KVER" -F filename moobfs_layer)
-	# Debian's dkms installs under updates/dkms/, openSUSE's under updates/ and Fedora's under extra/
-	# (journal 0355); each compresses as the kernel's own modules are (.ko.xz, .ko.zst)
-	case $ko in
-	"/lib/modules/$KVER/"*moobfs_layer.ko* | "/usr/lib/modules/$KVER/"*moobfs_layer.ko*) ;;
-	*) fail "modinfo finds $ko, not a module of $KVER" ;;
-	esac
-	cmp -s "$ko" "/var/lib/dkms/moobfs/$V/$KVER/x86_64/module/$(basename "$ko")" || fail "$ko is not DKMS's build"
-	[ "$(modinfo -F signer "$ko")" = "$(signer_cn)" ] || fail "$ko is signed by '$(modinfo -F signer "$ko")', not DKMS's key '$(signer_cn)'"
+	built_for "$KVER"
 	mark "BUILT: DKMS built and signed $ko for $KVER; signer $(signer_cn)"
 	mokutil --test-key "$(mok_cert)" 2>&1 | grep -q 'is not enrolled' || fail "the DKMS key is already enrolled"
 	if modprobe moobfs_layer 2>modprobe.err; then fail "the module loaded with its key not enrolled"; fi
@@ -206,8 +274,89 @@ phase1() {
 	layer_try rule || rule=fail
 	avc_since rule t2
 	mark "SELINUX_RESULT: shipped policy $shipped, with moobfs_layer.cil $rule"
-	# removal
 	rmmod moobfs_layer
+	umount /lower
+	# the shipped policy's outcome is a finding either way (journal 0104 found the rule needed);
+	# the test passes when the layer works with the rule
+	[ "$rule" = ok ] || fail "SELinux: with moobfs_layer.cil the layer failed (see the AVC records above)"
+	kernel_upgrade
+	mark "PHASE_DONE: 1"
+}
+
+# ADR-0049 item 4 (journal 0360), as `make package-test` does it on Debian (journal 0325): with the
+# packages installed and the layer's data in place, a kernel upgrade is an ordinary install by the
+# package manager. Fedora's dkms has a kernel-install plugin, run by the kernel's scriptlets;
+# openSUSE's dkms has the same plugin, but openSUSE's kernel scriptlets on a GRUB system do not
+# call kernel-install, and dkms.service builds for the running kernel at boot (journal 0360). The
+# test records which of the two built the module, and requires the build, the signature and the
+# load on the new kernel in phase 2.
+kernel_upgrade() {
+	listed=$(sed -n 's/^BUILD_EXCLUSIVE_KERNEL="\(.*\)"$/\1/p' "/usr/src/moobfs-$V/dkms.conf")
+	[ -n "$listed" ] || fail "no BUILD_EXCLUSIVE_KERNEL in dkms.conf"
+	echo "$KVER2" | grep -Eq "$listed" || fail "$KVER2 is not listed in dkms.conf"
+	if echo "$KUNL" | grep -Eq "$listed"; then fail "$KUNL is listed in dkms.conf"; fi
+	if dkms status moobfs | grep -q ", $KVER2, "; then fail "a build for $KVER2 exists before the upgrade"; fi
+	fetch_pinned "$KBASE2" "$KPKGS2"
+	# shellcheck disable=SC2046   # one file name per word
+	pm_install kernel-upgrade.log $(pinned_files "$KPKGS2") ||
+		{ tail -n 30 kernel-upgrade.log; fail "install kernel $KVER2"; }
+	[ -d "/lib/modules/$KVER2/build/include" ] || fail "no headers for $KVER2 after its install"
+	mark "KERNEL_UPGRADE_INSTALLED: $KVER2, $(rpm -q --whatprovides "kernel-uname-r = $KVER2" 2>/dev/null | head -n 1); dkms.service $(systemctl is-enabled dkms.service 2>&1)"
+	if dkms status moobfs | grep -q "^moobfs/$V, $KVER2, x86_64: installed"; then
+		built_for "$KVER2"
+		echo install >upgrade-built
+		mark "KERNEL_UPGRADE_BUILT: $KVER2 installed by the package manager; dkms built and signed $ko during that install (the kernel-install plugin)"
+	else
+		[ "$DISTRO" = tumbleweed ] || fail "no build for $KVER2 after its install: $(dkms status moobfs | tr '\n' ' ')"
+		echo boot >upgrade-built
+		mark "KERNEL_UPGRADE_NOT_BUILT_AT_INSTALL: $KVER2; dkms status '$(dkms status moobfs | tr '\n' ' ')'; the build is checked after the reboot"
+	fi
+	# a kernel the list does not name, with its headers: its install must succeed and build nothing
+	fetch_pinned "$KBASE2" "$KUNLPKGS"
+	# shellcheck disable=SC2046   # one file name per word
+	pm_install kernel-unlisted.log $(pinned_files "$KUNLPKGS") ||
+		{ tail -n 30 kernel-unlisted.log; fail "install kernel $KUNL"; }
+	[ -d "/lib/modules/$KUNL/build/include" ] || fail "no headers for $KUNL after its install"
+	how="its install ran the kernel-install plugin"
+	if [ "$DISTRO" = tumbleweed ]; then
+		# what dkms.service would run at the first boot of that kernel
+		rc=0
+		dkms autoinstall --kernelver "$KUNL" >unlisted-autoinstall.log 2>&1 || rc=$?
+		how="dkms autoinstall --kernelver $KUNL, dkms.service's command, exit $rc"
+	fi
+	if dkms status moobfs | grep -q ", $KUNL, "; then fail "dkms built for the unlisted $KUNL"; fi
+	if modinfo -k "$KUNL" moobfs_layer >/dev/null 2>&1; then fail "moobfs_layer installed for the unlisted $KUNL"; fi
+	mark "KERNEL_UNLISTED_SKIPPED: $KUNL installed with its headers, exit 0; $how; no module built for it"
+	boot_default "$KVER2"
+}
+
+phase2() {
+	kver
+	[ "$(uname -r)" = "$KVER2" ] || fail "booted $(uname -r), not $KVER2"
+	secure_boot
+	selinux_on
+	mokutil --test-key "$(mok_cert)" 2>&1 | grep -q 'is already enrolled' || fail "the DKMS key is not enrolled"
+	built_for "$KVER2"
+	if [ "$(cat upgrade-built)" = boot ]; then
+		journalctl -b -u dkms.service --no-pager >dkms-service.log 2>&1 || true
+		grep -q "moobfs" dkms-service.log || { tail -n 20 dkms-service.log; fail "dkms.service did not build moobfs at boot"; }
+		mark "KERNEL_UPGRADE_BUILT: $KVER2; dkms.service built and signed $ko at the first boot of $KVER2"
+		sed 's/^/  dkms.service: /' dkms-service.log | grep -i 'moobfs\|sign' | head -n 10
+	fi
+	checkpoint t3
+	modprobe moobfs_layer || fail "modprobe on $KVER2"
+	mark "SIGNED_LOADED: $(uname -r); $(grep '^moobfs_layer ' /proc/modules | cut -d ' ' -f 1,6), version $(cat /sys/module/moobfs_layer/version 2>/dev/null)"
+	mount -o loop /root/lower.img /lower
+	layer_try upgraded || fail "the layer on $KVER2 with moobfs_layer.cil"
+	avc_since upgraded t3
+	mark "KERNEL_UPGRADED: $KVER to $KVER2 by the package manager; the module DKMS built loaded under Secure Boot and the layer passed a typed attribute to the lower"
+	rmmod moobfs_layer
+	remove_all
+	mark "PHASE_DONE: 2"
+}
+
+# the rule and the packages removed: nothing of MoobFS left for any kernel, the lower readable
+remove_all() {
 	semodule -r moobfs_layer >/dev/null || fail "semodule -r"
 	case $DISTRO in
 	fedora45) dnf -y -q remove moobfs-dkms moobfs-tools >remove.log 2>&1 || { tail -n 20 remove.log; fail "dnf remove"; } ;;
@@ -227,17 +376,14 @@ phase1() {
 	! rpm -q moobfs-dkms moobfs-tools >/dev/null 2>&1 || fail "rpm still lists $(rpm -q moobfs-dkms moobfs-tools | tr '\n' ' ')"
 	[ ! -e /usr/bin/moobfs-attr ] || fail "/usr/bin/moobfs-attr is still installed"
 	getfattr -d -m user.moob /lower/a.md 2>/dev/null | grep -q 'user.moob.kind' || fail "the lower lost its attribute"
-	mark "REMOVED: packages, DKMS tree, module and rule gone; the lower is readable with its attribute"
+	mark "REMOVED: packages, DKMS tree, module (every kernel) and rule gone; the lower is readable with its attribute"
 	umount /lower
-	# the shipped policy's outcome is a finding either way (journal 0104 found the rule needed);
-	# the test passes when the layer works with the rule
-	[ "$rule" = ok ] || fail "SELinux: with moobfs_layer.cil the layer failed (see the AVC records above)"
-	mark "PHASE_DONE: 1"
 }
 
 case ${1:-} in
 p) phasep ;;
 0) phase0 ;;
 1) phase1 ;;
-*) fail "usage: guest.sh p|0|1" ;;
+2) phase2 ;;
+*) fail "usage: guest.sh p|0|1|2" ;;
 esac
