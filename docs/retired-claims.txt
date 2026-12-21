@@ -757,3 +757,5 @@ mirrors the two constants and does not use them yet
 the CLI and the MCP adapter have no scoped mode
 # 2026-12-19 (journal 0357): the file-manager integrations are packaged (.deb)
 Not packaged or published
+# 2026-12-21 (journal 0362): the C tool has a scoped mode, moobfs query --scoped
+the C tool `moobfs query` has no scoped mode

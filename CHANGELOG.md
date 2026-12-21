@@ -27,8 +27,8 @@
   AI-assisted review of 2026-12-18). `GET_INFO` sets `MOOB_FLAG_QUERY_SCOPED` (0x80).
   No structure, size, offset or command number changed; unflagged requests are unchanged on
   every descriptor; an older module refuses the flag (`ENOTTY` below the domain, `EINVAL` on it).
-  The Python library and its MCP server use the flag (the next entry, journal 0361); the C tool
-  `moobfs query` has no scoped mode yet. New VM step `scopedquery` (`tests/scoped.c`).
+  The Python library and its MCP server (the next entry, journal 0361) and the C tool's
+  `moobfs query --scoped` (journal 0362) use the flag. New VM step `scopedquery` (`tests/scoped.c`).
   `docs/security-property.md` states the property for scoped calls, and
   `scripts/check-retired-claims.sh` now checks it.
 - **Python library and MCP server: scoped queries (roadmap E14, journal 0361; local branch
@@ -62,6 +62,23 @@
   `nemo-moobfs` and `dolphin-moobfs`, built with the other two by `make deb`, reproducible, and
   installed, upgraded, rolled back and purged by `make package-test` with a smoke test of the
   helper and the extension. Not yet in the apt repository: adding them is a release step.
+  and the server refuses to start without scoped queries. The C tool's scoped mode is the next
+  entry.
+- **`moobfs query --scoped` (roadmap E14, journal 0362; local branch `claudiofp/e14-cli`, not
+  merged).** The C tool sets `MOOB_QUERY2_F_SCOPED` on every `QUERY2` and `QUERY3` it sends, so
+  `<dir>` may be a domain directory or any directory below one, with paths relative to it. It
+  never answers from an unscoped query (the domain or the mount-wide `QUERY`): a module older
+  than E14 (`GET_INFO` on the mount root without `MOOB_FLAG_QUERY_SCOPED`, or, when the root
+  cannot be read, a scoped probe refused with `EINVAL`), the index or domains off, a directory
+  outside every domain, or one removed, exit 69 with a message that says which; permission
+  denied exits 77 and names the directories a scoped query needs. `EAGAIN` is tried five times
+  instead of three for a scoped query. A value read from the file (`--values`) is read beneath
+  the scope only (`openat2` with `RESOLVE_BENEATH`, no links, no other mount) and only from the
+  result's inode. `--json` gains `"scoped"`; `moobfs info` shows whether the module serves
+  scoped queries (`"scoped_queries"`); an unscoped query below a domain names `--scoped` in its
+  error. New offline test `tests/tools-scoped.sh` (`make hostile-test`, through the
+  `LD_PRELOAD` stand-in `tests/fake-query2.c`); the step `scopedquery` compares the tool's
+  scoped answers with its filtered unscoped ones.
 - **The apt repository's signing key changed; hosts that use it must replace the key**
   (ADR-0055, journal 0352). The passphrase of the key of 2026-11-17
   (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`) is lost, so it can no longer sign; it is

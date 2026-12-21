@@ -2626,3 +2626,19 @@ Read on 2026-12-19, while adding `moobfs.Scope` and `moobfs.mcp --scope`. The ke
 - `lintian` (Debian 13) tags `executable-not-elf-or-script` (overridden for the Dolphin service
   menus, which KF6 runs only when executable), `no-manual-page` and
   `copyright-without-copyright-notice` (both open, journal 0357).
+
+## §TBD-e14cli. The scoped query in the C tool (journal 0362, ADR-0054)
+
+Read on 2026-12-21, while adding `moobfs query --scoped`. The kernel contract is §97 and
+spec-query-v2 §4.7; the behaviour copied is the Python library's `moobfs.Scope` (§98, journal
+0361). The number is a placeholder, to be given when the branch enters `main`.
+
+- `include/uapi/linux/openat2.h` (`struct open_how`; `RESOLVE_NO_XDEV` 0x01, `RESOLVE_NO_SYMLINKS`
+  0x04, `RESOLVE_BENEATH` 0x08) and `__NR_openat2` 437 in `asm-generic/unistd.h` and s390x's
+  `unistd_64.h`, read in the Ubuntu 24.04 headers of the LinuxONE host (Linux 6.8 UAPI; the
+  values are fixed since 5.6): the tool declares the structure and the constants itself, so it
+  builds against older headers, and opens a result's file beneath the scope for a value it
+  reads with `getxattr`. Where `openat2` is missing (`ENOSYS`, or `EPERM` from a seccomp filter)
+  it walks one component at a time with `O_NOFOLLOW` and a device check, as §29 and §98 do.
+- `tests/fake-query2.c` (journal 0283), an `LD_PRELOAD` stand-in for the kernel, extended to
+  answer as a module that serves (or predates) `MOOB_QUERY2_F_SCOPED`; dlsym(3) `RTLD_NEXT`.
