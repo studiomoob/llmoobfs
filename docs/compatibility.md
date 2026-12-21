@@ -147,7 +147,14 @@ that declares a version it does not know.
 `QUERY2_BATCH`) and, since 2026-12-03, `MOOB_QUERY3_VERSION` 3 (`QUERY3`, projection; ADR-0047,
 `docs/spec-query-v2.md` §4.6), all experimental: the README says they may change with no promise.
 A module without `QUERY3` refuses it with `ENOTTY`, and a request with a version it does not know
-with `EINVAL`. Every
+with `EINVAL`. Since 2026-12-20 (roadmap E14, ADR-0054, `docs/spec-query-v2.md` §4.7, journal
+0354), a request flag `MOOB_QUERY2_F_SCOPED` (bit 0 of `flags`, a field checked for zero until
+then; `base.flags` in `QUERY3`) lets `QUERY2`, `QUERY2_BATCH` and `QUERY3` run on a directory
+below the domain directory; `GET_INFO` sets `MOOB_FLAG_QUERY_SCOPED` (0x80) when the module
+serves it. No structure, size, offset, command number or version number changed, and unflagged
+requests mean what they meant. A module older than E14 refuses the flag: `ENOTTY` on a directory
+below the domain (as any query there), `EINVAL` on the domain directory (a non-zero reserved
+field). Clients tell the two apart by `GET_INFO`, not by the error. Every
 request carries its version; an unknown version or a reserved field that is not zero returns
 `EINVAL`; an unknown command returns `ENOTTY`. `GET_INFO` reports the versions and a capability
 mask.

@@ -10,6 +10,11 @@ by Claude Code (an AI assistant, a subagent of the session) for the maintainer. 
 calendar time, about 1 h 15 min, of which about 50 min between queueing the VM run on the shared host lock and its end. Estimated effort: S to M (ADR-0054 puts the user-space work under its
 M); no estimate of its own was given.
 
+*Note, 2026-12-21 (journal 0364):* merged in PR #246 (`00633fd9`, 2026-12-21 at 08:51 Brasília
+time). Status, which read "implemented, reviewed (AI-assisted), its findings addressed and
+validated locally (not pushed, not merged)": **done and merged**. The text below is kept as
+written.
+
 ## Goal
 
 Roadmap E14 (ADR-0054, spec-query-v2 §4.7, journal 0354) gives the kernel a scoped query: the

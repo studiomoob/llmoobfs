@@ -11,7 +11,7 @@ text and those documents disagree, they win and this text is corrected with a da
 
 *Dated note, 2026-12-19 (journal 0354):* extended to scoped calls (`MOOB_QUERY2_F_SCOPED`,
 [ADR-0054](decisions/0054-query-scoped-to-an-opened-directory.md), spec §4.7, roadmap E14),
-implemented on the branch `claudiofp/e14-scoped` and not yet on `main`: the caller, the answer,
+on `main` since PR 245 (2026-12-20; this clause corrected on 2026-12-21, journal 0364): the caller, the answer,
 the predicate Readable(C, f, S), the property, P1, P2, H4, H5 and the evidence below. The
 sentence that every descriptor other than D gets `ENOTTY` is retired.
 

@@ -6,6 +6,11 @@ Started: 2026-12-21, 09:24 Brasília time. Ended: 2026-12-21, 09:45 Brasília ti
 assistant, a subagent of the session) for the maintainer. Effort recorded: calendar time, about
 20 minutes. Estimated effort: S (part of ADR-0054's M; no estimate of its own was given).
 
+*Note, 2026-12-21 (journal 0364):* pushed as PR #248, which enters `main` before journal 0364's
+branch (its CI passed except the 7.x KASAN legs, still running when that journal was written).
+Status, which read "implemented and tested locally (not pushed, not merged)": **done; PR 248**.
+The text below is kept as written.
+
 ## Goal
 
 Roadmap E14 (ADR-0054, spec-query-v2 §4.7, journal 0354) gives the kernel a scoped query; the

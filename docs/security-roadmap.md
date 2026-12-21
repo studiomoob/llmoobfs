@@ -176,6 +176,8 @@ through a private advisory.
 > critical or high; after it, the proof compares the inode's generation, a scoped call needs
 > read and search on the directories between the domain directory and the scope, and
 > `docs/security-property.md` states the property for scoped calls.
+> Note from 2026-12-21 (journal 0364): ADR-0054 is on `main` since PR 245 (merged 2026-12-20);
+> the Python library and MCP server (PR 246) and the C tool (PR 248) use it. Not yet in a tag.
 
 Precedent: the `override_creds=off` discussion in overlayfs showed that, without a written
 model, reviewers cannot tell whether the credentials scheme is exploitable.

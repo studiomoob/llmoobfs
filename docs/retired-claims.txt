@@ -759,3 +759,13 @@ the CLI and the MCP adapter have no scoped mode
 Not packaged or published
 # 2026-12-21 (journal 0362): the C tool has a scoped mode, moobfs query --scoped
 the C tool `moobfs query` has no scoped mode
+# 2026-12-21 (journal 0364): E14 is on main (PRs 245, 246, 248); E10 runs after the stage-3 campaign
+Implemented locally 2026-12-18 (journal 0354)
+branch `claudiofp/e14-scoped`, not merged
+Left: the pull request. User space
+implemented locally 2026-12-19 (journal 0361, branch `claudiofp/e14-lib`
+implemented locally 2026-12-21 (journal 0362, branch `claudiofp/e14-cli`), not merged
+may run now, in parallel with E14
+implemented on the branch `claudiofp/e14-scoped` and not yet on `main`
+Run so far on the harness's Debian 6.12 guest and under the 6.12.116 KASAN kernel, x86-64 only
+ran on the s390x guest (Debian 6.12.111, KVM on the LinuxONE host) only

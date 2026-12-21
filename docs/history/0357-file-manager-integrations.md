@@ -5,6 +5,12 @@ Started: 2026-12-18, 15:48 Brasília time. Ended: 2026-12-18, 17:51 Brasília ti
 proposed.** Written by Claude Code (an AI assistant, a subagent of the session) for the
 maintainer. Effort recorded: calendar time. Estimated effort: M (ADR-0058).
 
+*Note, 2026-12-21 (journal 0364):* merged in PR #247 (`dbf61eb1`, 2026-12-21 at 12:35 Brasília
+time), with the packages of the ADR-0058 amendment. Status, which read "implemented locally on
+branch `claudiofp/b57-fm`, not pushed, nothing published; ADR-0058 proposed": **merged; nothing
+published** (no store page, the packages not in the apt repository); ADR-0058's status line is
+unchanged by this note.
+
 ## Goal
 
 The maintainer decided on 2026-12-18 to build file-manager plugins so that people see and use
