@@ -155,7 +155,7 @@ else
 	mark "TEST_OVERRIDE: the Arch row '$row' of this revision's supported-kernels added to the installed dkms.conf"
 	# Arch's hook skips an excluded kernel before `dkms add`, so the module is not added yet
 	[ -n "$(dkms status moobfs)" ] || dkms add "moobfs/$pver" >/dev/null || fail "dkms add"
-	dkms install "moobfs/$pver" -k "$K" >/tmp/b.log 2>&1 || { tail -n 40 /tmp/b.log; cat /var/lib/dkms/moobfs/"$pver"/build/make.log 2>/dev/null | tail -n 40; fail "dkms install"; }
+	dkms install "moobfs/$pver" -k "$K" >/tmp/b.log 2>&1 || { tail -n 40 /tmp/b.log; tail -n 40 /var/lib/dkms/moobfs/"$pver"/build/make.log 2>/dev/null || true; fail "dkms install"; }
 	dkms status moobfs | grep -q "^moobfs/$pver, $K, x86_64: installed" || fail "dkms status: $(dkms status moobfs)"
 fi
 modprobe moobfs_layer || fail "modprobe"

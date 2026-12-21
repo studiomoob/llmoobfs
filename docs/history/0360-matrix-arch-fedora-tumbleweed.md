@@ -78,6 +78,12 @@ This branch is `main` plus the four commits of the RPM and Arch branches (journa
   0-3: `MOOB_DISTRO=tumbleweed make rpm-test` 17:53 to 18:06 Brasília time, ELAPSED 652 s,
   `MOOBFS_RPM_PASS` with the kernel upgrade and the administrator's step; `MOOB_DISTRO=fedora45
   make rpm-test` 18:06 to 18:27, ELAPSED 1189 s, `MOOBFS_RPM_PASS` with the kernel upgrade.
+- The Lint job of pull request 251 failed on 2026-12-21 on one ShellCheck style warning, SC2002
+  (useless `cat`), in the new upgrade phase of `vm/arch-test/guest.sh`; the local ShellCheck
+  0.11.0 did not report it. The line reads the DKMS build log with `tail -n 40 <file>` directly,
+  with `|| true` so that, under `set -eu`, a missing log still reaches `fail "dkms install"`
+  as the pipeline did. `make lint` passes locally; the change touches only the diagnostic output
+  of a failure path, so the Arch run was not repeated.
 - Rebased on 2026-12-21 onto `main` with the file-manager integrations (pull request 247). Both
   branches had added a way to size the guest of `vm/install-test/`: `MOOB_SMP` and `MOOB_MEM`
   there, `MOOB_VM_CPUS` and `MOOB_VM_MEM` here (the names `vm/arch-test/` uses). The guest now
