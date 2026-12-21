@@ -213,12 +213,22 @@ Commands and results; times are Brasília time.
   `mcp` package is installed neither on this Mac nor on the Mac mini, and nothing was installed.
   `test_mcp_scope.py` covers the same `Memory` code without the SDK and ran on the Linux host;
   `mcp_mounted.py` (the stdio acceptance) was not extended.
+  *Dated note, 2026-12-21 (recorded in journal 0362):* `test_mcp.py` has since run, for the
+  first time, on the IBM LinuxONE s390x VM (Ubuntu 24.04, Python 3.12.3, a throwaway venv with
+  `mcp==2.3.0`, `mcp-types` 2.3.0 and `pydantic` 2.14.4; the library installed from `main` at
+  `00633fd9` with `pip install ./python[mcp]`; an ordinary user, ext4 temporary directory), run
+  by another Claude Code subagent of the session: `MOOBFS_TEST_INSTALLED=1 python -m unittest -v
+  test_mcp`, `Ran 11 tests`, `OK`, no skip (the scoped tools' schema case included);
+  `test_mcp_scope`, `Ran 10 tests`, `OK`; all of `python/tests` installed, `Ran 118 tests`,
+  `OK (skipped=5)` (four need `langgraph`, one root). Still not run: `mcp_mounted.py` (root and a
+  mounted layer), and `mcp` versions other than 2.3.0.
 - `forms_equal.py` (the brute-force oracle of `find`) does not run on scopes; `find` on a scope
   is compared with the unscoped kernel answer below the scope in `kernel_equal.py`.
 - The probe may build the domain's index, as any first query would.
 - `info_near` cannot reach the root through a bind mount of a subdirectory of the layer; the
   probe answers then.
 - The C tool `moobfs query` has no scoped mode.
+  *Dated note, 2026-12-21:* it has one now, `moobfs query --scoped` (journal 0362, local branch).
 
 ## Depends on the kernel branch
 
@@ -327,3 +337,7 @@ was copied to `~/e14lib` (the main session, Claude Code). Results:
 Give the batch's pull request the maintainer's decision; add a scoped mode to the C tool
 `moobfs query`; run `test_mcp.py` and extend `mcp_mounted.py` where the `mcp` package is
 installed.
+
+*Dated note, 2026-12-21:* the C tool's scoped mode is journal 0362's; `test_mcp.py` ran on the
+LinuxONE s390x host (11 tests, OK; see the dated note under "Limitations"); left: extend and run
+`mcp_mounted.py`.
