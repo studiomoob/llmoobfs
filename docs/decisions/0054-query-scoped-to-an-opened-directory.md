@@ -21,6 +21,13 @@ author). It found nothing critical or high. The maintainer's decisions of 2026-1
 questions are recorded as dated notes in sections 3 and 4 below, and the review's findings and
 the changes they led to in journal 0354. Still local, not in a pull request.
 
+*Status note, 2026-12-21 (journal 0364):* **implemented and on `main`**. The kernel part entered
+in PR 245 (merge `07170030`, 2026-12-20), whose CI ran step `scopedquery` on every kernel of the
+matrix, under KASAN/lockdep included; the Python library's `moobfs.Scope` and the MCP server's
+`--scope` in PR 246 (`00633fd9`, 2026-12-21, journal 0361); the C tool's `moobfs query --scoped`
+in PR 248 (journal 0362). Not yet in a tag: the stage-3 tag follows a new 72-hour campaign on a
+`layer/` with this change. The two notes above are kept as written.
+
 Numbering: `main` ends at ADR-0049, and other local branches use numbers up to ADR-0053, so this
 proposal takes 0054. The number is confirmed when the batch is integrated.
 

@@ -206,3 +206,15 @@ lost (not known to be compromised): the index is now signed at each deploy by a 
 only as a secret of the `github-pages` environment, after every package is rebuilt from its tag
 and found equal to the committed expected hashes. Hosts that installed the old key must replace
 it (`docs/operations.md`); the new fingerprint is in `SECURITY.md`.
+
+*Update, 2026-12-21 ([journal 0364](history/0364-e14-merged-surfaces-and-access-table.md)):*
+roadmap item E14 ([ADR-0054](decisions/0054-query-scoped-to-an-opened-directory.md)) is on
+`main`, not yet in a tag. A request flag, `MOOB_QUERY2_F_SCOPED`, lets `QUERY2`, `QUERY2_BATCH`
+and `QUERY3` run on a directory below the domain directory and answer only for files below it,
+each proven by a lookup from it (spec-query-v2 §4.7; PR 245, journal 0354). Its step
+`scopedquery` passed in that pull request's CI on every kernel of the matrix and under
+KASAN/lockdep on 6.12.116, 7.0.14, 7.3.3 and 7.3.4. The Python library's `moobfs.Scope` and the
+MCP server's `--scope` (PR 246, journal 0361) and the C tool's `moobfs query --scoped` (PR 248,
+journal 0362) use it, never falling back to an unscoped answer. The stage-3 tag waits for a new
+72-hour campaign on a `layer/` with E14; E10's measurement against FUSE runs after that campaign,
+since the benchmark host must be idle.

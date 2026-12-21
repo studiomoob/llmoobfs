@@ -218,3 +218,15 @@ cada publicação por uma chave nova, guardada só como segredo do ambiente `git
 que cada pacote é recompilado da sua tag e confere com os hashes esperados que estão no
 repositório. Quem instalou a chave antiga precisa trocá-la (`docs/operations.md`); o fingerprint
 novo está no `SECURITY.md`.
+
+*Atualização, 2026-12-21 ([diário 0364](history/0364-e14-merged-surfaces-and-access-table.md)):*
+o item E14 do roadmap ([ADR-0054](decisions/0054-query-scoped-to-an-opened-directory.md)) está na
+`main`, ainda sem tag. Uma flag de pedido, `MOOB_QUERY2_F_SCOPED`, deixa `QUERY2`, `QUERY2_BATCH`
+e `QUERY3` rodarem num diretório abaixo do diretório do domínio e responderem só pelos arquivos
+abaixo dele, cada um provado por uma busca a partir dele (spec-query-v2 §4.7; PR 245, diário
+0354). O passo `scopedquery` passou no CI desse pull request em todos os kernels da matriz e com
+KASAN/lockdep no 6.12.116, 7.0.14, 7.3.3 e 7.3.4. O `moobfs.Scope` da biblioteca Python e o
+`--scope` do servidor MCP (PR 246, diário 0361) e o `moobfs query --scoped` da ferramenta em C
+(PR 248, diário 0362) usam a flag, sem nunca cair numa resposta sem escopo. A tag da etapa 3
+espera uma nova campanha de 72 horas num `layer/` com a E14; a medição da E10 contra o FUSE roda
+depois dessa campanha, porque a máquina de benchmark precisa estar ociosa.

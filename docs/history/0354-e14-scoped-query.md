@@ -7,6 +7,11 @@ assistant, a subagent of the session) for the maintainer. Effort recorded: calen
 4 h 40 min for the first round, of which about 2 h 05 min waiting for the full KASAN suite, and
 about 1 h 10 min so far for the review follow-up. Estimated effort (ADR-0054): M.
 
+*Note, 2026-12-21 (journal 0364):* merged in PR #245 (`07170030`, 2026-12-20 at 14:37 Brasília
+time). Status, which read "implemented, reviewed (AI-assisted) and validated locally (not pushed,
+not merged)": **done and merged**; PR 245's CI printed `SCOPEDQUERY_PASS` on the six native
+kernels and the four KASAN/lockdep legs. The text below is kept as written.
+
 ## Goal
 
 Roadmap E14, the first kernel feature after v0.7.0-experimental (ADR-0042: one feature at a

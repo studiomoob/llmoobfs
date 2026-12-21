@@ -176,6 +176,8 @@ through a private advisory.
 > critical or high; after it, the proof compares the inode's generation, a scoped call needs
 > read and search on the directories between the domain directory and the scope, and
 > `docs/security-property.md` states the property for scoped calls.
+> Note from 2026-12-21 (journal 0364): ADR-0054 is on `main` since PR 245 (merged 2026-12-20);
+> the Python library and MCP server (PR 246) and the C tool (PR 248) use it. Not yet in a tag.
 
 Precedent: the `override_creds=off` discussion in overlayfs showed that, without a written
 model, reviewers cannot tell whether the credentials scheme is exploitable.
@@ -676,7 +678,10 @@ runners) or the test host (KVM).
 ### S22. Security operations from the OSTIF best-practices guide (added 2026-10-26, journal 0205)
 
 Effort: S. *Status, 2026-10-26:* documented in this batch; the subscriptions of item 3 are the
-maintainer's action.
+maintainer's action. *Re-read, 2026-12-21 (journal 0364):* the access table of
+`docs/security-operations.md` §1 compared with GitHub's API, read only; nothing had changed on
+GitHub, and the table gained what it had left out (the organization's GitHub Apps, the Actions
+settings, the environment's administrator bypass, two rules of `main`).
 
 The OSTIF guide (chapters 2 to 7) checked against the repository. Already in place: private
 reporting, `SECURITY.md` with response targets and disclosure terms, the threat model (S1),

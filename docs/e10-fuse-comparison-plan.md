@@ -221,6 +221,10 @@ journal 0317's with a known difference of kernel:
 - **Host**: the Mac mini of journal 0042 (Intel Core i7-2635QM, 4 cores, 8 threads), Debian 13 on
   bare metal, the ext4 bench partition of M4. Nothing else running: not during the 72-hour syzkaller
   campaign (until 2026-12-17 11:21 BRT), not across the weekly Sunday 23:00 round.
+  *Note, 2026-12-21 (journal 0364):* that date was the first campaign's (journal 0327). The
+  maintainer decided on 2026-12-21 that E10 runs after the new stage-3 72-hour campaign on `main`
+  (with E14), not in parallel with it, because the host must be idle; §8 step 3 already says
+  "after the stage-3 campaign".
 - **Kernel** (decided 2026-12-14): io_uring for FUSE needs Linux 6.14 or later, and the host's 6.12
   has none (the `FUSE_OVER_IO_URING` flag is absent from its `include/uapi/linux/fuse.h`). E10, and
   only E10, runs on a 7.3.y stable kernel (the newest on the day, a series the module's DKMS matrix

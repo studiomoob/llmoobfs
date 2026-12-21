@@ -15,8 +15,8 @@
   with) and carries the MCP registry's `mcp-name:` marker; `python/MANIFEST.in` adds the test
   helpers to the sdist. Not run on GitHub: the PyPI account, the pending publisher and the
   environment are the maintainer's steps (journal 0359).
-- **UAPI: scoped queries (roadmap E14, ADR-0054, spec-query-v2 §4.7, journal 0354; implemented
-  locally, not yet in a pull request).** A new request flag, `MOOB_QUERY2_F_SCOPED` (bit 0 of
+- **UAPI: scoped queries (roadmap E14, ADR-0054, spec-query-v2 §4.7, journal 0354; merged in
+  PR #245).** A new request flag, `MOOB_QUERY2_F_SCOPED` (bit 0 of
   `flags`, a field checked for zero until now; `base.flags` in `QUERY3`), lets `QUERY2`,
   `QUERY2_BATCH` and `QUERY3` run on a directory below the domain directory and answer only for
   files below it, with paths relative to it; each result is proven by a lookup from that
@@ -31,8 +31,8 @@
   `moobfs query --scoped` (journal 0362) use the flag. New VM step `scopedquery` (`tests/scoped.c`).
   `docs/security-property.md` states the property for scoped calls, and
   `scripts/check-retired-claims.sh` now checks it.
-- **Python library and MCP server: scoped queries (roadmap E14, journal 0361; local branch
-  `claudiofp/e14-lib`, on top of the kernel branch).** `moobfs.Scope(directory)` opens a
+- **Python library and MCP server: scoped queries (roadmap E14, journal 0361; merged in
+  PR #246).** `moobfs.Scope(directory)` opens a
   directory of a domain once and sends every `QUERY2`, `QUERY2_BATCH` and `QUERY3` on that
   descriptor with `MOOB_QUERY2_F_SCOPED`; paths come back relative to it, and `query`, `batch`,
   `find` (whose cursor is bound to the scope) and `values=` work as on a `Domain`. An older
@@ -48,8 +48,8 @@
   (`RESOLVE_BENEATH`, no mount crossing, no links) where available and only when its device and
   inode are the result's; a `Scope` is safe to close while another thread queries it. `python -m moobfs.mcp --scope DOMAIN/DIR` confines every tool to one
   directory, opened at start without following links; the tools then take no domain argument
-  and the server refuses to start without scoped queries. The C tool `moobfs query` has no
-  scoped mode yet.
+  and the server refuses to start without scoped queries. The C tool's scoped mode is
+  `moobfs query --scoped` (below).
 - File-manager integrations (ADR-0058, proposed; journal 0357): `moobfs.desktop` in the Python
   library, a GNOME Files (Nautilus 43+) and Nemo extension with columns, a properties page and a
   "MoobFS" menu, Dolphin service menus, Thunar custom actions, and the `moobfs-fm` helper
@@ -62,10 +62,7 @@
   `nemo-moobfs` and `dolphin-moobfs`, built with the other two by `make deb`, reproducible, and
   installed, upgraded, rolled back and purged by `make package-test` with a smoke test of the
   helper and the extension. Not yet in the apt repository: adding them is a release step.
-  and the server refuses to start without scoped queries. The C tool's scoped mode is the next
-  entry.
-- **`moobfs query --scoped` (roadmap E14, journal 0362; local branch `claudiofp/e14-cli`, not
-  merged).** The C tool sets `MOOB_QUERY2_F_SCOPED` on every `QUERY2` and `QUERY3` it sends, so
+- **`moobfs query --scoped` (roadmap E14, journal 0362; PR #248).** The C tool sets `MOOB_QUERY2_F_SCOPED` on every `QUERY2` and `QUERY3` it sends, so
   `<dir>` may be a domain directory or any directory below one, with paths relative to it. It
   never answers from an unscoped query (the domain or the mount-wide `QUERY`): a module older
   than E14 (`GET_INFO` on the mount root without `MOOB_FLAG_QUERY_SCOPED`, or, when the root
@@ -79,6 +76,17 @@
   error. New offline test `tests/tools-scoped.sh` (`make hostile-test`, through the
   `LD_PRELOAD` stand-in `tests/fake-query2.c`); the step `scopedquery` compares the tool's
   scoped answers with its filtered unscoped ones.
+- Documentation (journal 0364): E14 is on `main` (PRs 245, 246 and 248), and the surfaces that
+  still called it local say so: `ROADMAP.md`, ADR-0054's status, `docs/security-property.md`,
+  `docs/security-roadmap.md`, `docs/testing.md` (`SCOPEDQUERY_PASS` in the CI of PRs 245 and 248),
+  the README's evidence table and `docs/status.md` in both languages, the journey page, and the
+  journal index with dated notes on journals 0354, 0357, 0361 and 0362. `docs/compatibility.md`
+  §3 lists the scoped flag and `MOOB_FLAG_QUERY_SCOPED`. E10's measurement runs after the
+  stage-3 campaign (the maintainer's decision of 2026-12-21). Retired wordings in
+  `docs/retired-claims.txt`. The access table of `docs/security-operations.md` §1, re-read
+  against GitHub (S22), gains the organization's GitHub Apps, the Actions settings, the
+  `github-pages` environment's administrator bypass and two rules of `main`; `GOVERNANCE.md` no
+  longer says administrators keep a bypass (the ruleset has none).
 - **The apt repository's signing key changed; hosts that use it must replace the key**
   (ADR-0055, journal 0352). The passphrase of the key of 2026-11-17
   (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`) is lost, so it can no longer sign; it is

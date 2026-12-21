@@ -19,11 +19,12 @@ unless privacy or security calls for the documented private contact.
 
 ## Repository controls
 
-The main branch requires pull requests, the tool/sanitizer and native-VM checks,
-an up-to-date branch and resolved review conversations for contributors subject
-to protection. Force pushes and deletion are disabled. No numeric approval quota
+The main branch requires pull requests, the tool/sanitizer, native-VM and
+KASAN/lockdep checks, an up-to-date branch and resolved review conversations.
+Force pushes and deletion are disabled. No numeric approval quota
 is enforced while the project has a single maintainer; maintainers still review
-contributions. Administrators currently retain bypass for repository maintenance.
+contributions. A repository ruleset repeats these rules with no bypass actor,
+administrators included, and allows only merge commits (journals 0217 and 0364).
 GitHub Pages deploys the versioned static site from main through Actions.
 Who has access to what, and the incident procedure, are in
 `docs/security-operations.md`.
