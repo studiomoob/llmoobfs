@@ -2627,11 +2627,11 @@ Read on 2026-12-19, while adding `moobfs.Scope` and `moobfs.mcp --scope`. The ke
   menus, which KF6 runs only when executable), `no-manual-page` and
   `copyright-without-copyright-notice` (both open, journal 0357).
 
-## §TBD-e14cli. The scoped query in the C tool (journal 0362, ADR-0054)
+## 100. The scoped query in the C tool (journal 0362, ADR-0054)
 
 Read on 2026-12-21, while adding `moobfs query --scoped`. The kernel contract is §97 and
 spec-query-v2 §4.7; the behaviour copied is the Python library's `moobfs.Scope` (§98, journal
-0361). The number is a placeholder, to be given when the branch enters `main`.
+0361).
 
 - `include/uapi/linux/openat2.h` (`struct open_how`; `RESOLVE_NO_XDEV` 0x01, `RESOLVE_NO_SYMLINKS`
   0x04, `RESOLVE_BENEATH` 0x08) and `__NR_openat2` 437 in `asm-generic/unistd.h` and s390x's

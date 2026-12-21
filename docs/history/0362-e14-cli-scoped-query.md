@@ -79,7 +79,7 @@ detected and never answered by something wider. No change to `layer/` or to the 
   `scoped_queries` true and false.
 - Records: this journal and its index line; `CHANGELOG.md` (a new entry; the two E14 entries no
   longer say the C tool has no scoped mode); `ROADMAP.md` E14 row; `docs/testing.md`
-  (`hostile-test` row, `SCOPEDQUERY_PASS` row); `docs/references.md` §TBD-e14cli;
+  (`hostile-test` row, `SCOPEDQUERY_PASS` row); `docs/references.md` §100;
   `docs/retired-claims.txt`. Also, at the coordinator's request, dated notes in journal 0361
   (below) and the `make pylib-test` row of `docs/testing.md`.
 
