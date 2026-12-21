@@ -186,7 +186,7 @@ conta para uma tag da `main`, cujo `layer/` mudou depois dela (o apelido de tipo
 Linux 7.4 e a string de versão, o mesmo código no 6.12, no 7.0 e no 7.3), e a tag da etapa 3 espera
 uma nova campanha de 72 horas depois do item E14 do roadmap (ADR-0054), que muda o `layer/` de
 qualquer forma. Nada disso estava numa tag nessa data; tudo isso está na `v0.7.0-experimental` (atualização de
-2026-12-18 abaixo).
+2026-12-18 abaixo). *Atualização, 2026-12-21 (diário 0363):* a tag da etapa 3 será a `v0.8.0-experimental`; a campanha roda na `main` depois que a versão `0.8.0` do módulo e as chamadas com escopo da descrição do syzkaller entrarem, e seu replay precisa terminar; não iniciada.
 
 *Atualização, 2026-12-15 ([diário 0344](history/0344-agent-tool-trials.md)), depois da
 `v0.6.2-experimental`, na `v0.7.0-experimental`:* testes com ferramentas de agentes, com clientes MCP roteirizados, numa máquina s390x

@@ -262,7 +262,7 @@ lockdep and kmemleak, 2 vCPUs), on the same tree as the full `make vm-test` belo
   on purpose (compatibility rule 1, a reserved bit given a meaning). The test now refuses bit 1,
   and bit 0 together with bit 31 (commit "tests: q2invalid refuses unknown request flags"). No
   other test or tool sets the request's `flags`. The syzkaller description keeps it at zero
-  (next step).
+  (next step). *Corrected 2026-12-21: see the note under Limitations (journal 0363).*
 - 16:26 to 17:28, killed by the harness's 3600 s timeout (`qemu-system-x86_64: terminating on
   signal 15 ... (timeout)`) during the step `release` on btrfs, after `RELEASE_PASS` on ext4. No
   check had failed. The host was shared with several other sessions' VMs at the time (load
@@ -294,6 +294,11 @@ lockdep and kmemleak, 2 vCPUs), on the same tree as the full `make vm-test` belo
 - The library, the CLI (`moobfs query`) and the MCP adapter have no scoped mode.
 - The syzkaller description (`vm/syzkaller/moobfs.txt`) issues `QUERY2` on domain descriptors
   with `flags` zero only, so fuzzing does not reach the scoped path yet.
+  *Note, 2026-12-21 (journal 0363):* not so. Since before E14 the description gives `flags` of
+  `QUERY2`, `QUERY2_BATCH` and `QUERY3`'s base the range `int32[0:1]`, which includes bit 0, and
+  `openat$moobfs_dom` opens any path, so the fuzzer could send a scoped request; no seed did, and
+  `QUERY3` was never in the manager's enabled calls. Journal 0363 adds calls with the flag fixed,
+  two seeds below a domain directory and `QUERY3` to the enabled calls.
 - Public surfaces: `docs/security-roadmap.md` has dated notes; since the review,
   `docs/security-property.md` states the property for scoped calls (it is not listed in
   `docs/public-surfaces.md`, which this branch leaves to the integration), and

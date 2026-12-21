@@ -177,7 +177,7 @@ crash and a coverage plateau (journal 0327); *note, 2026-12-18 (journal 0353):* 
 for a tag of `main`, whose `layer/` changed after it (the Linux 7.4 port's type alias and the
 version string, the same code on 6.12, 7.0 and 7.3), and the stage-3 tag waits for one new 72-hour
 campaign after roadmap item E14 (ADR-0054), which changes `layer/` anyway. None of this was in a tag on that date; all of it is in `v0.7.0-experimental` (update of
-2026-12-18 below).
+2026-12-18 below). *Update, 2026-12-21 (journal 0363):* the stage-3 tag will be `v0.8.0-experimental`; the campaign runs on `main` after the module version `0.8.0` and the scoped calls of the syzkaller description are merged, and its replay must finish; not started.
 
 *Update, 2026-12-15 ([journal 0344](history/0344-agent-tool-trials.md)), after
 `v0.6.2-experimental`, in `v0.7.0-experimental`:* agent-tool trials with scripted MCP clients on one slow s390x host (2 vCPUs shared with
