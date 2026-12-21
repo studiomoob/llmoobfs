@@ -285,17 +285,27 @@ phase1() {
 
 # ADR-0049 item 4 (journal 0360), as `make package-test` does it on Debian (journal 0325): with the
 # packages installed and the layer's data in place, a kernel upgrade is an ordinary install by the
-# package manager. Fedora's dkms has a kernel-install plugin, run by the kernel's scriptlets;
-# openSUSE's dkms has the same plugin, but openSUSE's kernel scriptlets on a GRUB system do not
-# call kernel-install, and dkms.service builds for the running kernel at boot (journal 0360). The
-# test records which of the two built the module, and requires the build, the signature and the
-# load on the new kernel in phase 2.
+# package manager. Fedora's dkms has a kernel-install plugin, run by the kernel's scriptlets, which
+# builds at install. openSUSE's dkms has the same plugin, but openSUSE's kernel scriptlets on a
+# GRUB system do not call kernel-install; there dkms.service builds for the running kernel at
+# boot, once the administrator has enabled it (ADMIN_STEP). The test records which of the two
+# built the module, and requires the build, the signature and the load on the new kernel in
+# phase 2.
 kernel_upgrade() {
 	listed=$(sed -n 's/^BUILD_EXCLUSIVE_KERNEL="\(.*\)"$/\1/p' "/usr/src/moobfs-$V/dkms.conf")
 	[ -n "$listed" ] || fail "no BUILD_EXCLUSIVE_KERNEL in dkms.conf"
 	echo "$KVER2" | grep -Eq "$listed" || fail "$KVER2 is not listed in dkms.conf"
 	if echo "$KUNL" | grep -Eq "$listed"; then fail "$KUNL is listed in dkms.conf"; fi
 	if dkms status moobfs | grep -q ", $KVER2, "; then fail "a build for $KVER2 exists before the upgrade"; fi
+	if [ "$DISTRO" = tumbleweed ]; then
+		# The administrator's step of docs/operations.md, "Kernel upgrades", on openSUSE with GRUB
+		# (decided 2026-12-21, journal 0360): neither the package nor openSUSE's presets enable
+		# dkms.service, and nothing else builds the module for a new kernel there. The test does
+		# what the guide tells the administrator to do; the package does not do it.
+		was=$(systemctl is-enabled dkms.service 2>&1 || true)
+		systemctl enable dkms.service >/dev/null 2>&1 || fail "systemctl enable dkms.service"
+		mark "ADMIN_STEP: systemctl enable dkms.service, the documented administrator step on openSUSE (docs/operations.md), not done by the package; it was '$was'"
+	fi
 	fetch_pinned "$KBASE2" "$KPKGS2"
 	# shellcheck disable=SC2046   # one file name per word
 	pm_install kernel-upgrade.log $(pinned_files "$KPKGS2") ||
