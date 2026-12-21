@@ -9,11 +9,13 @@ from .attrs import Value, get_attrs, name_ok, remove_attr, set_attr, validate
 from .domain import Domain, get_info, layer_mounted, usable_info
 from .forms import In, Not, Or, Page
 from .publish import file_mode_for, publish
-from .query import KernelUnavailable, Match, Order, QueryRefused, Term, Valued
+from .query import (KernelUnavailable, Match, Order, QueryRefused, ScopeRemoved, ScopeUnsupported,
+                    Term, Valued)
+from .scope import Scope, scope_supported
 
 __version__ = "0.1.0"
 
 __all__ = ["Domain", "In", "KernelUnavailable", "Match", "Not", "Or", "Order", "Page", "QueryRefused",
-           "Term", "Value", "Valued",
+           "Scope", "ScopeRemoved", "ScopeUnsupported", "Term", "Value", "Valued",
            "file_mode_for", "get_attrs", "get_info", "layer_mounted", "name_ok", "publish",
-           "remove_attr", "set_attr", "usable_info", "validate"]
+           "remove_attr", "scope_supported", "set_attr", "usable_info", "validate"]

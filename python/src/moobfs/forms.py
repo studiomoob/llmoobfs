@@ -4,9 +4,9 @@ step 2, journal 0341): "any of these values" (In), OR across whole conjunctions 
 four ANDed terms, and a negation of a term (Not) applied to results already returned.
 
 The kernel still authorizes every result: each answer comes from a QUERY2, QUERY2_BATCH or QUERY3
-call on the domain directory, and the library only drops answers (a term the kernel was not sent,
-a duplicate, a result before the cursor) or orders them. It never adds a file the kernel did not
-return.
+call on the domain directory (or, for moobfs.Scope, a scoped call on its directory), and the
+library only drops answers (a term the kernel was not sent, a duplicate, a result before the
+cursor) or orders them. It never adds a file the kernel did not return.
 
 - An expression is normalized to an OR of conjunctions (disjunctive normal form); an In is one
   conjunction per value, as Haiku's BFS iterates one index per OR leaf (src/system/kernel/fs/
@@ -210,11 +210,24 @@ def normalize(where, order=None):
     return out
 
 
-def digest(conjs, order):
-    """16 bytes naming the normalized query, carried in its cursor."""
+def _scoped(domain):
+    """Whether the domain object issues scoped queries (moobfs.Scope); any object with the
+    attributes find uses will do."""
+    return getattr(domain, "scoped", False)
+
+
+def _scope_salt(domain):
+    return getattr(domain, "_cursor_scope", b"")
+
+
+def digest(conjs, order, scope=b""):
+    """16 bytes naming the normalized query, carried in its cursor. scope names the directory
+    of a scoped query (moobfs.Scope), so that its cursor is refused elsewhere; empty for a
+    domain, whose cursors are unchanged."""
     h = hashlib.sha256()
     h.update(repr([c.key() for c in conjs]).encode())
     h.update(b"" if order is None else repr((order.name, order.type, order.descending)).encode())
+    h.update(scope)
     return h.digest()[:16]
 
 
@@ -357,13 +370,14 @@ class Reader:
         if proj and d.query3 is not False:
             try:
                 got, nxt = q.kernel_page3(self.fd, kernel, proj, order, cursor or None, limit,
-                                          stats=d.stats)
+                                          stats=d.stats, scoped=_scoped(d))
             except q.Query3Unsupported:
                 d.query3 = False
             else:
                 d.query3 = True
         if got is None:
-            got, nxt = q.kernel_page(self.fd, kernel, order, cursor or None, limit, stats=d.stats)
+            got, nxt = q.kernel_page(self.fd, kernel, order, cursor or None, limit, stats=d.stats,
+                                     scoped=_scoped(d))
             got = [q.Valued(m.path, m.ino, {}, True) for m in got]
             proj = []
         rows = []
@@ -436,7 +450,8 @@ def _kernel_union(domain, fd, conjs, values):
     plain = [c for c in conjs if not c.rest and values is None]
     for i in range(0, len(plain), u.BATCH_MAX):
         chunk = plain[i:i + u.BATCH_MAX]
-        for answers in q.kernel_batch(fd, [(c.kernel, None) for c in chunk], stats=domain.stats):
+        for answers in q.kernel_batch(fd, [(c.kernel, None) for c in chunk], stats=domain.stats,
+                                      scoped=_scoped(domain)):
             for m in answers:
                 found.setdefault(m.ino, m)
     for c in conjs:
@@ -508,7 +523,7 @@ class _Stream:
 
 
 def _kernel_merge(domain, fd, conjs, order, limit, cursor, values, page):
-    dig = digest(conjs, order)
+    dig = digest(conjs, order, _scope_salt(domain))
     if cursor is None:
         last_raw, states = None, [b""] * len(conjs)
     else:
@@ -557,7 +572,7 @@ def scan_find(domain, cands, conjs, order, limit, cursor, values):
     if order is None:
         hits.sort(key=lambda c: c[1])
         return Page([_scan_result(domain, c, values) for c in hits], None)
-    dig = digest(conjs, order)
+    dig = digest(conjs, order, _scope_salt(domain))
     last = None if cursor is None else \
         _last_key(decode_cursor(cursor, dig, len(conjs), order.type)[0])
     hits = [c for c in hits if c[2].get(order.name) is not None

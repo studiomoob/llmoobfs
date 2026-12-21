@@ -372,3 +372,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0354 — E14: the scoped query implemented and its AI-assisted review addressed (ADR-0054, `MOOB_QUERY2_F_SCOPED`; local branch)](0354-e14-scoped-query.md)
 - [0358 — E4 and E5 closed: the multi-mode harness and the E5 reproducers on x86-64 under KASAN](0358-e4-e5-runs-under-kasan.md)
 - [0359 — The Python library prepared for PyPI: ADR-0059 (accepted), the Trusted Publishing workflow, the local build check (in progress)](0359-python-library-pypi.md)
+- [0361 — E14 in user space: `moobfs.Scope` and the MCP server's `--scope`; AI review addressed and validated under KASAN (local branch)](0361-e14-library-and-mcp.md)

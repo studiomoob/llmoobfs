@@ -47,13 +47,19 @@ def layer_mounted(path):
 
 def get_info(mount_root):
     """MOOB_IOC_GET_INFO on the mount root, as a dict. The index counters are zero unless the
-    caller has CAP_SYS_ADMIN (flags has FLAG_COUNTERS then)."""
-    info = u.Info()
+    caller has CAP_SYS_ADMIN (flags has FLAG_COUNTERS then). flags has FLAG_QUERY_SCOPED when
+    the module serves scoped queries (moobfs.Scope)."""
     fd = os.open(mount_root, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        fcntl.ioctl(fd, u.IOC_GET_INFO, info)
+        return info_of_fd(fd)
     finally:
         os.close(fd)
+
+
+def info_of_fd(fd):
+    """MOOB_IOC_GET_INFO on an open descriptor of the mount root, as a dict."""
+    info = u.Info()
+    fcntl.ioctl(fd, u.IOC_GET_INFO, info)
     out = {name: getattr(info, name) for name, _ in u.Info._fields_ if name != "reserved"}
     out["lower_fs"] = info.lower_fs.decode(errors="replace")
     return out
@@ -71,7 +77,12 @@ class Domain:
     scan) or "scan" (never ask the kernel). With on_refusal="scan", a QueryRefused from the
     kernel is answered by the scan instead of raised. last_backend says which one answered;
     stats counts the QUERY2 and QUERY2_BATCH calls ("query2_calls"), the QUERY3 calls
-    ("query3_calls") and the walks ("scans")."""
+    ("query3_calls") and the walks ("scans").
+
+    For a query confined to a directory below the domain directory, see moobfs.Scope."""
+
+    scoped = False          # MOOB_QUERY2_F_SCOPED on every request (moobfs.Scope)
+    _cursor_scope = b""     # what binds a find() cursor to the directory, besides the query
 
     def __init__(self, path, backend="auto", on_refusal="raise"):
         if backend not in BACKENDS:
@@ -123,7 +134,8 @@ class Domain:
         (MOOB_RES_VALUES_INCOMPLETE), every value on a module without QUERY3, and every value
         of a scan are read from the file with getxattr, as the caller."""
         if values is None:
-            return self._answer(lambda fd: q.kernel_query(fd, terms, order, stats=self.stats),
+            return self._answer(lambda fd: q.kernel_query(fd, terms, order, stats=self.stats,
+                                                          scoped=self.scoped),
                                 lambda: scan.scan_query(self.path, terms, order))
         names = q.check_projection(values)
         return self._answer(lambda fd: self._kernel_valued(fd, terms, order, names),
@@ -133,14 +145,15 @@ class Domain:
     def _kernel_valued(self, fd, terms, order, names):
         if self.query3 is not False:
             try:
-                out = q.kernel_query3(fd, terms, names, order, stats=self.stats)
+                out = q.kernel_query3(fd, terms, names, order, stats=self.stats,
+                                      scoped=self.scoped)
             except q.Query3Unsupported:
                 pass
             else:
                 self.query3 = True
                 return [self._read_values(r.path, r.ino, names, r.values) if r.incomplete
                         else r for r in out]
-        matches = q.kernel_query(fd, terms, order, stats=self.stats)
+        matches = q.kernel_query(fd, terms, order, stats=self.stats, scoped=self.scoped)
         if self.query3 is None:
             self.query3 = False  # QUERY2 answered what QUERY3 refused: a module without it
         return [self._read_values(m.path, m.ino, names) for m in matches]
@@ -157,13 +170,24 @@ class Domain:
             if path is None:
                 continue
             try:
-                raw = os.getxattr(os.path.join(self.path, path), u.PREFIX + n,
-                                  follow_symlinks=False)
+                raw = self._getxattr(path, u.PREFIX + n)
             except OSError:
                 continue
             v = Value.decode(raw)
             got[n] = v if v is not None and v.type != u.T_RAW else None
         return q.Valued(path, ino, got, False)
+
+    def _getxattr(self, path, name):
+        """The raw value of name on the result at path, without following a final link."""
+        return os.getxattr(os.path.join(self.path, path), name, follow_symlinks=False)
+
+    def _open_result(self, path, flags):
+        """A descriptor of the result at path (relative to this directory)."""
+        return os.open(os.path.join(self.path, path), flags)
+
+    def _same_file(self, st, ino):
+        """Whether st, of the file opened at a result's path, is the result's inode."""
+        return st.st_ino == ino
 
     def _file_values(self, path, ino, names):
         """{name: Value or None} of names read from the file at path (relative to the domain),
@@ -172,13 +196,15 @@ class Domain:
         checked, so they are that file's. Other errors are raised."""
         flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
         try:
-            fd = os.open(os.path.join(self.path, path), flags)
+            fd = self._open_result(path, flags)
         except OSError as err:
-            if err.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.ESTALE):
+            # EXDEV: a Scope's lookup would leave its descriptor's subtree or mount
+            if err.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.ESTALE,
+                             errno.EXDEV):
                 return None
             raise
         try:
-            if os.fstat(fd).st_ino != ino:
+            if not self._same_file(os.fstat(fd), ino):
                 return None
             out = {}
             for n in names:
@@ -200,7 +226,8 @@ class Domain:
         """Answers of up to 8 (terms, order) requests, one list each: "in a set" is one request
         per value, and the union is the caller's (contract section 6)."""
         requests = [(tuple(t), o) for t, o in requests]
-        return self._answer(lambda fd: q.kernel_batch(fd, requests, stats=self.stats),
+        return self._answer(lambda fd: q.kernel_batch(fd, requests, stats=self.stats,
+                                                      scoped=self.scoped),
                             lambda: scan.scan_batch(self.path, requests))
 
     def find(self, *where, order=None, limit=None, cursor=None, values=None):

@@ -63,6 +63,7 @@ class FakeKernel:
         self.calls = 0
         self.epoch = 0             # a remount: cursors of an older epoch are refused
         self.stale_always = False
+        self.flags_seen = set()    # the scoped argument of every call
 
     @property
     def byino(self):
@@ -107,10 +108,14 @@ class FakeKernel:
         return [qm.Match(None if c[1] in self.path_none else c[0].decode(), c[1])
                 for c in page], nxt
 
-    def page(self, fd, terms, order=None, cursor=None, limit=u.MAX_LIMIT, stats=None):
+    def page(self, fd, terms, order=None, cursor=None, limit=u.MAX_LIMIT, stats=None,
+             scoped=False):
+        self.flags_seen.add(scoped)
         return self._answer(terms, order, cursor, limit)
 
-    def page3(self, fd, terms, names, order=None, cursor=None, limit=u.MAX_LIMIT, stats=None):
+    def page3(self, fd, terms, names, order=None, cursor=None, limit=u.MAX_LIMIT, stats=None,
+              scoped=False):
+        self.flags_seen.add(scoped)
         if not self.query3:
             raise qm.Query3Unsupported()
         assert 0 < len(names) <= u.PROJ_MAX
@@ -120,7 +125,8 @@ class FakeKernel:
                           m.ino in self.incomplete)
                 for m in page], nxt
 
-    def batch(self, fd, requests, page=u.MAX_LIMIT, stats=None):
+    def batch(self, fd, requests, page=u.MAX_LIMIT, stats=None, scoped=False):
+        self.flags_seen.add(scoped)
         assert 0 < len(requests) <= u.BATCH_MAX
         self.calls += 1
         return [[qm.Match(None if m.ino in self.path_none else m.path, m.ino)
