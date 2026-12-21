@@ -14,14 +14,16 @@ of that organization; the project changes only what belongs to its own repositor
 
 | What | State on 2026-10-26 |
 | --- | --- |
-| Admin on the repository | The three owners of the hosting organization, by inheritance from the organization role; one of them is the maintainer. No direct collaborators on the repository. The external reviewer who reported GHSA-95h9-j7c2-gcw6, GHSA-756j-cgwq-gvwm and GHSA-6xf4-r246-92r6 (2026-10-27) is a collaborator on those three advisories and on their temporary private forks until publication; the forks are to be deleted after publication. |
+| Admin on the repository | The three owners of the hosting organization, by inheritance from the organization role; one of them is the maintainer. No direct collaborators on the repository. The external reviewer who reported GHSA-95h9-j7c2-gcw6, GHSA-756j-cgwq-gvwm and GHSA-6xf4-r246-92r6 (2026-10-27) is a collaborator on those three advisories and on their temporary private forks until publication; the forks are to be deleted after publication. *Re-read 2026-12-21 (journal 0364):* the same reviewer is listed as a collaborator on five advisories, these three and GHSA-3wx4-fh9w-2v66 and GHSA-4gr9-rvgr-44qj, all published on 2026-10-28; no temporary private fork remains. No team has access and no invitation is pending. |
 | Review routing | `CODEOWNERS` routes every path to the maintainer; no approval count is required (`GOVERNANCE.md`). |
-| `main` branch | Pull requests and the checks `Tools and sanitizers`, `Native Linux VM` and `Layer suite under KASAN/lockdep` are required. Force pushes and deletion are disabled. Administrators can bypass the classic protection; signed commits are not required. Since 2026-10-28 a repository ruleset `main` repeats these rules with no bypass and allows only merge commits (journal 0217), so that OpenSSF Scorecard can read the protection with the default token (journal 0225). Since 2026-10-30 the ruleset also blocks a merge that adds a CodeQL alert of high or critical security severity or of error severity (journal 0240). |
+| `main` branch | Pull requests and the checks `Tools and sanitizers`, `Native Linux VM` and `Layer suite under KASAN/lockdep` are required. Force pushes and deletion are disabled. Administrators can bypass the classic protection; signed commits are not required. Since 2026-10-28 a repository ruleset `main` repeats these rules with no bypass and allows only merge commits (journal 0217), so that OpenSSF Scorecard can read the protection with the default token (journal 0225). Since 2026-10-30 the ruleset also blocks a merge that adds a CodeQL alert of high or critical security severity or of error severity (journal 0240). Both the classic protection and the ruleset also require the branch to be up to date with `main` and review conversations resolved, and dismiss stale approvals (read on 2026-12-21, journal 0364; not listed here before). |
 | Releases | Immutable since 2026-10-30: a published release's assets cannot be changed and its tag cannot be moved or deleted (journal 0240). |
 | Web commits | Commits made in the GitHub web interface must carry a `Signed-off-by` line since 2026-10-30 (journal 0240), as the DCO requires of every commit. |
 | Actions secrets | Since 2026-12-18, one environment secret: `APT_SIGNING_KEY` in the `github-pages` environment, the apt repository's signing key, passed only to the step of `.github/workflows/pages.yml` that runs `scripts/apt-site.sh` (ADR-0055, journal 0352). No repository or organization secret; every other workflow uses the job's `GITHUB_TOKEN` only. |
 | Deploy keys | None. |
-| Site | The `github-pages` environment, deployed from `main` by `.github/workflows/pages.yml` with an OIDC token (`id-token: write`). Its deployment branches must be `main` only, since it holds `APT_SIGNING_KEY` (ADR-0055). |
+| Site | The `github-pages` environment, deployed from `main` by `.github/workflows/pages.yml` with an OIDC token (`id-token: write`). Its deployment branches must be `main` only, since it holds `APT_SIGNING_KEY` (ADR-0055). Administrators may bypass the environment's protection rules (GitHub's `can_admins_bypass`, on; read on 2026-12-21, journal 0364). |
+| Actions settings | Read on 2026-12-21 (journal 0364): the default `GITHUB_TOKEN` is read-only and workflows cannot approve pull requests; the setting allows any action, and pinning by full commit SHA is enforced by `scripts/check-pins.sh` in CI, not by GitHub's SHA-pinning setting. No Actions variable, no repository webhook, no self-hosted runner registered on the repository; no Dependabot or Codespaces secret. |
+| GitHub Apps | Organization installations, listed because they reach this repository (read on 2026-12-21, journal 0364; not listed here before). The Claude GitHub App is installed for all of the organization's repositories, this one included, with write access to contents, pull requests, issues, discussions, checks, Actions, workflows and repository hooks. Three other organization apps (Xcode Cloud, Cursor, RISE RISC-V runners) are installed on selected repositories; whether this one is among them cannot be read with a user token, and no workflow of this repository uses them. No app is a bypass actor of the ruleset `main`, so none can change `main` without a pull request and the required checks. |
 | Private vulnerability reporting | Enabled. |
 | Secret scanning and push protection | Enabled. |
 | Dependabot | Alerts enabled; version updates for actions by `.github/dependabot.yml`; automatic security-fix pull requests enabled on 2026-10-26 (journal 0205). |
@@ -56,6 +58,17 @@ Actions secret. Read back on 2026-12-18 with `gh api
 repos/studiomoob/llmoobfs/environments/github-pages` (deployments only from `main`, by a custom
 branch policy) and `.../environments/github-pages/secrets` (one secret, `APT_SIGNING_KEY`, set at
 16:19 UTC).
+*Re-read on 2026-12-21 at 14:06 (journal 0364), for security roadmap S22, not before a tag:*
+the three admins by inheritance, no direct or outside collaborator, no team, no pending
+invitation, no deploy key; no repository, organization, Dependabot or Codespaces secret and no
+variable; one environment, `github-pages`, with one secret (`APT_SIGNING_KEY`, set 2026-12-18)
+and a custom branch policy `main`; the classic protection and the ruleset `main` as in the row
+above; immutable releases, web commit sign-off, private vulnerability reporting, secret
+scanning, push protection, Dependabot alerts and security updates on. Not in the table until
+this date: the organization's GitHub Apps that reach the repository, the Actions settings, the
+environment's administrator bypass and the up-to-date and conversation rules of `main` (rows
+above). Also `GOVERNANCE.md` said administrators retain a bypass; the ruleset has no bypass
+actor, so it now says so. The `pypi` environment of ADR-0059 does not exist yet.
 *Planned change, not current state (ADR-0059, proposed, journal 0359):* the Python library is to
 be published on PyPI as `moobfs` by Trusted Publishing from `.github/workflows/pypi.yml`, whose
 publish job runs in a new environment `pypi` that accepts deployments from `py-v*` tags only and

@@ -83,7 +83,10 @@
   journal index with dated notes on journals 0354, 0357, 0361 and 0362. `docs/compatibility.md`
   §3 lists the scoped flag and `MOOB_FLAG_QUERY_SCOPED`. E10's measurement runs after the
   stage-3 campaign (the maintainer's decision of 2026-12-21). Retired wordings in
-  `docs/retired-claims.txt`.
+  `docs/retired-claims.txt`. The access table of `docs/security-operations.md` §1, re-read
+  against GitHub (S22), gains the organization's GitHub Apps, the Actions settings, the
+  `github-pages` environment's administrator bypass and two rules of `main`; `GOVERNANCE.md` no
+  longer says administrators keep a bypass (the ruleset has none).
 - **The apt repository's signing key changed; hosts that use it must replace the key**
   (ADR-0055, journal 0352). The passphrase of the key of 2026-11-17
   (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`) is lost, so it can no longer sign; it is

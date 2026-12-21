@@ -1,6 +1,6 @@
 # 0364 — E14 on `main`: public surfaces brought in step, E10 after the campaign, the scoped flag in the compatibility policy; the access table re-read (S22)
 
-Started: 2026-12-21, 14:00 Brasília time. Ended: 2026-12-21, 14:40 Brasília time (read from
+Started: 2026-12-21, 14:00 Brasília time. Ended: 2026-12-21, 14:15 Brasília time (read from
 `date`). Status: **done** on branch `claudiofp/stage3-surfaces`, made from
 `origin/claudiofp/e14-cli` (pull request 248, which enters `main` first), documentation only,
 not pushed. Written by Claude Code (an AI assistant, a subagent of the maintainer's session).
@@ -82,6 +82,60 @@ the scoped flag to the compatibility policy. Part 2 re-reads the access table of
   `python3 scripts/site-faq.py --check`, `sh scripts/check-matrix-page.sh` and `git diff --check`
   passed. No VM run: nothing here changes code or tests.
 
+## Part 2 — the access table re-read (S22)
+
+Read only, 2026-12-21 from 14:06 Brasília time, with `gh api` on `repos/studiomoob/llmoobfs`:
+`collaborators` (affiliations all, direct, outside), `teams`, `invitations`, `keys`,
+`actions/secrets`, `actions/organization-secrets`, `actions/variables`,
+`actions/organization-variables`, `dependabot/secrets`, `codespaces/secrets`, `environments`
+and each environment's `secrets` (names and dates only), `variables` and
+`deployment-branch-policies`, `branches/main/protection`, `rulesets` and each ruleset,
+`immutable-releases`, `private-vulnerability-reporting`, the repository's
+`security_and_analysis` and `web_commit_signoff_required`, `vulnerability-alerts`,
+`automated-security-fixes`, `actions/permissions` and `actions/permissions/workflow`,
+`actions/runners`, `hooks`, `pages`, `security-advisories` (collaborators and private forks),
+and `orgs/studiomoob/installations` for the GitHub Apps. No setting was changed and no secret
+value was read (the API does not return them).
+
+**Same as the table:** three admins, all by inheritance from the organization (one is the
+maintainer), no direct or outside collaborator; no team; no deploy key; no repository or
+organization secret; one environment, `github-pages`, with the secret `APT_SIGNING_KEY` (set
+2026-12-18 16:19 UTC) and a custom branch policy `main`; the classic protection of `main` with
+the three required checks, no force push or deletion, administrators not enforced; the ruleset
+`main` active, no bypass actor, deletion and non-fast-forward blocked, pull requests with merge
+commits only, the three checks, CodeQL thresholds (errors; high or higher); immutable releases,
+web commit sign-off, private vulnerability reporting, secret scanning, push protection,
+Dependabot alerts and security updates on; `CODEOWNERS` routes every path to the maintainer. No
+`pypi` environment yet (ADR-0059's plan).
+
+**Differences, all omissions of the table rather than changes on GitHub:**
+
+1. *GitHub Apps.* The table listed none. The organization has four installations: the Claude
+   GitHub App on all its repositories, this one included, with write access to contents, pull
+   requests, issues, discussions, checks, Actions, workflows and repository hooks (installed
+   before this repository existed); Xcode Cloud, Cursor and RISE RISC-V runners on selected
+   repositories, which a user token cannot list, and which no workflow of this repository uses
+   (no repository runner is registered). The ruleset's empty bypass list keeps every app behind
+   a pull request and the required checks for `main`; an app with workflow write could still
+   change workflows on a branch; those run with whatever token permissions the workflow file
+   asks for, but never with the environment secret (deployments from `main` only).
+2. *Actions settings.* Not in the table: default token read-only, workflows cannot approve pull
+   requests, any action allowed by the setting (pins are enforced by `scripts/check-pins.sh`),
+   no variables, webhooks, Dependabot or Codespaces secrets.
+3. *The `github-pages` environment* lets administrators bypass its protection rules
+   (`can_admins_bypass`).
+4. *`main`* also requires an up-to-date branch and resolved conversations, and dismisses stale
+   approvals, in both the classic protection and the ruleset.
+5. *Advisory collaborators.* The table named three advisories with the external reviewer as
+   collaborator; there are five (GHSA-3wx4-fh9w-2v66 and GHSA-4gr9-rvgr-44qj too), all
+   published 2026-10-28, and no temporary private fork remains.
+6. *`GOVERNANCE.md`* said administrators retain a bypass and named two of the three required
+   checks. The ruleset has no bypass actor, so neither administrators nor apps bypass it; the
+   text now says so (old wording retired).
+
+The table is updated in a separate commit; the logins of the admins and of the reviewer are not
+written, as the table uses roles.
+
 ## Limitations
 
 - PR 248 was open when this was written; the surfaces call the C tool's part "PR 248" and the
@@ -91,6 +145,12 @@ the scoped flag to the compatibility policy. Part 2 re-reads the access table of
 - The branch of journal 0363 (`claudiofp/stage3-campaign-main`) edits the same lines of
   `README.md`, `ROADMAP.md`, `docs/status*.md` and journal 0354; the two need a merge by hand.
 
+- Part 2 cannot tell whether the three organization apps installed on selected repositories
+  include this one; the maintainer can see it in the organization's settings.
+
 ## Next step
 
-Merge PR 248, rebase this branch on `main`, then the stage-3 campaign of journal 0363.
+Merge PR 248, rebase this branch on `main`, then the stage-3 campaign of journal 0363. For the
+maintainer: decide whether the Claude GitHub App should keep its all-repositories installation
+with write access here, and whether the `github-pages` environment should refuse the
+administrator bypass (both organization or repository settings; nothing was changed).

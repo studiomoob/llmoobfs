@@ -769,3 +769,5 @@ may run now, in parallel with E14
 implemented on the branch `claudiofp/e14-scoped` and not yet on `main`
 Run so far on the harness's Debian 6.12 guest and under the 6.12.116 KASAN kernel, x86-64 only
 ran on the s390x guest (Debian 6.12.111, KVM on the LinuxONE host) only
+# 2026-12-21 (journal 0364): the ruleset main has no bypass actor, administrators included
+Administrators currently retain bypass for repository maintenance
