@@ -141,7 +141,8 @@ written, as the table uses roles.
 - PR 248 was open when this was written; the surfaces call the C tool's part "PR 248" and the
   ROADMAP counts E14 as done on the coordinator's statement that it merges first. Its merge
   commit is not recorded here; the coordinator adds it at integration if wanted. Its 7.x KASAN
-  legs had not finished.
+  legs had not finished. *Note, 2026-12-21 (the main session):* PR 248 passed all 22 checks,
+  its KASAN legs included, and entered `main` as `192201eb`; this branch was then rebased on it.
 - The branch of journal 0363 (`claudiofp/stage3-campaign-main`) edits the same lines of
   `README.md`, `ROADMAP.md`, `docs/status*.md` and journal 0354; the two need a merge by hand.
 
@@ -150,7 +151,7 @@ written, as the table uses roles.
 
 ## Next step
 
-Merge PR 248, rebase this branch on `main`, then the stage-3 campaign of journal 0363. For the
+The stage-3 campaign of journal 0363. For the
 maintainer: decide whether the Claude GitHub App should keep its all-repositories installation
 with write access here, and whether the `github-pages` environment should refuse the
 administrator bypass (both organization or repository settings; nothing was changed).
