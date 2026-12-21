@@ -618,8 +618,13 @@ Nothing is published, and the `.rpm` rule above is unchanged.
 Tumbleweed entered the matrix with their 7.3 series, and Arch Linux with its own; ADR-0056 and
 ADR-0057 are accepted. By the rule above, `.rpm` is again among the deliverables, and stage 2 is to
 be repeated for these three distributions as for the others (their install tests exist:
-`make rpm-test`, `make arch-test`; the kernel-upgrade step does not yet). The channels (COPR,
+`make rpm-test`, `make arch-test`). The channels (COPR,
 OBS, the AUR) wait for the maintainer's accounts.
+
+*Note, 2026-12-21 (journal [0360](history/0360-matrix-arch-fedora-tumbleweed.md)):* the
+kernel-upgrade step (ADR-0049 item 4) runs in `make rpm-test` and `make arch-test`; it passes on
+Fedora 45 and Arch and fails on Tumbleweed, where nothing rebuilds the module after a kernel
+upgrade unless `dkms.service` is enabled (a decision for the maintainer).
 
 ## 9. Repository files that would need to change
 

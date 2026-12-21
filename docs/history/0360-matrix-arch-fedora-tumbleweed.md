@@ -1,7 +1,8 @@
 # 0360 — Arch Linux, Fedora 45 and openSUSE Tumbleweed on 7.3 join the matrix (ADR-0060); ADR-0056 and ADR-0057 accepted
 
 Started: 2026-12-19, 06:37 Brasília time. Ended: 2026-12-21, 12:20 Brasília time (the test host
-was down from about 14:20 on 2026-12-19 to 06:02 on 2026-12-21). Status: **implemented and
+was down from about 14:20 on 2026-12-19 to 06:02 on 2026-12-21); the kernel-upgrade step,
+2026-12-21 13:55 to 16:30. Status: **implemented and
 validated locally** on branch `claudiofp/b57-matrix`, not pushed. Written by Claude Code (an AI assistant, a subagent of the
 coordinating session) for the maintainer. Effort recorded: calendar time. Estimated effort: M
 (ADR-0060).
@@ -117,6 +118,127 @@ and package runs were not repeated on the rebased tree. Kernels: `7.3.9-arch1-1`
 Not run: the new CI job `native_distro_73` and `distro-drift.yml` on GitHub (they run when the
 pull request opens); KASAN on the distribution kernels (ADR-0049 item 2: the upstream 7.3 legs
 stand for them); the packages' publication.
+
+## Kernel upgrade with DKMS on the three rows (ADR-0049 item 4), 2026-12-21
+
+Started 13:55, ended 16:30 Brasília time (calendar time; the test host was shared, and the first
+run waited about 50 minutes for its lock). Written by Claude Code (an AI assistant, a subagent of
+the coordinating session). The maintainer decided on 2026-12-21 that this branch merges before
+the stage-3 tag, with the RPM and Arch packages tested but not published; this step adds item 4
+to `make rpm-test` and `make arch-test`, as journal 0325 did for `make package-test`.
+
+### Design
+
+- One start kernel, one newer listed kernel of the same series and one kernel the list does not
+  name, each installed with its headers by the distribution's package manager from pinned
+  packages (SHA-256 in the guest scripts, sources in `docs/references.md` §103):
+
+  | Row | Start | Listed target | Unlisted kernel |
+  | --- | --- | --- | --- |
+  | Fedora 45 | `7.3.9-300.fc45.x86_64` (phase `p`, from `updates`) | `7.3.10-300.fc45.x86_64`, Koji build `kernel-7.3.10-300.fc45` (`kernel`, `-core`, `-modules`, `-modules-core`, `-devel`; not yet in `updates` on 2026-12-21) | `7.3.10-300.fc45.x86_64+debug` (`kernel-debug-core`, `-debug-modules-core`, `-debug-devel`) |
+  | Tumbleweed | the image's `7.3.8-1-default` | `7.3.9-1-default`, history snapshot 20261218 (`kernel-default`, `kernel-default-devel`, `kernel-devel`) | `7.3.9-1-kvmsmall` (`kernel-kvmsmall`, `-devel`) |
+  | Arch | the image's `7.3.8-arch1-1` | `7.3.9-arch1-1`, Arch Linux Archive (`linux`, `linux-headers`; the pin of `vm/distro-kernel.sh`) | `7.3.9-zen1-1-zen` (`linux-zen`, `linux-zen-headers`) |
+
+  The unlisted kernel is another flavour of the same build, so DKMS's only reason to skip it is
+  `BUILD_EXCLUSIVE_KERNEL`; the test checks that its headers are installed and that the installed
+  `dkms.conf` names the target and not it.
+- `make rpm-test` now has phases `p 0 1 2`. Phase 1 ends with the upgrade: no build for the
+  target before it; after the install, a build that is installed under the target's tree, equal
+  to DKMS's copy, signed by DKMS's key and with the target's `vermagic` (`KERNEL_UPGRADE_BUILT`),
+  or, on Tumbleweed only, `KERNEL_UPGRADE_NOT_BUILT_AT_INSTALL` and the same check after the
+  reboot with `dkms.service`'s journal as the builder; nothing built for the unlisted kernel
+  (`KERNEL_UNLISTED_SKIPPED`; on Tumbleweed, where its install runs no DKMS step, also after
+  `dkms autoinstall --kernelver` for it, the command `dkms.service` runs at boot); GRUB's default
+  set to the target. Phase 2 boots it under Secure Boot and SELinux, loads the module, mounts the
+  layer with `moobfs_layer.cil` and passes a typed attribute (`KERNEL_UPGRADED`); the removal moved
+  there and now checks that no module is left for any kernel.
+- `make arch-test` now has phases 0 and 1. Phase 0 ends with `pacman -U` of the target and then
+  of `linux-zen`; the pacman output must show the hook's `dkms install ... -k 7.3.9-arch1-1`.
+  The guest is rebooted (GRUB boots `/boot/vmlinuz-linux`, now the target), and phase 1 loads the
+  hook's build, runs the query over the data written before the upgrade and removes the packages.
+- Arch's test-only override (`TEST_OVERRIDE`, needed while the PKGBUILD's tag predates the Arch
+  row) now adds the Arch row of this revision's `scripts/supported-kernels` (copied into the
+  guest) with the PKGBUILD's transformation, `7\.3\.[0-9]+-arch1-[0-9]+`, instead of the running
+  release alone. With the release alone the hook would skip the target. What the upgrade step
+  proves on Arch is therefore the behaviour of Arch's hook under the `dkms.conf` the next tag will
+  carry, not the published `v0.7.0-experimental` package as it is; once a tag carries the row the
+  override is not taken and nothing changes in the test.
+- Negative rounds as in journal 0325, each an uncommitted edit of the guest script on the host,
+  reverted after its run. Fedora: `AUTOINSTALL="no"` in the installed `dkms.conf` before the
+  upgrade (DKMS's `kernel_postinst` builds only modules with `AUTOINSTALL`). Arch: Arch's hook does
+  not read `AUTOINSTALL` (its `hook.sh` checks only `BUILD_EXCLUSIVE_KERNEL`, headers and the
+  modules tree), so the round masks `70-dkms-install.hook` with a link to `/dev/null` in
+  `/etc/pacman.d/hooks`, as `alpm-hooks(5)` documents.
+
+Alternatives not taken: a host-side cache of the kernel packages (the guest downloads them, as
+phase `p` already does; Koji and the Archive keep their files, the Tumbleweed snapshot expires in
+about three weeks); the newest kernel of the day as the unlisted one, as on Debian (each of these
+distributions' newest kernel on 2026-12-21 was listed: a 7.3 of the same row).
+
+### Runs
+
+On the test host, under its lock, 2 vCPUs, 3 GiB, tree `304aa83a` then `67989e71` (Arch path fix)
+and `b1654307` (marker wording), times Brasília time:
+
+| Run | Time | Result |
+| --- | --- | --- |
+| `make arch-test` | 14:06 to 15:01 (most of it waiting for the lock) | `MOOBFS_ARCH_FAIL: modinfo -k 7.3.9-arch1-1 finds /lib/modules/7.3.9-arch1-1/updates/dkms/moobfs_layer.ko.zst, not the DKMS module`: the hook had built it (`==> dkms install --no-depmod moobfs/0.7.0 -k 7.3.9-arch1-1`); the test accepted only `/usr/lib/modules`, and `/lib` is a link to it. Fixed in the test |
+| `make rpm-test MOOB_DISTRO=fedora45` | 15:01 to 15:22, 1169 s | `MOOBFS_RPM_PASS`; `KERNEL_UPGRADE_BUILT: 7.3.10-300.fc45.x86_64 installed by the package manager; dkms built and signed /lib/modules/7.3.10-300.fc45.x86_64/extra/moobfs_layer.ko.xz during that install (the kernel-install plugin)`; `KERNEL_UNLISTED_SKIPPED: 7.3.10-300.fc45.x86_64+debug installed with its headers, exit 0; its install ran the kernel-install plugin; no module built for it`; `SIGNED_LOADED: 7.3.10-300.fc45.x86_64`; `KERNEL_UPGRADED: 7.3.9-300.fc45.x86_64 to 7.3.10-300.fc45.x86_64` |
+| `make arch-test`, again | ends 15:30, 405 s | `MOOBFS_ARCH_PASS`; `TEST_OVERRIDE: the Arch row '7\.3\.[0-9]+-arch1-[0-9]+' ...`; `KERNEL_UPGRADE_BUILT: pacman upgraded linux 7.3.8.arch1-1 to 7.3.9.arch1-1; the dkms hook built /lib/modules/7.3.9-arch1-1/updates/dkms/moobfs_layer.ko.zst for 7.3.9-arch1-1 in that transaction`; `KERNEL_UNLISTED_SKIPPED: 7.3.9-zen1-1-zen installed by pacman with its headers, exit 0; the dkms hook built nothing for it`; `KERNEL_UPGRADED: 7.3.8-arch1-1 to 7.3.9-arch1-1 by pacman` |
+| `make rpm-test MOOB_DISTRO=tumbleweed` | 15:22 to 15:43 | `MOOBFS_RPM_FAIL: dkms status for 7.3.9-1-default: moobfs/0.7.0, 7.3.8-1-default, x86_64: installed` in phase 2, after `KERNEL_UPGRADE_INSTALLED: 7.3.9-1-default, ...; dkms.service disabled`, `KERNEL_UPGRADE_NOT_BUILT_AT_INSTALL` and `KERNEL_UNLISTED_SKIPPED: 7.3.9-1-kvmsmall ...; dkms autoinstall --kernelver 7.3.9-1-kvmsmall, dkms.service's command, exit 0`. The guest booted 7.3.9-1-default; nothing had built the module for it (finding below) |
+| Tumbleweed, diagnostic: `systemctl enable dkms.service` at the start of the upgrade | 15:44 to 15:56, 622 s | `MOOBFS_RPM_PASS`; `KERNEL_UPGRADE_BUILT: 7.3.9-1-default; dkms.service built and signed /usr/lib/modules/7.3.9-1-default/updates/moobfs_layer.ko.zst at the first boot of 7.3.9-1-default` (its journal: "Autoinstall of module moobfs/0.7.0 for kernel 7.3.9-1-default", signed with `/var/lib/dkms/mok.key`); `SIGNED_LOADED: 7.3.9-1-default`; `KERNEL_UPGRADED`. Not the test as committed |
+| Fedora, negative (`AUTOINSTALL="no"`) | 15:56 to 16:09 | `MOOBFS_RPM_FAIL: no build for 7.3.10-300.fc45.x86_64 after its install: moobfs/0.7.0, 7.3.9-300.fc45.x86_64, x86_64: installed` (phase 1) |
+| Arch, negative (`70-dkms-install.hook` masked) | 16:09 to 16:14 | `MOOBFS_ARCH_FAIL: the dkms hook did not run dkms install for 7.3.9-arch1-1` (phase 0) |
+
+The `MOOBFS_RPM_PASS` of Fedora above also covers the unchanged phases 0 and 1 (Secure Boot,
+`LISTED_KERNEL_BUILT_AT_INSTALL`, SELinux with and without the rule).
+
+### Finding: on Tumbleweed nothing rebuilds the module after a kernel upgrade
+
+openSUSE's `dkms` 3.4.5 installs a `kernel-install` plugin (`/usr/lib/kernel/install.d/40-dkms.install`,
+`dkms kernel_postinst`) and `dkms.service` (`dkms autoinstall --kernelver %v` at boot). Read in
+`suse-module-tools-scriptlets` 16.1.7 of snapshot 20261216: on a GRUB system the kernel's
+`rpm-post` runs `weak-modules2`, dracut and `update-bootloader`, not `kernel-install` (only the
+`sdbootutil` path uses its own tool), so the plugin is never called; and on the cloud image
+`dkms.service` is disabled (`systemctl is-enabled`: `disabled`). A user who upgrades the kernel
+boots a listed kernel without the module, as the failing run shows; with `dkms.service` enabled
+the module is built and signed at the first boot of the new kernel, as the diagnostic run shows.
+Nothing in `layer/` or in the module is involved. The test is left strict, so `make rpm-test
+MOOB_DISTRO=tumbleweed` fails until a decision: the package enabling `dkms.service` on openSUSE
+(a systemd preset or the spec's `%post`), or the documented step `systemctl enable dkms.service`
+done by the administrator and by the test. That choice is the maintainer's; ADR-0049 item 4 is
+not met on Tumbleweed meanwhile. `docs/operations.md` states the behaviour as found.
+
+The unlisted half on Tumbleweed is weaker than on the others: its install runs no DKMS step, so
+the check is `dkms autoinstall --kernelver 7.3.9-1-kvmsmall` run by hand (exit 0, nothing built),
+not a boot of that kernel.
+
+### Changes
+
+- `vm/rpm-test/guest.sh`: pins, `built_for()`, `fetch_pinned()`, `boot_default()`,
+  `kernel_upgrade()`, `phase2()`, `remove_all()`; `curl` added to Tumbleweed's phase `p`.
+- `vm/install-test/in-container.sh`: `MOOB_TEST=rpm` has phases `p 0 1 2`; its pass line.
+- `vm/arch-test/guest.sh`, `vm/arch-test/in-container.sh`: the override takes the Arch row, the
+  upgrade at the end of phase 0, the reboot and phase 1; `scripts/supported-kernels` copied in.
+- ADR-0060 (dated note on its item-4 sentence), ADR-0057 (dated note on decision 4),
+  `docs/testing.md`, `docs/operations.md`, `docs/when-not-to-use.md`,
+  `docs/distribution-strategy.md` §8, `CHANGELOG.md`, `docs/references.md` §103,
+  `docs/retired-claims.txt`.
+
+### Limits
+
+- In VMs, one upgrade per row, within the 7.3 series, two vCPUs.
+- Arch: under the test-only override, and without Secure Boot (the Arch test boots with BIOS).
+- Fedora's target is a Koji build not yet in `updates`; the Tumbleweed target's snapshot expires
+  from `download.opensuse.org` in about three weeks, as phase `p`'s already does.
+- No negative round for the unlisted check (a listed flavour); journal 0325 ran none either.
+- No negative round on Tumbleweed: its positive run fails as shipped.
+
+### Next step
+
+The maintainer decides how DKMS follows a kernel upgrade on Tumbleweed; then `make rpm-test
+MOOB_DISTRO=tumbleweed` runs again, with a negative round (`AUTOINSTALL="no"`, which
+`dkms autoinstall` honours).
 
 ## Limitations
 

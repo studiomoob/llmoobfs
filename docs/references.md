@@ -2755,5 +2755,22 @@ Numbered at integration (journal 0360); written as `§TBD-rpm` on its branch.
   Fedora, whose modules are `.ko.xz`, decompresses them for `vm/fstests-ubuntu.sh`.
 - DKMS `BUILD_EXCLUSIVE_KERNEL`, already cited in §101 and §102: the regular expression each
   package builds from `scripts/supported-kernels`, now with several `*` per entry.
+- The kernel upgrade step (2026-12-21): Koji's build `kernel-7.3.10-300.fc45`,
+  <https://kojipkgs.fedoraproject.org/packages/kernel/7.3.10/300.fc45/x86_64/> (`kernel`,
+  `kernel-core`, `kernel-modules`, `kernel-modules-core`, `kernel-devel`, `kernel-debug-core`,
+  `kernel-debug-modules-core`, `kernel-debug-devel`; not in Fedora 45's `updates` that day);
+  Tumbleweed's history snapshot `20261218`, <https://download.opensuse.org/history/20261218/tumbleweed/repo/oss/>
+  (`kernel-default`, `kernel-default-devel`, `kernel-devel` 7.3.9-1.1, `kernel-kvmsmall` and its
+  `-devel`); the Arch Linux Archive's `linux-zen` and `linux-zen-headers` 7.3.9.zen1-1, with the
+  `linux` pin above; each pinned by SHA-256 in `vm/rpm-test/guest.sh` and `vm/arch-test/guest.sh`.
+- Arch's dkms hook, `hook.sh` of the `dkms` package,
+  <https://gitlab.archlinux.org/archlinux/packaging/packages/dkms> (read on 2026-12-21): it builds
+  for each kernel with headers and a modules tree whose release matches `BUILD_EXCLUSIVE_KERNEL`,
+  and does not read `AUTOINSTALL`; `alpm-hooks(5)`: a hook is disabled by a link to `/dev/null`
+  of the same name in `/etc/pacman.d/hooks`.
+- openSUSE's `dkms` 3.4.5 (`/usr/lib/kernel/install.d/40-dkms.install`, `dkms.service`) and
+  `suse-module-tools-scriptlets` 16.1.7 (`kernel-scriptlets/rpm-script`), snapshot 20261216, read
+  on 2026-12-21: the kernel's `post` runs `weak-modules2` and the boot loader update, and calls
+  `sdbootutil` only on systemd-boot systems, never `kernel-install`.
 - The weekly drift job follows `ubuntu-drift.yml` (ADR-0036, journal 0281), which builds the layer
   against the newest Ubuntu 26.04 kernel and fails when it leaves the list.

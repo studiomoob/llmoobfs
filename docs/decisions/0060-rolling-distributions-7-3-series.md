@@ -112,5 +112,12 @@ conventions changes.
   them; and `.rpm` is again among stage 3's deliverables, whose channels (COPR, OBS) need the
   maintainer's accounts (ADR-0056 decision 8). The AUR package (ADR-0057 decision 6) can be
   published once a tag carries the Arch entry.
+  *Note, 2026-12-21 (journal [0360](../history/0360-matrix-arch-fedora-tumbleweed.md), "Kernel
+  upgrade with DKMS on the three rows"):* item 4 now runs in `make rpm-test` and `make arch-test`.
+  It is met on Fedora 45 (7.3.9 to 7.3.10 by dnf, built and signed by the `kernel-install` plugin)
+  and on Arch (7.3.8 to 7.3.9 by pacman, built by the dkms hook, under the test-only override
+  while the tag predates the row), each with a negative round. It is not met on Tumbleweed: its
+  kernel scriptlets do not call `kernel-install` on a GRUB system and `dkms.service` is disabled,
+  so nothing builds the module for the new kernel; how the package should handle that is open.
 - `make rpm-test` no longer overrides `BUILD_EXCLUSIVE_KERNEL`; `make arch-test` still does
   while the PKGBUILD's tag, `v0.7.0-experimental`, predates the Arch entry.

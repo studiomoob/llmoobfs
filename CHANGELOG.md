@@ -105,6 +105,13 @@
   proposals: DKMS now builds on these kernels, and `make rpm-test` runs without its override.
   Their packages are still not published (COPR, OBS and the AUR need the maintainer's accounts).
   Arch's `linux-lts` (6.18) and openSUSE Leap 16.0 are not supported.
+- Kernel upgrade with DKMS on the three new rows (ADR-0049 item 4, journal 0360): `make rpm-test`
+  and `make arch-test` upgrade to a newer listed 7.3 from pinned packages, check that DKMS built
+  and signed the module for it and nothing for an unlisted flavour, reboot and load it. Passes on
+  Fedora 45 (7.3.9 to 7.3.10) and Arch (7.3.8 to 7.3.9), each with a negative round that fails.
+  **Fails on Tumbleweed**: nothing rebuilds the module after a kernel upgrade while
+  `dkms.service` is disabled, as on the image; with it enabled the module is built at the first
+  boot. `docs/operations.md` says so; how the package handles it is open.
 - Arch Linux packages proposed (ADR-0057, journal 0356): `packaging/arch/PKGBUILD` builds
   `moobfs-dkms` and `moobfs-tools` from the `v0.7.0-experimental` release tarball pinned by
   SHA-256; `make arch` (`scripts/build-arch.sh`) builds them reproducibly in a pinned `archlinux`

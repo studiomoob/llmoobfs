@@ -152,6 +152,13 @@ package-test`, under Secure Boot, upgraded Debian 13 from 6.12.113 to 6.12.115 w
 built and signed the module for 6.12.115, skipped the newest Debian kernel of that day,
 6.12.121, which is not listed, and after the reboot the layer loaded with its data intact. Only
 on Debian 13, in a VM.
+*Fedora 45, Arch and Tumbleweed (2026-12-21, [journal 0360](history/0360-matrix-arch-fedora-tumbleweed.md)), in VMs:* on Fedora 45 (`dnf`,
+7.3.9 to 7.3.10) and Arch (`pacman`, 7.3.8 to 7.3.9) DKMS built the module for the new kernel
+during its install and skipped an unlisted flavour (`+debug`, `-zen`). On openSUSE Tumbleweed
+nothing builds it: the kernel's install does not run DKMS's hook on a GRUB system, and
+`dkms.service`, which builds for the running kernel at boot, is disabled on the cloud image. With
+`systemctl enable dkms.service` the module was built and signed at the first boot of the new
+kernel; without it, run `dkms autoinstall` for the new release before rebooting.
 
 **Secure Boot.** DKMS signs the module with a key it creates once on this host,
 `/var/lib/dkms/mok.key`; the key never leaves the host and the project has none. Until the

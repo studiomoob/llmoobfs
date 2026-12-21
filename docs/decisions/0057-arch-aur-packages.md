@@ -110,6 +110,11 @@ Prior art read on 2026-12-18 (cited in `docs/references.md`, §101):
    decision 3, and its install test is `make arch-test`. Item 4 (kernel upgrade with DKMS) is a
    later step for Arch: install the next `linux` from a later Archive day, reboot, and check that
    the hook rebuilt the module. Neither is done.
+   *Note, 2026-12-21 (journal [0360](../history/0360-matrix-arch-fedora-tumbleweed.md)):* both
+   are done. ADR-0060 added the Arch row and `make arch-test` is its install test; the test now
+   upgrades `linux` from 7.3.8.arch1-1 to the Archive's 7.3.9.arch1-1 with pacman, the hook
+   builds the module, and after the reboot it loads (with the test-only override while the
+   PKGBUILD's tag predates the row).
 5. **AUR maintenance and the update per tag.** The maintainer owns the AUR `pkgbase` `moobfs`
    (names checked free on 2026-12-18), with an AUR account and an SSH key used only for it;
    co-maintainers may be added. For each tag, by hand, never by a bot:

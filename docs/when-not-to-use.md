@@ -184,7 +184,9 @@ These limits update the cases discussed in the value assessment, §9.6.
   are tested on Debian 13, Debian sid and Ubuntu 26.04, including a kernel upgrade by apt (journal
   0325), on the kernel series of `docs/compatibility.md` §1 (6.12, 7.0 and 7.3); the RPM packages
   for Fedora 45 and Tumbleweed and the Arch packages are tested in VMs (journals 0355, 0356 and
-  0360) but not published, and their kernel upgrade with DKMS is not tested.
+  0360) but not published; their kernel upgrade with DKMS passes on Fedora 45 and Arch, and on
+  Tumbleweed the module is not rebuilt for a new kernel unless `dkms.service` is enabled (journal
+  0360).
 - **Programs or device nodes live in the store.** The layer marks its superblock `SB_I_NOEXEC`
   and `SB_I_NODEV` (overlayfs does not; binfmt_misc and pidfs do): nothing runs from it
   (`execve` fails with `EACCES`, `mmap` with `PROT_EXEC` with `EPERM`, `access(X_OK)` with

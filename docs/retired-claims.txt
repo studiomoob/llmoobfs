@@ -780,3 +780,5 @@ e o 7.0 do Ubuntu 26.04 e o 7.3 do Debian só para o módulo da camada
 DKMS must leave the module unbuilt for the unlisted kernel
 other distro 6.12.x or 7.3.x
 an Ubuntu series whose one
+kernel upgrade with DKMS is not tested
+the kernel-upgrade step does not yet
