@@ -129,6 +129,14 @@ kernel `6.12.111+deb13-s390x`, the tree of `6bc502ee` sent with `git archive`):
   sc-depth0-cli-scoped-widened (exit 0)`, the mount-wide `QUERY` printing files of every
   domain for `moobfs query --scoped` on the root of a mount with domains off.
 
+- x86-64 (added by the main session, 2026-12-21): this branch's tree at `815f5cae` on the Mac
+  mini test host, `flock ~/hostvm.lock env MOOB_ONLY=scopedquery sh vm/run.sh`, Debian's
+  6.12.111+deb13-amd64 guest under KVM, 10:37 to 10:40 Brasília time, rc 0:
+  `SCOPEDQUERY_PASS` with "54 of moobfs query --scoped (values of home included) equal moobfs
+  query's on the domain filtered" and "moobfs query --scoped: exit 69 for both, no mount-wide
+  fallback", then `MOOBFS_ONLY_PASS: steps scopedquery (not a complete run)`; no `BUG:`,
+  `WARNING:` or `Oops` in the log. The negative rounds were not repeated on x86-64.
+
 No kernel code changed, so KASAN/lockdep was not run.
 
 ## The MCP tests on LinuxONE (recorded here at the coordinator's request)
@@ -146,8 +154,9 @@ says it.
 
 ## Limitations
 
-- The VM step ran on one architecture and kernel: the s390x guest (Debian 6.12.111) under KVM on
-  the LinuxONE host; not on x86-64, not under KASAN, and not the full `make vm-test`.
+- The VM step ran on Debian's 6.12.111 only, on s390x (the LinuxONE host) and x86-64 (the
+  Mac mini), both under KVM; not on 7.x, not under KASAN, and not the full `make vm-test`
+  (CI runs the suite on the other kernels).
 - An older module was not loaded: that path is tested against the `LD_PRELOAD` stand-in only.
 - The `O_NOFOLLOW` walk used where `openat2` is missing did not run: the host's kernel offers
   `openat2`. A removed scope (`ENOENT`) and `EAGAIN` are tested against the stand-in only.
