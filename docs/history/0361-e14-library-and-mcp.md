@@ -1,8 +1,9 @@
 # 0361 — E14 in user space: `moobfs.Scope` and the MCP server's `--scope`
 
 Started: 2026-12-19, 06:37 Brasília time. Ended: 2026-12-19, 07:50 Brasília time; review
-follow-up 2026-12-20, 13:01 to 14:25 Brasília time. Status: **implemented, reviewed
-(AI-assisted) and its findings addressed locally** (not pushed, not merged), on the branch
+follow-up 2026-12-20, 13:01 to 14:25 Brasília time; Linux runs of the follow-up 2026-12-21,
+06:03 to 07:51 Brasília time. Status: **implemented, reviewed (AI-assisted), its findings
+addressed and validated locally** (not pushed, not merged), on the branch
 `claudiofp/e14-lib`, made from the kernel branch `claudiofp/e14-scoped` at `e537d797` and
 rebased on 2026-12-20 onto `origin/claudiofp/e14-scoped` (`b177705d`, pull request 245). Written
 by Claude Code (an AI assistant, a subagent of the session) for the maintainer. Effort recorded:
@@ -295,9 +296,34 @@ the first thing to run when the host answers:
 `flock ~/hostvm.lock env PATH=$HOME/.venv-vng/bin:$PATH MOOB_ONLY=pylib sh vm/kasan-local.sh`
 in `~/e14lib`, after the unit tests there.
 
+Note of 2026-12-21: the host had restarted; its system journal of the previous boot ends on
+2026-12-19 at 14:17 Brasília time, and it answered again on 2026-12-21 at 06:02. The branch was
+rebased onto `main` after pull request 245 was merged (`0717003`), and the tree at `4af4f2ef`
+was copied to `~/e14lib` (the main session, Claude Code). Results:
+
+- Linux unit tests (`make pylib-test`, Debian 13, Python 3.13.5, as the ordinary user):
+  `Ran 118 tests`, `OK (skipped=16)`; the skips are the cases that need root, `langgraph` or
+  the `mcp` package. `test_mcp_scope.py`'s cases and `test_scope.py`'s `openat2` case and
+  its fallback ran and passed.
+- `pylib` under KASAN, first run (06:05 to 06:14): **failed**, `MOOBFS_PYLIB_FAIL: scoped: notes
+  as another uid: 12 answers, detected get_info`, with no kernel diagnostic in the console. The
+  answer was right; the test's expectation was stale. It expected the probe because the 0711
+  domain kept the other uid from reading GET_INFO's root, but the fix of R8 walks up with
+  `O_PATH`, which needs only search, so GET_INFO on the mount root is now reached through a
+  search-only domain, as R8 asked. The check now expects `get_info` there, and a second case
+  makes the mount root 0711 for the other uid and expects the probe, so the probe stays
+  covered on a real module (`9c818d3b`).
+- `pylib` under KASAN, second run with that test (07:41 to 07:51, Linux 6.12.116, exit 0):
+  `MOOBFS_KASAN_ONLY_PASS: steps pylib under KASAN, UBSAN and lockdep with no kernel
+  diagnostics`; `MOOBFS_PYLIB_SCOPED_PASS`: 1000 scoped `QUERY2` calls on `sub`,
+  `sub/deeper` and the domain equal the unscoped answer below the scope; values of 212 results
+  read by the library below the scope (`openat2` used: True) equal `QUERY3`'s; the other uid
+  detected by GET_INFO through the search-only domain and by the probe when the mount root may
+  not be read; `MOOBFS_FORMS_PASS` unchanged. No `BUG:`, `WARNING:`, `KASAN:`, `UBSAN:` or
+  lockdep line in the console.
+
 ## Next step
 
-Run the Linux unit tests and the `pylib` step under KASAN on the Mac mini on this tree (see
-"Tests of the follow-up"); then give the batch's pull request the maintainer's decision; add a scoped mode to the C tool
+Give the batch's pull request the maintainer's decision; add a scoped mode to the C tool
 `moobfs query`; run `test_mcp.py` and extend `mcp_mounted.py` where the `mcp` package is
 installed.
