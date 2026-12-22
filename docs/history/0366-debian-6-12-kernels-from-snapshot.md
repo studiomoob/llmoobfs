@@ -115,6 +115,18 @@ locate package").
   `moobfs-static-0366`) and the container run with `--cpuset-cpus 0-3`, then `make
   workspace-test`. Both wait for the same lock; no result yet.
 
+- **s390x, on the IBM LinuxONE host** (s390x, 2 vCPU, 8 GB, Docker with KVM), 2026-12-22. Negative, at
+  14:06 Brasília time, from the indexes: the live trixie-security s390x `Packages.xz` lists only
+  `linux-{image,headers}-6.12.122+deb13-s390x`, trixie only 6.12.107 and 6.12.117, while the
+  snapshot `debian-security/20261215T000000Z` lists 6.12.111 among others (no failing build was
+  run). Positive, at `9c842970` of this branch: `MOOB_ARCH=s390x MOOB_VM_KVM=1 MOOB_ONLY="ext4
+  btrfs xfs attrlist" sh vm/run.sh` rebuilt `moobfs-m1-test-s390x`; apt fetched
+  `linux-image-6.12.111+deb13-s390x` and `linux-headers-6.12.111+deb13-s390x` 6.12.111-1, with
+  `-common` and `linux-kbuild`, from the snapshot; the guest ran `6.12.111+deb13-s390x`; rc 0,
+  `MOOBFS_ONLY_PASS: steps ext4 btrfs xfs attrlist (not a complete run)`, 119 PASS lines and no
+  FAIL, 14:06:46 to 14:11:55 (309 s). Four steps only, without KASAN; s390x stays exploratory
+  (journal 0280). Run by Claude Code for the maintainer.
+
 ## Limitations
 
 - The fix depends on snapshot.debian.org being reachable, as the 7.3 cases already did. It is
