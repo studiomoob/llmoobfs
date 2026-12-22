@@ -118,13 +118,16 @@ distro-kernel-tumbleweed-7.3.8-1-default`); the toolchain from history snapshot 
   2027); the Archive does not keep images.
 - Fedora's run still takes the kernel's dependencies from the live `updates`.
 
-## Decisions needed (maintainer)
+## Maintainer's decision on expiring pins (2026-12-22)
 
-1. Tumbleweed: before about 2027-01-10, either re-pin `make rpm-test`, `scripts/build-rpms.sh` and
-   `vm/distro-kernel.sh` to a newer snapshot (a new tested Tumbleweed kernel, still in the listed
-   7.3 series; the new image from today's appliances), or keep copies of the pinned files
-   (image, kernel RPMs, snapshot repository) somewhere the project controls.
-2. Arch: the same question for the cloud image, by March 2027.
+Pins that a distribution's archive keeps only for a while are moved to a newer snapshot before
+they expire, rather than copied into storage the project controls (which would make the project
+redistribute third-party binaries, with the source obligations and the storage that brings, for a
+test). Tumbleweed first: `make rpm-test`, `scripts/build-rpms.sh` and `vm/distro-kernel.sh` move
+to a newer snapshot right after the tag `v0.8.0-experimental`, before about 2027-01-10, with the
+new cloud image, in the same batch as Debian 6.12.122 (journal 0366); the tested Tumbleweed kernel
+changes with it, within the listed 7.3 series. Arch's cloud image moves the same way before it
+leaves the mirror, by about March 2027. Estimated effort: S each.
 
 ## Next step
 
