@@ -21,6 +21,7 @@ of that organization; the project changes only what belongs to its own repositor
 | Web commits | Commits made in the GitHub web interface must carry a `Signed-off-by` line since 2026-10-30 (journal 0240), as the DCO requires of every commit. |
 | Actions secrets | Since 2026-12-18, one environment secret: `APT_SIGNING_KEY` in the `github-pages` environment, the apt repository's signing key, passed only to the step of `.github/workflows/pages.yml` that runs `scripts/apt-site.sh` (ADR-0055, journal 0352). No repository or organization secret; every other workflow uses the job's `GITHUB_TOKEN` only. |
 | Deploy keys | None. |
+| PyPI | Since 2026-12-22 (ADR-0059, journal 0359): the project `moobfs` (<https://pypi.org/project/moobfs/>) is owned by one PyPI account, `studiomoob`, the maintainer's, with two-factor authentication on (its e-mail address is not public and is written nowhere here); no other owner or maintainer. Its one Trusted Publisher is GitHub: owner `studiomoob`, repository `llmoobfs`, workflow `pypi.yml`, environment `pypi`; no API token exists. The GitHub environment `pypi` accepts deployments only from tags matching `py-v*` (a tag rule, no branch rule), administrators cannot bypass it (`can_admins_bypass: false`), it has no required reviewer and holds no secret. The repository tag ruleset "py-v tags" (id 30235284) on `refs/tags/py-v*`, active with no bypass actor, forbids updating and deleting those tags; creating one needs push access (the three admins). Each file is published with a PEP 740 attestation tied to that workflow. |
 | Site | The `github-pages` environment, deployed from `main` by `.github/workflows/pages.yml` with an OIDC token (`id-token: write`). Its deployment branches must be `main` only, since it holds `APT_SIGNING_KEY` (ADR-0055). Since 2026-12-22 administrators cannot bypass the environment's protection rules (GitHub's `can_admins_bypass` set to off by the maintainer's decision, journal 0365; it was on when read on 2026-12-21, journal 0364). |
 | Actions settings | Read on 2026-12-21 (journal 0364): the default `GITHUB_TOKEN` is read-only and workflows cannot approve pull requests; the setting allows any action, and pinning by full commit SHA is enforced by `scripts/check-pins.sh` in CI, not by GitHub's SHA-pinning setting. No Actions variable, no repository webhook, no self-hosted runner registered on the repository; no Dependabot or Codespaces secret. |
 | GitHub Apps | Organization installations, listed because they reach this repository (read on 2026-12-21, journal 0364; not listed here before). The Claude GitHub App is installed, since 2026-12-22, for selected repositories only, this one (the maintainer's decision, journal 0365; `repository_selection: selected` read back with `gh api orgs/studiomoob/installations`; before, all of the organization's repositories), with write access to contents, pull requests, issues, discussions, checks, Actions, workflows and repository hooks. Three other organization apps (Xcode Cloud, Cursor, RISE RISC-V runners) are installed on selected repositories; whether this one is among them cannot be read with a user token, and no workflow of this repository uses them. No app is a bypass actor of the ruleset `main`, so none can change `main` without a pull request and the required checks. |
@@ -32,8 +33,9 @@ of that organization; the project changes only what belongs to its own repositor
 
 Re-read this table when an owner, a collaborator, a secret, a key or a protection rule changes,
 and in any case before a tag ([tag-checklist.md](tag-checklist.md), step 7). Read it again with `gh api repos/studiomoob/llmoobfs/collaborators`,
-`.../actions/secrets`, `.../keys`, `.../branches/main/protection`, `.../rulesets` and
-`.../immutable-releases`.
+`.../actions/secrets`, `.../keys`, `.../branches/main/protection`, `.../rulesets`,
+`.../environments` and `.../immutable-releases`; the PyPI side on the project's page and the
+account's publishing settings.
 *Re-read on 2026-11-16 (journal 0297), after the tag `v0.6.0-experimental` rather than before
 it:* unchanged. Three admins by inheritance from the organization and no direct or outside
 collaborator; no Actions secret; no deploy key; the classic protection of `main` with the same
@@ -69,14 +71,12 @@ this date: the organization's GitHub Apps that reach the repository, the Actions
 environment's administrator bypass and the up-to-date and conversation rules of `main` (rows
 above). Also `GOVERNANCE.md` said administrators retain a bypass; the ruleset has no bypass
 actor, so it now says so. The `pypi` environment of ADR-0059 does not exist yet.
-*Planned change, not current state (ADR-0059, proposed, journal 0359):* the Python library is to
-be published on PyPI as `moobfs` by Trusted Publishing from `.github/workflows/pypi.yml`, whose
-publish job runs in a new environment `pypi` that accepts deployments from `py-v*` tags only and
-holds no secret. When the maintainer has made the PyPI account (with two-factor authentication),
-the pending publisher and the environment, this table gains a PyPI row: the account and its 2FA,
-the project's owners, the Trusted Publisher (owner `studiomoob`, repository `llmoobfs`, workflow
-`pypi.yml`, environment `pypi`) and the environment's tag rule. The number of Actions secrets does
-not change. Until then nothing of it exists.
+*Changed on 2026-12-22 (journal 0359, ADR-0059):* the Python library is published on PyPI as
+`moobfs` (0.1.0, from the tag `py-v0.1.0`), and the table gained the PyPI row above, which
+replaces the planned-change note of 2026-12-18 (ADR-0059 item 9). Read back with `gh api
+repos/studiomoob/llmoobfs/environments/pypi`, `.../environments/pypi/deployment-branch-policies`,
+`.../environments/pypi/secrets` (`total_count` 0) and `.../rulesets/30235284`. The number of
+Actions secrets did not change: one, `APT_SIGNING_KEY`.
 
 ## 2. Incidents
 
