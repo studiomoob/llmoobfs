@@ -53,8 +53,9 @@ version, is already done on `main` (`MODULE_VERSION("0.8.0")`, journal 0363); `l
   file digests, not byte for byte; COPR signs packages only; Fedora 45 only; no automatic
   rebuilds or deletions; the SELinux rule not shipped). The accounts, all named `studiomoob`
   and held by the maintainer, exist since 2026-12-22: Fedora (with two-factor authentication)
-  with COPR activated, and SUSE with OBS's `home:studiomoob`; the SUSE account's two-factor
-  authentication is to be confirmed. The AUR's registration was closed (HTTP 503, "temporarily
+  with COPR activated, and SUSE with OBS's `home:studiomoob`; the SUSE account has a second
+  factor since 2026-12-22 14:31 (an e-mail code device, read on its MFA page; an authenticator
+  app is the stronger choice and is recommended). The AUR's registration was closed (HTTP 503, "temporarily
   closed"), so the Arch package waits for it.
 - **Wording.** The surfaces name `v0.8.0-experimental` as the latest tag and the first tag of
   stage 3, as journal 0351 wrote the surfaces before its tag (the tagged files cannot change
