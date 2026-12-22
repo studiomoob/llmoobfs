@@ -179,8 +179,8 @@ The steps of "Next steps" below, done on 2026-12-22 (Brasília time), and what w
 
 Which steps were whose: the account, its 2FA and every approval were the maintainer's; the
 pending publisher's form, the environment, the ruleset and these records were the assistant's
-(Claude Code). The tag carries the maintainer's identity as tagger; this record does not say who
-ran the push.
+(Claude Code). The assistant also created the annotated tag and pushed it, after the maintainer
+approved that step; the tag carries the maintainer's identity as tagger (the local git identity).
 
 ## Limitations
 
