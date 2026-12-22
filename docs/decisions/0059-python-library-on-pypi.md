@@ -14,6 +14,18 @@ PyPI-side steps and the first publication once accepted. Estimates, not labor ti
 Numbering: `main` ends at ADR-0055 and other local branches use numbers up to ADR-0058, so this
 proposal takes 0059. The number is confirmed when the batch is integrated.
 
+*Note of 2026-12-22 (journal 0359):* implemented and in use. The sentence above that the PyPI
+account, the pending publisher and the GitHub environment "do not exist yet" was true on
+2026-12-18. On 2026-12-22 the maintainer's PyPI account `studiomoob` (with 2FA), the pending
+publisher (project `moobfs`, owner `studiomoob`, repository `llmoobfs`, workflow `pypi.yml`,
+environment `pypi`), the environment `pypi` (tags `py-v*` only, no administrator bypass, no
+secret) and a tag ruleset forbidding update and deletion of `py-v*` (decision 2 below) were made,
+and the tag `py-v0.1.0` on `cdc1df79` published `moobfs` 0.1.0
+(<https://pypi.org/project/moobfs/0.1.0/>, run 51113898588) with PEP 740 attestations; the
+first upload turned the pending publisher into the project's Trusted Publisher. The PyPI row of
+`docs/security-operations.md` §1 (item 9) replaces its planned-change note. The number 0059 is
+the one on `main`.
+
 ## Context
 
 - The library (`python/`, package `moobfs`, LGPL-2.1-or-later, standard library only, Python

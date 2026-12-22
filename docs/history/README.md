@@ -374,7 +374,7 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0356 — ADR-0057: Arch Linux packages for the AUR (proposed); PKGBUILD, reproducible build and an Arch VM test](0356-arch-aur-packages.md)
 - [0357 — File-manager integrations: Nautilus, Nemo, Dolphin and Thunar over one core (ADR-0058, accepted on 2026-12-22; merged by PR 247)](0357-file-manager-integrations.md)
 - [0358 — E4 and E5 closed: the multi-mode harness and the E5 reproducers on x86-64 under KASAN](0358-e4-e5-runs-under-kasan.md)
-- [0359 — The Python library prepared for PyPI: ADR-0059 (accepted), the Trusted Publishing workflow, the local build check (in progress)](0359-python-library-pypi.md)
+- [0359 — The Python library on PyPI: ADR-0059 (accepted), the Trusted Publishing workflow, the local build check, the first publication (`moobfs` 0.1.0)](0359-python-library-pypi.md)
 - [0360 — Arch Linux, Fedora 45 and openSUSE Tumbleweed on 7.3 join the matrix (ADR-0060); ADR-0056 and ADR-0057 accepted](0360-matrix-arch-fedora-tumbleweed.md)
 - [0361 — E14 in user space: `moobfs.Scope` and the MCP server's `--scope`; AI review addressed and validated under KASAN (merged by PR 246)](0361-e14-library-and-mcp.md)
 - [0362 — E14 in the C tool: `moobfs query --scoped`; the MCP tests first run on LinuxONE (merged by PR 248)](0362-e14-cli-scoped-query.md)
