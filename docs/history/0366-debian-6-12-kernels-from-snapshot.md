@@ -21,6 +21,11 @@ kernel version; changing the default kernel is the maintainer's decision.
 
 ## Decisions
 
+- **The default kernel stays 6.12.111 until the tag (maintainer's decision, 2026-12-22).** The
+  tag `v0.8.0-experimental` is tested on the matrix already validated, now served from the
+  snapshot; moving the default to 6.12.122 (the kernel trixie-security ships today) would change
+  the list of supported kernels and need new full and KASAN runs during the campaign. 6.12.122
+  enters the matrix as the first step after the tag, with its own full run and KASAN.
 - **The source is trixie-security, not trixie.** The snapshot API
   (`/mr/package/linux/<version>/binfiles/<package>/<version>?fileinfo=1`) shows each headers
   package first in `debian-security` (6.12.111-1 at `20260929T095154Z`, 6.12.113-1 at
@@ -142,6 +147,6 @@ locate package").
 
 The maintainer reviews and signs the branch and opens its pull request; the CI's `Native Linux
 VM` jobs on 6.12.111, 6.12.113 and 6.12.115 and the mutation workflow are the first runs on
-GitHub, with the static job. Whether
-to move the default kernel to one Debian still ships (6.12.117 in trixie, 6.12.122 in
-trixie-security) is the maintainer's decision.
+GitHub, with the static job. The
+default kernel stays 6.12.111 until the tag `v0.8.0-experimental` (decision below); 6.12.122, the
+one trixie-security ships, enters the matrix as the first step after the tag.
