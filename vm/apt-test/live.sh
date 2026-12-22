@@ -17,9 +17,13 @@ export DEBIAN_FRONTEND=noninteractive
 
 [ "${1:-}" = 0 ] || fail "unknown phase ${1:-}"
 [ "$(uname -r)" = "$KVER" ] || fail "kernel $(uname -r), not $KVER"
+# Debian's mirrors dropped 6.12.113 on 2026-12-22; trixie-security's snapshot of 2026-12-15 has it (journal 0366); it is removed
+# again once the headers are in, so the checks below see the image's own sources only
+echo 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/20261215T000000Z/ trixie-security main' >/etc/apt/sources.list.d/moob-snapshot.list
 apt-get update >/dev/null
 apt-get install -y --no-install-recommends curl gpg ca-certificates "linux-headers-$KVER" >/dev/null 2>&1 ||
 	fail "curl, gpg and the headers for $KVER"
+rm /etc/apt/sources.list.d/moob-snapshot.list
 
 # docs/operations.md, "Or: the experimental packages"
 curl -fsSL -o "$KEYRING" "$URL/moobfs-archive-keyring.pgp"

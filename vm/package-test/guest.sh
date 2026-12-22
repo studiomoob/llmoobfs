@@ -236,6 +236,11 @@ phase0() {
 		apt-get autoremove --purge -y -q >>purge-kernels.log 2>&1 || { tail -n 30 purge-kernels.log; fail "autoremove"; }
 		mark "OTHER_KERNELS_REMOVED: $(echo "$others" | tr "\n" " ")"
 	fi
+	# Debian's mirrors dropped 6.12.113 and 6.12.115 on 2026-12-22; trixie-security's snapshot of
+	# 2026-12-15 has both, for these headers and for phase 1's upgrade to $KVER2 (journal 0366)
+	if [ "$DISTRO" = debian13 ]; then
+		echo 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/20261215T000000Z/ trixie-security main' >/etc/apt/sources.list.d/moob-snapshot.list
+	fi
 	apt-get update -q >/dev/null
 	apt-get install -y -q mokutil openssl attr acl rsync xfsprogs btrfs-progs "linux-headers-$KVER" >/dev/null
 	secure_boot
