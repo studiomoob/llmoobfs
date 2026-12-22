@@ -202,6 +202,13 @@ approved that step; the tag carries the maintainer's identity as tagger (the loc
   and their predicate type were read. The double build compared two builds of one runner, not a
   rebuild elsewhere against PyPI's hashes.
 
+- Checked on 2026-12-22 on the test host, in a clean `python:3.13-slim` container (CPUs 0-3, no VM):
+  `pip download` of `moobfs==0.1.0` gave the wheel `49be6198…4029` and the sdist `aab244a4…86d2`,
+  the hashes the run printed; the wheel installed in a fresh venv and `import moobfs` reported
+  `0.1.0`; `python -m pypi_attestations verify pypi --repository
+  https://github.com/studiomoob/llmoobfs` printed `OK` for both files. Not done: a rebuild from
+  the tag compared with PyPI's files (the run's own double build compared equal).
+
 ## Next steps
 
 *Done on 2026-12-22* (section "The first publication" above): steps 1 to 5 below. What is left:
