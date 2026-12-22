@@ -44,6 +44,8 @@ query_is() {
 setup() {
 	[ "$(uname -r)" = "$KVER" ] || fail "the image booted $(uname -r), not $KVER"
 	export DEBIAN_FRONTEND=noninteractive
+	# Debian's mirrors dropped 6.12.113 on 2026-12-22; trixie-security's snapshot of 2026-12-15 has it (journal 0366)
+	echo 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/20261215T000000Z/ trixie-security main' >/etc/apt/sources.list.d/moob-snapshot.list
 	apt-get update -q >/dev/null
 	apt-get install -y -q build-essential attr acl python3 "linux-headers-$KVER" >/dev/null
 	mkdir -p "$SRC" && tar -xf src.tar -C "$SRC" && chown -R tester:tester "$SRC"
