@@ -803,3 +803,4 @@ not yet in a tag
 `main`, ainda sem tag
 Ainda não está numa tag
 Administrators may bypass the environment's protection rules
+The Claude GitHub App is installed for all of the organization's repositories

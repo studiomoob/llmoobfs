@@ -39,6 +39,12 @@ version, is already done on `main` (`MODULE_VERSION("0.8.0")`, journal 0363); `l
   `can_admins_bypass: false`, the custom branch policy kept); read back on 2026-12-22:
   `can_admins_bypass: false`, branch policy `main`, protection rule `branch_policy`.
   `docs/security-operations.md` §1 updated (journal 0364 finding 3).
+- **Claude GitHub App on this repository only (maintainer's decision, 2026-12-22).** The
+  maintainer changed the organization installation from all repositories to selected ones,
+  `llmoobfs` only, in the organization's settings (13:38 Brasília time); read back with `gh api
+  orgs/studiomoob/installations`: `claude selected`. The list of selected repositories cannot be
+  read with the maintainer's CLI token. A pending request of the app for more permissions was
+  left unapproved. `docs/security-operations.md` §1 updated (journal 0364 finding).
 - **Wording.** The surfaces name `v0.8.0-experimental` as the latest tag and the first tag of
   stage 3, as journal 0351 wrote the surfaces before its tag (the tagged files cannot change
   later). What depends on the campaign (no open report, coverage plateau, finished replay) and on
