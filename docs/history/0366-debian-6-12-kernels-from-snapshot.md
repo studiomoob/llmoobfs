@@ -59,6 +59,34 @@ kernel version; changing the default kernel is the maintainer's decision.
   listed kernel by hand, which failed the same way: it now adds the same snapshot source first).
 - `CHANGELOG.md`, `docs/history/README.md`.
 
+Second round, 2026-12-22 from 13:30, at the coordinator's request after `main`'s CI (run
+51076562168, after the merge of PR 251) also failed the static job: `tests/static/Dockerfile`
+installs `linux-headers-6.12.113+deb13-$arch=6.12.113-1` from the live mirror ("Unable to
+locate package").
+
+- `tests/static/Dockerfile`: the same source line, written in the first `RUN` before its
+  `apt-get update` (that image calls `apt-get` directly, not `vm/apt-install.sh`); the pin and
+  the rest of the command are unchanged. The snapshot's `binary-arm64/Packages.xz` lists the
+  arm64 headers too, so the image still builds on arm64. `make static`, `make mutants-check`
+  (`Makefile`: the same `tests/static/Dockerfile`) and `.github/workflows/static.yml` use it;
+  `.github/workflows/mutation.yml` uses `make vm-test` on 6.12.113, fixed by the first round.
+- The cloud-image harnesses, which install headers or kernels of the 2026-10-21 Debian 13 image
+  from the live mirror: `vm/install-test/guest.sh`, `vm/workspace-test/guest.sh`,
+  `vm/fm-test/guest.sh`, `vm/bench-test/guest.sh` (6.12.113 headers),
+  `vm/container-test/guest.sh` (6.12.111 image and headers) and `vm/package-test/guest.sh`
+  (6.12.113 headers in phase 0 and phase 1's upgrade to 6.12.115-2, which uses phase 0's
+  indexes; only when `MOOB_DISTRO` is `debian13`) write the same line before their first
+  `apt-get update`. `vm/apt-test/guest.sh` and `vm/apt-test/live.sh` write it before the
+  headers and remove it right after, so the archive checks that follow (signatures, `Signed-By`,
+  `live.sh`'s "no W: or E: line from `apt-get update`") see the image's own sources only, as
+  before. `scripts/repro-ko.sh` (`make repro-test`) writes it in both of its containers before
+  `apt-get update`; both runs see the same sources, so their package lists stay comparable.
+  Each change is one line written before an existing `apt-get update`; none changes a pin.
+- `git grep` for `linux-headers-` and `linux-image-` outside `docs/` found no other install of
+  these versions: `vm/fstests-ubuntu/Dockerfile`, `vm/ubuntu-drift.sh`, `vm/arch-test` and
+  `vm/distro-kernel.sh` install Ubuntu or Arch kernels; `packaging/debian/control` only
+  recommends `linux-headers-amd64`.
+
 ## Evidence
 
 - Snapshot indexes, downloaded on 2026-12-22 from 11:12: `dists/trixie-security/main/binary-amd64/Packages.xz`
@@ -81,17 +109,20 @@ kernel version; changing the default kernel is the maintainer's decision.
   failed. Commit `627e0f64` has the same `vm/Dockerfile` as the branch's first commit,
   `b30ad01f` (that commit later gained `docs/references.md` §104).
 
+  Second round, queued at 13:48:12 (`~/snap0366b-run.sh` in a second worktree `~/snap0366b` at
+  commit `47228750`, log `~/snap0366b.log`): `make static` as `scripts/static-analysis.sh` does it,
+  but with the image built by the legacy builder with `--cpuset-cpus 0-3` (tag
+  `moobfs-static-0366`) and the container run with `--cpuset-cpus 0-3`, then `make
+  workspace-test`. Both wait for the same lock; no result yet.
+
 ## Limitations
 
 - The fix depends on snapshot.debian.org being reachable, as the 7.3 cases already did. It is
   slower than the mirror; a failed fetch fails the build after `vm/apt-install.sh`'s retries.
 - The hand-install command of `docs/operations.md` was not run on a Debian host; the same source
   line was exercised only by the Docker builds above.
-- Other harnesses install the 2026-10-21 cloud image's kernel headers or a second listed kernel
-  from the live mirror and will fail the same way: `vm/install-test/guest.sh`
-  (`linux-headers-$(uname -r)`, 6.12.113), `vm/package-test/guest.sh` (6.12.113 headers, and
-  6.12.115 in phase 2), `vm/apt-test/guest.sh` and `live.sh`, `vm/workspace-test/guest.sh` and
-  `vm/fm-test/guest.sh` (6.12.113 headers). They are not changed here and were not run. The
+- Of the cloud-image harnesses changed in the second round only `make workspace-test` was run
+  (below); install, package, apt, apt-live, fm, bench, container and repro tests were not. The
   s390x case was not built (no s390x host was used).
 - The CI jobs have not run with this change; nothing was pushed.
 
@@ -99,6 +130,6 @@ kernel version; changing the default kernel is the maintainer's decision.
 
 The maintainer reviews and signs the branch and opens its pull request; the CI's `Native Linux
 VM` jobs on 6.12.111, 6.12.113 and 6.12.115 and the mutation workflow are the first runs on
-GitHub. A follow-up gives the cloud-image harnesses listed above the same snapshot source. Whether
+GitHub, with the static job. Whether
 to move the default kernel to one Debian still ships (6.12.117 in trixie, 6.12.122 in
 trixie-security) is the maintainer's decision.

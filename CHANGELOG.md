@@ -8,8 +8,11 @@
   6.12.115 jobs and the mutation workflow failed at `apt-get install`. `vm/Dockerfile` adds
   trixie-security's snapshot of `20261215T000000Z` as a source for those cases and the s390x
   6.12.111 case, with `check-valid-until=no`, as the 7.3 cases do with sid's; the pinned packages
-  and versions are unchanged. `docs/operations.md` gives the same source for installing a listed
-  kernel by hand.
+  and versions are unchanged. The static-analysis image (`make static`, `make mutants-check`,
+  the static job), the cloud-image harnesses (install, workspace, fm, bench, container, package
+  and apt tests) and `scripts/repro-ko.sh` add the same source before their `apt-get update`
+  (the apt tests remove it again after installing the headers). `docs/operations.md` gives the
+  same source for installing a listed kernel by hand.
 - **Stage-3 campaign prepared; module version `0.8.0`** (journal 0363). The maintainer named
   the stage-3 tag `v0.8.0-experimental` and decided that the 72-hour campaign's replay must
   finish (ADR-0051, note of 2026-12-21). `layer/main.c` carries `MODULE_VERSION("0.8.0")` before
