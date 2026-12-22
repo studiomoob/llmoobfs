@@ -146,6 +146,9 @@ locate package").
   from `v0.6.1-experimental` or `v0.7.0-experimental` stops at the image build ("Unable to locate
   package"). This breaks step A2 of the reproduction call (issue #195), which pins
   `v0.6.1-experimental`; the call is to be moved to the first tag with this change.
+  A note saying so was posted on the issue on 2026-12-22 with the maintainer's approval
+  (<https://github.com/studiomoob/llmoobfs/issues/195#issuecomment-7963837029>); its text is
+  updated when the tag `v0.8.0-experimental` exists.
 - The fix depends on snapshot.debian.org being reachable, as the 7.3 cases already did. It is
   slower than the mirror; a failed fetch fails the build after `vm/apt-install.sh`'s retries.
 - The hand-install command of `docs/operations.md` was not run on a Debian host; the same source
