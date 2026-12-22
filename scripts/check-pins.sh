@@ -137,6 +137,21 @@ done
 [ "$(dpart tumbleweed | sed -n 's/^[[:space:]]*IMAGE=//p')" = "$(sed -n 's/^TW_IMAGE=//p' scripts/build-rpms.sh)" ] ||
 	bad "$dk's tumbleweed image differs from scripts/build-rpms.sh's"
 
+# Fedora's start kernel of make rpm-test is the native job's release, from Koji (journal 0367):
+# the files both scripts pin carry the same SHA-256
+frel=$(dpart fedora45 | sed -n 's/^[[:space:]]*KREL=//p')
+grep -q "^	KVER=$frel\$" vm/rpm-test/guest.sh || bad "vm/rpm-test/guest.sh's Fedora start kernel is not $dk's $frel"
+fpins=$(sed -n "/^[[:space:]]*KPKGS=\"/,/\"\$/p" vm/rpm-test/guest.sh | sed 's/^[[:space:]]*KPKGS="//; s/"$//' | grep "^kernel.*-$frel\.rpm=" || true)
+[ -n "$fpins" ] || bad "vm/rpm-test/guest.sh pins no package of $frel"
+while read -r p; do
+	[ -n "$p" ] || continue
+	q=$(dpart fedora45 | sed 's/^[[:space:]]*PKGS="//; s/"$//' | grep "^${p%%=*}=" || true)
+	[ -z "$q" ] || [ "$q" = "$p" ] || bad "${p%%=*}: vm/rpm-test/guest.sh and $dk pin different SHA-256"
+done <<EOF
+$fpins
+EOF
+echo "Fedora start kernel of make rpm-test (vm/rpm-test/guest.sh): $frel from Koji"
+
 # the tarballs against kernel.org's signed lists of sums (the signature itself is not checked here)
 if [ "$offline" -eq 0 ]; then
 	for pin in "$kver $ksum" "$k73ver $k73sum" "$k734ver $k734sum" "$k70ver $k70sum"; do

@@ -86,7 +86,9 @@ ubuntu2604)
 	;;
 fedora45)
 	# ADR-0056: the image ships 7.2.11-300.fc45, which layer/moobl_compat.h refuses; phase p
-	# installs the 7.3 build of `updates`. SHA-256 from that directory's CHECKSUM, read on 2026-12-18
+	# installs a 7.3 build pinned from Koji (journal 0367). SHA-256 from that directory's CHECKSUM,
+	# read on 2026-12-18; once Fedora 45 reaches its end of life the release moves to
+	# archives.fedoraproject.org/pub/archive/fedora/linux/releases/45/
 	DISTRO_NAME="Fedora 45"
 	IMG=Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2
 	URL=https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/$IMG
@@ -95,7 +97,9 @@ fedora45)
 	;;
 tumbleweed)
 	# a dated snapshot of the rolling image, removed from the mirrors after some weeks, so the
-	# cache keeps it; SHA-256 from its .sha256 file, read on 2026-12-18
+	# cache keeps it; SHA-256 from its .sha256 file, read on 2026-12-18. Gone from the mirrors by
+	# 2026-12-22, and download.opensuse.org/history/ keeps repositories, not images (journal 0367):
+	# a host without it in its cache cannot run this case
 	DISTRO_NAME="openSUSE Tumbleweed"
 	IMG=openSUSE-Tumbleweed-Minimal-VM.x86_64-1.0.0-Cloud-Snapshot20261216.qcow2
 	URL=https://download.opensuse.org/tumbleweed/appliances/$IMG
@@ -144,7 +148,7 @@ if [ "$NAME" = BENCH ]; then
 fi
 
 if [ ! -f "$CACHE/$IMG" ]; then
-	curl -fsSL -o "$CACHE/$IMG.part" "$URL"
+	curl -fsSL -o "$CACHE/$IMG.part" "$URL" || { log "MOOBFS_${NAME}_FAIL: $IMG is not in $CACHE and $URL cannot be downloaded"; exit 1; }
 	mv "$CACHE/$IMG.part" "$CACHE/$IMG"
 fi
 echo "$SUM  $CACHE/$IMG" | $SUMCMD -c - >/dev/null || { log "MOOBFS_${NAME}_FAIL: image checksum"; exit 1; }

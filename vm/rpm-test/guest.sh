@@ -4,7 +4,7 @@
 # the moobfs-dkms and moobfs-tools RPM packages on Fedora 45 or openSUSE Tumbleweed
 # (MOOB_DISTRO), booted with UEFI Secure Boot and SELinux enforcing. Prints markers.
 #   phase p: the kernel the test runs on (Fedora: the image's 7.2 is in the #error window of
-#            layer/moobl_compat.h, so the 7.3 build of `updates`; Tumbleweed: the image's own,
+#            layer/moobl_compat.h, so a 7.3 build pinned from Koji; Tumbleweed: the image's own,
 #            with the headers from the image's dated snapshot); the host reboots into it
 #   phase 0: packages installed; the guest's kernel is in scripts/supported-kernels (the 7.3 rows
 #            of ADR-0060), so the package's own %post has DKMS build, sign and install the
@@ -33,9 +33,17 @@ DISTRO=${MOOB_DISTRO:-fedora45}
 V=0.8.0
 case $DISTRO in
 fedora45)
-	KVER=7.3.9-300.fc45.x86_64   # Fedora 45 `updates` on 2026-12-18; the image ships 7.2.11-300.fc45
-	KNEVRA=7.3.9-300.fc45
-	# The kernel upgrade (journal 0360): Koji's 7.3.10-300.fc45, the build after `updates`' 7.3.9
+	# The start kernel: 7.3.9-300.fc45, in `updates` from 2026-12-16 until 7.3.10 replaced it there
+	# (gone by 2026-12-22, journal 0367); the image ships 7.2.11-300.fc45. From Koji, as the upgrade
+	# below and vm/distro-kernel.sh (the same SHA-256 for the four files both pin) take it
+	KVER=7.3.9-300.fc45.x86_64
+	KBASE=https://kojipkgs.fedoraproject.org/packages/kernel/7.3.9/300.fc45/x86_64
+	KPKGS="kernel-7.3.9-300.fc45.x86_64.rpm=0d4d02c8fcae394235d4b3895ad96e88aa7c3acd6e643a12d2c3d262561c5c44
+kernel-core-7.3.9-300.fc45.x86_64.rpm=01fcd2c623787eefe1f7c66869216397bd281341b6997c3f56e6ff5b7a845752
+kernel-modules-7.3.9-300.fc45.x86_64.rpm=369ba622a6fe10e86be1b417896a24ccd3c1089bb6ddc498c01ec4172f9ba255
+kernel-modules-core-7.3.9-300.fc45.x86_64.rpm=02d20051984ec5569d675458e22bbdd70fc3481bf294ebd8ba064b74368b300f
+kernel-devel-7.3.9-300.fc45.x86_64.rpm=2832f64ca40a0db253d104e57db3bf6631662b9c7e17b20a8a93463e34460520"
+	# The kernel upgrade (journal 0360): Koji's 7.3.10-300.fc45, the build after 7.3.9
 	# (Koji keeps every build; its copies are unsigned, so these SHA-256 pins stand for the
 	# signature), and its +debug flavour, which the list does not name
 	KVER2=7.3.10-300.fc45.x86_64
@@ -155,9 +163,11 @@ phasep() {
 		# The kernel pulls libzstd 1.6.0 from `updates`; the image's zstd 1.5.7 then refuses it and
 		# dracut makes no initramfs (journal 0355): the tool and its library move together first
 		dnf -y -q upgrade zstd libzstd >kernel.log 2>&1 || { tail -n 30 kernel.log; fail "dnf upgrade zstd"; }
-		dnf -y -q install "kernel-$KNEVRA" "kernel-core-$KNEVRA" "kernel-modules-$KNEVRA" \
-			"kernel-devel-$KNEVRA" mokutil openssl audit policycoreutils attr diffutils e2fsprogs >>kernel.log 2>&1 ||
-			{ tail -n 30 kernel.log; fail "dnf install kernel $KNEVRA"; }
+		fetch_pinned "$KBASE" "$KPKGS"
+		# shellcheck disable=SC2046   # one file name per word
+		dnf -y -q install $(pinned_files "$KPKGS") \
+			mokutil openssl audit policycoreutils attr diffutils e2fsprogs >>kernel.log 2>&1 ||
+			{ tail -n 30 kernel.log; fail "dnf install kernel $KVER"; }
 		# a kernel without an initramfs does not boot (GRUB stops): make one if kernel-install did not
 		if [ ! -s "/boot/initramfs-$KVER.img" ]; then
 			mark "NO_INITRAMFS: kernel-install made none for $KVER; dracut $(rpm -q dracut 2>/dev/null || echo absent)"
@@ -171,7 +181,9 @@ phasep() {
 		# the image's snapshot, so the headers match the image's kernel whatever Tumbleweed is today
 		rm -f /etc/zypp/repos.d/*.repo
 		zypper -q ar "https://download.opensuse.org/history/$SNAP/tumbleweed/repo/oss/" snapshot-oss
-		zypper -q --gpg-auto-import-keys refresh >/dev/null
+		# download.opensuse.org/history/ keeps about 25 days of snapshots (journal 0367)
+		zypper -q --gpg-auto-import-keys refresh >/dev/null ||
+			fail "zypper refresh of history snapshot $SNAP: gone from download.opensuse.org/history/?"
 		KVER=$(uname -r)
 		v=${KVER%-default}
 		pm_install kernel.log "kernel-default-devel=$v" "kernel-devel=$v" mokutil openssl audit \
