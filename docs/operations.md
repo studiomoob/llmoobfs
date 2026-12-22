@@ -35,7 +35,15 @@ too (journal 0277). One that has moved through updates to a 6.12 kernel later th
 the list. Until the list grows (docs/compatibility.md, rule 3), such a host has to boot a listed kernel, for
 instance:
 
+*Note, 2026-12-22 (journal 0366):* Debian's mirrors no longer carry 6.12.111, 6.12.113 or
+6.12.115; trixie-security lists only its newest kernel. The packages are still served, signed by
+Debian, by trixie-security's snapshot of 2026-12-15, so the first command below adds it as a
+source (`check-valid-until=no` because that snapshot's `Release` has expired; its signature is
+still checked). Remove the file afterwards if you do not want it among your sources.
+
 ```sh
+echo 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/20261215T000000Z/ trixie-security main' |
+    sudo tee /etc/apt/sources.list.d/moob-snapshot.list && sudo apt update
 sudo apt install linux-image-6.12.113+deb13-amd64=6.12.113-1 \
                  linux-headers-6.12.113+deb13-amd64=6.12.113-1
 # make it the default boot entry, then reboot into it:

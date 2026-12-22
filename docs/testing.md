@@ -59,7 +59,9 @@ not part of CI).
 | KASAN workflow | Upstream **6.12.116** and, in further legs, upstream **7.3.3** (journal 0277), **7.0.14** (journal 0281) and **7.3.4** (journal 0287), each with `vm/kasan.config` (KASAN, UBSAN, lockdep), the same `vm/suite.sh` inside virtme-ng. Runs when a pull request touches `layer/`, `vm/`, `include/`, `common/`, `tests/`, `sqlite/`, `tools/`, the `Makefile` or the workflow; not for `python/`, `bench/` or documents (journal 0209). Each built kernel is cached under its version, config and compiler, so a hit skips the build | `build/vng/`, `build/linux/` |
 
 The five Debian kernel image/header pairs are pinned (6.12.111-1, 6.12.113-1, 6.12.115-2,
-7.3.3-1 and 7.3.4-1; both 7.3 builds from snapshot.debian.org, journals 0284 and 0287). The existing `Native Linux VM` CI job retains the
+7.3.3-1 and 7.3.4-1), all from snapshot.debian.org at a fixed time: both 7.3 builds from sid's
+(journals 0284 and 0287), the three 6.12 builds from trixie-security's of 2026-12-15, since
+Debian's mirrors dropped them on 2026-12-22 (journal 0366). The existing `Native Linux VM` CI job retains the
 6.12.111 default and its required-check name; `Native Linux VM (Debian 6.12.113)`
 runs the same target on every pull request; it first passed in PR 148.
 `Native Linux VM (Debian 6.12.115)` and `Native Linux VM (Debian 7.3.3)` were added in journal

@@ -78,7 +78,8 @@ it as an advisory step that does not fail the job.
 
 1. `docker build --platform linux/amd64` from `vm/Dockerfile`: Debian trixie-slim
    pinned by digest, with `linux-image-6.12.111+deb13-amd64` and the matching
-   headers pinned to `6.12.111-1`, plus gcc, QEMU, e2fsprogs, btrfs-progs,
+   headers pinned to `6.12.111-1` (from trixie-security's snapshot on snapshot.debian.org,
+   journal 0366), plus gcc, QEMU, e2fsprogs, btrfs-progs,
    xfsprogs, git, sqlite3, dmsetup and acl.
 2. `docker run --platform linux/amd64 -v "$PWD:/work"` executing `vm/in-container.sh`.
    The container is not privileged and does not use `/dev/kvm`.
