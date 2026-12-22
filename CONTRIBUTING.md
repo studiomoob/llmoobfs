@@ -7,7 +7,8 @@ short on ceremony but strict about evidence, because the code runs in ring 0.
 
 MoobFS is an experimental research project with one maintainer and only source pre-release tags (the latest is `v0.7.0-experimental`; work from `main`).
 The layer module has been tested on three kernel series (Debian 6.12.111, 6.12.113, 6.12.115,
-7.3.3 and 7.3.4 and Ubuntu 7.0.0-43-generic in QEMU, upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 under KASAN/lockdep), over ext4, btrfs and XFS, in a
+7.3.3 and 7.3.4, Ubuntu 7.0.0-43-generic, Arch 7.3.9-arch1-1, Fedora 45 7.3.9-300.fc45 and
+Tumbleweed 7.3.8-1-default in QEMU, upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 under KASAN/lockdep), over ext4, btrfs and XFS, in a
 VM; the M1 module on 6.12 only. The
 attribute index lives only in RAM, built per domain by the first query on it and released under
 memory pressure (ADR-0012). The UAPI (v1 and v2) may

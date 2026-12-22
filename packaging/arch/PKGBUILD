@@ -1,0 +1,81 @@
+# Maintainer: MoobFS maintainers <claudio at studiomoob dot com>
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Arch Linux packages of MoobFS (ADR-0057, proposed): moobfs-dkms, the layer module's sources
+# for DKMS, and moobfs-tools, the user-space tools. Built from the release tarball of a tag,
+# pinned by SHA-256; scripts/build-arch.sh builds it in a pinned archlinux container, and
+# `make arch-test` installs it in an Arch VM. Experimental research software, for disposable
+# test hosts only.
+#
+# DKMS builds the module only for the kernel releases of the tarball's scripts/supported-kernels
+# (BUILD_EXCLUSIVE_KERNEL, as packaging/debian/rules writes it, ADR-0028); Arch's dkms hook
+# skips every other release silently. Until an Arch kernel is on that list (ADR-0057, decision
+# 3), the module is not built on Arch by this package.
+pkgbase=moobfs
+pkgname=(moobfs-dkms moobfs-tools)
+pkgver=0.7.0
+_tag=v${pkgver}-experimental
+pkgrel=1
+pkgdesc='Stacking Linux filesystem that indexes typed user.moob.* attributes (experimental)'
+arch=(x86_64)
+url='https://github.com/studiomoob/llmoobfs'
+license=(GPL-2.0-only)
+depends=(glibc)
+# namcap asks a split PKGBUILD to list its packages' depends here, so `makepkg -s` has them
+makedepends=(dkms)
+# the debug package is left out, as Debian's -dbgsym is (ADR-0028)
+options=(!debug)
+source=("https://github.com/studiomoob/llmoobfs/releases/download/${_tag}/llmoobfs-${_tag}.tar.gz")
+# the release's own llmoobfs-<tag>.tar.gz.sha256; the Sigstore bundle next to it is checked by
+# the maintainer at each update (ADR-0057, decision 5), since makepkg verifies OpenPGP only
+sha256sums=('86cecb06f0737e3dabbb3df1cd217c736bc7dfb9f1b6ca7b86a1f59c39bf6b39')
+
+_src=llmoobfs-${_tag}
+_tools=(moobfs moobfs-attr moobfs-check moobfs-index)
+
+prepare() {
+	cd "$_src"
+	# BUILD_EXCLUSIVE_KERNEL: one alternative per listed release, dots and plus signs escaped,
+	# the '*' of a series entry (ADR-0036) for one or more digits; packaging/debian/rules
+	local kernels
+	kernels=$(grep -v '^#' scripts/supported-kernels | sed 's/[.+]/\\&/g; s/\*/[0-9]+/g' | paste -sd '|' -)
+	[[ -n $kernels ]]
+	K=$kernels V=$pkgver awk '{ i = index($0, "@KERNELS@"); if (i) $0 = substr($0, 1, i - 1) ENVIRON["K"] substr($0, i + 9)
+		gsub(/#MODULE_VERSION#/, ENVIRON["V"]); print }' \
+		packaging/debian/moobfs-dkms.dkms.in >"$srcdir/dkms.conf"
+	# the module must carry the version DKMS installs it under
+	grep -q "^MODULE_VERSION(\"$pkgver\");\$" layer/main.c
+}
+
+build() {
+	cd "$_src"
+	make attr-tools BUILD=build/arch
+}
+
+package_moobfs-dkms() {
+	pkgdesc='MoobFS layer module as DKMS sources (experimental)'
+	# sources only; BUILD_EXCLUSIVE_KERNEL lists x86-64 releases alone
+	arch=(any)
+	depends=(dkms)
+	install=moobfs-dkms.install
+	cd "$_src"
+	local dest="$pkgdir/usr/src/$pkgbase-$pkgver"
+	# layer/attr.c includes ../common/attr.c: the repository's layout, as in moobfs-dkms.deb
+	install -Dm644 layer/*.c layer/*.h layer/Makefile -t "$dest/layer/"
+	install -Dm644 include/*.h -t "$dest/include/"
+	install -Dm644 common/attr.c -t "$dest/common/"
+	install -Dm644 "$srcdir/dkms.conf" -t "$dest/"
+}
+
+package_moobfs-tools() {
+	pkgdesc='MoobFS user-space tools (experimental)'
+	optdepends=('moobfs-dkms: the moobfs_layer module the tools query')
+	cd "$_src"
+	local t
+	for t in "${_tools[@]}"; do
+		install -Dm755 "build/arch/$t" -t "$pkgdir/usr/bin/"
+		install -Dm644 "man/$t.1" -t "$pkgdir/usr/share/man/man1/"
+	done
+	# the list `moobfs mount` checks the running kernel against (ADR-0035)
+	install -Dm644 scripts/supported-kernels -t "$pkgdir/usr/share/moobfs/"
+}

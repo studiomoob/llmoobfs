@@ -269,3 +269,51 @@ jobs:
             build/vm/kernel.config
           if-no-files-found: warn
           retention-days: 30
+  native_distro_73:
+    # The 7.3 rows of the rolling distributions (ADR-0060, journal 0360): vm/distro-kernel.sh
+    # installs the pinned kernel in the distribution's own image (pinned by digest; each package
+    # checked against its SHA-256) and builds the layer there with the distribution's compiler;
+    # the guest is staged in the ubuntu:26.04 image of vm/run.sh. Layer suite and acceptance steps
+    # only, as on every 7.x kernel. The cache keeps the kernel packages: Tumbleweed's history
+    # snapshot stays on download.opensuse.org about three weeks.
+    name: Native Linux VM (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: arch
+            release: 7.3.9-arch1-1
+            name: Arch 7.3.9-arch1-1
+          - distro: fedora45
+            release: 7.3.9-300.fc45.x86_64
+            name: Fedora 45 7.3.9-300
+          - distro: tumbleweed
+            release: 7.3.8-1-default
+            name: Tumbleweed 7.3.8-1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/vm/distro-cache/${{ matrix.distro }}
+          key: distro-kernel-${{ matrix.distro }}-${{ matrix.release }}
+      - run: make vm-test
+        env:
+          MOOB_DISTRO_KERNEL: ${{ matrix.distro }}
+      - name: Preserve VM evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-vm-${{ matrix.distro }}-evidence
+          path: |
+            build/vm/console.log
+            build/vm/image-report.json
+            build/vm/environment.txt
+            build/vm/kernel.config
+            build/vm/distro/${{ matrix.distro }}/packages.txt
+            build/vm/distro/${{ matrix.distro }}/layer-build.log
+          if-no-files-found: warn
+          retention-days: 30

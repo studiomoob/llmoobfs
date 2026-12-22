@@ -39,7 +39,8 @@ Please include, as far as you can:
 - the commit SHA you tested;
 - the kernel version (`uname -r`) and whether it was the harness kernel
   (Debian `6.12.111+deb13-amd64`, `6.12.113+deb13-amd64`, `6.12.115+deb13.1-amd64`,
-  `7.3.3+deb14-amd64` or `7.3.4+deb14-amd64`, Ubuntu `7.0.0-43-generic`, or upstream 6.12.116,
+  `7.3.3+deb14-amd64` or `7.3.4+deb14-amd64`, Ubuntu `7.0.0-43-generic`, Arch `7.3.9-arch1-1`,
+  Fedora `7.3.9-300.fc45.x86_64`, openSUSE Tumbleweed `7.3.8-1-default`, or upstream 6.12.116,
   7.0.14, 7.3.3 or 7.3.4 under
   KASAN)
   or another;

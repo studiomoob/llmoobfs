@@ -94,6 +94,39 @@
   against GitHub (S22), gains the organization's GitHub Apps, the Actions settings, the
   `github-pages` environment's administrator bypass and two rules of `main`; `GOVERNANCE.md` no
   longer says administrators keep a bypass (the ruleset has none).
+- **Arch Linux, Fedora 45 and openSUSE Tumbleweed join the kernel matrix on 7.3, layer module
+  only** (ADR-0060, journal 0360). `scripts/supported-kernels` lists `7.3.*-arch1-*`,
+  `7.3.*-*.fc45.x86_64` and `7.3.*-*-default`; an entry may now hold several `*`, read the same
+  way by `make install`, `moobfs mount` and the DKMS packages. Tested on `7.3.9-arch1-1`,
+  `7.3.9-300.fc45.x86_64` and `7.3.8-1-default`: each runs the VM suite in CI on the
+  distribution's own kernel and build (`MOOB_DISTRO_KERNEL`), fstests `quick` passed on ext4,
+  btrfs and XFS over each, and `distro-drift.yml` builds weekly against each distribution's newest
+  kernel. ADR-0056 and ADR-0057 are accepted, so the two entries below are no longer only
+  proposals: DKMS now builds on these kernels, and `make rpm-test` runs without its override.
+  Their packages are still not published (COPR, OBS and the AUR need the maintainer's accounts).
+  Arch's `linux-lts` (6.18) and openSUSE Leap 16.0 are not supported.
+- Kernel upgrade with DKMS on the three new rows (ADR-0049 item 4, journal 0360): `make rpm-test`
+  and `make arch-test` upgrade to a newer listed 7.3 from pinned packages, check that DKMS built
+  and signed the module for it and nothing for an unlisted flavour, reboot and load it. Passes on
+  Fedora 45 (7.3.9 to 7.3.10), Arch (7.3.8 to 7.3.9) and Tumbleweed (7.3.8 to 7.3.9), each with
+  a negative round that fails. **On openSUSE with GRUB nothing rebuilds the module after a kernel
+  upgrade unless the administrator enables `dkms.service`** (or runs `dkms autoinstall` before
+  rebooting): the kernel's install does not run DKMS's hook, and openSUSE's presets keep the
+  service disabled. The package does not enable it (maintainer's decision, ADR-0056 note);
+  `docs/operations.md` gives the step, and the Tumbleweed test does it as the administrator's.
+- Arch Linux packages proposed (ADR-0057, journal 0356): `packaging/arch/PKGBUILD` builds
+  `moobfs-dkms` and `moobfs-tools` from the `v0.7.0-experimental` release tarball pinned by
+  SHA-256; `make arch` (`scripts/build-arch.sh`) builds them reproducibly in a pinned `archlinux`
+  container, and `make arch-test` installs them with pacman in an Arch Linux VM. Not published on
+  the AUR: no Arch kernel is in `scripts/supported-kernels` yet, so DKMS builds nothing on Arch,
+  and `linux-lts` (6.18) is not ported.
+- **RPM packages for Fedora and openSUSE, proposed and built locally, not published** (ADR-0056,
+  journal 0355). `packaging/rpm/moobfs.spec` builds `moobfs-dkms` and `moobfs-tools` with the
+  same DKMS gate as the `.deb`; `scripts/build-rpms.sh` builds them from a tag in pinned
+  containers, byte-identical twice; `make rpm-test` installs them in Fedora 45 and Tumbleweed VMs
+  under Secure Boot and SELinux enforcing. No Fedora or openSUSE kernel is in the matrix, so DKMS
+  builds nothing there yet. The layer does not build on openSUSE Leap 16.0's kernel (recorded,
+  not ported).
 - **The apt repository's signing key changed; hosts that use it must replace the key**
   (ADR-0055, journal 0352). The passphrase of the key of 2026-11-17
   (`35E6 715F 0D27 D8FA CD84  56C2 9491 8AEE 2850 F202`) is lost, so it can no longer sign; it is

@@ -81,6 +81,14 @@ grep -q "linux-headers-$(sarg DEBIAN_KERNEL)+deb13-amd64=" vm/Dockerfile ||
 echo "static analysis (tests/static/Dockerfile): Debian headers $(sarg DEBIAN_KERNEL), smatch $(sarg SMATCH_COMMIT)"
 echo "  $(grep -o 'sparse=[^ ]*' tests/static/Dockerfile) $(grep -o 'coccinelle=[^ ]*' tests/static/Dockerfile)"
 
+# the images and the Tumbleweed snapshot of the RPM builds (ADR-0056, journal 0355)
+for v in FEDORA_IMAGE TW_IMAGE; do
+	img=$(sed -n "s/^$v=//p" scripts/build-rpms.sh)
+	echo "RPM build image ($v, scripts/build-rpms.sh): $img"
+	echo "$img" | grep -Eq '^[a-z0-9./:_-]+@sha256:[0-9a-f]{64}$' || bad "scripts/build-rpms.sh $v is not pinned by digest"
+done
+echo "Tumbleweed snapshot (scripts/build-rpms.sh): $(sed -n 's/^TW_SNAPSHOT=//p' scripts/build-rpms.sh)"
+
 # virtme-ng for the KASAN harness
 echo "virtme-ng (vm/kasan-requirements.txt): $(sed -n 's/^virtme-ng==\([^ ]*\).*/\1/p' vm/kasan-requirements.txt)"
 
@@ -88,6 +96,46 @@ echo "virtme-ng (vm/kasan-requirements.txt): $(sed -n 's/^virtme-ng==\([^ ]*\).*
 for p in FSELECT_VERSION CSHATAG_VERSION RECOLL_DEB KFMD_DEB; do
 	echo "interop.yml $p: $(yaml "$p" .github/workflows/interop.yml)"
 done
+
+# the Arch packages (ADR-0057, journal 0356): the build container, the Archive day the container
+# and the test guest read, the cloud image, and the release tarball the PKGBUILD pins
+aimg=$(sed -n 's/^IMAGE=//p' scripts/build-arch.sh)
+aday=$(sed -n 's/^ARCHIVE_DAY=//p' scripts/build-arch.sh)
+gday=$(sed -n 's/^ARCHIVE_DAY=\([0-9/]*\).*/\1/p' vm/arch-test/guest.sh)
+echo "Arch build container (scripts/build-arch.sh): $aimg"
+echo "Arch Linux Archive day: $aday"
+[ "$gday" = "$aday" ] || bad "vm/arch-test/guest.sh ARCHIVE_DAY ($gday) differs from scripts/build-arch.sh ($aday)"
+echo "Arch cloud image (vm/arch-test/in-container.sh): $(sed -n 's/^IMG=//p' vm/arch-test/in-container.sh)  sha256 $(sed -n 's/^SUM=//p' vm/arch-test/in-container.sh)"
+asum=$(sed -n "s/^sha256sums=('\([0-9a-f]*\)')$/\1/p" packaging/arch/PKGBUILD)
+echo "Arch PKGBUILD: pkgver $(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)  sha256 $asum"
+grep -q "sha256sums = $asum\$" packaging/arch/.SRCINFO || bad "packaging/arch/.SRCINFO does not carry the PKGBUILD's sha256sums"
+
+# the kernels of the rolling distributions' rows (ADR-0060, journal 0360): vm/distro-kernel.sh
+# pins each image by digest, the release and every package by SHA-256; the native CI job names
+# the same release (its cache key), the drift job reads the image from the script, and the image
+# is the one the distribution's packages are built in
+dk=vm/distro-kernel.sh
+dpart() { sed -n "/^$1)\$/,/;;/p" "$dk"; }
+for d in arch fedora45 tumbleweed; do
+	dimg=$(dpart "$d" | sed -n 's/^[[:space:]]*IMAGE=//p')
+	drel=$(dpart "$d" | sed -n 's/^[[:space:]]*KREL=//p')
+	echo "$d kernel (vm/distro-kernel.sh): $drel  image $dimg"
+	echo "$dimg" | grep -Eq '^[a-z0-9./:_-]+@sha256:[0-9a-f]{64}$' || bad "$dk: the $d image is not pinned by digest"
+	# every line of PKGS is NAME=SHA256
+	dpkgs=$(dpart "$d" | sed -n '/^[[:space:]]*PKGS="/,/"$/p' | sed 's/^[[:space:]]*PKGS="//; s/"$//')
+	[ -n "$dpkgs" ] || bad "$dk: no PKGS for $d"
+	if printf '%s\n' "$dpkgs" | grep -Evq '^[a-z][a-z0-9._+-]*=[0-9a-f]{64}$'; then
+		bad "$dk: a $d package without a SHA-256"
+	fi
+	grep -q "release: $drel\$" .github/workflows/ci.yml || bad "ci.yml's native_distro_73 does not name $d's release $drel"
+	echo "  $(printf '%s\n' "$dpkgs" | grep -c .) packages pinned by SHA-256"
+done
+[ "$(dpart arch | sed -n 's/^[[:space:]]*IMAGE=//p')" = "$(sed -n 's/^IMAGE=//p' scripts/build-arch.sh)" ] ||
+	bad "$dk's arch image differs from scripts/build-arch.sh's"
+[ "$(dpart fedora45 | sed -n 's/^[[:space:]]*IMAGE=//p')" = "$(sed -n 's/^FEDORA_IMAGE=//p' scripts/build-rpms.sh)" ] ||
+	bad "$dk's fedora45 image differs from scripts/build-rpms.sh's"
+[ "$(dpart tumbleweed | sed -n 's/^[[:space:]]*IMAGE=//p')" = "$(sed -n 's/^TW_IMAGE=//p' scripts/build-rpms.sh)" ] ||
+	bad "$dk's tumbleweed image differs from scripts/build-rpms.sh's"
 
 # the tarballs against kernel.org's signed lists of sums (the signature itself is not checked here)
 if [ "$offline" -eq 0 ]; then

@@ -16,6 +16,9 @@ checks in CI that the releases below match `scripts/supported-kernels` and the K
 | Debian `7.3.3+deb14-amd64` | x86-64 | supported, layer module only | full suite every PR ([0277](history/0277-kernels-6-12-115-and-7-3-supported.md)); the M1 module stays 6.12-only |
 | Debian `7.3.4+deb14-amd64` | x86-64 | supported, layer module only | full suite every PR ([0287](history/0287-debian-7-3-4.md)); the M1 module stays 6.12-only |
 | Ubuntu 26.04 `7.0.0-*-generic` (also 24.04 HWE) | x86-64 | supported series, layer module only ([ADR-0036](decisions/0036-ubuntu-abi-series-policy.md)) | tested on `7.0.0-43-generic`: full suite every PR, fstests `quick` on 3 lowers ([0281](history/0281-port-ubuntu-7-0.md)); weekly build on the newest ABI |
+| Arch Linux `7.3.*-arch1-*` (`linux`) | x86-64 | supported series, layer module only ([ADR-0060](decisions/0060-rolling-distributions-7-3-series.md)) | tested on `7.3.9-arch1-1`: full suite every PR, fstests `quick` on 3 lowers ([0360](history/0360-matrix-arch-fedora-tumbleweed.md)); weekly build on the newest `linux` |
+| Fedora 45 `7.3.*-*.fc45.x86_64` | x86-64 | supported series, layer module only ([ADR-0060](decisions/0060-rolling-distributions-7-3-series.md)) | tested on `7.3.9-300.fc45.x86_64`: full suite every PR, fstests `quick` on 3 lowers ([0360](history/0360-matrix-arch-fedora-tumbleweed.md)); weekly build on the newest `kernel` |
+| openSUSE Tumbleweed `7.3.*-*-default` | x86-64 | supported series, layer module only ([ADR-0060](decisions/0060-rolling-distributions-7-3-series.md)) | tested on `7.3.8-1-default`: full suite every PR, fstests `quick` on 3 lowers ([0360](history/0360-matrix-arch-fedora-tumbleweed.md)); weekly build on the newest `kernel-default` |
 <!-- /supported-kernels -->
 <!-- kasan-pins -->
 | upstream 6.12.116, `vm/kasan.config` | x86-64 | test build, not an install target | KASAN, UBSAN, lockdep every PR touching `layer/` or `vm/` |
@@ -32,7 +35,7 @@ checks in CI that the releases below match `scripts/supported-kernels` and the K
 "supported" and in the KASAN builds. **Packaging:** `moobfs-dkms` and `moobfs-tools` built and
 installed in one VM, also under Secure Boot with lockdown ([0229](history/0229-dkms-and-debian-packages.md),
 [ADR-0028](decisions/0028-dkms-and-debian-packages.md)); the same pair, with a kernel upgrade by apt, on Debian 13, sid (Debian 14's row) and Ubuntu 26.04 ([0325](history/0325-b53-merge-and-dkms-upgrade.md)), and published since 2026-11-17 in a signed apt repository, whose install, upgrade and refusals
-are tested in a Debian 13 VM (`make apt-test`, [ADR-0041](decisions/0041-signed-apt-repository-on-pages.md)). What each suite step proves:
+are tested in a Debian 13 VM (`make apt-test`, [ADR-0041](decisions/0041-signed-apt-repository-on-pages.md)); RPM packages for Fedora 45 and Tumbleweed and Arch packages, tested in VMs, not published ([ADR-0056](decisions/0056-rpm-packages-fedora-opensuse.md), [ADR-0057](decisions/0057-arch-aur-packages.md)). What each suite step proves:
 [testing.md](testing.md) §3; what no step covers: [testing.md](testing.md) §9. **Leaks between
 users:** none known open; the fixed ones are the published
 [advisories](https://github.com/studiomoob/llmoobfs/security/advisories) and the findings of
@@ -44,10 +47,8 @@ leak ([0283](history/0283-stage-2-decisions.md)).
 - **No independent human review** of the kernel code; automated tools and AI-assisted reviews
   only ([ADR-0030](decisions/0030-stage-2-review-criterion.md); open gaps in [review-findings.md](review-findings.md#gaps)).
 - **Not for production**: source pre-release tags only, the UAPI may change ([compatibility.md](compatibility.md) §3).
-- **NFS, FUSE or any network lower**: unsupported; no inode generation, so a reused inode number
-  is not detected (GHSA-756j-cgwq-gvwm; [when-not-to-use.md](when-not-to-use.md) §3).
-- **ext4 without `metadata_csum`**: the owner of a file can set its generation on the lower and
-  make stale records current again (GHSA-756j-cgwq-gvwm; [when-not-to-use.md](when-not-to-use.md) §3).
+- **NFS, FUSE or any network lower**: unsupported; no inode generation, so a reused inode number is not detected. **ext4 without `metadata_csum`**: the owner
+  of a file can set its generation on the lower and make stale records current again (GHSA-756j-cgwq-gvwm; [when-not-to-use.md](when-not-to-use.md) §3).
 - **Slow debug kernels**: a large domain's build stops at the 10 s CPU bound (`ETIMEDOUT`) and
   five steps fail, two more miss time thresholds; left unchanged by decision ([0280](history/0280-first-s390x-run.md), [testing.md](testing.md) §9).
 - **s390x**: the `ixlock` 1 s threshold cannot tell a lock wait from `drop_caches`' own cost

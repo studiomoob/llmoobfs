@@ -771,3 +771,15 @@ Run so far on the harness's Debian 6.12 guest and under the 6.12.116 KASAN kerne
 ran on the s390x guest (Debian 6.12.111, KVM on the LinuxONE host) only
 # 2026-12-21 (journal 0364): the ruleset main has no bypass actor, administrators included
 Administrators currently retain bypass for repository maintenance
+# 2026-12-19 (journal 0360): Arch Linux, Fedora 45 and openSUSE Tumbleweed entered the matrix on 7.3
+Ubuntu's 7.0 and Debian's 7.3 for the layer module only
+Debian's 7.3 and Ubuntu's 7.0 for the layer module only
+a 7.3 do Debian e a 7.0 do Ubuntu só para o módulo da camada
+o 7.0 do Ubuntu e o 7.3 do Debian só para o módulo da camada
+e o 7.0 do Ubuntu 26.04 e o 7.3 do Debian só para o módulo da camada
+DKMS must leave the module unbuilt for the unlisted kernel
+other distro 6.12.x or 7.3.x
+an Ubuntu series whose one
+kernel upgrade with DKMS is not tested
+the kernel-upgrade step does not yet
+fails on Tumbleweed, where nothing rebuilds

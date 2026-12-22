@@ -16,11 +16,24 @@ case "${MOOB_UBUNTU_KERNEL:-}" in
     7.0.0-43) KERNEL="$MOOB_UBUNTU_KERNEL-generic" ;;
     *) echo "Unsupported Ubuntu VM kernel: $MOOB_UBUNTU_KERNEL" >&2; exit 1 ;;
 esac
+# MOOB_DISTRO_KERNEL=arch|fedora45|tumbleweed (vm/run.sh, ADR-0060): the kernel, its modules and
+# the layer module that vm/distro-kernel.sh made in that distribution's container; this image has
+# no kernel of its own, so they are put where the steps below look for them.
+DISTRO_DIR=
+if [ -n "${MOOB_DISTRO_KERNEL:-}" ]; then
+    DISTRO_DIR=build/vm/distro/$MOOB_DISTRO_KERNEL
+    KERNEL=$(cat "$DISTRO_DIR/release")
+    mkdir -p "/lib/modules/$KERNEL" /boot
+    cp -a "$DISTRO_DIR/modules/." "/lib/modules/$KERNEL/"
+    cp "$DISTRO_DIR/vmlinuz" "/boot/vmlinuz-$KERNEL"
+    cp "$DISTRO_DIR/config" "/boot/config-$KERNEL"
+fi
 # Guest memory. Ubuntu's generic kernel sometimes panicked while booting in 512 MiB, before the
 # module loaded ("System is deadlocked on memory", "bio: can't create integrity buf pool"), so its
 # guest gets 1 GiB (journal 0292). MOOB_VM_MEM overrides both, for experiments.
 VM_MEM=512M
 [ -z "${MOOB_UBUNTU_KERNEL:-}" ] || VM_MEM=1G
+[ -z "$DISTRO_DIR" ] || VM_MEM=1G   # Fedora's and openSUSE's kernels are larger still
 VM_MEM=${MOOB_VM_MEM:-$VM_MEM}
 # MOOB_ARCH=s390x (vm/run.sh, journal 0280): Debian's s390x build of the same kernel, booted by
 # QEMU's s390x machine with virtio-blk over CCW and the SCLP console; the default is amd64.
@@ -30,12 +43,16 @@ if [ "${MOOB_ARCH:-amd64}" = s390x ]; then
 fi
 # The M1 module (kernel/) builds on 6.12 only; on 7.x the guest runs the layer suite alone.
 case "$KERNEL" in 7.*) M1=0 ;; *) M1=1 ;; esac
-test -d "/lib/modules/$KERNEL/build"
+[ -n "$DISTRO_DIR" ] || test -d "/lib/modules/$KERNEL/build"
 make tools BUILD=build/linux
 MOOB_BUILD_DIR=build/linux python3 tests/test_images.py
 python3 tests/test_harness_verdicts.py
 [ "$M1" = 0 ] || make module KDIR="/lib/modules/$KERNEL/build"
-make layer KDIR="/lib/modules/$KERNEL/build"
+if [ -n "$DISTRO_DIR" ]; then
+    cp "$DISTRO_DIR/moobfs_layer.ko" layer/moobfs_layer.ko   # built by the distribution's compiler
+else
+    make layer KDIR="/lib/modules/$KERNEL/build"
+fi
 mkdir -p build/vm
 # Temporary work is confined to build; generated image creators remain exclusive.
 STAGE=$(mktemp -d /work/build/vm/stage.XXXXXX)
@@ -113,7 +130,12 @@ cp "/boot/config-$KERNEL" build/vm/kernel.config
     printf 'Kernel: %s\n' "$KERNEL"
     gcc --version | head -1
     $QEMU --version | head -1
-    dpkg-query -W 'linux-image-*' 'linux-headers-*' gcc "$QEMU_PKG"
+    if [ -n "$DISTRO_DIR" ]; then
+        cat "$DISTRO_DIR/packages.txt"
+        dpkg-query -W gcc "$QEMU_PKG"
+    else
+        dpkg-query -W 'linux-image-*' 'linux-headers-*' gcc "$QEMU_PKG"
+    fi
     if [ "$M1" = 1 ]; then M1KO=kernel/moobfs.ko; else M1KO=; fi
     sha256sum "/boot/vmlinuz-$KERNEL" $M1KO layer/moobfs_layer.ko build/vm/shared.img
 } > build/vm/environment.txt

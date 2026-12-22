@@ -329,7 +329,28 @@ static void kernels_and_lower(void)
 	CHECK(!ws_kernel_listed("7.0.0-*-generic", "7.0.10-43-generic"));
 	CHECK(!ws_kernel_listed("7.0.0-*-generic", "7.0.0-43-generic-64k"));
 	CHECK(!ws_kernel_listed("7.0.0-*-generic", "x7.0.0-43-generic"));
-	CHECK(!ws_kernel_listed("7.0.0-*-*-generic", "7.0.0-43-1-generic"));
+	/* several '*', each one or more digits (ADR-0060): the rows of Arch, Fedora and Tumbleweed */
+	CHECK(ws_kernel_listed("7.0.0-*-*-generic", "7.0.0-43-1-generic"));
+	CHECK(ws_kernel_listed("7.3.*-arch1-*", "7.3.9-arch1-1"));
+	CHECK(ws_kernel_listed("7.3.*-arch1-*", "7.3.10-arch1-12"));
+	CHECK(!ws_kernel_listed("7.3.*-arch1-*", "7.4.1-arch1-1"));
+	CHECK(!ws_kernel_listed("7.3.*-arch1-*", "7.3.9-arch2-1"));
+	CHECK(!ws_kernel_listed("7.3.*-arch1-*", "7.3.9-zen1-1-zen"));
+	CHECK(!ws_kernel_listed("7.3.*-arch1-*", "7.3.9-arch1-1-lts"));
+	CHECK(!ws_kernel_listed("7.3.*-arch1-*", "7.3-arch1-1"));
+	CHECK(!ws_kernel_listed("7.3.*-arch1-*", "7.3.9-arch1-"));
+	CHECK(ws_kernel_listed("7.3.*-*.fc45.x86_64", "7.3.9-300.fc45.x86_64"));
+	CHECK(!ws_kernel_listed("7.3.*-*.fc45.x86_64", "7.3.9-200.fc44.x86_64"));
+	CHECK(!ws_kernel_listed("7.3.*-*.fc45.x86_64", "7.3.9-300.fc45.x86_64+debug"));
+	CHECK(!ws_kernel_listed("7.3.*-*.fc45.x86_64", "7.4.2-300.fc45.x86_64"));
+	CHECK(!ws_kernel_listed("7.3.*-*.fc45.x86_64", "7.3.9-300.fc45.aarch64"));
+	CHECK(ws_kernel_listed("7.3.*-*-default", "7.3.8-1-default"));
+	CHECK(!ws_kernel_listed("7.3.*-*-default", "7.3.8-1.1-default"));
+	CHECK(!ws_kernel_listed("7.3.*-*-default", "7.4.0-1-default"));
+	CHECK(!ws_kernel_listed("7.3.*-*-default", "7.3.8-lp160.1.gabc-default"));
+	CHECK(!ws_kernel_listed("7.3.*-*-default", "7.3.8-1-longterm"));
+	CHECK(!ws_kernel_listed("7.3.*-*-default", "6.12.0-160000.42-default"));
+	CHECK(!ws_kernel_listed("7.3.*-*-default", "7.3.8+deb14-amd64"));
 	CHECK(!ws_kernel_listed("# 7.0.0-*-generic", "7.0.0-43-generic"));
 	CHECK(!ws_kernel_listed("7.0.0-*-generic", ""));
 

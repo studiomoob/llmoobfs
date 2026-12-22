@@ -2642,3 +2642,147 @@ spec-query-v2 §4.7; the behaviour copied is the Python library's `moobfs.Scope`
   it walks one component at a time with `O_NOFOLLOW` and a device check, as §29 and §98 do.
 - `tests/fake-query2.c` (journal 0283), an `LD_PRELOAD` stand-in for the kernel, extended to
   answer as a module that serves (or predates) `MOOB_QUERY2_F_SCOPED`; dlsym(3) `RTLD_NEXT`.
+
+## 101. Arch Linux packages for the AUR (journal 0356, ADR-0057)
+
+Numbered at integration (journal 0360); written as `§TBD-arch` on its branch.
+
+- Arch Linux developer manual, "DKMS package guidelines",
+  <https://manual.archlinux.page/package-guidelines/dkms/> (the ArchWiki's
+  `DKMS_package_guidelines` redirects there), read on 2026-12-18: the `-dkms` name, `dkms` as the
+  only dependency and no headers package, sources under `/usr/src/PACKAGE_NAME-PACKAGE_VERSION`,
+  no `dkms` call and no module loading in `.install`.
+- ArchWiki, "AUR submission guidelines", <https://wiki.archlinux.org/title/AUR_submission_guidelines>
+  (wikitext read through `index.php?action=raw` on 2026-12-18): x86_64 support, the `-git` and
+  `-bin` suffixes, the maintainer comment line, the package-source licence (0BSD encouraged),
+  SSH authentication as user `aur`, `git clone ssh://aur@aur.archlinux.org/<pkgbase>.git`,
+  `makepkg --printsrcinfo > .SRCINFO`, pushes to `master` only, automated updates at the
+  maintainer's risk.
+- The `dkms` package of Arch, 3.5.1-1, <https://gitlab.archlinux.org/archlinux/packaging/packages/dkms>
+  (cloned 2026-12-18): `hook.install` and `hook.remove` (triggers on `usr/src/*/dkms.conf`,
+  `usr/lib/modules/*/build/include/` and `modules.order`), `hook.sh` (`check_buildexclusive()`
+  drops a kernel that does not match `BUILD_EXCLUSIVE_KERNEL` with no message; missing headers
+  give "Missing ... kernel headers"), and the `optdepends` on each kernel's headers.
+- Example packages, cloned 2026-12-18: `v4l2loopback` (official, split `pkgbase` with a `-dkms`
+  package of `arch=(any)`), <https://gitlab.archlinux.org/archlinux/packaging/packages/v4l2loopback>;
+  `zfs-dkms` (AUR, release tarball pinned by SHA-256 and BLAKE2, `validpgpkeys`),
+  <https://aur.archlinux.org/packages/zfs-dkms>; `xone-dkms` (AUR, git tag source, `arch=(any)`),
+  <https://aur.archlinux.org/packages/xone-dkms>.
+- namcap 3.6.0 (Arch `extra`), <https://gitlab.archlinux.org/pacman/namcap>: the checks run by
+  `scripts/build-arch.sh` on the PKGBUILD and the packages.
+- pacman and makepkg 7.1.0 (`makepkg(8)`, `PKGBUILD(5)`), <https://gitlab.archlinux.org/pacman/pacman>:
+  split packages, `SOURCE_DATE_EPOCH`, `options=(!debug)`, OpenPGP-only source verification.
+- The Arch Linux Archive, <https://archive.archlinux.org/> (`repos/<YYYY>/<MM>/<DD>/` snapshots
+  and `packages/`): the build container's and the test guest's pacman read the snapshot of one
+  day, so both see fixed package versions.
+- The `archlinux` container image, <https://hub.docker.com/_/archlinux>, tag `base-devel`, pinned
+  by digest; the Arch Linux cloud image of 2026-12-15 (`Arch-Linux-x86_64-cloudimg-20261215.640028.qcow2`,
+  built by arch-boxes, <https://gitlab.archlinux.org/archlinux/arch-boxes>), from
+  <https://geo.mirror.pkgbuild.com/images/>, pinned by its published SHA-256.
+- Arch package search API, <https://archlinux.org/packages/search/json/>, and the AUR RPC
+  (`/rpc/v5/info`), read on 2026-12-18: the versions of `linux`, `linux-lts`, `dkms`, `namcap`,
+  `pacman`, and that the names `moobfs`, `moobfs-dkms` and `moobfs-tools` are free.
+
+## 102. RPM packages for Fedora and openSUSE (journal 0355, ADR-0056)
+
+Numbered at integration (journal 0360); written as `§TBD-rpm` on its branch.
+
+- DKMS in Fedora: `dkms` 3.4.3-2.fc45 (Fedora 45's release repository; 3.5.1-1.fc45 in its
+  updates), read in the pinned `fedora:45` image on 2026-12-18: it requires
+  `kernel-devel-matched` for each installed kernel flavour, ships `/usr/lib/dkms/common.postinst`
+  (builds for the running and the newest kernel and reports exit 77, a kernel outside
+  `BUILD_EXCLUSIVE_KERNEL`, as not built), `/usr/lib/kernel/install.d/40-dkms.install` (a build at
+  each kernel install) and `prepare_mok()` with `/var/lib/dkms/mok.key` and `mok.pub` as defaults;
+  `--rpm_safe_upgrade` (`/usr/sbin/dkms`, lines 1241 and 2322) skips a removal during an RPM
+  upgrade of the same version. Upstream: <https://github.com/dkms-project/dkms>.
+- DKMS in openSUSE: `dkms` 3.4.5-1.1 in Tumbleweed's OSS repository and 3.1.7-bp160.1.3 in Leap
+  16.0's OSS repository (directory listings of download.opensuse.org, 2026-12-18).
+- OpenZFS, `rpm/generic/zfs-dkms.spec.in` (master branch, read on 2026-12-18,
+  <https://github.com/openzfs/zfs/blob/master/rpm/generic/zfs-dkms.spec.in>): the reference DKMS
+  spec; `dkms add --rpm_safe_upgrade` and `dkms install` in `%post`, `dkms remove --all
+  --rpm_safe_upgrade` in `%preun` on erase.
+- RPM Fusion, `v4l2loopback-kmod.spec` (<https://github.com/rpmfusion/v4l2loopback-kmod>, master,
+  read on 2026-12-18): akmods and kmodtool, `%global buildforkernels akmod` and the `kmodtool`
+  expansion; needs RPM Fusion's `kmodtool` and `buildsys-build-rpmfusion-kerneldevpkgs-*`.
+- openSUSE Factory, `v4l2loopback.spec` (OBS `openSUSE:Factory/v4l2loopback`, read through the
+  public API on 2026-12-18): the KMP route, `%kernel_module_package -p preamble`, `BuildRequires:
+  %{kernel_module_package_buildreqs}`, and on SUSE products `# needssslcertforbuild` with `-c
+  %_sourcedir/_projectcert.crt`, the OBS project's certificate that signs the modules.
+- RPM 6.1.0 (Fedora 45) and 4.20.1 (Tumbleweed), macros read in the pinned images:
+  `%_pkgverify_level` is `all` on Fedora 45 (a package must carry a valid signature unless the
+  caller relaxes it) and `digest` on Tumbleweed; `source_date_epoch_from_changelog`,
+  `use_source_date_epoch_as_buildtime`, `clamp_mtime_to_source_date_epoch` and `_buildhost` are
+  the reproducibility controls `scripts/build-rpms.sh` sets
+  (<https://rpm-software-management.github.io/rpm/manual/>, "Reproducible builds").
+- Copr (<https://github.com/fedora-copr/copr>, documentation read through Context7 on
+  2026-12-18): `copr-cli create <project> --chroot <chroot>`, `copr-cli build <project> <srpm>`,
+  the API token in `~/.config/copr` from a Fedora account (FAS); packages signed with a key per
+  project that copr-keygen generates and obs-signd uses, kept by Copr (`keygen/docs/README.rst`).
+- openSUSE Build Service tutorial (<https://en.opensuse.org/openSUSE:Build_Service_Tutorial>,
+  read through Context7 on 2026-12-18): `osc meta prj -e home:<user>` to add a repository,
+  `osc meta pkg -e`, `osc co`, `osc add`, `osc commit`; a commit triggers the build.
+- Fedora cloud image `Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2` (SHA-256 from
+  `Fedora-Cloud-45-1.4-x86_64-CHECKSUM`) and openSUSE
+  `openSUSE-Tumbleweed-Minimal-VM.x86_64-1.0.0-Cloud-Snapshot20261216.qcow2` (SHA-256 from its
+  `.sha256`), read on 2026-12-18; Tumbleweed's dated repositories under
+  <https://download.opensuse.org/history/>.
+- SELinux `fs_use_xattr`, already cited in §2 for journal 0104 (the reference policy's
+  `fs_use_xattr overlay`, `security_fs_use()` in `security/selinux/ss/services.c`): the rule of
+  `vm/selinux/moobfs_layer.cil` the Fedora test loads.
+
+## 103. The 7.3 series of Arch Linux, Fedora 45 and openSUSE Tumbleweed (journal 0360, ADR-0060)
+
+- Arch Linux Archive, <https://archive.archlinux.org/>: `repos/2026/12/18/` (the day the
+  distribution kernel bundle and its toolchain are read from) and
+  `packages/l/linux/linux-7.3.9.arch1-1-x86_64.pkg.tar.zst` and
+  `packages/l/linux-headers/linux-headers-7.3.9.arch1-1-x86_64.pkg.tar.zst`, pinned by the SHA-256
+  in `vm/distro-kernel.sh`; the Arch package search API,
+  <https://archlinux.org/packages/search/json/?name=linux>, read on 2026-12-19: `linux`
+  7.3.9.arch1-1 in `core`, `linux-lts` 6.18 (not ported, out of this decision).
+- Fedora's Koji, <https://koji.fedoraproject.org/koji/>, build `kernel-7.3.9-300.fc45`, read from
+  <https://kojipkgs.fedoraproject.org/packages/kernel/7.3.9/300.fc45/x86_64/> (the build's RPMs `kernel-core`, `kernel-modules-core`,
+  `kernel-modules`, `kernel-modules-extra`, `kernel-modules-internal` and `kernel-devel`, unsigned
+  copies, pinned by SHA-256), and Bodhi, <https://bodhi.fedoraproject.org/>, where the update
+  carrying that build was marked stable for Fedora 45 on 2026-12-16; read on 2026-12-19.
+- openSUSE Tumbleweed's history repository, <https://download.opensuse.org/history/> (snapshot
+  `20261216`, `kernel-default-7.3.8-1.1`, `kernel-default-devel` and the noarch `kernel-devel`,
+  pinned by SHA-256); on 2026-12-19 the history held the snapshots from 20261123 to 20261216, so a
+  pinned snapshot expires in about three weeks (ADR-0060 decision 7).
+- `kernel.release` forms read from the packages themselves: `7.3.9-arch1-1`,
+  `7.3.9-300.fc45.x86_64` (Fedora's release carries the architecture) and `7.3.8-1-default`.
+- virtme-ng 1.42, `virtme_ng/mkinitramfs.py`, <https://github.com/arighi/virtme-ng> (the version
+  pinned in `vm/kasan-requirements.txt`): it decompresses `.ko.zst` modules only, so the bundle for
+  Fedora, whose modules are `.ko.xz`, decompresses them for `vm/fstests-ubuntu.sh`.
+- DKMS `BUILD_EXCLUSIVE_KERNEL`, already cited in §101 and §102: the regular expression each
+  package builds from `scripts/supported-kernels`, now with several `*` per entry.
+- The kernel upgrade step (2026-12-21): Koji's build `kernel-7.3.10-300.fc45`,
+  <https://kojipkgs.fedoraproject.org/packages/kernel/7.3.10/300.fc45/x86_64/> (`kernel`,
+  `kernel-core`, `kernel-modules`, `kernel-modules-core`, `kernel-devel`, `kernel-debug-core`,
+  `kernel-debug-modules-core`, `kernel-debug-devel`; not in Fedora 45's `updates` that day);
+  Tumbleweed's history snapshot `20261218`, <https://download.opensuse.org/history/20261218/tumbleweed/repo/oss/>
+  (`kernel-default`, `kernel-default-devel`, `kernel-devel` 7.3.9-1.1, `kernel-kvmsmall` and its
+  `-devel`); the Arch Linux Archive's `linux-zen` and `linux-zen-headers` 7.3.9.zen1-1, with the
+  `linux` pin above; each pinned by SHA-256 in `vm/rpm-test/guest.sh` and `vm/arch-test/guest.sh`.
+- Arch's dkms hook, `hook.sh` of the `dkms` package,
+  <https://gitlab.archlinux.org/archlinux/packaging/packages/dkms> (read on 2026-12-21): it builds
+  for each kernel with headers and a modules tree whose release matches `BUILD_EXCLUSIVE_KERNEL`,
+  and does not read `AUTOINSTALL`; `alpm-hooks(5)`: a hook is disabled by a link to `/dev/null`
+  of the same name in `/etc/pacman.d/hooks`.
+- openSUSE's `dkms` 3.4.5 (`/usr/lib/kernel/install.d/40-dkms.install`, `dkms.service`) and
+  `suse-module-tools-scriptlets` 16.1.7 (`kernel-scriptlets/rpm-script`), snapshot 20261216, read
+  on 2026-12-21: the kernel's `post` runs `weak-modules2` and the boot loader update, and calls
+  `sdbootutil` only on systemd-boot systems, never `kernel-install`.
+- openSUSE's systemd preset policy, read on 2026-12-21 in the packages of snapshot 20261216:
+  `systemd-rpm-macros` 26, `/usr/lib/rpm/macros.d/macros.systemd` (`%service_add_post` calls
+  `systemd-update-helper install-system-units`) and `systemd` 262.2's
+  `/usr/lib/systemd/systemd-update-helper` (`install-system-units` runs `systemctl --no-reload
+  preset` on a first install); `systemd-presets-common-SUSE` 15 (`95-default-SUSE.preset`,
+  `99-default-disable.preset`: `disable *`) and `systemd-presets-branding-openSUSE` 12.2
+  (`90-default-openSUSE.preset`), none naming `dkms.service`; openSUSE's `dkms` 3.4.5 scriptlets
+  (`%service_add_pre`/`%service_add_post dkms.service`). The wiki pages
+  <https://en.opensuse.org/openSUSE:Systemd_packaging_guidelines> (named as `systemd-rpm-macros`'
+  URL) and <https://en.opensuse.org/openSUSE:Packaging_Conventions_RPM_Macros> answered automated
+  requests with a proof-of-work challenge and were not read. Basis of the decision that
+  `moobfs-dkms` does not enable `dkms.service` (journal 0360, ADR-0056 note).
+- The weekly drift job follows `ubuntu-drift.yml` (ADR-0036, journal 0281), which builds the layer
+  against the newest Ubuntu 26.04 kernel and fails when it leaves the list.

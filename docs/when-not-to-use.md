@@ -108,11 +108,13 @@ These limits update the cases discussed in the value assessment, §9.6.
   leaves out what Smack hides from the caller (one run, one kernel,
   [journal 0294](history/0294-smack-run.md)).
 - **Your kernel is outside the tested matrix.** Only Debian 6.12.111, 6.12.113, 6.12.115,
-  7.3.3 and 7.3.4 and Ubuntu 7.0.0-43-generic (QEMU; on 7.0 and 7.3 the layer module only) and upstream
+  7.3.3 and 7.3.4, Ubuntu 7.0.0-43-generic, Arch 7.3.9-arch1-1, Fedora 45 7.3.9-300.fc45 and
+  openSUSE Tumbleweed 7.3.8-1-default (QEMU; on 7.0 and 7.3 the layer module only) and upstream
   6.12.112 (KASAN; on arm64 too, under emulation, as an exploratory job), 6.12.116, 7.0.14,
   7.3.3 and 7.3.4 (KASAN, journals 0272, 0275, 0281 and 0287) have run the module. Ubuntu's other
-  `7.0.0-*-generic` releases are accepted by `make install` and DKMS (ADR-0036) but were not
-  tested; other kernels are not promised to compile or behave
+  `7.0.0-*-generic` releases (ADR-0036) and the other 7.3 releases of Arch, Fedora 45 and
+  Tumbleweed (`7.3.*-arch1-*`, `7.3.*-*.fc45.x86_64`, `7.3.*-*-default`, ADR-0060, journal 0360)
+  are accepted by `make install` and DKMS but were not tested; other kernels are not promised to compile or behave
   ([compatibility.md](compatibility.md) §1).
 - **The lower filesystem does not keep an inode generation, or a user can set it there.** Domain
   and file records are keyed by the lower inode number and also keep its `i_generation`; a
@@ -180,7 +182,11 @@ These limits update the cases discussed in the value assessment, §9.6.
 - **The team cannot maintain an out-of-tree kernel module** across kernel updates, signing
   and DKMS; the project's DKMS packages, published in its signed apt repository since 2026-11-17,
   are tested on Debian 13, Debian sid and Ubuntu 26.04, including a kernel upgrade by apt (journal
-  0325), on the kernel series of `docs/compatibility.md` §1 (6.12, 7.0 and 7.3).
+  0325), on the kernel series of `docs/compatibility.md` §1 (6.12, 7.0 and 7.3); the RPM packages
+  for Fedora 45 and Tumbleweed and the Arch packages are tested in VMs (journals 0355, 0356 and
+  0360) but not published; their kernel upgrade with DKMS passes on Fedora 45 and Arch, and on
+  Tumbleweed only after the administrator enables `dkms.service`, which the package does not do:
+  without it the module is not rebuilt for a new kernel (journal 0360).
 - **Programs or device nodes live in the store.** The layer marks its superblock `SB_I_NOEXEC`
   and `SB_I_NODEV` (overlayfs does not; binfmt_misc and pidfs do): nothing runs from it
   (`execve` fails with `EACCES`, `mmap` with `PROT_EXEC` with `EPERM`, `access(X_OK)` with

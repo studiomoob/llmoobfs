@@ -23,7 +23,13 @@
 #   MOOB_TEST=fm                 vm/fm-test/guest.sh, phase 0 (ADR-0058, journal 0357): the
 #     file-manager integrations with Nautilus, Nemo and Dolphin against a mounted layer; the
 #     screenshots are copied out to build/fm-test/screens/
-# MOOB_SMP and MOOB_MEM (default 4 and 4096) size the guest, for a host shared with other runs.
+#   MOOB_TEST=rpm                vm/rpm-test/guest.sh, phases p 0 1 2 (ADR-0056, journal 0355): the
+#     RPM packages run.sh built (build/rpm-test/rpms) on Fedora 45 or openSUSE Tumbleweed
+#     (MOOB_DISTRO=fedora45|tumbleweed) under Secure Boot and SELinux enforcing; the MOK is enrolled
+#     between phases 0 and 1 as for the package test, and phase 2 runs on the upgraded kernel
+#     (journal 0360)
+# MOOB_VM_CPUS and MOOB_VM_MEM (MiB) size the guest, 4 and 4096 by default, for a host shared with
+# other runs; MOOB_SMP and MOOB_MEM are the same knobs under their earlier names (journal 0357).
 # With /dev/kvm writable the guest runs under KVM, otherwise under TCG emulation. MOOB_WORK is the
 # repository root (default /work, the container's bind mount; run.sh sets it for MOOB_HOST_QEMU=1).
 set -eu
@@ -42,6 +48,7 @@ apt-live) OUT=build/apt-live-test GUEST=vm/apt-test/live.sh PHASES=0 NAME=APTLIV
 bench) OUT=build/bench-test GUEST=vm/bench-test/guest.sh PHASES=0 NAME=BENCH ;;
 workspace) OUT=build/workspace-test GUEST=vm/workspace-test/guest.sh PHASES=0 NAME=WORKSPACE ;;
 fm) OUT=build/fm-test GUEST=vm/fm-test/guest.sh PHASES=0 NAME=FM ;;
+rpm) OUT=build/rpm-test GUEST=vm/rpm-test/guest.sh PHASES="0 1 2" NAME=RPM ;;
 *) echo "unknown MOOB_TEST ${MOOB_TEST}" >&2; exit 64 ;;
 esac
 CACHE=build/install-test	# the base image is shared by both tests
@@ -77,12 +84,39 @@ ubuntu2604)
 	SUM=28e6cfe70a195c262710462f8047639f7948b48adcb4a3f1417fe1a53850ab6d
 	SUMCMD=sha256sum
 	;;
+fedora45)
+	# ADR-0056: the image ships 7.2.11-300.fc45, which layer/moobl_compat.h refuses; phase p
+	# installs the 7.3 build of `updates`. SHA-256 from that directory's CHECKSUM, read on 2026-12-18
+	DISTRO_NAME="Fedora 45"
+	IMG=Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2
+	URL=https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/$IMG
+	SUM=50bdc5e70f6a24f540932d15411c1c6ae9fcfa40fb990d876d83c5cc823b2ad0
+	SUMCMD=sha256sum
+	;;
+tumbleweed)
+	# a dated snapshot of the rolling image, removed from the mirrors after some weeks, so the
+	# cache keeps it; SHA-256 from its .sha256 file, read on 2026-12-18
+	DISTRO_NAME="openSUSE Tumbleweed"
+	IMG=openSUSE-Tumbleweed-Minimal-VM.x86_64-1.0.0-Cloud-Snapshot20261216.qcow2
+	URL=https://download.opensuse.org/tumbleweed/appliances/$IMG
+	SUM=010bed7c9db2314e6e32aab74b7ca6790b6eb1dc231910c13066768fd0ce28ef
+	SUMCMD=sha256sum
+	;;
 *) echo "unknown MOOB_DISTRO $DISTRO" >&2; exit 64 ;;
 esac
-if [ "$DISTRO" != debian13 ]; then
-	[ "$NAME" = PACKAGE ] || { echo "MOOB_DISTRO=$DISTRO: only MOOB_TEST=package" >&2; exit 64; }
+case $DISTRO in
+fedora45 | tumbleweed)
+	[ "$NAME" = RPM ] || { echo "MOOB_DISTRO=$DISTRO: only MOOB_TEST=rpm" >&2; exit 64; }
 	PHASES="p $PHASES"
-fi
+	;;
+*)
+	[ "$NAME" != RPM ] || { echo "MOOB_TEST=rpm: MOOB_DISTRO=fedora45 or tumbleweed" >&2; exit 64; }
+	if [ "$DISTRO" != debian13 ]; then
+		[ "$NAME" = PACKAGE ] || { echo "MOOB_DISTRO=$DISTRO: only MOOB_TEST=package" >&2; exit 64; }
+		PHASES="p $PHASES"
+	fi
+	;;
+esac
 LOG=$OUT/log.txt
 : >"$LOG"
 log() { echo "$*" | tee -a "$LOG"; }
@@ -118,6 +152,24 @@ echo "$SUM  $CACHE/$IMG" | $SUMCMD -c - >/dev/null || { log "MOOBFS_${NAME}_FAIL
 # A fresh overlay every run: the base image is never written.
 rm -f "$OUT/disk.qcow2" "$OUT"/console-*.log
 UEFI=
+if [ "$NAME" = RPM ]; then
+	# run.sh built the packages on the host (Docker; scripts/build-rpms.sh); the guest gets them and
+	# the SELinux rule of journal 0104
+	ls "$OUT/rpms/$DISTRO"/moobfs-dkms-*.noarch.rpm >/dev/null 2>&1 || { log "MOOBFS_RPM_FAIL: no packages in $OUT/rpms/$DISTRO"; exit 1; }
+	rm -rf "$OUT/stage"
+	mkdir -p "$OUT/stage/rpms"
+	cp "$OUT/rpms/$DISTRO"/moobfs-dkms-*.rpm "$OUT/rpms/$DISTRO"/moobfs-tools-*.rpm "$OUT/stage/rpms/"
+	cp vm/selinux/moobfs_layer.cil "$OUT/stage/"
+	tar -C "$OUT/stage" -cf "$OUT/rpms.tar" rpms moobfs_layer.cil
+fi
+if [ "$NAME" = PACKAGE ] || [ "$NAME" = RPM ]; then
+	# Secure Boot: the firmware's own code with the Microsoft keys enrolled, which accept the
+	# image's signed shim; a fresh copy of the variable store every run.
+	cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd "$OUT/vars.fd"
+	UEFI="-machine q35,smm=on -global driver=cfi.pflash01,property=secure,value=on
+		-drive if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd
+		-drive if=pflash,format=raw,unit=1,file=$OUT/vars.fd"
+fi
 if [ "$NAME" = PACKAGE ]; then
 	# Two versions of each package, so the guest can upgrade and roll back. Built from a copy
 	# of the tree; a fresh directory every run.
@@ -125,12 +177,6 @@ if [ "$NAME" = PACKAGE ]; then
 	sh scripts/build-debs.sh 0.5.0~c6test1 "$OUT/debs/v1" >>"$LOG"
 	sh scripts/build-debs.sh 0.5.0~c6test2 "$OUT/debs/v2" >>"$LOG"
 	tar -C "$OUT" -cf "$OUT/debs.tar" debs
-	# Secure Boot: the firmware's own code with the Microsoft keys enrolled, which accept the
-	# image's signed shim; a fresh copy of the variable store every run.
-	cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd "$OUT/vars.fd"
-	UEFI="-machine q35,smm=on -global driver=cfi.pflash01,property=secure,value=on
-		-drive if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd
-		-drive if=pflash,format=raw,unit=1,file=$OUT/vars.fd"
 fi
 APID=	# the apt repository server of MOOB_TEST=apt
 if [ "$NAME" = APT ]; then
@@ -196,7 +242,7 @@ HPID=$!
 
 boot() {
 	# shellcheck disable=SC2086   # $ACCEL, $UEFI and $DISKS hold several options or none
-	qemu-system-x86_64 $ACCEL $UEFI -smp "${MOOB_SMP:-4}" -m "${MOOB_MEM:-4096}" \
+	qemu-system-x86_64 $ACCEL $UEFI -smp "${MOOB_VM_CPUS:-${MOOB_SMP:-4}}" -m "${MOOB_VM_MEM:-${MOOB_MEM:-4096}}" \
 		-drive file="$OUT/disk.qcow2",if=virtio,format=qcow2 $DISKS \
 		-smbios 'type=1,serial=ds=nocloud;s=http://10.0.2.2:8000/' \
 		-nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22 \
@@ -263,12 +309,13 @@ wait_ssh 1
 cp "$GUEST" "$SEED/guest.sh"
 FILES="$OUT/src.tar"
 [ "$NAME" != PACKAGE ] || FILES="$OUT/debs.tar"
+[ "$NAME" != RPM ] || FILES="$OUT/rpms.tar"
 # shellcheck disable=SC2086   # $FILES is one or two paths without spaces
 scp -q -i "$KEY" -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
 	$FILES "$SEED/guest.sh" tester@127.0.0.1:
 n=1
 for p in $PHASES; do
-	if [ "$p" = 1 ] && [ "$NAME" = PACKAGE ]; then
+	if [ "$p" = 1 ] && { [ "$NAME" = PACKAGE ] || [ "$NAME" = RPM ]; }; then
 		enrol_mok "$n"
 	elif [ "$n" -gt 1 ]; then
 		reboot_guest "$n"
@@ -291,5 +338,6 @@ PACKAGE) log "MOOBFS_PACKAGE_PASS: moobfs-dkms and moobfs-tools on $DISTRO_NAME 
 BENCH) log "MOOBFS_BENCH_PASS: bench/ondemand.sh on a $BENCH_FS lower, Debian 13, kernel 6.12.113, under KVM; results in $OUT/results" ;;
 WORKSPACE) log "MOOBFS_WORKSPACE_PASS: moobfs mount, workspace and status on Debian 13, kernel 6.12.113, after make install; an open lower, an unlisted kernel, a layer as lower and a depth-1 mount refused; create with --create-users made the ADR-0035 layout and default ACL; agents isolated, shared files written through the group; ro and rw grants given and revoked; list counted per area as the caller; status matched /sys/module" ;;
 FM) log "MOOBFS_FM_PASS: file-manager integrations on Debian 13, kernel 6.12.113: make fm-install refused to overwrite; the core, moobfs-fm and the extension under the real Nautilus 4.0 and Nemo 3.0 typelibs showed alice's typed and xdg attributes, searched her domain through the kernel (below the domain, five terms, missing_ok), refused bob's domain, edited through the layer (an untyped value refused with EINVAL); a plain directory and the module unloaded gave plain attributes and no search" ;;
+RPM) log "MOOBFS_RPM_PASS: moobfs-dkms and moobfs-tools RPM packages on $DISTRO_NAME, kernel $(sed -n 's/^KERNEL_START: \([^;]*\);.*/\1/p' "$LOG" | head -n 1), under Secure Boot and SELinux enforcing; installed; the kernel is listed (ADR-0060), so the package's own install had DKMS build and sign the module, with nothing overridden; it was refused before its key was enrolled and loaded after; a layer over ext4 mounted with the rule of vm/selinux/moobfs_layer.cil and passed a typed attribute to the lower (the outcome under the shipped policy and the AVC records are in the log); after a kernel upgrade by the package manager to $(sed -n 's/^KERNEL_UPGRADE_INSTALLED: \([^,]*\),.*/\1/p' "$LOG" | head -n 1), DKMS had built and signed the module for it (KERNEL_UPGRADE_BUILT; on Tumbleweed by dkms.service at the first boot, after the documented administrator step ADMIN_STEP), built nothing for an unlisted kernel installed with its headers (KERNEL_UNLISTED_SKIPPED), and the layer loaded on the new kernel under Secure Boot and passed a typed attribute (KERNEL_UPGRADED); removed with the lower readable" ;;
 CONTAINER) log "MOOBFS_CONTAINER_PASS: docs/container-integration.md followed on Debian 13 with Docker and Podman" ;;
 esac

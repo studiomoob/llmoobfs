@@ -41,7 +41,7 @@ Legend:
 | Fact | Source | Operational consequence |
 | --- | --- | --- |
 | Native module stacked over ext4, btrfs or XFS; filesystem type `moobfs_layer` | `layer/main.c`, ADR-0007 | The administrator mounts with `mount -t moobfs_layer -o lower=<dir> none <mountpoint>` |
-| Tested only with the Debian kernels 6.12.111+deb13-amd64, 6.12.113+deb13-amd64, 6.12.115+deb13.1-amd64, 7.3.3+deb14-amd64 and 7.3.4+deb14-amd64 and Ubuntu's 7.0.0-43-generic (suite in QEMU, fstests `quick` on the dedicated host; on 7.0 and 7.3 the layer module only; DKMS accepts Ubuntu's whole `7.0.0-*-generic` series, ADR-0036) and the upstream kernels 6.12.116, 7.0.14, 7.3.3 and 7.3.4 with KASAN/UBSAN/lockdep (every pull request that touches the module, weekly; journal 0277) | `vm/Dockerfile`, `.github/workflows/kasan.yml` | No other kernel version is supported |
+| Tested only with the Debian kernels 6.12.111+deb13-amd64, 6.12.113+deb13-amd64, 6.12.115+deb13.1-amd64, 7.3.3+deb14-amd64 and 7.3.4+deb14-amd64 and Ubuntu's 7.0.0-43-generic, Arch's 7.3.9-arch1-1, Fedora 45's 7.3.9-300.fc45.x86_64 and Tumbleweed's 7.3.8-1-default (suite in QEMU, fstests `quick` on the dedicated host; on 7.0 and 7.3 the layer module only; DKMS accepts Ubuntu's whole `7.0.0-*-generic` series, ADR-0036, and the 7.3 series of Arch, Fedora 45 and Tumbleweed, ADR-0060) and the upstream kernels 6.12.116, 7.0.14, 7.3.3 and 7.3.4 with KASAN/UBSAN/lockdep (every pull request that touches the module, weekly; journal 0277) | `vm/Dockerfile`, `.github/workflows/kasan.yml` | No other kernel version is supported |
 | User-space tools: `moobfs-attr`, `moobfs-check`, `moobfs-index` (plus test binaries); `mkfs.moobfs` and `fsck.moobfs` belong to M1, frozen | `tools/`, `Makefile` | There is no tool that issues `QUERY` for general use; `tests/query.c` is a test binary |
 | `QUERY` and `GET_INFO` require an open descriptor of the mount's **root** (`file->f_path.dentry == sb->s_root`, otherwise `ENOTTY`) | `layer/index.c` (`moobl_root_ioctl`) | Applies to any client, including in a container |
 | Phase 3b: `QUERY` resolves each path with the caller's credentials and applies `inode_permission(MAY_READ)`; silently omits what is inaccessible; `truncated` counts only what is visible | `layer/index.c`, `docs/spec-m3.md` §3.1, journal 0020 | Isolation between agents is the lower's POSIX isolation, including ACLs |
@@ -380,8 +380,11 @@ Kernel matrix (what was actually run):
 | Upstream 7.3.4 (virtme-ng, `vm/kasan.config`) | full `vm/suite.sh` | yes (fourth leg of the KASAN workflow since journal 0287) | EXISTS |
 | Ubuntu 7.0.0-43-generic (layer module only; DKMS accepts `7.0.0-*-generic`, ADR-0036) | yes, in QEMU TCG (CI job since journal 0281) | no (distro kernel without these detectors) | EXISTS, supported since journal 0281 |
 | Upstream 7.0.14 (virtme-ng, `vm/kasan.config`) | full `vm/suite.sh` | yes (third leg of the KASAN workflow since journal 0281) | EXISTS |
+| Arch 7.3.9-arch1-1 (layer module only; DKMS accepts `7.3.*-arch1-*`, ADR-0060) | yes, in QEMU TCG (CI job since journal 0360) | no (distro kernel; the upstream 7.3 legs stand for it, ADR-0049 item 2) | EXISTS, supported since journal 0360 |
+| Fedora 45 7.3.9-300.fc45.x86_64 (layer module only; DKMS accepts `7.3.*-*.fc45.x86_64`, ADR-0060) | yes, in QEMU TCG (CI job since journal 0360) | no (same) | EXISTS, supported since journal 0360 |
+| openSUSE Tumbleweed 7.3.8-1-default (layer module only; DKMS accepts `7.3.*-*-default`, ADR-0060) | yes, in QEMU TCG (CI job since journal 0360) | no (same) | EXISTS, supported since journal 0360 |
 | Upstream 6.12.112 (virtme-ng, `vm/kasan.config`) | full `vm/suite.sh` | yes | EXISTS; for the branch `m3/3b-query-authz`, journal 0020 lists KASAN as pending |
-| Any other kernel, series or architecture (6.1/6.6 LTS, 6.13 to 7.2, ARM64, other distro 6.12.x or 7.3.x) | no | no | not supported; requires a port and the full suite plus KASAN |
+| Any other kernel, series or architecture (6.1/6.6 LTS, 6.13 to 7.2, 7.4 and later, ARM64, other distributions' 6.12.x or 7.3.x builds, such as Arch's `linux-lts` 6.18 or openSUSE Leap 16.0's 6.12) | no | no | not supported; requires a port and the full suite plus KASAN |
 | macOS / Windows | — | — | only the portable M1 tools compile; the module is Linux |
 
 ## 7. Operational and security risks
@@ -604,6 +607,25 @@ criteria this section left open are defined:
 
 The AI-assisted review that `QUERY3` and ADR-0048 lacked (ADR-0042 item 3.4) and the four
 exceptions ADR-0042 reopened are preconditions of the tag.
+
+*Note, 2026-12-18 (journal 0355):* [ADR-0056](decisions/0056-rpm-packages-fedora-opensuse.md),
+proposed, describes RPM packages for Fedora and openSUSE: DKMS on both from one spec,
+`packaging/rpm/moobfs.spec`, built by `scripts/build-rpms.sh` and tested by `make rpm-test`.
+Nothing is published, and the `.rpm` rule above is unchanged.
+
+*Note, 2026-12-19 (journal [0360](history/0360-matrix-arch-fedora-tumbleweed.md),
+[ADR-0060](decisions/0060-rolling-distributions-7-3-series.md)):* Fedora 45 and openSUSE
+Tumbleweed entered the matrix with their 7.3 series, and Arch Linux with its own; ADR-0056 and
+ADR-0057 are accepted. By the rule above, `.rpm` is again among the deliverables, and stage 2 is to
+be repeated for these three distributions as for the others (their install tests exist:
+`make rpm-test`, `make arch-test`). The channels (COPR,
+OBS, the AUR) wait for the maintainer's accounts.
+
+*Note, 2026-12-21 (journal [0360](history/0360-matrix-arch-fedora-tumbleweed.md)):* the
+kernel-upgrade step (ADR-0049 item 4) runs in `make rpm-test` and `make arch-test` and passes on
+all three. On Tumbleweed nothing rebuilds the module after a kernel upgrade unless the
+administrator enables `dkms.service` (or runs `dkms autoinstall` before rebooting); the package
+does not enable it (maintainer's decision, 2026-12-21), and the test does that documented step.
 
 ## 9. Repository files that would need to change
 

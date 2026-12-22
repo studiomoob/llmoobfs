@@ -17,7 +17,7 @@ users their directories, and removes it again. To try MoobFS without installing 
 
 | Requirement | Why |
 | --- | --- |
-| x86-64, Debian 13 with kernel **`6.12.113+deb13-amd64`**, **`6.12.115+deb13.1-amd64`** or **`6.12.111+deb13-amd64`**, or Debian's **`7.3.4+deb14-amd64`** or **`7.3.3+deb14-amd64`** (sid), exactly; or Ubuntu 26.04 (or 24.04 HWE) on a **`7.0.0-*-generic`** kernel, of which **`7.0.0-43-generic`** was tested ([ADR-0036](decisions/0036-ubuntu-abi-series-policy.md)) | The distribution kernels the suite and fstests run on ([compatibility.md](compatibility.md)). `make install` and the DKMS package refuse any other kernel. On Ubuntu the build prints a frame-size warning for `query2_exec()` (1248 bytes against Ubuntu's 1024-byte threshold), accepted (journal 0281). This guide's VM tests ran on Debian 13; the packages of "Packages" below, with Secure Boot and a kernel upgrade, also on sid (7.3.3 to 7.3.4) and Ubuntu 26.04 (7.0.0-43 to 7.0.0-44), journal 0325. |
+| x86-64, Debian 13 with kernel **`6.12.113+deb13-amd64`**, **`6.12.115+deb13.1-amd64`** or **`6.12.111+deb13-amd64`**, or Debian's **`7.3.4+deb14-amd64`** or **`7.3.3+deb14-amd64`** (sid), exactly; or Ubuntu 26.04 (or 24.04 HWE) on a **`7.0.0-*-generic`** kernel, of which **`7.0.0-43-generic`** was tested ([ADR-0036](decisions/0036-ubuntu-abi-series-policy.md)); or a 7.3 kernel of Arch Linux (**`7.3.*-arch1-*`**, tested on `7.3.9-arch1-1`), Fedora 45 (**`7.3.*-*.fc45.x86_64`**, tested on `7.3.9-300.fc45.x86_64`) or openSUSE Tumbleweed (**`7.3.*-*-default`**, tested on `7.3.8-1-default`) ([ADR-0060](decisions/0060-rolling-distributions-7-3-series.md)) | The distribution kernels the suite and fstests run on ([compatibility.md](compatibility.md)). `make install` and the DKMS package refuse any other kernel. On Ubuntu the build prints a frame-size warning for `query2_exec()` (1248 bytes against Ubuntu's 1024-byte threshold), accepted (journal 0281). This guide's VM tests ran on Debian 13; the packages of "Packages" below, with Secure Boot and a kernel upgrade, also on sid (7.3.3 to 7.3.4) and Ubuntu 26.04 (7.0.0-43 to 7.0.0-44), journal 0325. |
 | Root (`sudo`) | Loading a module and mounting need `CAP_SYS_ADMIN` in the initial user namespace. |
 | A directory on ext4, btrfs or XFS, on a local disk | The lower tree that holds the files. Network and FUSE filesystems are unsupported. |
 | Secure Boot off, or your own MOK to sign the module | `make install` does not sign the module; with Secure Boot on, the kernel refuses to load it. The packages below sign it with a DKMS key you enrol once. |
@@ -143,7 +143,13 @@ builds nothing; the package still installs.
 other package. Install the headers with it (on Debian `linux-headers-amd64` next to
 `linux-image-amd64`, on Ubuntu `linux-headers-generic` next to `linux-image-generic`, or
 `linux-headers-<release>` for one release): DKMS's kernel hook then builds and signs the
-module for the new release, if it is listed, before the reboot. Check with
+module for the new release, if it is listed, before the reboot. On Fedora (`dnf`) and Arch
+(`pacman`) the same happens with the distribution's own package manager. **On openSUSE with
+GRUB it does not:** the kernel's install does not run DKMS's hook, and `dkms.service`, which builds
+for the running kernel at boot, is disabled by openSUSE's presets and is not enabled by
+`moobfs-dkms`. Enable it once, `sudo systemctl enable dkms.service`, and the module is built and
+signed at the first boot of each new kernel; or run `sudo dkms autoinstall -k <release>` for the
+new release before rebooting. Check with
 `dkms status moobfs`, which shows one `installed` line per kernel. A release that is not listed
 installs normally, without the module; keep a listed one as the default boot entry until the
 list names the new release.
@@ -152,6 +158,12 @@ package-test`, under Secure Boot, upgraded Debian 13 from 6.12.113 to 6.12.115 w
 built and signed the module for 6.12.115, skipped the newest Debian kernel of that day,
 6.12.121, which is not listed, and after the reboot the layer loaded with its data intact. Only
 on Debian 13, in a VM.
+*Fedora 45, Arch and Tumbleweed (2026-12-21, [journal 0360](history/0360-matrix-arch-fedora-tumbleweed.md)), in VMs:* on Fedora 45 (`dnf`,
+7.3.9 to 7.3.10) and Arch (`pacman`, 7.3.8 to 7.3.9) DKMS built the module for the new kernel
+during its install and skipped an unlisted flavour (`+debug`, `-zen`). On openSUSE Tumbleweed
+nothing builds it on its own (as above); after `systemctl enable dkms.service`, the step above,
+the module was built and signed at the first boot of 7.3.9-1-default and loaded under Secure
+Boot.
 
 **Secure Boot.** DKMS signs the module with a key it creates once on this host,
 `/var/lib/dkms/mok.key`; the key never leaves the host and the project has none. Until the

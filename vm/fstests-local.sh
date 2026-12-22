@@ -13,7 +13,9 @@
 # the running kernel installed. MOOB_KVER names another installed kernel (image in /boot,
 # modules and headers under /lib/modules) to boot in the guest instead; MOOB_KDIR names a kernel
 # tree built with vng and vm/fstests.config instead (a kernel the host does not run, such as 7.3
-# on the Debian 13 test host, journal 0275). MOOB_FSTESTS_CPUS and
+# on the Debian 13 test host, journal 0275). MOOB_LAYER_KO names a layer module already built for
+# MOOB_KVER, which is then needed without its headers (a distribution kernel of
+# vm/distro-kernel.sh, built by that distribution's compiler, ADR-0060). MOOB_FSTESTS_CPUS and
 # MOOB_FSTESTS_MEM size the guest (default 4 and 4G), so that runs on several lowers can share
 # a host. The console goes to
 # build/fstests/console-LOWERFS.log and the results stay in build/fstests/tree/results. Exit
@@ -32,11 +34,18 @@ command -v vng >/dev/null || { echo "fstests-local: vng (virtme-ng) not in PATH"
 if [ -n "${MOOB_KDIR:-}" ]; then
     [ -f "$MOOB_KDIR/arch/x86/boot/bzImage" ] || { echo "fstests-local: $MOOB_KDIR is not a built kernel tree" >&2; exit 1; }
     KBUILD=$MOOB_KDIR
+elif [ -n "${MOOB_LAYER_KO:-}" ]; then
+    [ -f "/boot/vmlinuz-$KVER" ] && [ -f "$MOOB_LAYER_KO" ] || { echo "fstests-local: kernel $KVER or $MOOB_LAYER_KO is missing" >&2; exit 1; }
+    KBUILD=
 else
     [ -f "/boot/vmlinuz-$KVER" ] && [ -d "/lib/modules/$KVER/build" ] || { echo "fstests-local: kernel $KVER is not installed with its headers" >&2; exit 1; }
     KBUILD=/lib/modules/$KVER/build
 fi
-make layer KDIR="$KBUILD" > build.fstests-layer.log 2>&1 || { tail -20 build.fstests-layer.log; exit 1; }
+if [ -n "$KBUILD" ]; then
+    make layer KDIR="$KBUILD" > build.fstests-layer.log 2>&1 || { tail -20 build.fstests-layer.log; exit 1; }
+else
+    cp "$MOOB_LAYER_KO" layer/moobfs_layer.ko
+fi
 mkdir -p build/fstests
 rm -rf build/fstests/tree
 cp -a "$SRC" build/fstests/tree

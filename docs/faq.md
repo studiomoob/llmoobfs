@@ -162,12 +162,15 @@ stage-2 test evidence was reproduced independently on 2026-11-18 (issue #195, jo
 ## 14. Which kernels are supported?
 Three series. 6.12: Debian kernels 6.12.111, 6.12.113 and 6.12.115 in a QEMU VM, and upstream
 6.12.116 with KASAN, UBSAN and lockdep. 7.0: Ubuntu 26.04's 7.0.0-43-generic in a QEMU VM and
-upstream 7.0.14 with KASAN, UBSAN and lockdep. 7.3: Debian's 7.3.3 and 7.3.4 in a QEMU VM and
-upstream 7.3.3 and 7.3.4 with KASAN, UBSAN and lockdep. On 7.0 and 7.3 the layer module only (the M1 module stays on 6.12).
-The five Debian kernels and Ubuntu's whole `7.0.0-*-generic` series (ADR-0036; only
-7.0.0-43-generic was tested, and a weekly job builds against the newest one) are accepted by
-`make install` and DKMS; fstests `quick` passed on the three lower
-filesystems for each series; the KASAN jobs run on every pull request that touches the module and
+upstream 7.0.14 with KASAN, UBSAN and lockdep. 7.3: Debian's 7.3.3 and 7.3.4, Arch Linux's
+7.3.9-arch1-1, Fedora 45's 7.3.9-300.fc45 and openSUSE Tumbleweed's 7.3.8-1-default in a QEMU VM,
+and upstream 7.3.3 and 7.3.4 with KASAN, UBSAN and lockdep. On 7.0 and 7.3 the layer module only (the M1 module stays on 6.12).
+The five Debian kernels, Ubuntu's whole `7.0.0-*-generic` series (ADR-0036; only
+7.0.0-43-generic was tested) and the 7.3 series of Arch, Fedora 45 and Tumbleweed
+(`7.3.*-arch1-*`, `7.3.*-*.fc45.x86_64`, `7.3.*-*-default`, ADR-0060; only the releases named
+above were tested) are accepted by `make install` and DKMS, and weekly jobs build against each
+distribution's newest kernel; fstests `quick` passed on the three lower
+filesystems for each series and on each of those distribution releases; the KASAN jobs run on every pull request that touches the module and
 weekly. x86-64 for the module, plus an
 exploratory arm64 job under emulation where the ext4, btrfs and XFS steps pass under KASAN
 (journal 0137); the attribute encoding's user-space tests also run on big-endian s390x under
