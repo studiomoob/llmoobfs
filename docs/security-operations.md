@@ -77,6 +77,16 @@ replaces the planned-change note of 2026-12-18 (ADR-0059 item 9). Read back with
 repos/studiomoob/llmoobfs/environments/pypi`, `.../environments/pypi/deployment-branch-policies`,
 `.../environments/pypi/secrets` (`total_count` 0) and `.../rulesets/30235284`. The number of
 Actions secrets did not change: one, `APT_SIGNING_KEY`.
+*Re-read on 2026-12-22 at 14:45 (journal 0365), before the tag `v0.8.0-experimental`, to be
+repeated on the day of the tag:* the three admins by inheritance (`collaborators`: three, role
+admin; `affiliation=direct`: none) and three organization admins; no repository secret, no deploy
+key; the classic protection of `main` with the three required checks, up to date and conversation
+resolution required, force pushes and deletion off, administrators not enforced; two active
+rulesets with no bypass actor, `main` (deletion, non-fast-forward, pull request, required checks,
+code scanning) and `py-v tags` (update, deletion); two environments, neither with an
+administrator bypass: `github-pages` (branch `main`, one secret `APT_SIGNING_KEY`) and `pypi`
+(tags `py-v*`, no secret); immutable releases on; the four organization apps on selected
+repositories, the Claude GitHub App among them since 2026-12-22. Matches the table.
 
 ## 2. Incidents
 
