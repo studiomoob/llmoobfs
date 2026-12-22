@@ -13,6 +13,10 @@
   and apt tests) and `scripts/repro-ko.sh` add the same source before their `apt-get update`
   (the apt tests remove it again after installing the headers). `docs/operations.md` gives the
   same source for installing a listed kernel by hand.
+  Tested on 2026-12-22: the full `MOOB_VM_KVM=1 make vm-test` on 6.12.111, 6.12.113 and
+  6.12.115, the static image and `make workspace-test` on the test host, the s390x case (four
+  steps) on the LinuxONE host, and the pull request's CI. Tags made before this change cannot
+  build these images any more.
 - **Stage-3 campaign prepared; module version `0.8.0`** (journal 0363). The maintainer named
   the stage-3 tag `v0.8.0-experimental` and decided that the 72-hour campaign's replay must
   finish (ADR-0051, note of 2026-12-21). `layer/main.c` carries `MODULE_VERSION("0.8.0")` before

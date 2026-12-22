@@ -1,7 +1,7 @@
 # 0366 — Debian's 6.12.111, 6.12.113 and 6.12.115 from trixie-security's snapshot
 
-Started: 2026-12-22, 11:10 Brasília time. Draft written by 11:50 (read from `date`). Status: **in progress**: the change, its
-references and documents are committed; the host runs below are queued, not finished. Branch
+Started: 2026-12-22, 11:10 Brasília time. Draft written by 11:50 (read from `date`). Status: **done** (ended 2026-12-22, 17:55 Brasília time): the change, its
+references and documents are committed and the host runs below passed. Branch
 `claudiofp/debian-snapshot-pins`, from `origin/main` at `cdc1df79`; pull request 252, opened on
 2026-12-22 by the coordinating session with the maintainer's approval. Written by
 Claude Code (an AI assistant, a subagent of the maintainer's session) for the maintainer. Effort
@@ -109,17 +109,22 @@ locate package").
 - On the test host (KVM, `MOOB_VM_KVM=1`, CPUs 0-3 under `taskset`, each run under the shared
   VM lock while the stage-3 campaign ran on CPUs 4-7), commit `627e0f64`:
 
-  Queued at 11:16:42 (`~/snap0366-run.sh`, log `~/snap0366.log`): full `make vm-test` on 6.12.111,
-  then 6.12.113, then 6.12.115, one after the other. At 11:44 all three still waited for the
-  lock, held by journal 0365's KASAN run. No result yet: none of the three has passed or
-  failed. Commit `627e0f64` (a local commit from before the branch was rebased and signed) has the
-  same `vm/Dockerfile` as the branch's `de10629f`.
+  Queued at 11:16:42 (`~/snap0366-run.sh`, log `~/snap0366.log`): full `MOOB_VM_KVM=1 make
+  vm-test` on 6.12.111, 6.12.113 and 6.12.115, one after the other, each under the lock. Commit
+  `627e0f64` (a local commit from before the branch was rebased and signed) has the same
+  `vm/Dockerfile` as the branch's `de10629f`. **All three passed**, each building its image with
+  the kernel and headers fetched from the snapshot: 6.12.111 rc 0, 15:03:55 to 15:36:50 (1975 s);
+  6.12.113 rc 0, 16:22:03 to 16:50:22 (1699 s); 6.12.115 rc 0, 17:15:57 to 17:47:55
+  (1918 s); each with `MOOBFS_VM_PASS`, `MOOBFS_ACCEPTANCE_PASS` and `MOOBFS_LAYER_PASS` and no
+  `MOOBFS_VM_FAIL` (calendar time, Brasília).
 
   Second round, queued at 13:48:12 (`~/snap0366b-run.sh` in a second worktree `~/snap0366b` at
-  commit `47228750` (before the rebase; the branch's `0a6324f5` and `b011b406`), log `~/snap0366b.log`): `make static` as `scripts/static-analysis.sh` does it,
-  but with the image built by the legacy builder with `--cpuset-cpus 0-3` (tag
-  `moobfs-static-0366`) and the container run with `--cpuset-cpus 0-3`, then `make
-  workspace-test`. Both wait for the same lock; no result yet.
+  commit `47228750`, before the rebase; the branch's `0a6324f5` and `b011b406`; log
+  `~/snap0366b.log`): `make static` as `scripts/static-analysis.sh` does it, but with the image
+  built by the legacy builder with `--cpuset-cpus 0-3` (tag `moobfs-static-0366`) and the
+  container run with `--cpuset-cpus 0-3`: image build rc 0 (849 s), run rc 0 (1526 s), ending
+  16:02:16; then `make workspace-test`: rc 0, 16:50:22 to 16:56:56 (394 s),
+  `MOOBFS_WORKSPACE_PASS` on Debian 13 with kernel 6.12.113 from the snapshot.
 
 - **s390x, on the IBM LinuxONE host** (s390x, 2 vCPU, 8 GB, Docker with KVM), 2026-12-22. Negative, at
   14:06 Brasília time, from the indexes: the live trixie-security s390x `Packages.xz` lists only
@@ -153,15 +158,14 @@ locate package").
   slower than the mirror; a failed fetch fails the build after `vm/apt-install.sh`'s retries.
 - The hand-install command of `docs/operations.md` was not run on a Debian host; the same source
   line was exercised only by the Docker builds above.
-- Of the cloud-image harnesses changed in the second round only `make workspace-test` is queued on
-  the test host (above); install, package, apt, apt-live, fm, bench, container and repro tests
+- Of the cloud-image harnesses changed in the second round only `make workspace-test` ran on
+  the test host (passed, above); install, package, apt, apt-live, fm, bench, container and repro tests
   were not run. The s390x case ran four suite steps only, without KASAN (above).
 - Pull request 252's CI on `9c842970` passed the three `Native Linux VM` jobs on 6.12.111,
   6.12.113 and 6.12.115 and the static job.
 
 ## Next step
 
-The host runs' results go into this journal; then the maintainer's approval to merge pull
-request 252. The
+Merge pull request 252 (approved by the maintainer on 2026-12-22, after its CI). The
 default kernel stays 6.12.111 until the tag `v0.8.0-experimental` (decision below); 6.12.122, the
 one trixie-security ships, enters the matrix as the first step after the tag.
