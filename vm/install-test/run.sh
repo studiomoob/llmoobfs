@@ -33,6 +33,42 @@ if [ "${MOOB_TEST:-install}" = rpm ]; then
 	cat "$out/build.log"
 	ln -sfn "$(basename "$rpms")" "$out/rpms"
 fi
+# MOOB_TEST=rpm-live installs from the published channel (journal 0368, build/rpm-live-test/):
+# COPR studiomoob/moobfs on Fedora 45, OBS home:studiomoob:moobfs on Tumbleweed. Nothing is built.
+# The channel key's expected fingerprint has no default: MOOB_COPR_KEY_FPR or MOOB_OBS_KEY_FPR,
+# from SECURITY.md once the channel is published. MOOB_RPM_EXPECTED_DIGESTS, optional, names a
+# file of `<digest>  <path>` lines for moobfs-dkms (ADR-0056, note of 2026-12-22). The channel
+# is checked here first, so a missing one stops before a VM boots.
+if [ "${MOOB_TEST:-install}" = rpm-live ]; then
+	out=build/rpm-live-test
+	mkdir -p "$out"
+	rm -f "$out/key-fpr" "$out/expected-digests.txt"
+	case ${MOOB_DISTRO:-} in
+	fedora45)
+		fprvar=MOOB_COPR_KEY_FPR fpr=${MOOB_COPR_KEY_FPR:-}
+		probe=https://download.copr.fedorainfracloud.org/results/studiomoob/moobfs/fedora-45-x86_64/repodata/repomd.xml
+		chan="COPR studiomoob/moobfs (fedora-45-x86_64)"
+		;;
+	tumbleweed)
+		fprvar=MOOB_OBS_KEY_FPR fpr=${MOOB_OBS_KEY_FPR:-}
+		probe=https://download.opensuse.org/repositories/home:/studiomoob:/moobfs/openSUSE_Tumbleweed/repodata/repomd.xml
+		chan="OBS home:studiomoob:moobfs (openSUSE_Tumbleweed)"
+		;;
+	*) echo "MOOBFS_RPMLIVE_FAIL: MOOB_DISTRO=${MOOB_DISTRO:-}, not fedora45 or tumbleweed"; exit 64 ;;
+	esac
+	fpr=$(echo "$fpr" | tr -d ' ' | tr 'a-f' 'A-F')
+	echo "$fpr" | grep -Eqx '[0-9A-F]{40}' ||
+		{ echo "MOOBFS_RPMLIVE_FAIL: set $fprvar to the 40-hex fingerprint of the $chan key, as SECURITY.md gives it; there is no default"; exit 64; }
+	if [ -n "${MOOB_RPM_EXPECTED_DIGESTS:-}" ]; then
+		[ -s "$MOOB_RPM_EXPECTED_DIGESTS" ] ||
+			{ echo "MOOBFS_RPMLIVE_FAIL: MOOB_RPM_EXPECTED_DIGESTS=$MOOB_RPM_EXPECTED_DIGESTS is not a non-empty file"; exit 64; }
+		cp "$MOOB_RPM_EXPECTED_DIGESTS" "$out/expected-digests.txt"
+	fi
+	code=$(curl -sSL -o /dev/null -w '%{http_code}' "$probe" 2>/dev/null || true)
+	[ "$code" = 200 ] ||
+		{ echo "MOOBFS_RPMLIVE_FAIL: CHANNEL_MISSING: $probe answered '${code:-no answer}'; the $chan repository is not published (the channels are created after the tag v0.8.0-experimental)"; exit 1; }
+	echo "$fpr" >"$out/key-fpr"
+fi
 # --no-xattrs: macOS tar would otherwise store its provenance attribute in every entry
 git ls-files -z --cached --others --exclude-standard |
 	COPYFILE_DISABLE=1 tar --no-xattrs --null -T - -cf "$out/src.tar"

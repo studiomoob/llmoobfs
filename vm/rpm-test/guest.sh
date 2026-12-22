@@ -26,11 +26,38 @@
 #            are removed
 # A failure under SELinux is printed with its records, not hidden: such a finding stops at a
 # marker, and the coordinator decides; this script changes nothing of the module.
+# MOOB_RPM_SOURCE=channel (`make rpm-live-test`, journal 0368): the packages come from the
+# published channel instead of rpms.tar, COPR `studiomoob/moobfs` on Fedora 45 (`dnf copr
+# enable`) or OBS `home:studiomoob:moobfs` on Tumbleweed (`zypper ar`), whose key is imported only
+# after its fingerprint equals MOOB_RPM_KEY_FPR; nothing is installed unsigned. Phase p takes
+# Fedora's newest kernel from `updates` (not the Koji pin of KPKGS, which serves `make rpm-test`);
+# phase 0 checks the origin, the signature's key, and the file digests of moobfs-dkms against
+# expected-digests.txt when the host gave one; phase 1 ends, without the kernel upgrade, with the
+# administrator's dkms.service step on Tumbleweed, the removal and the repository's removal.
 set -eu
 cd /home/tester
 export LC_ALL=C
 DISTRO=${MOOB_DISTRO:-fedora45}
 V=0.8.0
+SOURCE=${MOOB_RPM_SOURCE:-local}
+FAILTAG=MOOBFS_RPM_FAIL
+case $SOURCE in
+local) ;;
+channel)
+	FAILTAG=MOOBFS_RPMLIVE_FAIL
+	KEY_FPR=$(echo "${MOOB_RPM_KEY_FPR:-}" | tr -d ' ' | tr 'a-f' 'A-F')
+	echo "$KEY_FPR" | grep -Eqx '[0-9A-F]{40}' ||
+		{ echo "$FAILTAG: MOOB_RPM_KEY_FPR '${MOOB_RPM_KEY_FPR:-}' is not a 40-hex fingerprint"; exit 1; }
+	# the long key ID, the last 16 hex digits, as rpm prints it in a package's signature
+	KEY_ID=$(echo "$KEY_FPR" | cut -c 25-40 | tr 'A-F' 'a-f')
+	COPR=studiomoob/moobfs
+	COPR_KEY_URL=https://download.copr.fedorainfracloud.org/results/$COPR/pubkey.gpg
+	OBS_URL=https://download.opensuse.org/repositories/home:/studiomoob:/moobfs/openSUSE_Tumbleweed
+	# scripts/supported-kernels' Fedora 45 row (ADR-0060) as a regular expression
+	FC45_LISTED='^7\.3\.[^-]+-[^-]+\.fc45\.x86_64$'
+	;;
+*) echo "$FAILTAG: MOOB_RPM_SOURCE=$SOURCE, not local or channel"; exit 1 ;;
+esac
 case $DISTRO in
 fedora45)
 	# The start kernel: 7.3.9-300.fc45, in `updates` from 2026-12-16 until 7.3.10 replaced it there
@@ -75,10 +102,12 @@ noarch/kernel-devel-7.3.9-1.1.noarch.rpm=963bba4abfacdde6aa4dffe023a13ece2d0d079
 	KUNLPKGS="x86_64/kernel-kvmsmall-7.3.9-1.1.x86_64.rpm=626dbc4ddff183740c90fed931f2b67740398eec832ae514132f3440d2851be2
 x86_64/kernel-kvmsmall-devel-7.3.9-1.1.x86_64.rpm=7feb0e394d2b0298fa415af78a021fc23ad11a5bb79971b1cde5ef71533046e4"
 	;;
-*) echo "MOOBFS_RPM_FAIL: MOOB_DISTRO=$DISTRO"; exit 1 ;;
+*) echo "$FAILTAG: MOOB_DISTRO=$DISTRO"; exit 1 ;;
 esac
+# channel mode: the kernel is the one phase p installed, read from the file it wrote
+[ "$SOURCE" != channel ] || KVER=
 mark() { echo "$*"; }
-fail() { echo "MOOBFS_RPM_FAIL: $*"; exit 1; }
+fail() { echo "$FAILTAG: $*"; exit 1; }
 avc_since() {   # avc_since <label> <checkpoint file>
 	read -r d t <"$2"
 	ausearch -m AVC,USER_AVC,SELINUX_ERR -i -ts "$d" "$t" >"avc-$1.txt" 2>/dev/null || true
@@ -158,6 +187,158 @@ selinux_on() {
 	mark "SELINUX: $(getenforce), policy $(sestatus | sed -n 's/^Loaded policy name: *//p'), $(rpm -qf "/etc/selinux/$(sestatus | sed -n 's/^Loaded policy name: *//p')" 2>/dev/null | head -n 1)"
 }
 
+# The packages of rpms.tar, built by run.sh (`make rpm-test`)
+local_install() {
+	set -- rpms/moobfs-dkms-$V-*.noarch.rpm rpms/moobfs-tools-$V-*.x86_64.rpm
+	[ -f "$1" ] && [ -f "$2" ] || fail "no packages in rpms.tar"
+	# The packages are not signed (nothing is published). Fedora 45's rpm 6 verifies signatures
+	# by default (%_pkgverify_level all): record whether the package manager takes them as they are.
+	if pm_install install.log "$@"; then
+		mark "UNSIGNED_INSTALL: accepted as they are"
+	else
+		mark "UNSIGNED_INSTALL: refused as they are: $(grep -i 'sign\|key\|digest' install.log | head -n 3 | tr '\n' ' ')"
+		case $DISTRO in
+		fedora45) dnf -y -q install --nogpgcheck "$@" >install.log 2>&1 || { tail -n 30 install.log; fail "dnf install --nogpgcheck"; } ;;
+		*) tail -n 30 install.log; fail "zypper install" ;;
+		esac
+		mark "UNSIGNED_INSTALL: installed with --nogpgcheck"
+	fi
+}
+
+# Channel mode, Fedora's phase p: the newest kernel of `updates`, as a user's host has it, with
+# its headers; it must be a release the tag lists, or the test stops with that result.
+channel_kernel_fedora() {
+	dnf -y -q --refresh upgrade kernel kernel-core kernel-modules >>kernel.log 2>&1 ||
+		{ tail -n 30 kernel.log; fail "dnf upgrade kernel"; }
+	KVER=$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-core | sort -V | tail -n 1)
+	echo "$KVER" | grep -Eq "$FC45_LISTED" ||
+		fail "KERNEL_NOT_LISTED: Fedora 45's newest kernel is $KVER, not a release of scripts/supported-kernels (7.3.*-*.fc45.x86_64)"
+	dnf -y -q install "kernel-devel-$KVER" mokutil openssl audit policycoreutils attr diffutils e2fsprogs \
+		gnupg2 curl >>kernel.log 2>&1 || { tail -n 30 kernel.log; fail "dnf install kernel-devel-$KVER"; }
+	# `dnf copr` is a plugin of dnf5-plugins, installed if the image lacks it
+	dnf copr --help >/dev/null 2>&1 || dnf -y -q install dnf5-plugins >>kernel.log 2>&1 ||
+		{ tail -n 30 kernel.log; fail "dnf install dnf5-plugins"; }
+	dnf copr --help >/dev/null 2>&1 || fail "no dnf copr command"
+}
+
+# Channel mode, phase 0: the repository added as docs/operations.md will say, its key imported
+# only once its fingerprint is MOOB_RPM_KEY_FPR, both packages installed by the package manager
+# with its signature checks on; then where they came from, which key signed them, and the file
+# digests of moobfs-dkms (ADR-0056, note of 2026-12-22).
+channel_install() {
+	case $DISTRO in
+	fedora45)
+		chan="COPR $COPR"
+		url=$COPR_KEY_URL
+		dnf -y -q copr enable "$COPR" >install.log 2>&1 ||
+			{ tail -n 20 install.log; fail "CHANNEL_MISSING: dnf copr enable $COPR failed; the COPR project is created after the tag v0.8.0-experimental"; }
+		repo=$(grep -l "studiomoob" /etc/yum.repos.d/*.repo 2>/dev/null | head -n 1)
+		[ -n "$repo" ] || fail "dnf copr enable wrote no .repo file for $COPR"
+		grep -q '^gpgcheck=1' "$repo" || fail "$repo does not set gpgcheck=1"
+		mark "CHANNEL_REPO: $repo, $(grep -E '^(baseurl|gpgcheck|repo_gpgcheck|gpgkey)=' "$repo" | tr '\n' ' ')"
+		;;
+	tumbleweed)
+		chan="OBS home:studiomoob:moobfs"
+		url=$OBS_URL/repodata/repomd.xml.key
+		;;
+	esac
+	curl -fsSL --retry 3 -o channel.key "$url" ||
+		fail "CHANNEL_MISSING: no key at $url; the $chan repository is created after the tag v0.8.0-experimental"
+	got=$(gpg --show-keys --with-colons channel.key 2>/dev/null | awk -F: '/^fpr/ { print $10; exit }')
+	[ "$got" = "$KEY_FPR" ] || fail "the $chan key's fingerprint is '$got', not the expected $KEY_FPR; not imported"
+	rpm --import channel.key || fail "rpm --import $url"
+	rpm -q gpg-pubkey | sort >keys.txt
+	mark "CHANNEL_KEY: $chan, $url, fingerprint $got, imported after it matched"
+	case $DISTRO in
+	fedora45)
+		dnf -y -q install moobfs-dkms moobfs-tools >>install.log 2>&1 ||
+			{ tail -n 30 install.log; fail "dnf install moobfs-dkms moobfs-tools from $chan"; }
+		;;
+	tumbleweed)
+		zypper -n -q ar "$OBS_URL/" moobfs >install.log 2>&1 || { tail -n 20 install.log; fail "zypper ar $OBS_URL/"; }
+		# non-interactive: a metadata signature by a key rpm does not trust is refused, not imported
+		zypper -n refresh moobfs >>install.log 2>&1 ||
+			{ tail -n 20 install.log; fail "zypper refresh moobfs: missing repository, or metadata not signed by the imported key"; }
+		zypper -n -q install --no-recommends moobfs-dkms moobfs-tools >>install.log 2>&1 ||
+			{ tail -n 30 install.log; fail "zypper install moobfs-dkms moobfs-tools from $chan"; }
+		;;
+	esac
+	rpm -q gpg-pubkey | sort | cmp -s - keys.txt || fail "the package manager imported another key: $(rpm -q gpg-pubkey | sort | comm -13 keys.txt - | tr '\n' ' ')"
+	[ "$(rpm -q --qf '%{VERSION}' moobfs-dkms)" = "$V" ] || fail "moobfs-dkms $(rpm -q moobfs-dkms) from $chan, not version $V"
+	[ "$(rpm -q --qf '%{VERSION}' moobfs-tools)" = "$V" ] || fail "moobfs-tools $(rpm -q moobfs-tools) from $chan, not version $V"
+	# where the package manager says they came from
+	case $DISTRO in
+	fedora45)
+		dnf -q repoquery --installed --qf '%{name} %{from_repo}\n' moobfs-dkms moobfs-tools >origin.txt 2>&1 || true
+		want='studiomoob:moobfs$'
+		;;
+	tumbleweed)
+		zypper -n -q se -s -i --match-exact -t package moobfs-dkms moobfs-tools 2>&1 |
+			awk -F'|' '{ gsub(/ /, "", $2); gsub(/ /, "", $6); if ($2 ~ /^moobfs-/) print $2, $6 }' >origin.txt || true
+		want='^moobfs$'
+		;;
+	esac
+	for p in moobfs-dkms moobfs-tools; do
+		awk -v p="$p" '$1 == p { print $2 }' origin.txt | grep -Eq "$want" ||
+			fail "$p was not installed from $chan: $(tr '\n' ' ' <origin.txt)"
+	done
+	mark "CHANNEL_ORIGIN: $(tr '\n' ' ' <origin.txt)"
+	# the signature in each installed header, and rpm -K on a fresh download of each package
+	for p in moobfs-dkms moobfs-tools; do
+		sig=$(rpm -qi "$p" | sed -n 's/^Signature *: *//p' | head -n 1)
+		echo "$sig" | grep -qi "$KEY_ID" || fail "$p signature '$sig' is not by key $KEY_ID"
+		mark "CHANNEL_SIGNATURE: $(rpm -q "$p"): $sig"
+	done
+	rm -rf dl
+	mkdir dl
+	case $DISTRO in
+	fedora45) dnf -q download --destdir dl moobfs-dkms moobfs-tools >>install.log 2>&1 || fail "dnf download" ;;
+	tumbleweed)
+		zypper -n -q --pkg-cache-dir "$PWD/dl" download moobfs-dkms moobfs-tools >>install.log 2>&1 || fail "zypper download"
+		;;
+	esac
+	find dl -name 'moobfs-*.rpm' >dl.txt
+	n=0
+	while read -r f; do
+		k=$(rpm -K "$f" 2>&1)
+		echo "$k" | grep -q 'signatures OK' || fail "rpm -K $f: $k"
+		mark "CHANNEL_SIGNED: $k"
+		n=$((n + 1))
+	done <dl.txt
+	[ "$n" = 2 ] || fail "$n packages downloaded from $chan, not 2"
+	# ADR-0056, note of 2026-12-22: the files of the served moobfs-dkms have the digests of the
+	# local reproducible build of the tag; the host passes that list (MOOB_RPM_EXPECTED_DIGESTS)
+	if [ -f expected-digests.txt ]; then
+		rpm -q --dump moobfs-dkms | awk '{ print $4 "  " $1 }' | sort >served-digests.txt
+		sort expected-digests.txt | diff - served-digests.txt >digests.diff ||
+			{ sed 's/^/  digests: /' digests.diff | head -n 40; fail "the file digests of moobfs-dkms from $chan differ from the expected list"; }
+		mark "CHANNEL_DIGESTS: the $(wc -l <served-digests.txt) files of moobfs-dkms have the expected digests"
+	else
+		mark "CHANNEL_DIGESTS: SKIPPED (no MOOB_RPM_EXPECTED_DIGESTS given)"
+	fi
+	mark "CHANNEL_INSTALL: moobfs-dkms and moobfs-tools $(rpm -q --qf '%{VERSION}-%{RELEASE}' moobfs-dkms) from $chan, key $KEY_FPR"
+}
+
+# Channel mode, end of phase 1, without the kernel upgrade (`make rpm-test` covers it with pinned
+# kernels): on Tumbleweed the administrator's dkms.service step, then the packages, the rule and
+# the repository removed.
+channel_finish() {
+	[ "$DISTRO" != tumbleweed ] || admin_step
+	mount -o loop /root/lower.img /lower
+	remove_all
+	case $DISTRO in
+	fedora45)
+		dnf -y -q copr remove "$COPR" >>remove.log 2>&1 || { tail -n 20 remove.log; fail "dnf copr remove $COPR"; }
+		! grep -l studiomoob /etc/yum.repos.d/*.repo >/dev/null 2>&1 || fail "a .repo file for $COPR is still there"
+		mark "CHANNEL_REMOVED: dnf copr remove $COPR"
+		;;
+	tumbleweed)
+		zypper -n -q rr moobfs >>remove.log 2>&1 || { tail -n 20 remove.log; fail "zypper rr moobfs"; }
+		mark "CHANNEL_REMOVED: zypper rr moobfs ($OBS_URL)"
+		;;
+	esac
+}
+
 phasep() {
 	case $DISTRO in
 	fedora45)
@@ -166,11 +347,15 @@ phasep() {
 		# The kernel pulls libzstd 1.6.0 from `updates`; the image's zstd 1.5.7 then refuses it and
 		# dracut makes no initramfs (journal 0355): the tool and its library move together first
 		dnf -y -q upgrade zstd libzstd >kernel.log 2>&1 || { tail -n 30 kernel.log; fail "dnf upgrade zstd"; }
-		fetch_pinned "$KBASE" "$KPKGS"
-		# shellcheck disable=SC2046   # one file name per word
-		dnf -y -q install $(pinned_files "$KPKGS") \
-			mokutil openssl audit policycoreutils attr diffutils e2fsprogs >>kernel.log 2>&1 ||
-			{ tail -n 30 kernel.log; fail "dnf install kernel $KVER"; }
+		if [ "$SOURCE" = channel ]; then
+			channel_kernel_fedora
+		else
+			fetch_pinned "$KBASE" "$KPKGS"
+			# shellcheck disable=SC2046   # one file name per word
+			dnf -y -q install $(pinned_files "$KPKGS") \
+				mokutil openssl audit policycoreutils attr diffutils e2fsprogs >>kernel.log 2>&1 ||
+				{ tail -n 30 kernel.log; fail "dnf install kernel $KVER"; }
+		fi
 		# a kernel without an initramfs does not boot (GRUB stops): make one if kernel-install did not
 		if [ ! -s "/boot/initramfs-$KVER.img" ]; then
 			mark "NO_INITRAMFS: kernel-install made none for $KVER; dracut $(rpm -q dracut 2>/dev/null || echo absent)"
@@ -191,6 +376,10 @@ phasep() {
 		v=${KVER%-default}
 		pm_install kernel.log "kernel-default-devel=$v" "kernel-devel=$v" mokutil openssl audit \
 			policycoreutils attr diffutils e2fsprogs curl || { tail -n 30 kernel.log; fail "zypper kernel-default-devel $v"; }
+		if [ "$SOURCE" = channel ]; then
+			# gpg reads the channel key's fingerprint before it is imported (phase 0)
+			pm_install kernel.log gpg2 || { tail -n 30 kernel.log; fail "zypper gpg2"; }
+		fi
 		;;
 	esac
 	echo "$KVER" >kver
@@ -205,19 +394,10 @@ phase0() {
 	secure_boot
 	selinux_on
 	tar -xf rpms.tar
-	set -- rpms/moobfs-dkms-$V-*.noarch.rpm rpms/moobfs-tools-$V-*.x86_64.rpm
-	[ -f "$1" ] && [ -f "$2" ] || fail "no packages in rpms.tar"
-	# The packages are not signed (nothing is published). Fedora 45's rpm 6 verifies signatures
-	# by default (%_pkgverify_level all): record whether the package manager takes them as they are.
-	if pm_install install.log "$@"; then
-		mark "UNSIGNED_INSTALL: accepted as they are"
+	if [ "$SOURCE" = channel ]; then
+		channel_install
 	else
-		mark "UNSIGNED_INSTALL: refused as they are: $(grep -i 'sign\|key\|digest' install.log | head -n 3 | tr '\n' ' ')"
-		case $DISTRO in
-		fedora45) dnf -y -q install --nogpgcheck "$@" >install.log 2>&1 || { tail -n 30 install.log; fail "dnf install --nogpgcheck"; } ;;
-		*) tail -n 30 install.log; fail "zypper install" ;;
-		esac
-		mark "UNSIGNED_INSTALL: installed with --nogpgcheck"
+		local_install
 	fi
 	sed 's/^/  install: /' install.log | tail -n 15
 	mark "INSTALLED: $(rpm -q moobfs-dkms moobfs-tools | tr '\n' ' ')"
@@ -294,8 +474,22 @@ phase1() {
 	# the shipped policy's outcome is a finding either way (journal 0104 found the rule needed);
 	# the test passes when the layer works with the rule
 	[ "$rule" = ok ] || fail "SELinux: with moobfs_layer.cil the layer failed (see the AVC records above)"
-	kernel_upgrade
+	if [ "$SOURCE" = channel ]; then
+		channel_finish
+	else
+		kernel_upgrade
+	fi
 	mark "PHASE_DONE: 1"
+}
+
+# The administrator's step of docs/operations.md, "Kernel upgrades", on openSUSE with GRUB
+# (decided 2026-12-21, journal 0360): neither the package nor openSUSE's presets enable
+# dkms.service, and nothing else builds the module for a new kernel there. The test does what the
+# guide tells the administrator to do; the package does not do it.
+admin_step() {
+	was=$(systemctl is-enabled dkms.service 2>&1 || true)
+	systemctl enable dkms.service >/dev/null 2>&1 || fail "systemctl enable dkms.service"
+	mark "ADMIN_STEP: systemctl enable dkms.service, the documented administrator step on openSUSE (docs/operations.md), not done by the package; it was '$was'"
 }
 
 # ADR-0049 item 4 (journal 0360), as `make package-test` does it on Debian (journal 0325): with the
@@ -312,15 +506,7 @@ kernel_upgrade() {
 	echo "$KVER2" | grep -Eq "$listed" || fail "$KVER2 is not listed in dkms.conf"
 	if echo "$KUNL" | grep -Eq "$listed"; then fail "$KUNL is listed in dkms.conf"; fi
 	if dkms status moobfs | grep -q ", $KVER2, "; then fail "a build for $KVER2 exists before the upgrade"; fi
-	if [ "$DISTRO" = tumbleweed ]; then
-		# The administrator's step of docs/operations.md, "Kernel upgrades", on openSUSE with GRUB
-		# (decided 2026-12-21, journal 0360): neither the package nor openSUSE's presets enable
-		# dkms.service, and nothing else builds the module for a new kernel there. The test does
-		# what the guide tells the administrator to do; the package does not do it.
-		was=$(systemctl is-enabled dkms.service 2>&1 || true)
-		systemctl enable dkms.service >/dev/null 2>&1 || fail "systemctl enable dkms.service"
-		mark "ADMIN_STEP: systemctl enable dkms.service, the documented administrator step on openSUSE (docs/operations.md), not done by the package; it was '$was'"
-	fi
+	[ "$DISTRO" != tumbleweed ] || admin_step
 	fetch_pinned "$KBASE2" "$KPKGS2"
 	# shellcheck disable=SC2046   # one file name per word
 	pm_install kernel-upgrade.log $(pinned_files "$KPKGS2") ||

@@ -2861,6 +2861,32 @@ Follows §104 (journal 0366); the services are those of §102 and §103.
   ("If reading past EOF, act as if there is a hole up to the file maximum size"): past the end
   it returns `IOMAP_HOLE` with `addr = IOMAP_NULL_ADDR` and the requested length instead of an
   error. `kernel/main.c`'s `moob_iomap_begin()` now does the same past the object's aligned end.
+
+## 107. Installing from the COPR and OBS channels in a VM (journal 0368, ADR-0056)
+
+Numbered when rebased onto journal 0367's branch (journal 0368); written as `§TBD-rpmlive` before.
+Renumbered §107 on 2026-12-24, when stacked after journal 0371's §106 for the merge after the tag.
+
+- DNF5 documentation (<https://github.com/rpm-software-management/dnf5>, `doc/commands/repoquery.8.rst`
+  and `doc/dnf5_plugins/copr.8.rst`, read through Context7 on 2026-12-22): `repoquery --installed
+  --queryformat` with the tag `from_repo`, the id of the repository a package was installed from;
+  the `copr` plugin's `enable <project>`, which writes `/etc/yum.repos.d/*.repo`, and `remove
+  <project>`, which deletes it. Whether the plugin is in the Fedora 45 cloud image or needs
+  `dnf5-plugins` was not checked; the guest installs `dnf5-plugins` when `dnf copr` is missing.
+- Copr's per-project key, `https://download.copr.fedorainfracloud.org/results/<owner>/<project>/pubkey.gpg`,
+  and its repository layout `results/<owner>/<project>/<chroot>/repodata/repomd.xml`, read on
+  `@copr/copr` on 2026-12-22 (HTTP 200); the `.repo` file of `dnf copr enable` sets `gpgcheck=1`
+  and `repo_gpgcheck=0` (ADR-0056, note of 2026-12-22).
+- The openSUSE Build Service's published repositories,
+  `https://download.opensuse.org/repositories/<project with :/>/<repository>/`, with the signing
+  key at `repodata/repomd.xml.key` and the signature at `repodata/repomd.xml.asc`, read on the
+  project `filesystems`, `openSUSE_Tumbleweed`, on 2026-12-22 (HTTP 200).
+- RPM's query options (<https://rpm-software-management.github.io/rpm/man/rpm.8>): `--dump`
+  (path, size, mtime, digest, mode, ...; the digest is the fourth field), `-K` (`--checksig`), the
+  `Signature` line of `-qi`, and `gpg-pubkey` pseudo-packages for the imported keys. The
+  comparison of file digests, not bytes, is ADR-0056's note of 2026-12-22.
+- `make apt-live-test` (`vm/apt-test/live.sh`, journal 0303) is the model: the key's fingerprint
+  checked with `gpg --show-keys --with-colons` before it is trusted.
 ## 108. A use-driven comparison harness: agents through MCP, several users on one tree (ADR-0061, journal 0372, proposed)
 
 Numbered 108 because §105 to §107 are taken on branches not yet merged on 2026-12-25.
