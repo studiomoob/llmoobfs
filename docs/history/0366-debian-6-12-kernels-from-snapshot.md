@@ -2,7 +2,8 @@
 
 Started: 2026-12-22, 11:10 Brasília time. Draft written by 11:50 (read from `date`). Status: **in progress**: the change, its
 references and documents are committed; the host runs below are queued, not finished. Branch
-`claudiofp/debian-snapshot-pins`, from `origin/main` at `cdc1df79`; not pushed. Written by
+`claudiofp/debian-snapshot-pins`, from `origin/main` at `cdc1df79`; pull request 252, opened on
+2026-12-22 by the coordinating session with the maintainer's approval. Written by
 Claude Code (an AI assistant, a subagent of the maintainer's session) for the maintainer. Effort
 recorded: calendar time, most of it waiting for the shared host's VM lock. Estimated effort: S.
 
@@ -64,8 +65,8 @@ kernel version; changing the default kernel is the maintainer's decision.
   listed kernel by hand, which failed the same way: it now adds the same snapshot source first).
 - `CHANGELOG.md`, `docs/history/README.md`.
 
-Second round, 2026-12-22 from 13:30, at the coordinator's request after `main`'s CI (run
-51076562168, after the merge of PR 251) also failed the static job: `tests/static/Dockerfile`
+Second round, 2026-12-22 from 13:30, at the coordinator's request after `main`'s "Static analysis" workflow (run
+51076562168, after the merge of PR 251; the CI workflow's run is 51076562535) also failed: `tests/static/Dockerfile`
 installs `linux-headers-6.12.113+deb13-$arch=6.12.113-1` from the live mirror ("Unable to
 locate package").
 
@@ -111,11 +112,11 @@ locate package").
   Queued at 11:16:42 (`~/snap0366-run.sh`, log `~/snap0366.log`): full `make vm-test` on 6.12.111,
   then 6.12.113, then 6.12.115, one after the other. At 11:44 all three still waited for the
   lock, held by journal 0365's KASAN run. No result yet: none of the three has passed or
-  failed. Commit `627e0f64` has the same `vm/Dockerfile` as the branch's first commit,
-  `b30ad01f` (that commit later gained `docs/references.md` §104).
+  failed. Commit `627e0f64` (a local commit from before the branch was rebased and signed) has the
+  same `vm/Dockerfile` as the branch's `de10629f`.
 
   Second round, queued at 13:48:12 (`~/snap0366b-run.sh` in a second worktree `~/snap0366b` at
-  commit `47228750`, log `~/snap0366b.log`): `make static` as `scripts/static-analysis.sh` does it,
+  commit `47228750` (before the rebase; the branch's `0a6324f5` and `b011b406`), log `~/snap0366b.log`): `make static` as `scripts/static-analysis.sh` does it,
   but with the image built by the legacy builder with `--cpuset-cpus 0-3` (tag
   `moobfs-static-0366`) and the container run with `--cpuset-cpus 0-3`, then `make
   workspace-test`. Both wait for the same lock; no result yet.
@@ -132,21 +133,28 @@ locate package").
   FAIL, 14:06:46 to 14:11:55 (309 s). Four steps only, without KASAN; s390x stays exploratory
   (journal 0280). Run by Claude Code for the maintainer.
 
+- *Review, 2026-12-22:* an independent read of the diff by a fresh Claude Code subagent (no
+  human reviewer) found no defect in the code: every place outside `docs/` that installs
+  6.12.111, 6.12.113 or 6.12.115 adds the line before its first `apt-get update`; no file uses
+  `trusted=yes` or allows unauthenticated packages, so the snapshot's signed InRelease is
+  checked; the snapshot lists every pinned package for amd64, arm64 and s390x. It found five
+  stale sentences in this journal, corrected the same day.
+
 ## Limitations
 
 - The fix depends on snapshot.debian.org being reachable, as the 7.3 cases already did. It is
   slower than the mirror; a failed fetch fails the build after `vm/apt-install.sh`'s retries.
 - The hand-install command of `docs/operations.md` was not run on a Debian host; the same source
   line was exercised only by the Docker builds above.
-- Of the cloud-image harnesses changed in the second round only `make workspace-test` was run
-  (below); install, package, apt, apt-live, fm, bench, container and repro tests were not. The
-  s390x case was not built (no s390x host was used).
-- The CI jobs have not run with this change; nothing was pushed.
+- Of the cloud-image harnesses changed in the second round only `make workspace-test` is queued on
+  the test host (above); install, package, apt, apt-live, fm, bench, container and repro tests
+  were not run. The s390x case ran four suite steps only, without KASAN (above).
+- Pull request 252's CI on `9c842970` passed the three `Native Linux VM` jobs on 6.12.111,
+  6.12.113 and 6.12.115 and the static job.
 
 ## Next step
 
-The maintainer reviews and signs the branch and opens its pull request; the CI's `Native Linux
-VM` jobs on 6.12.111, 6.12.113 and 6.12.115 and the mutation workflow are the first runs on
-GitHub, with the static job. The
+The host runs' results go into this journal; then the maintainer's approval to merge pull
+request 252. The
 default kernel stays 6.12.111 until the tag `v0.8.0-experimental` (decision below); 6.12.122, the
 one trixie-security ships, enters the matrix as the first step after the tag.
