@@ -104,9 +104,20 @@ distro-kernel-tumbleweed-7.3.8-1-default`); the toolchain from history snapshot 
   `MOOB_DISTRO=fedora45 make rpm-test`, then `MOOB_DISTRO=tumbleweed make rpm-test`, then a
   negative round, `MOOB_DISTRO=fedora45 make rpm-test` at `cdc1df79` (worktree
   `~/drift0367neg`, log `~/drift0367-neg.log`), expected to fail in phase `p` at
-  `dnf install kernel 7.3.9-300.fc45`. The lock was held by journal 0366's runs; no result yet:
-  none of the three has passed or failed. `make arch-test` was not queued: nothing it runs
-  changed.
+  `dnf install kernel 7.3.9-300.fc45`. Results (calendar time, Brasília):
+  - Fedora 45 at `c09086ac`: **failed**, rc 2, 16:02:16 to 16:22:03 (1187 s). Phase `p`
+    installed 7.3.9 from Koji and made it the default (`KERNEL_START: 7.3.9-300.fc45.x86_64`),
+    but installing `moobfs-dkms` in phase 0 also installed 7.3.10 (DKMS built the module for
+    both), and phase 1 stopped: `MOOBFS_RPM_FAIL: booted 7.3.10-300.fc45.x86_64, not
+    7.3.9-300.fc45.x86_64`. Cause: Fedora's `dkms` requires `kernel-devel-matched`, which the
+    pins did not name, so dnf took the newest one from `updates` (7.3.10), which requires its
+    own kernel. Before 2026-12-22 the newest one was 7.3.9's, which is why the test passed
+    without it (journal 0360). Fix, in a later commit: `kernel-devel-matched-7.3.9-300.fc45`
+    added to the Koji pins with its SHA-256 (`fcf4e2f8…`, downloaded to a scratch directory and
+    hashed); the Fedora run is to be repeated.
+  - Tumbleweed at `c09086ac`: passed, rc 0, 16:56:56 to 17:15:57 (1141 s).
+  - Negative, Fedora 45 at `cdc1df79`: failed as expected, rc 2, 17:47:55 to 17:52:37 (282 s),
+    `MOOBFS_RPM_FAIL: dnf install kernel 7.3.9-300.fc45` in phase `p`.
 
 ## Limitations
 
