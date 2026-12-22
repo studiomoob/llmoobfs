@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **The VM suite's Debian 6.12 kernels come from snapshot.debian.org** (journal 0366). On
+  2026-12-22 Debian's mirrors dropped `6.12.111`, `6.12.113` and `6.12.115+deb13.1` (trixie-security
+  lists only 6.12.122), and `make vm-test`, the required `Native Linux VM` check, the 6.12.113 and
+  6.12.115 jobs and the mutation workflow failed at `apt-get install`. `vm/Dockerfile` adds
+  trixie-security's snapshot of `20261215T000000Z` as a source for those cases and the s390x
+  6.12.111 case, with `check-valid-until=no`, as the 7.3 cases do with sid's; the pinned packages
+  and versions are unchanged. `docs/operations.md` gives the same source for installing a listed
+  kernel by hand.
 - **Stage-3 campaign prepared; module version `0.8.0`** (journal 0363). The maintainer named
   the stage-3 tag `v0.8.0-experimental` and decided that the 72-hour campaign's replay must
   finish (ADR-0051, note of 2026-12-21). `layer/main.c` carries `MODULE_VERSION("0.8.0")` before

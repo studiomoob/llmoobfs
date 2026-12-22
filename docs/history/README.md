@@ -380,3 +380,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0362 — E14 in the C tool: `moobfs query --scoped`; the MCP tests first run on LinuxONE (merged by PR 248)](0362-e14-cli-scoped-query.md)
 - [0363 — The stage-3 campaign on `main` with E14: snapshot pipeline, driver, version `0.8.0`, scoped syzkaller calls (in progress)](0363-stage3-campaign-on-main.md)
 - [0364 — E14 on `main`: public surfaces brought in step, E10 after the campaign, the scoped flag in the compatibility policy; the access table re-read against GitHub (S22)](0364-e14-merged-surfaces-and-access-table.md)
+- [0366 — Debian's 6.12.111, 6.12.113 and 6.12.115 from trixie-security's snapshot of 2026-12-15, after Debian's mirrors dropped them (in progress)](0366-debian-6-12-kernels-from-snapshot.md)
