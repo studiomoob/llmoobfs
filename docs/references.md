@@ -2786,3 +2786,19 @@ Numbered at integration (journal 0360); written as `§TBD-rpm` on its branch.
   `moobfs-dkms` does not enable `dkms.service` (journal 0360, ADR-0056 note).
 - The weekly drift job follows `ubuntu-drift.yml` (ADR-0036, journal 0281), which builds the layer
   against the newest Ubuntu 26.04 kernel and fails when it leaves the list.
+
+## 104. Debian's 6.12 kernels from the security archive's snapshot (journal 0366)
+
+- Debian's security archive as a snapshot, <https://snapshot.debian.org/archive/debian-security/>,
+  and the snapshot machine API (`/mr/package/linux/<version>/binfiles/<package>/<version>?fileinfo=1`;
+  the service of §57), read on 2026-12-22. `linux-headers-6.12.111+deb13-amd64` 6.12.111-1 was
+  first seen in `debian-security` at `20260929T095154Z`, `6.12.113+deb13` 6.12.113-1 at
+  `20261016T133910Z`, `6.12.115+deb13.1` 6.12.115-2 at `20261102T161514Z`; none of the three was
+  ever listed in `trixie` itself (its `Packages` at five times from 2026-10-15 to 2026-12-15 list
+  6.12.94, 6.12.107 and 6.12.117 only). `dists/trixie-security/main/binary-amd64/Packages.xz` and
+  `binary-s390x/Packages.xz` of `20261215T000000Z` (its `Release`: `Date` 2026-12-14 21:28 UTC,
+  `Valid-Until` 2026-12-21 21:28 UTC) list `linux-image-` and `linux-headers-` of all three at
+  the pinned versions, with `linux-headers-<release>-common` and `linux-kbuild-<release>`. The
+  live `trixie-security` index lists only 6.12.122 since the snapshot of `20261222T120000Z`;
+  that of `20261222T000000Z` still listed the three. The expired `Valid-Until` is why the source
+  line carries `check-valid-until=no` ([sources.list(5)](https://manpages.debian.org/trixie/apt/sources.list.5.en.html)).
