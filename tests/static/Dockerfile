@@ -10,7 +10,11 @@ ARG DEBIAN_KERNEL=6.12.113
 ARG KERNEL_VERSION=6.12.116
 ARG KERNEL_SHA256=cb3ed3dfdd47e6ade49dc933db334fd86e24cadee920da612c262b0e9b6a511b
 ARG SMATCH_COMMIT=5189e3fb018b783a26dcb45c02c114c1d1aad290
+# Debian's mirrors dropped 6.12.113 on 2026-12-22; trixie-security's snapshot of 2026-12-15 still
+# lists it for amd64 and arm64, as for vm/Dockerfile (journal 0366).
 RUN arch=$(dpkg --print-architecture) && \
+    echo 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/20261215T000000Z/ trixie-security main' \
+      > /etc/apt/sources.list.d/moob-snapshot.list && \
     apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     "linux-headers-$DEBIAN_KERNEL+deb13-$arch=$DEBIAN_KERNEL-1" \
     sparse=0.6.4-5 coccinelle=1.3.0.deb-1+b2 libpython3.13 ocaml-nox \
