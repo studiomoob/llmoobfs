@@ -29,6 +29,16 @@ version, is already done on `main` (`MODULE_VERSION("0.8.0")`, journal 0363); `l
   journal): no file under `layer/`, `include/`, `tools/`, `common/`, `vm/` or the build changes
   between them, checked with `git diff --stat` and named in this journal. Any other change
   between them runs both suites again on the tag commit.
+- **ADR-0058 accepted (maintainer's decision, 2026-12-22).** The file-manager integrations are on
+  `main` since pull request 247, tested in a VM and packaged; the ADR had no open question. Its
+  status line, the changelog entry, the journal index and `python/README.md` say accepted.
+- **`github-pages`: no administrator bypass (maintainer's decision, 2026-12-22).** The environment
+  holds `APT_SIGNING_KEY` and deploys only from `main`; with `can_admins_bypass` on, an
+  administrator's account or token could deploy from another branch and use the key. Set to off
+  with `gh api -X PUT repos/studiomoob/llmoobfs/environments/github-pages` (body
+  `can_admins_bypass: false`, the custom branch policy kept); read back on 2026-12-22:
+  `can_admins_bypass: false`, branch policy `main`, protection rule `branch_policy`.
+  `docs/security-operations.md` §1 updated (journal 0364 finding 3).
 - **Wording.** The surfaces name `v0.8.0-experimental` as the latest tag and the first tag of
   stage 3, as journal 0351 wrote the surfaces before its tag (the tagged files cannot change
   later). What depends on the campaign (no open report, coverage plateau, finished replay) and on

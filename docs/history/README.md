@@ -372,7 +372,7 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0354 — E14: the scoped query implemented and its AI-assisted review addressed (ADR-0054, `MOOB_QUERY2_F_SCOPED`; merged by PR 245)](0354-e14-scoped-query.md)
 - [0355 — RPM packages for Fedora and openSUSE (ADR-0056, proposed): spec, reproducible build, VM tests under Secure Boot and SELinux](0355-rpm-packages-fedora-opensuse.md)
 - [0356 — ADR-0057: Arch Linux packages for the AUR (proposed); PKGBUILD, reproducible build and an Arch VM test](0356-arch-aur-packages.md)
-- [0357 — File-manager integrations: Nautilus, Nemo, Dolphin and Thunar over one core (ADR-0058, proposed; merged by PR 247)](0357-file-manager-integrations.md)
+- [0357 — File-manager integrations: Nautilus, Nemo, Dolphin and Thunar over one core (ADR-0058, accepted on 2026-12-22; merged by PR 247)](0357-file-manager-integrations.md)
 - [0358 — E4 and E5 closed: the multi-mode harness and the E5 reproducers on x86-64 under KASAN](0358-e4-e5-runs-under-kasan.md)
 - [0359 — The Python library prepared for PyPI: ADR-0059 (accepted), the Trusted Publishing workflow, the local build check (in progress)](0359-python-library-pypi.md)
 - [0360 — Arch Linux, Fedora 45 and openSUSE Tumbleweed on 7.3 join the matrix (ADR-0060); ADR-0056 and ADR-0057 accepted](0360-matrix-arch-fedora-tumbleweed.md)

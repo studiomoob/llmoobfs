@@ -802,3 +802,4 @@ e o suporte é só da `main`
 not yet in a tag
 `main`, ainda sem tag
 Ainda não está numa tag
+Administrators may bypass the environment's protection rules

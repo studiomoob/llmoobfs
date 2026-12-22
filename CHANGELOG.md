@@ -91,7 +91,7 @@ the kernel code.
   directory, opened at start without following links; the tools then take no domain argument
   and the server refuses to start without scoped queries. The C tool's scoped mode is
   `moobfs query --scoped` (below).
-- File-manager integrations (ADR-0058, proposed; journal 0357): `moobfs.desktop` in the Python
+- File-manager integrations (ADR-0058, accepted on 2026-12-22; journal 0357): `moobfs.desktop` in the Python
   library, a GNOME Files (Nautilus 43+) and Nemo extension with columns, a properties page and a
   "MoobFS" menu, Dolphin service menus, Thunar custom actions, and the `moobfs-fm` helper
   (`show`, `edit`, `find`). Typed attributes are shown and edited through the layer and "find
