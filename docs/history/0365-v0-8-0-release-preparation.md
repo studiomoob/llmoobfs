@@ -177,6 +177,20 @@ Not run: `rpmspec`/`rpmbuild` on the changed spec and `makepkg --printsrcinfo` (
 installed on this Mac, and nothing was installed); `make rpm-test`, `make arch-test`, the VM
 suite and the KASAN suite (no VM run in this step); the pre-push checks of the test host.
 
+Test host, 2026-12-22, on the release commit `1609444c` (worktree `~/rel080`; CPUs 0-3 under
+`taskset` and the shared VM lock, while the campaign ran on CPUs 4-7):
+
+- `sh vm/kasan-local.sh`, full: **passed**, 11:04:34 to 15:03:55 Brasília time (calendar time,
+  3 h 59 min), rc 0, `MOOBFS_KASAN_PASS: layer suite under KASAN, UBSAN and lockdep with no
+  kernel diagnostics`, with `MOOBFS_LAYER_PASS`, `MOOBFS_FORMS_PASS` and `MOOBFS_ACCEPTANCE_PASS`;
+  no `BUG:`, `WARNING:` or lockdep report in the console. The commits added on the branch since
+  `1609444c` change documents only, so by the decision above this run counts for the tag commit
+  if the branch's later commits stay documents only.
+- `make vm-test`, full: **failed before any test**, rc 2 after 23 s (11:04:11 to 11:04:34),
+  because Debian's mirrors no longer serve the pinned 6.12 kernels (journal 0366); it was also
+  started without `MOOB_VM_KVM=1`. It is to be run again, with KVM, on the release branch rebased
+  on the merge of pull request 252.
+
 ## Next step
 
 The campaign of journal 0363; then the steps above, in order.
