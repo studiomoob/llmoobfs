@@ -57,6 +57,19 @@
   `MOOBFS_FORMS_PASS`; `python/README.md` and the status pages updated. The PyPI page keeps
   0.1.0's text until the next library release.
 
+- **`make rpm-live-test`: the RPM packages from the published channels** (ADR-0056, journal
+  0368; implemented, not run: the channels are created after the tag `v0.8.0-experimental`). In
+  the Secure Boot and SELinux VM of `make rpm-test`, `vm/rpm-test/guest.sh` in a channel mode
+  (`MOOB_RPM_SOURCE=channel`) enables the COPR repository `studiomoob/moobfs` on Fedora 45 or adds
+  the OBS repository `home:studiomoob:moobfs` on Tumbleweed, imports the channel key only after
+  its fingerprint equals `MOOB_COPR_KEY_FPR` or `MOOB_OBS_KEY_FPR` (required, no default), installs
+  both packages with signature checks on, and checks their origin, the signing key and `rpm -K`;
+  with `MOOB_RPM_EXPECTED_DIGESTS`, the file digests of `moobfs-dkms` (else
+  `CHANNEL_DIGESTS: SKIPPED`). Then DKMS's build and signature for the listed kernel, the MOK, the
+  layer with the SELinux rule, the Tumbleweed `dkms.service` step and the removal, without the
+  kernel upgrade. A missing channel stops before any VM boots (`CHANNEL_MISSING`). `make
+  rpm-test` is unchanged in behaviour (diff review; not run). Checked: `make lint`, `sh -n`, `git
+  diff --check`, the refusals without a fingerprint and with the channels missing.
 - **Public surfaces brought in step after `v0.8.0-experimental`** (journal 0377, from an audit of
   2026-12-25). The landing page no longer says the tags come without packaging or support and
   names UAPI v3, the supported tag, the apt repository and PyPI, with E14 and stage-3 cards; the
