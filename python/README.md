@@ -30,7 +30,7 @@ either for data you cannot rebuild.
 - Licence LGPL-2.1-or-later; the rest of the MoobFS repository is GPL-2.0-only.
 
 ```sh
-pip install moobfs                         # from PyPI, from the first py-v* tag on (ADR-0059)
+pip install moobfs                         # from PyPI (https://pypi.org/project/moobfs/)
 pip install ./python                       # from a clone of the repository
 ```
 

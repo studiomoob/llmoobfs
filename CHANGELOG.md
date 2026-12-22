@@ -13,8 +13,8 @@ earlier commands' sizes, offsets and numbers unchanged; the on-disk conventions 
 the module version is `0.8.0`. It carries every change on `main` since `v0.7.0-experimental`
 listed below: E14 in the kernel, the Python library, the MCP server and the C tool; Arch Linux,
 Fedora 45 and openSUSE Tumbleweed on 7.3 in the matrix (ADR-0060), with the recipes and install
-tests of their packages (ADR-0056, ADR-0057), not published; the Python library prepared for
-PyPI, not published (ADR-0059). Stage 3's syzkaller criterion (ADR-0051, journal 0363):
+tests of their packages (ADR-0056, ADR-0057), not published; the Python library's PyPI
+workflow (ADR-0059), which published `moobfs` 0.1.0 on 2026-12-22 from its own tag `py-v0.1.0`. Stage 3's syzkaller criterion (ADR-0051, journal 0363):
 TODO(v0.8.0): campaign result. Full VM suite and local KASAN/lockdep suite on the tagged commit: TODO(v0.8.0): tests on the tag commit. From this tag the
 latest stage-3 tag and `main` are supported, with no backports (`SECURITY.md`, ADR-0049 item
 6). Its source archive is to be signed with Sigstore and to carry SLSA provenance, as before; no
@@ -43,6 +43,18 @@ the kernel code.
   `QUERY2_BATCH` and `QUERY3` calls with `MOOB_QUERY2_F_SCOPED` always set and two seeds that
   query a directory below the domain; `vm/syzkaller-local.sh` enables `QUERY3`, which the manager
   had never generated, and the scoped calls. The campaign itself has not started.
+- **The Python library is on PyPI: `moobfs` 0.1.0** (ADR-0059, journal 0359; 2026-12-22).
+  `pip install moobfs` (<https://pypi.org/project/moobfs/0.1.0/>). The tag `py-v0.1.0` on
+  `cdc1df79` ran `.github/workflows/pypi.yml` (run 51113898588): the tag, `pyproject.toml` and
+  `__version__` agreed, the two builds were equal, `twine check --strict` passed, and the publish
+  job uploaded by Trusted Publishing from the environment `pypi` with PEP 740 attestations.
+  SHA-256: wheel `moobfs-0.1.0-py3-none-any.whl`
+  `49be6198b6887c1ac7ec841cc2bfe8b270f8af37f9d5de59aeb8509c0c174029`, sdist
+  `moobfs-0.1.0.tar.gz` `aab244a456769d2868fc3c54b58fbdcec3b566bd5732c4726b20fd0c029d86d2`. The
+  maintainer's PyPI account holds the project, with 2FA; the environment `pypi` takes `py-v*`
+  tags only, with no secret and no administrator bypass, and a tag ruleset forbids moving or
+  deleting `py-v*` tags (`docs/security-operations.md` §1). The library's version is its own,
+  not the module's. Not checked yet: an install from PyPI in a fresh environment.
 - **The Python library is prepared for PyPI; nothing is published** (ADR-0059, proposed;
   journal 0359). `.github/workflows/pypi.yml` builds `moobfs` on a tag `py-v<version>` (the
   library keeps its own versions; the tag must equal `pyproject.toml` and `__version__`), with
@@ -55,7 +67,8 @@ the kernel code.
   Linux only, works without the module through the walk, the module version it was tested
   with) and carries the MCP registry's `mcp-name:` marker; `python/MANIFEST.in` adds the test
   helpers to the sdist. Not run on GitHub: the PyPI account, the pending publisher and the
-  environment are the maintainer's steps (journal 0359).
+  environment are the maintainer's steps (journal 0359). Done and published on 2026-12-22: the
+  entry above.
 - **UAPI: scoped queries (roadmap E14, ADR-0054, spec-query-v2 §4.7, journal 0354; merged in
   PR #245).** A new request flag, `MOOB_QUERY2_F_SCOPED` (bit 0 of
   `flags`, a field checked for zero until now; `base.flags` in `QUERY3`), lets `QUERY2`,

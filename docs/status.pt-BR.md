@@ -232,6 +232,13 @@ KASAN/lockdep no 6.12.116, 7.0.14, 7.3.3 e 7.3.4. O `moobfs.Scope` da biblioteca
 espera uma nova campanha de 72 horas num `layer/` com a E14; a medição da E10 contra o FUSE roda
 depois dessa campanha, porque a máquina de benchmark precisa estar ociosa.
 
+*Atualização, 22/12/2026 ([diário 0359](history/0359-python-library-pypi.md)):* a biblioteca
+Python está no PyPI: `moobfs` 0.1.0 (<https://pypi.org/project/moobfs/>), instalada com `pip
+install moobfs`, publicada a partir da tag `py-v0.1.0` por Trusted Publishing, com atestados PEP
+740 ([ADR-0059](decisions/0059-python-library-on-pypi.md)). A biblioteca tem numeração de
+versão própria; foi testada com o módulo `0.7.0` e funciona sem o módulo, pelo percurso do
+diretório. A instalação a partir do PyPI num ambiente limpo ainda não foi verificada.
+
 *Atualização, TODO(v0.8.0): tag date ([diário 0365](history/0365-v0-8-0-release-preparation.md)):*
 a `v0.8.0-experimental`, a primeira tag da etapa 3 (ADR-0049), traz todas as mudanças da `main`
 até o diário 0364: o item E14 do roadmap (`MOOB_QUERY2_F_SCOPED`, ADR-0054) no kernel, na

@@ -220,6 +220,13 @@ journal 0362) use it, never falling back to an unscoped answer. The stage-3 tag 
 72-hour campaign on a `layer/` with E14; E10's measurement against FUSE runs after that campaign,
 since the benchmark host must be idle.
 
+*Update, 2026-12-22 ([journal 0359](history/0359-python-library-pypi.md)):* the Python library
+is on PyPI: `moobfs` 0.1.0 (<https://pypi.org/project/moobfs/>), installed with `pip install
+moobfs`, published from the tag `py-v0.1.0` by Trusted Publishing with PEP 740 attestations
+([ADR-0059](decisions/0059-python-library-on-pypi.md)). The library keeps its own version
+numbers; it was tested with the module `0.7.0` and works without the module through the walk.
+An install from PyPI in a fresh environment has not been checked yet.
+
 *Update, TODO(v0.8.0): tag date ([journal 0365](history/0365-v0-8-0-release-preparation.md)):*
 `v0.8.0-experimental`, the first tag of stage 3 (ADR-0049), carries every change on `main` up to
 journal 0364: roadmap item E14 (`MOOB_QUERY2_F_SCOPED`, ADR-0054) in the kernel, the Python
