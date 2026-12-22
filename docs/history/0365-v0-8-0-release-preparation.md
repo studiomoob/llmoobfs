@@ -45,6 +45,17 @@ version, is already done on `main` (`MODULE_VERSION("0.8.0")`, journal 0363); `l
   orgs/studiomoob/installations`: `claude selected`. The list of selected repositories cannot be
   read with the maintainer's CLI token. A pending request of the app for more permissions was
   left unapproved. `docs/security-operations.md` §1 updated (journal 0364 finding).
+- **RPM channels after the tag (maintainer's decisions, 2026-12-22).** Publication on COPR
+  (`studiomoob/moobfs`, Fedora 45) and OBS (`home:studiomoob:moobfs`, Tumbleweed) is approved for
+  after the tag, created in the maintainer's browser (no API token or password handed to the
+  assistant), each followed by an install test from the real channel in a VM before any
+  announcement. The checks and settings are a dated note on ADR-0056 (served packages checked by
+  file digests, not byte for byte; COPR signs packages only; Fedora 45 only; no automatic
+  rebuilds or deletions; the SELinux rule not shipped). The accounts, all named `studiomoob`
+  and held by the maintainer, exist since 2026-12-22: Fedora (with two-factor authentication)
+  with COPR activated, and SUSE with OBS's `home:studiomoob`; the SUSE account's two-factor
+  authentication is to be confirmed. The AUR's registration was closed (HTTP 503, "temporarily
+  closed"), so the Arch package waits for it.
 - **Wording.** The surfaces name `v0.8.0-experimental` as the latest tag and the first tag of
   stage 3, as journal 0351 wrote the surfaces before its tag (the tagged files cannot change
   later). What depends on the campaign (no open report, coverage plateau, finished replay) and on
