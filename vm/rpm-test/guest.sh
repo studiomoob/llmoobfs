@@ -38,11 +38,14 @@ fedora45)
 	# below and vm/distro-kernel.sh (the same SHA-256 for the four files both pin) take it
 	KVER=7.3.9-300.fc45.x86_64
 	KBASE=https://kojipkgs.fedoraproject.org/packages/kernel/7.3.9/300.fc45/x86_64
+	# kernel-devel-matched too: Fedora's dkms requires it, and left unpinned dnf takes the newest
+	# one from updates, which pulls that kernel in and boots it (journal 0367)
 	KPKGS="kernel-7.3.9-300.fc45.x86_64.rpm=0d4d02c8fcae394235d4b3895ad96e88aa7c3acd6e643a12d2c3d262561c5c44
 kernel-core-7.3.9-300.fc45.x86_64.rpm=01fcd2c623787eefe1f7c66869216397bd281341b6997c3f56e6ff5b7a845752
 kernel-modules-7.3.9-300.fc45.x86_64.rpm=369ba622a6fe10e86be1b417896a24ccd3c1089bb6ddc498c01ec4172f9ba255
 kernel-modules-core-7.3.9-300.fc45.x86_64.rpm=02d20051984ec5569d675458e22bbdd70fc3481bf294ebd8ba064b74368b300f
-kernel-devel-7.3.9-300.fc45.x86_64.rpm=2832f64ca40a0db253d104e57db3bf6631662b9c7e17b20a8a93463e34460520"
+kernel-devel-7.3.9-300.fc45.x86_64.rpm=2832f64ca40a0db253d104e57db3bf6631662b9c7e17b20a8a93463e34460520
+kernel-devel-matched-7.3.9-300.fc45.x86_64.rpm=fcf4e2f827d66863426bfad3e5c958a1f5e167e718f2750e7a698faf7037f099"
 	# The kernel upgrade (journal 0360): Koji's 7.3.10-300.fc45, the build after 7.3.9
 	# (Koji keeps every build; its copies are unsigned, so these SHA-256 pins stand for the
 	# signature), and its +debug flavour, which the list does not name
