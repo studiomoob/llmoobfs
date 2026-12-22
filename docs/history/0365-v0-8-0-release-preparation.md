@@ -23,6 +23,12 @@ version, is already done on `main` (`MODULE_VERSION("0.8.0")`, journal 0363); `l
   is the placeholder `TODO(v0.8.0): tag date`, not a guessed date. `CITATION.cff` needs a valid
   date to stay a valid CFF file, so its `date-released` is the preparation date, 2026-12-21, with
   a `TODO(v0.8.0): tag date` comment line above it.
+- **Tests on the tag commit (maintainer's decision, 2026-12-22).** The full VM suite and the full
+  local KASAN/lockdep suite run on the release commit before the campaign ends count for the tag
+  commit when the two differ only in documents (the markers filled, the journey milestone, the
+  journal): no file under `layer/`, `include/`, `tools/`, `common/`, `vm/` or the build changes
+  between them, checked with `git diff --stat` and named in this journal. Any other change
+  between them runs both suites again on the tag commit.
 - **Wording.** The surfaces name `v0.8.0-experimental` as the latest tag and the first tag of
   stage 3, as journal 0351 wrote the surfaces before its tag (the tagged files cannot change
   later). What depends on the campaign (no open report, coverage plateau, finished replay) and on
