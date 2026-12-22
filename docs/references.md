@@ -2802,3 +2802,26 @@ Numbered at integration (journal 0360); written as `§TBD-rpm` on its branch.
   live `trixie-security` index lists only 6.12.122 since the snapshot of `20261222T120000Z`;
   that of `20261222T000000Z` still listed the three. The expired `Valid-Until` is why the source
   line carries `check-valid-until=no` ([sources.list(5)](https://manpages.debian.org/trixie/apt/sources.list.5.en.html)).
+
+## 105. The distribution package tests' pins, read again (journal 0367)
+
+Follows §104 (journal 0366); the services are those of §102 and §103.
+
+- Fedora 45's `updates`, <https://dl.fedoraproject.org/pub/fedora/linux/updates/45/Everything/x86_64/Packages/k/>,
+  read on 2026-12-22: `kernel`, `kernel-core`, `-modules`, `-modules-core`, `-devel` and the
+  debug flavour at 7.3.10-300.fc45 only; 7.3.9-300.fc45 is no longer there. Koji,
+  <https://kojipkgs.fedoraproject.org/packages/kernel/7.3.9/300.fc45/x86_64/>, still serves the
+  build; `kernel-7.3.9-300.fc45.x86_64.rpm` has SHA-256
+  `0d4d02c8fcae394235d4b3895ad96e88aa7c3acd6e643a12d2c3d262561c5c44`, and the four files
+  `vm/distro-kernel.sh` also pins match its pins. Fedora's archive of releases past their end of
+  life, <https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/>.
+- openSUSE's history, <https://download.opensuse.org/history/>, read on 2026-12-22: snapshots
+  20261127 to 20261221 (about 25 days); `history/20261216/tumbleweed/` serves `repo/`, not
+  `appliances/` (404). <https://download.opensuse.org/tumbleweed/appliances/> lists the
+  Minimal-VM Cloud image of Snapshot20261221 only.
+- Arch Linux's image directory, <https://geo.mirror.pkgbuild.com/images/>, read on 2026-12-22:
+  six builds, v20261001.604814 to v20261215.640028; <https://archive.archlinux.org/> holds
+  `iso/`, `packages/` and `repos/`, no images.
+- Docker Hub's registry API (`/v2/<repository>/manifests/<digest>`), read on 2026-12-22 for the
+  pinned `fedora:45`, `opensuse/tumbleweed`, `archlinux:base-devel`, `debian:trixie-slim` and
+  `ubuntu:26.04` digests: each 200.
