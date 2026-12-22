@@ -142,6 +142,10 @@ locate package").
 
 ## Limitations
 
+- Tags made before this change cannot build their Debian 6.12 images any more: `make vm-test`
+  from `v0.6.1-experimental` or `v0.7.0-experimental` stops at the image build ("Unable to locate
+  package"). This breaks step A2 of the reproduction call (issue #195), which pins
+  `v0.6.1-experimental`; the call is to be moved to the first tag with this change.
 - The fix depends on snapshot.debian.org being reachable, as the 7.3 cases already did. It is
   slower than the mirror; a failed fetch fails the build after `vm/apt-install.sh`'s retries.
 - The hand-install command of `docs/operations.md` was not run on a Debian host; the same source
