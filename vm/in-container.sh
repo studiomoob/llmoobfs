@@ -42,7 +42,16 @@ if [ "${MOOB_ARCH:-amd64}" = s390x ]; then
     KERNEL="${KERNEL%-amd64}-s390x" QEMU=qemu-system-s390x QEMU_PKG=qemu-system-s390x MACHINE=s390-ccw-virtio CONSOLE=ttysclp0
 fi
 # The M1 module (kernel/) builds on 6.12 only; on 7.x the guest runs the layer suite alone.
-case "$KERNEL" in 7.*) M1=0 ;; *) M1=1 ;; esac
+# From 6.12.117 too: stable commit 512d832beec8 ("iomap: don't lose a fiemap iteration error
+# when emitting the last extent") returns M1's -EINVAL past the object's end to FIEMAP, and M1,
+# frozen and not packaged, fails its reads step there (journal 0369).
+case "$KERNEL" in
+7.*) M1=0 ;;
+6.12.*)
+    M1_PATCH=${KERNEL#6.12.} M1_PATCH=${M1_PATCH%%[!0-9]*}
+    if [ "${M1_PATCH:-0}" -ge 117 ]; then M1=0; else M1=1; fi ;;
+*) M1=1 ;;
+esac
 [ -n "$DISTRO_DIR" ] || test -d "/lib/modules/$KERNEL/build"
 make tools BUILD=build/linux
 MOOB_BUILD_DIR=build/linux python3 tests/test_images.py

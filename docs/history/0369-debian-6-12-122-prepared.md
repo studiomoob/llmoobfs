@@ -46,6 +46,14 @@ the tag. **It must not merge before the tag.**
   the image and headers are installed on the test host from the same snapshot and booted in the
   guest with `MOOB_KVER`. The host's `GRUB_DEFAULT` names 6.12.111, so the install does not
   change what the host boots.
+- **M1 is left out from 6.12.117** (maintainer's decision, 2026-12-23), as it already is on 7.x:
+  `vm/in-container.sh` sets `M1=0` for any `6.12.N` with `N >= 117`, so 6.12.111, .113 and .115
+  still run it. M1 is the frozen image-format prototype, not packaged (DKMS builds
+  `moobfs_layer` only), and the layer does not use iomap; `vm/kasan-guest.sh` loads the layer
+  alone and is not affected. The fix in `moob_iomap_begin()` (report a hole past the object) is
+  left for later as a kernel correction with its regression test, negative round and KASAN;
+  it is tracked in issue #254. Rejected: fixing it now, which would add a kernel correction to a
+  matrix step that does not need it.
 
 ## Changes
 
@@ -154,8 +162,6 @@ checks of `AGENTS.md`.
 
 ## Next step
 
-A maintainer's decision on the M1 failure: fix `moob_iomap_begin()` to report a hole past the
-object (a kernel correction with its regression test, negative round and KASAN), or leave M1 out
-on 6.12.117 and later (as on 7.x). Then queue the three steps again; if all pass, mark the
-conditional commit as confirmed, and open the pull request after the tag `v0.8.0-experimental`
-exists, with the maintainer's approval.
+The three steps queued again on the host with M1 left out from 6.12.117 (vm-test, fstests quick
+on ext4, btrfs and xfs, KASAN). If all pass, mark the conditional commit as confirmed, and open
+the pull request after the tag `v0.8.0-experimental` exists, with the maintainer's approval.
