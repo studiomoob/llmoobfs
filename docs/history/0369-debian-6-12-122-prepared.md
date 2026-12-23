@@ -1,8 +1,9 @@
 # 0369 — Debian's 6.12.122 prepared for the matrix, to merge after the tag
 
-Started: 2026-12-23, 07:05 Brasília time (read from `date`). Status: **in progress**: the image
-case and the CI job are committed; the host runs that rule 3 needs are queued (below), and the
-entry in `scripts/supported-kernels` waits for them. Branch `claudiofp/debian-6-12-122`, from
+Started: 2026-12-23, 07:05 Brasília time (read from `date`). Status: **in progress, stopped on
+a failure** (07:31): the image case and the CI job are committed; the first of the queued host
+runs, the full `make vm-test` on 6.12.122, **failed** in the M1 phase (`MOOBFS_VM_FAIL: reads`,
+below), so the other runs did not start and the conditional commit is **not confirmed**. Branch `claudiofp/debian-6-12-122`, from
 `origin/main` at `6c787484`. Written by Claude Code (an AI assistant, a subagent of the
 maintainer's session) for the maintainer. Estimated effort: S (hours of work; the runs take
 about seven hours of calendar time on the shared host). Effort recorded: calendar time.
@@ -86,14 +87,66 @@ and the status pages state no kernel list and are unchanged; packaging reads the
   `linux-headers-6.12.122+deb13-common` and `linux-kbuild-6.12.122+deb13` 6.12.122-1. Its
   `InRelease` at `20261222T120000Z`: `Date` 2026-12-22 10:04 UTC, `Valid-Until` 2026-12-29
   10:04 UTC.
-- Local checks: see the section below, filled in when they ran.
+- Local checks on the workstation, 2026-12-23, after each commit: `make lint` exit 0 (shellcheck
+  ran); `sh -n` on `vm/in-container.sh`, `scripts/repro-ko.sh` and the Dockerfile's `RUN` command
+  with its continuation lines joined: no error; actionlint (via `uvx --from actionlint-py`) on
+  `ci.yml`: clean; `git diff --check` clean; `sh scripts/check-pins.sh` (online): `PINS_OK`;
+  `sh scripts/check-retired-claims.sh`: `RETIRED_CLAIMS_OK` (it first caught `site/guide.html`,
+  then fixed); `sh scripts/check-matrix-page.sh`: `MATRIX_PAGE_OK` (70 lines);
+  `python3 scripts/site-faq.py --check`: up to date.
 - Host runs: see "Queued runs".
 
 ## Queued runs
 
-To be filled in when queued.
+Test host (KVM, CPUs 0-3 under `taskset`, each run under the shared VM lock `~/hostvm.lock`,
+while the stage-3 campaign runs on CPUs 4-7), a fresh clone `~/k122` at `d2d8f077` (the first
+commit; the conditional commit changes no code the runs use except `scripts/repro-ko.sh`, which
+they do not run). Script `~/k122-run.sh`, summary log `~/k122.log`, queued at 07:20:40, in this
+order, stopping at the first failure:
+
+1. `MOOB_VM_KVM=1 MOOB_DEBIAN_KERNEL=6.12.122 make vm-test` (log `~/k122-vmtest.log`, console
+   copied to `~/k122-vmtest-console.log`).
+2. `MOOB_KVER=6.12.122+deb13-amd64 sh vm/fstests-local.sh ~/fstests <lower> -g quick -E
+   vm/fstests/exclude-quick.txt` on ext4, btrfs (plus `exclude-quick-btrfs.txt`) and xfs, with
+   the host's fstests tree at `v2026.09.22` (logs `~/k122-fst-<lower>.log`, consoles and results
+   copied to `~/k122-fst-<lower>-console.log` and `~/k122-fst-<lower>-results`).
+3. `sh vm/kasan-local.sh` with the 6.12 leg's `KERNEL_VERSION`/`KERNEL_SHA256` changed in the
+   clone only to 6.12.122 and restored after (log `~/k122-kasan.log`).
+
+For step 2, Debian's `linux-image-6.12.122+deb13-amd64` and `linux-headers-6.12.122+deb13-amd64`
+6.12.122-1 were installed on the host at 07:17–07:19 from the same snapshot (script
+`~/k122-kinst.sh`, log `~/k122-kinst.log`; the source file was removed afterwards). apt also
+upgraded `linux-image-amd64`, `linux-libc-dev` and `linux-perf` to 6.12.122-1 and installed
+`linux-headers-6.12.122+deb13-common` and `linux-kbuild-6.12.122+deb13`. `GRUB_DEFAULT` still
+names 6.12.111, which the host runs.
+
+### Result of step 1: failed
+
+The image built (288 s for the `apt` layer): apt read the snapshot's signed index, and the
+packages came at 6.12.122-1 (fetched from `deb.debian.org`'s trixie-security, which still serves
+that version; the snapshot is what keeps the build working once the mirror moves on). The modules
+built against the 6.12.122 headers and the guest booted. rc 2 at 07:28:07 (447 s):
+`FAIL line 62: !extent(x,&ea) && !extent(y,&eb) (errno=22)`, then `MOOBFS_VM_FAIL: reads`. That
+is the M1 regression (`tests/mounted.c`), before the layer suite, which therefore did not run. No
+`CPA detected W^X` line in the console (journal 0306's warning from 6.12.117 on Intel guests).
+
+Cause, read from the sources: `FS_IOC_FIEMAP` with `fm_length` `~0` on an M1 file now fails with
+`EINVAL`. `moob_iomap_begin()` (`kernel/main.c`) returns `-EINVAL` for a position at or past the
+object's aligned end, and `iomap_fiemap()` keeps iterating past the one extent. Until 6.12.116
+`iomap_fiemap()` overwrote that error with the result of emitting the last extent; the stable
+commit `512d832beec8` ("iomap: don't lose a fiemap iteration error when emitting the last
+extent"), in 6.12.117 (`patch-6.12.116-117`, `fs/iomap/fiemap.c`), returns it first. So every
+Debian 6.12 build from 6.12.117 fails this check, the CI job `Native Linux VM (Debian 6.12.122)`
+of the first commit included; 6.12.111 to 6.12.116, the KASAN pin among them, are not affected.
+This is a defect of the M1 module that the kernel change exposed: past the end of the object it
+should report a hole (`IOMAP_HOLE`), as other iomap filesystems do, not an error. Not fixed
+here: the M1 module is frozen, and a kernel correction needs the maintainer's decision and the
+checks of `AGENTS.md`.
 
 ## Limitations
+
+- **The step is blocked** by the M1 failure above: rule 3's evidence does not exist for 6.12.122,
+  the conditional commit stays unconfirmed, and the CI job fails as it is.
 
 - The CI job has not run on GitHub; its first run is this branch's pull request.
 - KASAN ran (when it does) on kernel.org's 6.12.122 with `vm/kasan.config`, not on Debian's
@@ -101,5 +154,8 @@ To be filled in when queued.
 
 ## Next step
 
-Let the queued runs finish; if all pass, mark the conditional commit as confirmed, and open the
-pull request after the tag `v0.8.0-experimental` exists, with the maintainer's approval.
+A maintainer's decision on the M1 failure: fix `moob_iomap_begin()` to report a hole past the
+object (a kernel correction with its regression test, negative round and KASAN), or leave M1 out
+on 6.12.117 and later (as on 7.x). Then queue the three steps again; if all pass, mark the
+conditional commit as confirmed, and open the pull request after the tag `v0.8.0-experimental`
+exists, with the maintainer's approval.

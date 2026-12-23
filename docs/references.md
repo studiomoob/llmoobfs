@@ -2814,6 +2814,12 @@ Numbered at integration (journal 0360); written as `§TBD-rpm` on its branch.
   a KASAN run on the same release: `linux-6.12.122.tar.xz`, SHA-256 `9996dbb2…18f3a` in
   kernel.org's <https://cdn.kernel.org/pub/linux/kernel/v6.x/sha256sums.asc> (read on 2026-12-23;
   the file's signature was not checked on the workstation).
+- *Added 2026-12-23 (journal 0369):* the stable commit `512d832beec8` of `linux-6.12.y`, "iomap:
+  don't lose a fiemap iteration error when emitting the last extent"
+  (<https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/commit/?h=linux-6.12.y&id=512d832beec8d2487e058befb90258e2bce89319>),
+  in kernel.org's `incr/patch-6.12.116-117.xz` (`fs/iomap/fiemap.c`): from 6.12.117
+  `iomap_fiemap()` returns an iteration error before emitting the last extent, which makes the
+  M1 module's `FS_IOC_FIEMAP` fail with `EINVAL`.
 
 ## 105. The distribution package tests' pins, read again (journal 0367)
 
