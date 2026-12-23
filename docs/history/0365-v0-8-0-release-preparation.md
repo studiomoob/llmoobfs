@@ -191,6 +191,22 @@ Test host, 2026-12-22, on the release commit `1609444c` (worktree `~/rel080`; CP
   started without `MOOB_VM_KVM=1`. It is to be run again, with KVM, on the release branch rebased
   on the merge of pull request 252.
 
+*Run again on 2026-12-22 and 23, after pull request 252 (journal 0366) merged and the branch was
+rebased on it (`main` at `6c787484`; the branch's diff against `main` identical before and after,
+checked with `git diff`):* pull request 252 changed `vm/` and test harnesses, not only documents,
+so by the decision above the KASAN run on `1609444c` no longer counts for the tag; both suites
+were run on the rebased commit `b1acb82e` (worktree `~/rel080`, same host, CPUs and lock):
+
+- `MOOB_VM_KVM=1 make vm-test`, full, default kernel 6.12.111 from the snapshot: **passed**, rc 0,
+  19:52:46 to 20:15:13 (1347 s), `MOOBFS_VM_PASS`, `MOOBFS_ACCEPTANCE_PASS`,
+  `MOOBFS_LAYER_PASS`, no `MOOBFS_VM_FAIL`.
+- `sh vm/kasan-local.sh`, full: **passed**, rc 0, 2026-12-22 20:15:13 to 2026-12-23 00:00:45
+  (13532 s), `MOOBFS_KASAN_PASS: layer suite under KASAN, UBSAN and lockdep with no kernel
+  diagnostics`; no `BUG:`, `WARNING:` or `KASAN:` line in its log.
+
+The commits after `b1acb82e` on this branch are to change documents only, so these runs count
+for the tag commit (log `~/rel080b-tests.log`).
+
 ## Next step
 
 The campaign of journal 0363; then the steps above, in order.
