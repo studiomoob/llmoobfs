@@ -142,6 +142,18 @@ new cloud image, in the same batch as Debian 6.12.122 (journal 0366); the tested
 changes with it, within the listed 7.3 series. Arch's cloud image moves the same way before it
 leaves the mirror, by about March 2027. Estimated effort: S each.
 
+*Note, 2026-12-23 (maintainer's decision):* the Tumbleweed re-pin waits for Tumbleweed's next
+kernel. Read that morning: the newest snapshot, 20261221, and its cloud image
+(`openSUSE-Tumbleweed-Minimal-VM.x86_64-1.0.0-Cloud-Snapshot20261221.qcow2`, SHA-256
+`79fcb851…a51d5c`, downloaded and checked on the test host and kept in its cache) carry 7.3.9,
+the newest 7.3 kernel Tumbleweed has, and openSUSE's `Kernel:stable` already builds 7.4.0. So no
+newer listed 7.3 kernel exists for `make rpm-test`'s upgrade phase (journal 0360) to start from
+the new image. If the next kernel is a 7.3, the pins move to it; if it is 7.4, whether to list
+the 7.4 series is decided then (ADR-0060). If nothing changes by about 2027-01-05, the fallback
+keeps the cached 20261216 image (7.3.8) as the start and moves the repositories to 20261221
+(7.3.9 as the upgrade target), the 7.3.8 headers fetched by URL with SHA-256 pins, which lasts
+until about 2027-01-15.
+
 ## Next step
 
 The maintainer's approval to push the branch and open its pull request; then, by the decision
