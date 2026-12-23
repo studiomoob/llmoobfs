@@ -151,6 +151,14 @@ should report a hole (`IOMAP_HOLE`), as other iomap filesystems do, not an error
 here: the M1 module is frozen, and a kernel correction needs the maintainer's decision and the
 checks of `AGENTS.md`.
 
+**Rerun with M1 left out (2026-12-23).** At `9bff71d7`, full `MOOB_VM_KVM=1
+MOOB_DEBIAN_KERNEL=6.12.122 make vm-test` passed: rc 0, 11:32:10 to 11:53:17 BRT (1267 s),
+`MOOBFS_LAYER_PASS` (pass-through over ext4, btrfs and xfs, typed attributes, index and QUERY
+equal to the oracle, fsx, reflink, nolinks, unload) and `MOOBFS_ACCEPTANCE_PASS`. The host
+script then stopped on its own gate, which looked for `MOOBFS_VM_PASS`: that marker is M1's,
+absent when M1 is left out, as on 7.x. The gate was the script's error, not the run's; fstests
+and KASAN were started again from a copy of the script without the vm-test step, at 12:59:23.
+
 ## Limitations
 
 - **The step is blocked** by the M1 failure above: rule 3's evidence does not exist for 6.12.122,
