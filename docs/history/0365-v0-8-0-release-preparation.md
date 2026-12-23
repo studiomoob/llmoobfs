@@ -138,7 +138,7 @@ version, is already done on `main` (`MODULE_VERSION("0.8.0")`, journal 0363); `l
 | --- | --- | --- |
 | `TODO(v0.8.0): tag date` | `CHANGELOG.md` (section heading); `CITATION.cff` (comment; set `date-released`); `README.md` and `README.pt-BR.md` (status box, limitations); `SECURITY.md` (row); `docs/status.md` and `docs/status.pt-BR.md` (latest tag, update heading); `docs/faq.md` (§1, §15); `docs/compatibility.md` §5 (entry); `site/index.html` | the date the tag is cut, `YYYY-MM-DD` |
 | `TODO(v0.8.0): campaign result` | `CHANGELOG.md`; `README.md` and `README.pt-BR.md` (status box, stage-3 update); `SECURITY.md` (row); `docs/status.md` and `docs/status.pt-BR.md` (latest tag, update); `docs/faq.md` (§1, §15); `site/index.html`; `ROADMAP.md` | the campaign's facts from journal 0363: dates, hours of fuzzing, open reports (none), the coverage plateau, the replay finished, the snapshot's revision |
-| `TODO(v0.8.0): tests on the tag commit` | `CHANGELOG.md`; `docs/status.md`, `docs/status.pt-BR.md` | the full `MOOB_VM_KVM=1 make vm-test` and `sh vm/kasan-local.sh` results on the commit to be tagged |
+| `TODO(v0.8.0): tests on the tag commit` | `CHANGELOG.md`; `docs/status.md`, `docs/status.pt-BR.md` | the full `MOOB_VM_KVM=1 make vm-test` and `sh vm/kasan-local.sh` results on the commit to be tagged; filled on 2026-12-23 with the runs on `b1acb82e` |
 | `TODO(v0.8.0): "met" once the campaign passes` | `README.md`, `README.pt-BR.md` (stage-3 bullet heading; "cumprida" in Portuguese) | the heading changed from "in progress" to "met" with the date |
 
 After filling them: `python3 scripts/site-faq.py`, add the replaced wording to

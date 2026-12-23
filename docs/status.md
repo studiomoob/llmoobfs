@@ -233,5 +233,5 @@ journal 0364: roadmap item E14 (`MOOB_QUERY2_F_SCOPED`, ADR-0054) in the kernel,
 library, the MCP server and the C tool, and Arch Linux, Fedora 45 and openSUSE Tumbleweed on 7.3
 in the matrix (ADR-0060). The module version is `0.8.0`. Stage 3's syzkaller criterion
 (ADR-0051, journal 0363): TODO(v0.8.0): campaign result. Full VM suite and local KASAN/lockdep suite on the tagged commit:
-TODO(v0.8.0): tests on the tag commit. The latest stage-3 tag and `main` are supported (`SECURITY.md`); the packages of this
+both passed on the release commit `b1acb82e` (full `MOOB_VM_KVM=1 make vm-test`, rc 0, 2026-12-22, 1,347 s; full `sh vm/kasan-local.sh`, rc 0, ended 2026-12-23, 13,532 s, no kernel diagnostic), which differs from the tagged commit in documents only (maintainer's decision of 2026-12-22, journal 0365). The latest stage-3 tag and `main` are supported (`SECURITY.md`); the packages of this
 version are a separate decision.

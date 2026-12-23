@@ -245,5 +245,5 @@ até o diário 0364: o item E14 do roadmap (`MOOB_QUERY2_F_SCOPED`, ADR-0054) no
 biblioteca Python, no servidor MCP e na ferramenta em C, e o Arch Linux, o Fedora 45 e o openSUSE
 Tumbleweed no 7.3 na matriz (ADR-0060). A versão do módulo é `0.8.0`. Critério de syzkaller da
 etapa 3 (ADR-0051, diário 0363): TODO(v0.8.0): campaign result. Suíte completa em VM e suíte local de KASAN/lockdep no
-commit da tag: TODO(v0.8.0): tests on the tag commit. Têm suporte a tag mais recente da etapa 3 e a `main` (`SECURITY.md`); os
+commit da tag: as duas passaram no commit da release `b1acb82e` (`MOOB_VM_KVM=1 make vm-test` completa, rc 0, 2026-12-22, 1.347 s; `sh vm/kasan-local.sh` completa, rc 0, terminou em 2026-12-23, 13.532 s, sem diagnóstico do kernel), que difere do commit da tag só em documentos (decisão do mantenedor de 2026-12-22, diário 0365). Têm suporte a tag mais recente da etapa 3 e a `main` (`SECURITY.md`); os
 pacotes desta versão são uma decisão à parte.

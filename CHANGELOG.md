@@ -15,7 +15,7 @@ listed below: E14 in the kernel, the Python library, the MCP server and the C to
 Fedora 45 and openSUSE Tumbleweed on 7.3 in the matrix (ADR-0060), with the recipes and install
 tests of their packages (ADR-0056, ADR-0057), not published; the Python library's PyPI
 workflow (ADR-0059), which published `moobfs` 0.1.0 on 2026-12-22 from its own tag `py-v0.1.0`. Stage 3's syzkaller criterion (ADR-0051, journal 0363):
-TODO(v0.8.0): campaign result. Full VM suite and local KASAN/lockdep suite on the tagged commit: TODO(v0.8.0): tests on the tag commit. From this tag the
+TODO(v0.8.0): campaign result. Full VM suite and local KASAN/lockdep suite on the tagged commit: both passed on the release commit `b1acb82e` (full `MOOB_VM_KVM=1 make vm-test`, rc 0, 2026-12-22, 1,347 s; full `sh vm/kasan-local.sh`, rc 0, ended 2026-12-23, 13,532 s, no kernel diagnostic), which differs from the tagged commit in documents only (maintainer's decision of 2026-12-22, journal 0365). From this tag the
 latest stage-3 tag and `main` are supported, with no backports (`SECURITY.md`, ADR-0049 item
 6). Its source archive is to be signed with Sigstore and to carry SLSA provenance, as before; no
 binaries are attached, and its packages are a separate decision. No independent human review of
