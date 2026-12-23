@@ -382,4 +382,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0364 — E14 on `main`: public surfaces brought in step, E10 after the campaign, the scoped flag in the compatibility policy; the access table re-read against GitHub (S22)](0364-e14-merged-surfaces-and-access-table.md)
 - [0365 — v0.8.0-experimental: the release commit, prepared before the campaign; the tag and the release](0365-v0-8-0-release-preparation.md)
 - [0366 — Debian's 6.12.111, 6.12.113 and 6.12.115 from trixie-security's snapshot of 2026-12-15, after Debian's mirrors dropped them](0366-debian-6-12-kernels-from-snapshot.md)
-- [0367 — The distribution package tests' pins against permanent archives: Fedora's start kernel of `make rpm-test` from Koji; Tumbleweed's pins expire (in progress)](0367-distro-package-pins-from-archives.md)
+- [0367 — The distribution package tests' pins against permanent archives: Fedora's start kernel of `make rpm-test` from Koji; Tumbleweed's pins expire](0367-distro-package-pins-from-archives.md)

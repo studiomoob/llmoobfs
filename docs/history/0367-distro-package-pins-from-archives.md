@@ -1,8 +1,8 @@
 # 0367 — The distribution package tests' pins against permanent archives: Fedora's start kernel from Koji
 
 Started: 2026-12-22, about 14:25 Brasília time; draft written by 14:50 (read from `date`).
-Status: **in progress**: the change, its checks and documents are committed; the host runs below
-are queued, not finished. Branch `claudiofp/distro-pin-drift`, from `origin/main` at `cdc1df79`;
+Status: **done** (ended 2026-12-22, 19:55 Brasília time): the change, its checks and documents
+are committed and the host runs below passed (Fedora after one fix). Branch `claudiofp/distro-pin-drift`, from `origin/main` at `cdc1df79`;
 not pushed. Written by Claude Code (an AI assistant, a subagent of the maintainer's session) for
 the maintainer. Effort recorded: calendar time. Estimated effort: S.
 
@@ -114,7 +114,9 @@ distro-kernel-tumbleweed-7.3.8-1-default`); the toolchain from history snapshot 
     own kernel. Before 2026-12-22 the newest one was 7.3.9's, which is why the test passed
     without it (journal 0360). Fix, in a later commit: `kernel-devel-matched-7.3.9-300.fc45`
     added to the Koji pins with its SHA-256 (`fcf4e2f8…`, downloaded to a scratch directory and
-    hashed); the Fedora run is to be repeated.
+    hashed). Repeated at `5d5a7154`: **passed**, rc 0, 19:19:18 to 19:52:46 (2008 s),
+    `MOOBFS_RPM_PASS` on Fedora 45, kernel 7.3.9-300.fc45 under Secure Boot and SELinux
+    enforcing, then the upgrade to the listed 7.3.10 (log `~/drift0367-fedora45b.log`).
   - Tumbleweed at `c09086ac`: passed, rc 0, 16:56:56 to 17:15:57 (1141 s).
   - Negative, Fedora 45 at `cdc1df79`: failed as expected, rc 2, 17:47:55 to 17:52:37 (282 s),
     `MOOBFS_RPM_FAIL: dnf install kernel 7.3.9-300.fc45` in phase `p`.
@@ -142,5 +144,5 @@ leaves the mirror, by about March 2027. Estimated effort: S each.
 
 ## Next step
 
-Collect the three host runs from `~/drift0367.log`, record their results here and close the
-journal.
+The maintainer's approval to push the branch and open its pull request; then, by the decision
+above, the Tumbleweed re-pin right after the tag `v0.8.0-experimental`.
