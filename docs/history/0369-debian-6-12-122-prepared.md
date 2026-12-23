@@ -57,6 +57,23 @@ the tag. **It must not merge before the tag.**
 - `scripts/check-pins.sh` needs no change: it checks the first image/headers pair and the base
   images, not each Debian case. `vm/run.sh` gives every 6.12 case the trixie base.
 
+## The conditional commit
+
+The second commit of the branch adds `6.12.122+deb13-amd64` to `scripts/supported-kernels` and
+brings the surfaces of `docs/public-surfaces.md` that name the supported kernels in step. **It is
+conditional on the queued runs below passing**; if one fails, it is to be reverted (not
+rewritten) before the pull request. It changes `docs/matrix-and-limits.md` (a row; a paragraph
+line joined to keep the page at 70 lines), `docs/compatibility.md` (a table row and a note under
+rule 3), `README.md` and `README.pt-BR.md` (the same four places in each), `CONTRIBUTING.md`,
+`SECURITY.md`, `docs/architecture-overview.md`, `docs/faq.md` (and `site/faq.html`
+regenerated), `docs/operations.md`, `docs/when-not-to-use.md`, `docs/security-operations.md`,
+`docs/distribution-strategy.md`, `docs/testing.md`, `site/index.html`, `site/guide.html`,
+`scripts/repro-ko.sh` (the headers version, and the 2026-12-22 snapshot as a second source line,
+since the 2026-12-15 one does not list 6.12.122), `CHANGELOG.md` and three old wordings in
+`docs/retired-claims.txt`. Dated records (journals, the results of PR 245's CI) keep their
+wording. `vm/fstests/README.md` gets the results table once the runs end. `site/journey.html`
+and the status pages state no kernel list and are unchanged; packaging reads the list.
+
 ## Evidence
 
 - Snapshot, read with `curl` on the workstation on 2026-12-23 from 07:00 (nothing installed):
