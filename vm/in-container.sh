@@ -4,7 +4,7 @@ set -eu
 cd /work
 MOOB_DEBIAN_KERNEL=${MOOB_DEBIAN_KERNEL:-6.12.111}
 case "$MOOB_DEBIAN_KERNEL" in
-    6.12.111|6.12.113) KERNEL="$MOOB_DEBIAN_KERNEL+deb13-amd64" ;;
+    6.12.111|6.12.113|6.12.122) KERNEL="$MOOB_DEBIAN_KERNEL+deb13-amd64" ;;
     6.12.115) KERNEL="$MOOB_DEBIAN_KERNEL+deb13.1-amd64" ;;   # a trixie-security build
     7.3.3|7.3.4) KERNEL="$MOOB_DEBIAN_KERNEL+deb14-amd64" ;;  # sid, journals 0275 and 0287
     *) echo "Unsupported Debian VM kernel: $MOOB_DEBIAN_KERNEL" >&2; exit 1 ;;

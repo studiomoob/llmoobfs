@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Debian's 6.12.122 prepared for the VM suite, not yet supported** (journal 0369).
+  `MOOB_DEBIAN_KERNEL=6.12.122 make vm-test` installs `linux-image-6.12.122+deb13-amd64` and its
+  headers at `6.12.122-1`, what trixie-security ships since 2026-12-16, from that suite's
+  snapshot of `20261222T120000Z` with `check-valid-until=no`; a CI job
+  `Native Linux VM (Debian 6.12.122)` runs it, not as a required check. The default kernel stays
+  6.12.111 until the tag `v0.8.0-experimental` (maintainer's decision, journal 0366); the
+  release enters `scripts/supported-kernels` only after the full suite, KASAN on upstream
+  6.12.122 and fstests `quick` on ext4, btrfs and XFS pass on the test host.
 - **`make rpm-test` on Fedora 45 takes its start kernel from Koji** (journal 0367). Fedora 45's
   `updates` replaced `7.3.9-300.fc45` with 7.3.10 by 2026-12-22, and phase `p` installed 7.3.9
   from there by name. It now downloads Koji's five 7.3.9 RPMs, checks each against a SHA-256 pin

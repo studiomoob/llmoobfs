@@ -383,3 +383,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0365 — v0.8.0-experimental: the release commit, prepared before the campaign; the tag and the release](0365-v0-8-0-release-preparation.md)
 - [0366 — Debian's 6.12.111, 6.12.113 and 6.12.115 from trixie-security's snapshot of 2026-12-15, after Debian's mirrors dropped them](0366-debian-6-12-kernels-from-snapshot.md)
 - [0367 — The distribution package tests' pins against permanent archives: Fedora's start kernel of `make rpm-test` from Koji; Tumbleweed's pins expire](0367-distro-package-pins-from-archives.md)
+- [0369 — Debian's 6.12.122 prepared for the matrix, to merge after the tag (in progress)](0369-debian-6-12-122-prepared.md)
