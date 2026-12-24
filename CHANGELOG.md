@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **M1: FIEMAP over the whole range works again on Debian 6.12.117 and later** (issue 254,
+  journal 0371). `moob_iomap_begin()` in `kernel/main.c` returned `-EINVAL` past the object's
+  aligned end; since stable commit `512d832beec8` (6.12.117) `iomap_fiemap()` returns that error,
+  so FIEMAP with `fm_length = ~0` failed with `EINVAL`. Past the end it now reports a hole
+  (`IOMAP_HOLE`, `IOMAP_NULL_ADDR`), as zonefs does. `tests/mounted.c` also checks that FIEMAP
+  from the end of the extent returns no extent and no error, which fails without the fix on
+  6.12.111 too. Tested on 2026-12-24 on the test host: the M1 phase of `make vm-test`
+  (`MOOB_ONLY=demo`) passed on 6.12.111 and on 6.12.122 (the latter with the kernel case of
+  branch `claudiofp/debian-6-12-122` added to the clone, uncommitted) and failed without the fix
+  on both; `make checkpatch` and `make lint` passed. Not run under KASAN: the KASAN harness loads
+  only the layer.
+
 - **The Arch recipe is at 0.8.0** (journal 0376): `packaging/arch/PKGBUILD` and `.SRCINFO`
   take the tag `v0.8.0-experimental` and its published SHA-256; `make arch` and `make arch-test`
   passed on the test host. Not published; the AUR does not take new accounts yet.
