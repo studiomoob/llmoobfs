@@ -112,3 +112,15 @@ added to `vm/in-container.sh` is removed: `case "$KERNEL" in 7.*) M1=0 ;; *) M1=
 before journal 0369, so M1 is left out on 7.x only and runs on 6.12.122. This takes the place of
 the note above "for the coordinator". The full `make vm-test` on 6.12.122 that confirms it is
 recorded below.
+
+**Full `make vm-test` on Debian 6.12.122 (2026-12-24).** At `2b6a619a` (the stack's head with the
+skip removed), in a new clone on the test host, `MOOB_VM_KVM=1 MOOB_DEBIAN_KERNEL=6.12.122 make
+vm-test` under the shared VM lock on CPUs 0-3 (the syzkaller campaign kept CPUs 4-7): rc 0,
+15:39:25 to 16:12:12 (1,967 s). The guest kernel was `6.12.122+deb13-amd64` (`environment.txt`);
+the console has `MOOBFS_VM_PASS` (M1: shared extents, independent inodes, reads, readonly,
+remount, 15 malformed images), `MOOBFS_LAYER_PASS` and `MOOBFS_ACCEPTANCE_PASS`, and no `_FAIL`,
+`BUG:`, `WARNING:` or call trace. So M1 runs and passes on 6.12.122 with the fix. Not run on the
+stack: KASAN (once per batch, before publication; it loads only the layer), fstests, CI. Local
+checks on the stack: `make lint`, `sh scripts/check-retired-claims.sh`, `sh scripts/check-pins.sh`
+and `git diff --check` passed. Logs on the test host: `~/stackm1.log`, `~/stackm1-vmtest.log`,
+`~/stackm1-console.log`. Ended 16:15 Brasília time.
