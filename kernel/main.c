@@ -36,13 +36,24 @@ static int moob_iomap_begin(struct inode *inode, loff_t pos, loff_t length,
 		unsigned int flags, struct iomap *map, struct iomap *srcmap)
 {
 	const struct moob_object *o = inode->i_private;
+	loff_t end = moob_align(o->size ? o->size : 1);
 
 	if (flags & IOMAP_WRITE)
 		return -EROFS;
-	if (pos < 0 || pos >= moob_align(o->size ? o->size : 1))
+	if (pos < 0)
 		return -EINVAL;
+	/* Past the object's single extent there is only a hole, as in zonefs. */
+	if (pos >= end) {
+		map->offset = pos;
+		map->length = length;
+		map->addr = IOMAP_NULL_ADDR;
+		map->type = IOMAP_HOLE;
+		map->flags = 0;
+		map->bdev = inode->i_sb->s_bdev;
+		return 0;
+	}
 	map->offset = 0;
-	map->length = moob_align(o->size ? o->size : 1);
+	map->length = end;
 	map->addr = o->offset;
 	map->type = IOMAP_MAPPED;
 	map->flags = o->references > 1 ? IOMAP_F_SHARED : 0;

@@ -25,6 +25,17 @@ static int extent(int fd, struct fiemap_extent *out)
 	if(!rc && map->fm_mapped_extents==1) *out=map->fm_extents[0]; else rc=-1;
 	free(map); return rc;
 }
+/* FIEMAP from start to the end of the range: the number of extents, or -1 on error. */
+static int extents_from(int fd, unsigned long long start)
+{
+	struct fiemap *map=calloc(1,sizeof(*map)+sizeof(struct fiemap_extent));
+	int rc;
+	if(!map) return -1;
+	map->fm_start=start; map->fm_length=~0ULL; map->fm_extent_count=1;
+	rc=ioctl(fd,FS_IOC_FIEMAP,map);
+	if(!rc) rc=(int)map->fm_mapped_extents; else rc=-1;
+	free(map); return rc;
+}
 int main(int argc,char **argv)
 {
 	unsigned char expected[65536], actual[65536];
@@ -62,6 +73,9 @@ int main(int argc,char **argv)
 	CHECK(!extent(x,&ea) && !extent(y,&eb));
 	CHECK(ea.fe_physical==eb.fe_physical && ea.fe_physical>0);
 	CHECK((ea.fe_flags&FIEMAP_EXTENT_SHARED) && (eb.fe_flags&FIEMAP_EXTENT_SHARED));
+	CHECK(ea.fe_flags&FIEMAP_EXTENT_LAST);
+	/* Past the object's extent only a hole remains: no extent, no error (issue 254). */
+	CHECK(extents_from(x,ea.fe_logical+ea.fe_length)==0);
 	printf("SHARED: inode=%lu/%lu physical=%llu length=%llu\n",(unsigned long)a.st_ino,(unsigned long)b.st_ino,(unsigned long long)ea.fe_physical,(unsigned long long)ea.fe_length);
 	close(x); close(y);
 	errno=0; CHECK(open("/mnt/moob/alpha.txt",O_WRONLY)==-1 && errno==EROFS);

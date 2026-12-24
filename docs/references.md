@@ -2843,3 +2843,21 @@ Follows §104 (journal 0366); the services are those of §102 and §103.
 - Docker Hub's registry API (`/v2/<repository>/manifests/<digest>`), read on 2026-12-22 for the
   pinned `fedora:45`, `opensuse/tumbleweed`, `archlinux:base-devel`, `debian:trixie-slim` and
   `ubuntu:26.04` digests: each 200.
+
+## 106. A hole past the end in the M1 module's `iomap_begin` (journal 0371, issue 254)
+
+- `iomap_fiemap()` in `fs/iomap/fiemap.c` of Linux 6.12.116 and 6.12.122 (the release tarballs
+  from cdn.kernel.org kept on the test host for the KASAN builds), GPL-2.0. In 6.12.116 the
+  emission of the last extent (`ret = iomap_to_fiemap(fi, &prev, FIEMAP_EXTENT_LAST)`) overwrote
+  the error `iomap_iter()` had returned; in 6.12.122 the check `if (ret < 0 && ret != -ENOENT)`
+  comes first, so an `iomap_begin` error past the end now reaches FIEMAP. That is stable commit
+  `512d832beec8` ("iomap: don't lose a fiemap iteration error when emitting the last extent"),
+  first in 6.12.117 as issue 254 records. Linux 7.3.4's `iomap_fiemap()` has the same order.
+- `iomap_fiemap_iter()` in the same file skips an `IOMAP_HOLE` mapping without emitting an
+  extent, and `iomap_iter_done()` in `fs/iomap/iter.c` (6.12.122) warns when a mapping starts
+  after `pos`, has length 0 or ends at or before `pos`: a hole of `offset = pos`,
+  `length = length` meets all three.
+- Prior art: `zonefs_read_iomap_begin()` in `fs/zonefs/file.c` of Linux 6.12.122 and 7.3.4
+  ("If reading past EOF, act as if there is a hole up to the file maximum size"): past the end
+  it returns `IOMAP_HOLE` with `addr = IOMAP_NULL_ADDR` and the requested length instead of an
+  error. `kernel/main.c`'s `moob_iomap_begin()` now does the same past the object's aligned end.
