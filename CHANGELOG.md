@@ -12,7 +12,8 @@
   (`MOOB_ONLY=demo`) passed on 6.12.111 and on 6.12.122 (the latter with the kernel case of
   branch `claudiofp/debian-6-12-122` added to the clone, uncommitted) and failed without the fix
   on both; `make checkpatch` and `make lint` passed. Not run under KASAN: the KASAN harness loads
-  only the layer.
+  only the layer. With this fix the skip of M1 from 6.12.117 that journal 0369 added to
+  `vm/in-container.sh` is removed: M1 is left out on 7.x only and runs on 6.12.122 again.
 
 - **The Arch recipe is at 0.8.0** (journal 0376): `packaging/arch/PKGBUILD` and `.SRCINFO`
   take the tag `v0.8.0-experimental` and its published SHA-256; `make arch` and `make arch-test`
@@ -20,7 +21,8 @@
 - **Debian's 6.12.122 is a supported kernel** (journal 0369; merged after the tag
   `v0.8.0-experimental`). Tested on 2026-12-23/24: full `make vm-test`, fstests `quick` over
   ext4, btrfs and XFS (630, 629 and 630 passed, no failure) and the local KASAN/lockdep suite on
-  6.12.122, all passed. The M1 module is left out from 6.12.117, as on 7.x (issue #254).
+  6.12.122, all passed. The M1 module was left out from 6.12.117 for these runs (issue #254);
+  it runs there again with the fix of journal 0371 above.
   `scripts/supported-kernels` (so `make install` and DKMS) lists `6.12.122+deb13-amd64`, and the
   surfaces that name the supported kernels say so; `scripts/repro-ko.sh` knows its headers.
   The image case and job:

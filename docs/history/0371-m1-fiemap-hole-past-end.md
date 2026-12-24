@@ -100,3 +100,15 @@ Times are Brasília calendar time.
   until this branch is merged.
 - The default kernel and the supported list are unchanged (6.12.111; 6.12.122 enters with branch
   `claudiofp/debian-6-12-122`).
+
+## Stacked on journal 0369's branch: M1 runs on 6.12.117 and later again (2026-12-24)
+
+Started 15:37 Brasília time. The four branches to merge after the tag `v0.8.0-experimental`
+were stacked locally in their merge order: journal 0367's (`claudiofp/distro-pin-drift`), then
+journal 0369's (`claudiofp/debian-6-12-122`), then this one, then journal 0368's. On that stack
+this branch's section of `docs/references.md` is §106 (journal 0367's is §105), and this
+journal's mention of it reads §106. With the hole past the end in place, the skip journal 0369
+added to `vm/in-container.sh` is removed: `case "$KERNEL" in 7.*) M1=0 ;; *) M1=1 ;; esac`, as
+before journal 0369, so M1 is left out on 7.x only and runs on 6.12.122. This takes the place of
+the note above "for the coordinator". The full `make vm-test` on 6.12.122 that confirms it is
+recorded below.
