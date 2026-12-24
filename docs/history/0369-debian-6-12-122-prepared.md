@@ -1,9 +1,9 @@
 # 0369 — Debian's 6.12.122 prepared for the matrix, to merge after the tag
 
-Started: 2026-12-23, 07:05 Brasília time (read from `date`). Status: **in progress, stopped on
-a failure** (07:31): the image case and the CI job are committed; the first of the queued host
-runs, the full `make vm-test` on 6.12.122, **failed** in the M1 phase (`MOOBFS_VM_FAIL: reads`,
-below), so the other runs did not start and the conditional commit is **not confirmed**. Branch `claudiofp/debian-6-12-122`, from
+Started: 2026-12-23, 07:05 Brasília time (read from `date`). Status: **done** (2026-12-24, 08:20): with M1 left out from 6.12.117, rule 3's three
+runs passed on 6.12.122 and the conditional commit is **confirmed**; the pull request waits
+for the tag `v0.8.0-experimental`. The first vm-test (07:31 on 2026-12-23) had failed in the M1
+phase (below). Branch `claudiofp/debian-6-12-122`, from
 `origin/main` at `6c787484`. Written by Claude Code (an AI assistant, a subagent of the
 maintainer's session) for the maintainer. Estimated effort: S (hours of work; the runs take
 about seven hours of calendar time on the shared host). Effort recorded: calendar time.
@@ -70,7 +70,7 @@ the tag. **It must not merge before the tag.**
 
 The second commit of the branch adds `6.12.122+deb13-amd64` to `scripts/supported-kernels` and
 brings the surfaces of `docs/public-surfaces.md` that name the supported kernels in step. **It is
-conditional on the queued runs below passing**; if one fails, it is to be reverted (not
+conditional on the queued runs below passing** (confirmed on 2026-12-24: all passed, below); if one fails, it is to be reverted (not
 rewritten) before the pull request. It changes `docs/matrix-and-limits.md` (a row; a paragraph
 line joined to keep the page at 70 lines), `docs/compatibility.md` (a table row and a note under
 rule 3), `README.md` and `README.pt-BR.md` (the same four places in each), `CONTRIBUTING.md`,
@@ -159,17 +159,31 @@ script then stopped on its own gate, which looked for `MOOBFS_VM_PASS`: that mar
 absent when M1 is left out, as on 7.x. The gate was the script's error, not the run's; fstests
 and KASAN were started again from a copy of the script without the vm-test step, at 12:59:23.
 
+**fstests and KASAN (2026-12-23/24).** fstests `quick` over Debian's 6.12.122 (`MOOB_KVER`),
+module from `9bff71d7`: ext4 12:59:23 to 15:09:55 BRT (7,832 s), Passed all 630 tests; btrfs
+to 17:42:02 (9,126 s), Passed all 629 tests; XFS to 20:11:06 (8,943 s), Passed all 630 tests;
+no failure, no `MOOBFS_FSTESTS_KERNEL_DIAGNOSTIC`, no `CPA detected W^X violation` line in any
+console. Per-test lists in `vm/fstests/results-*-quick-6.12.122.txt` (made with
+`vm/fstests/results.sh`); against 6.12.113's lists, the only changes are the exclusions of
+`generic/798` and, on btrfs, `generic/301`, decided earlier. `sh vm/kasan-local.sh` with the
+6.12 leg's pin changed on the host to kernel.org's 6.12.122: rc 0, 20:11:07 to 00:51:01 BRT
+(16,794 s), `MOOBFS_LAYER_PASS`, `MOOBFS_ACCEPTANCE_PASS`, `MOOBFS_PYLIB_PASS`,
+`MOOBFS_FORMS_PASS` and `MOOBFS_KASAN_PASS` (layer suite under KASAN, UBSAN and lockdep with no
+kernel diagnostics). The host clone's workflow pin was restored after the run. Logs on the test
+host: `~/k122.log`, `~/k122-vmtest.log`, `~/k122-fst-*-console.log`, `~/k122-kasan.log`.
+
 ## Limitations
 
-- **The step is blocked** by the M1 failure above: rule 3's evidence does not exist for 6.12.122,
-  the conditional commit stays unconfirmed, and the CI job fails as it is.
-
+- M1, the frozen image-format prototype, is not run on 6.12.117 and later until issue #254 is
+  fixed; the layer, which the packages install, ran in full.
 - The CI job has not run on GitHub; its first run is this branch's pull request.
-- KASAN ran (when it does) on kernel.org's 6.12.122 with `vm/kasan.config`, not on Debian's
-  build, and not in CI.
+- KASAN ran on kernel.org's 6.12.122 with `vm/kasan.config`, not on Debian's build, and not in
+  CI; the workflow's 6.12 pin (6.12.116) is unchanged.
+- The Debian 6.12.122 packages stay installed on the test host for `MOOB_KVER`; its
+  `GRUB_DEFAULT` still names 6.12.111.
 
 ## Next step
 
-The three steps queued again on the host with M1 left out from 6.12.117 (vm-test, fstests quick
-on ext4, btrfs and xfs, KASAN). If all pass, mark the conditional commit as confirmed, and open
-the pull request after the tag `v0.8.0-experimental` exists, with the maintainer's approval.
+After the tag `v0.8.0-experimental`: rebase on `main`, sign, and open the pull request with the
+maintainer's approval; merge after CI with a new approval. Later, issue #254 (M1's FIEMAP past
+the end) as a kernel correction with its regression test, negative round and KASAN.

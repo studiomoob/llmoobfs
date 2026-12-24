@@ -2,8 +2,10 @@
 
 ## Unreleased
 
-- **Debian's 6.12.122 is a supported kernel** (journal 0369; this entry is conditional on the
-  journal's runs passing and the merge after the tag `v0.8.0-experimental`).
+- **Debian's 6.12.122 is a supported kernel** (journal 0369; to merge after the tag
+  `v0.8.0-experimental`). Tested on 2026-12-23/24: full `make vm-test`, fstests `quick` over
+  ext4, btrfs and XFS (630, 629 and 630 passed, no failure) and the local KASAN/lockdep suite on
+  6.12.122, all passed. The M1 module is left out from 6.12.117, as on 7.x (issue #254).
   `scripts/supported-kernels` (so `make install` and DKMS) lists `6.12.122+deb13-amd64`, and the
   surfaces that name the supported kernels say so; `scripts/repro-ko.sh` knows its headers.
   The image case and job:
