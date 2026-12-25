@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Scorecard pinning** (journal 0375): `vm/Dockerfile` writes `FROM ${MOOB_BASE}` so that
+  Scorecard reads the pinned digest (to be confirmed by the CI's VM jobs);
+  [ADR-0062](docs/decisions/0062-release-provenance-after-slsa-generator.md), proposed, replaces
+  the archived SLSA generator by GitHub artifact attestations pinned by SHA. `release.yml` is
+  unchanged until the ADR is decided.
+
 - **Documents for the OpenSSF Best Practices silver level** (journal 0374, maintainer's decision
   of 2026-12-25): `GOVERNANCE.md` gains "Roles and responsibilities" and "Continuity of access"
   (the PyPI project and the badge entry still depend on one account); `ROADMAP.md` a horizon to

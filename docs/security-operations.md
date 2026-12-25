@@ -149,7 +149,7 @@ tool, a test or an optional client.
 | fstests with the project's patch | `vm/fstests/` | Tag `v2026.09.22`, cloned by hand as `vm/fstests/README.md` says |
 | syzkaller | `vm/syzkaller-local.sh` | A local checkout given by `SYZ=`; the revision of each run is in its journal |
 | virtme-ng and its Python dependencies | `vm/kasan-requirements.txt` | Version and SHA-256 (`pip --require-hashes`) |
-| GitHub Actions | `.github/workflows/` | Full commit SHA; `scripts/check-pins.sh` in CI. The one exception is the SLSA generator of `release.yml`, a reusable workflow that must be referenced by its release tag (`v2.1.0`) |
+| GitHub Actions | `.github/workflows/` | Full commit SHA; `scripts/check-pins.sh` in CI. The one exception is the SLSA generator of `release.yml`, a reusable workflow that must be referenced by its release tag (`v2.1.0`); its repository is archived, and its replacement is proposed in [ADR-0062](decisions/0062-release-provenance-after-slsa-generator.md) (journal 0375) |
 | `libsqlite3` ≥ 3.38 | optional `sqlite/` extension | The system's library |
 
 **SBOM.** GitHub exports an SPDX SBOM from the dependency graph

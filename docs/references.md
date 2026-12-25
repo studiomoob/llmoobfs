@@ -2931,3 +2931,31 @@ not read or measured, in this work.
 - MITRE, Common Weakness Enumeration, the entries cited in `docs/assurance-case.md` §5:
   <https://cwe.mitre.org/data/definitions/20.html>, `200`, `269`, `284`, `362`, `367`, `400`,
   `416`, `125`, `494`, `770`, `787`, `829`, `862` and `908` (same URL form, `<id>.html`).
+
+## 111. Release provenance after the archiving of slsa-github-generator (ADR-0062, journal 0375, proposed)
+
+- slsa-github-generator, <https://github.com/slsa-framework/slsa-github-generator>, README read on
+  2026-12-25 (archived; recommends GitHub artifact attestations, `gh attestation verify`,
+  slsa-framework/verifier and slsa-framework/actions); repository state from the GitHub API
+  (`archived: true`).
+- slsa-framework/actions, <https://github.com/slsa-framework/actions>: README, `attest/actions/README.md`,
+  `docs/migration.md` and `docs/migration-generator.md` ("Pinning and versions", "Where the
+  provenance ends up"), read on 2026-12-25; releases v0.1.0 to v0.2.3, not immutable.
+- GitHub artifact attestations: <https://docs.github.com/en/actions/concepts/security/artifact-attestations>
+  (SLSA v1.0 Build Level 2 by default; Level 3 with a reusable workflow), read on 2026-12-25;
+  `actions/attest` (<https://github.com/actions/attest>, README through Context7
+  `/actions/attest`: permissions `id-token`, `attestations`, `artifact-metadata`; input
+  `subject-path`; output `bundle-path`) and `actions/attest-build-provenance`
+  (<https://github.com/actions/attest-build-provenance>), latest releases v4.2.2, immutable.
+- GitHub CLI 2.89.0, `gh attestation verify --help` (`--repo`, `--signer-workflow`,
+  `--source-ref`, `--bundle`) and `gh release verify`; manual
+  <https://cli.github.com/manual/gh_attestation_verify>.
+- OpenSSF Scorecard, <https://github.com/ossf/scorecard>, at `main` `c138c5e6` and release v5.7.0,
+  read on 2026-12-25: `checks/raw/pinned_dependencies.go` (a Dockerfile `FROM` is pinned when it
+  matches `@sha256:<64 hex>` after replacing `${NAME}` with the value of an earlier `ARG NAME=`;
+  the unbraced `$NAME` is not replaced), `probes/releasesHaveProvenance/impl.go` (provenance
+  assets end in `.intoto.jsonl`), `probes/releasesAreImmutable/impl.go` and
+  `checks/evaluation/signed_releases.go` (10 per release with provenance or immutable, 8 with a
+  signature only); documentation <https://github.com/ossf/scorecard/blob/main/docs/checks.md>.
+- Dockerfile reference, variable substitution (`$variable_name` and `${variable_name}` are
+  equivalent), <https://docs.docker.com/reference/dockerfile/#environment-replacement>.
