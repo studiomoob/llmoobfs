@@ -2900,3 +2900,17 @@ reference filesystem server and CVE-2025-53110 and CVE-2025-53109).
   arrival schedule, from the scheduled start.
 - [unix(7)](https://man7.org/linux/man-pages/man7/unix.7.html), `SO_PEERCRED`: how a broker for a
   shared daemon learns the caller's pid, uid and gid from the socket rather than from the request.
+
+## 109. The comparisons page (journal 0373)
+
+`docs/comparisons.md` and the site's comparisons page collect comparisons already recorded; their
+sources are cited in the sections of those journals (SQLite, Mann-Whitney U, the bootstrap,
+GUFI, Recoll, Tracker, Baloo, `plocate`, Qdrant, the reference MCP filesystem server). One
+system is named there for the first time, as not compared yet, and is cited here; it was named,
+not read or measured, in this work.
+
+- pgvector, vector similarity search for PostgreSQL, <https://github.com/pgvector/pgvector>, with
+  PostgreSQL's row security policies,
+  <https://www.postgresql.org/docs/current/ddl-rowsecurity.html>: the "pgvector with row-level
+  security" candidate the maintainer placed in a later round of the comparison harness
+  (ADR-0061, proposed; journal 0372).

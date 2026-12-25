@@ -766,6 +766,8 @@ trava (ADR-0048, alternativa G) é a opção guardada para o resto, com ADR pró
 
 ## Comparado com arquivos comuns, SQLite e frameworks de memória
 
+Cada comparação medida, as condições dela, o que ainda não foi comparado e o arcabouço que vem aí: [comparisons.md](docs/comparisons.md) (em inglês; [no site, em português](https://studiomoob.github.io/llmoobfs/pt/comparisons.html)).
+
 **Arquivos comuns.** Mesmo modelo de dados (arquivos mais xattrs), sem módulo, sem root,
 portabilidade total; as consultas são `find` mais `getfattr`, uma varredura linear sem chamada de
 consulta. Se consultas por atributo são raras, arquivos comuns vencem.

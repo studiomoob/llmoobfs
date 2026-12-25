@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Generates the journey pages of the MoobFS site in English and Portuguese (ADR-0015).
 Usage: python3 scripts/site-journey.py . from the repository root. Writes
-site/{journey,status,research,how,agent-trials}.html and site/pt/ with the same pages in Portuguese; the
+site/{journey,status,research,how,agent-trials,comparisons}.html and site/pt/ with the same pages in Portuguese; the
 milestones, the status answers and the research topics are edited here, in both languages."""
 import html, sys
 from pathlib import Path
@@ -141,6 +141,7 @@ T = {
    research_lead='Questions this project raises and does not answer yet. Each one comes with what exists to start from. If one interests you or a student, write to us.',
    how_title='How this project is made', how_desc='One maintainer, AI coding assistants, and a public journal of every decision and test.',
    trials_title='Agent-tool trials', trials_desc='MoobFS as agent memory under MCP servers, Letta Code\'s layout and agent sandboxes: isolation, query time, attacks, limits.',
+   compare_title='Comparisons', compare_desc='What MoobFS has been measured against (SQLite, a user-space index, MCP file servers), what is not compared yet, and the coming comparison harness.',
    updated='Updated'),
  'pt': dict(lang='pt-BR', other='en', other_label='English', home='../index.html', prefix='../',
    nav=[('../guide.html', 'Documentação (inglês)'), ('../plan.html', 'Plano (inglês)'), ('journey.html', 'Trajetória'), ('../faq.html', 'Perguntas (inglês)')],
@@ -153,6 +154,7 @@ T = {
    research_lead='Perguntas que o projeto levanta e ainda não responde. Cada uma vem com o que já existe para começar. Se alguma interessar a você ou a um aluno, escreva para a gente.',
    how_title='Como o projeto é feito', how_desc='Um mantenedor, assistentes de IA para programação e um diário público de cada decisão e teste.',
    trials_title='Testes com ferramentas de agentes', trials_desc='O MoobFS como memória de agentes com servidores MCP, o formato do Letta Code e sandboxes de agentes: isolamento, tempo de consulta, ataques, limites.',
+   compare_title='Comparações', compare_desc='Contra o que o MoobFS já foi medido (SQLite, um índice em espaço de usuário, servidores MCP de arquivos), o que ainda não foi comparado e o arcabouço de comparação que vem aí.',
    updated='Atualizado em'),
 }
 
@@ -289,6 +291,50 @@ TRIALS = {
 <p>Dois defeitos do adaptador MCP (espaço de usuário) foram achados e corrigidos com testes de regressão; o módulo do kernel não precisou mudar. Para reproduzir: <a href="{BENCH}">bench/agent-trials</a>.</p>''',
 }
 
+CMPDOC = f'{GH}docs/comparisons.md'
+CMPQ = [('<code>namespace AND agent</code>, 253', '156 µs', '271 µs', '9 417 µs'),
+        ('<code>agent</code>, 253', '96 µs', '248 µs', '345 µs'),
+        ('<code>kind = note</code>, 3 030', '1 040 µs', '3 283 µs', '3 197 µs'),
+        ('20 most recent notes', '29 µs', '59 µs', '5 842 µs'),
+        ('20 most recent of an agent', '142 µs', '383 µs', '647 µs')]
+CMPQ_PT = [(r[0].replace('20 most recent notes', '20 notas mais recentes').replace('20 most recent of an agent', '20 mais recentes de um agente').replace('3 030', '3.030'),) + tuple(c.replace('1 040', '1.040').replace('3 283', '3.283').replace('3 197', '3.197').replace('9 417', '9.417').replace('5 842', '5.842') for c in r[1:]) for r in CMPQ]
+COMPARE = {
+ 'en': f'''<p class="lead">What MoobFS has been measured against, what it has not been compared with yet, and the harness that will add comparisons from now on. Every number is copied from the journal it links; nothing is claimed beyond the host, data and configuration it was measured on. Repository version: <a href="{CMPDOC}">comparisons.md</a>.</p>
+<h2 id="read">How to read these numbers</h2>
+<ul><li><strong>One host</strong> for the query and cost comparisons: a dedicated x86-64 test machine (Intel Core i7-2635QM, 8 hardware threads), Debian 13, kernel 6.12.111, CPU frequency held ({j("0042")}). A second physical machine has not rerun these series.</li><li><strong>Synthetic data</strong>: 1,000 to 60,000 files in eight domains from the project's generator; no real agent's memory.</li><li><strong>Method</strong>: a fresh module load per repetition, 30 repetitions, 95 % bootstrap intervals and Mann-Whitney U; "differs" means the interval excludes zero and p &lt; 0.05 ({j("0317")}). Smaller series are labelled exploratory.</li><li><strong>Guests are not the host</strong>: the agent trials ran in a nested KVM guest on a slow, shared s390x instance; only comparisons inside one run carry over.</li><li><strong>The competitors were configured by the project</strong>, not reviewed by their own projects.</li></ul>
+<h2 id="sqlite">QUERY2 against SQLite and a user-space index</h2>
+<p>The M4 final report ({j("0317")}, accepted 2026-12-02) ran five query shapes on ext4, btrfs and XFS, at three profiles, against SQLite in three settings and against <code>udx</code>, a user-space index per domain. <code>QUERY2</code> was faster in all 180 comparisons and, at profile 8, took 0.27 to 0.58 of the time of the best SQLite setting. Profile 8, ext4, domain of 7,459 files, median:</p>
+{tbl(('Shape, results', '<code>QUERY2</code>', 'SQLite, 256 MiB cache', '<code>udx</code>'), CMPQ)}
+<ul><li>Every system returned the same counts; the order of ordered answers was not compared.</li><li>Index size: 37.4 MB of kernel memory for 60,000 files, about 620 bytes per file, not pageable.</li><li><strong>Where the layer loses</strong>: in a domain in fallback (a directory whose permissions differ from its domain's), the three unordered shapes are slower than SQLite (506 against 271 µs, 371 against 248 µs, 5.2 against 3.3 ms); the two ordered shapes are level with or faster than SQLite since {j("0319")}.</li><li>Not shown: SQL's joins and transactions, the cost of keeping a side database in step with the files, more than one host, CPU per query.</li></ul>
+<h2 id="udx">The alternative without a kernel module</h2>
+<p>A SQLite index per domain kept by an inotify follower ({j("0092")}), measured once against the layer ({j("0094")}, pilot grade): the layer's queries were 2 to 150 times faster, mostly because of the baseline's generic schema; writes were a tie for the writer, but the follower spent 54.9 s of CPU on about 180,000 changes and its event queue overflowed twice. The follower's memory is pageable (19 to 22 MB, 69 MB on disk); the layer's 36.4 MB is not. The index stayed in the kernel ({j("0095")}).</p>
+<h2 id="agents">Agent tools through MCP servers</h2>
+<p>Two agents under two uids, scripted MCP clients, a slow shared s390x guest ({j("0344")}; <a href="agent-trials.html">full results</a>): no leak and no miss for either uid; the reference MCP filesystem server had no leak either. "Recent decisions", p50: 138 / 194 ms (100 / 1,000 files) through <code>moobfs.mcp</code> on the layer, 865 ms / 6.4 s for the same server scanning a plain copy, 4.4 / 33.0 s for the reference server. Reading or writing one file: the same within noise.</p>
+<h2 id="client">A real client over the layer and over plain files</h2>
+<p>The LangGraph <code>BaseStore</code> reference client ran within every pre-registered bound over the layer; over plain files it was as fast or faster, and no speed advantage is claimed ({j("0314")}).</p>
+<h2 id="not-yet">Not compared yet</h2>
+<ul><li><strong>FUSE</strong>: the plan of roadmap item E10 is fixed (<a href="{GH}docs/e10-fuse-comparison-plan.md">plan</a>, {j("0343")}, {adr("0052")}); no number has been measured.</li><li><strong>Vector stores and databases with row-level permissions</strong> (Qdrant, pgvector): not measured.</li><li><strong>Desktop and file indexers</strong> (Tracker, Baloo, Recoll, GUFI, plocate): not measured.</li><li><strong>Permission changes under load</strong>: how long a chmod or ACL change takes to reach the answers has not been measured on any system.</li></ul>
+<h2 id="harness">Coming: the use-driven comparison harness (proposed)</h2>
+<p><em>A proposal, not a result: ADR-0061 (proposed; pull request pending), roadmap item E15.</em> For AI agents that reach files through an MCP server, each as its own Unix user over one shared tree, the harness will compare MoobFS with SQLite and a user-space indexer, FUSE (exploratory until E10's outside review), Qdrant with a copied reader list, and <code>find</code> with <code>getfattr</code> as the floor, at 10,000 and 60,000 files with 1, 4 and 8 agents. Metrics: latency, the revocation and grant windows after a permission change, leaks, misses, freshness, CPU and memory, and the privilege each system needs. Every row will be published, the ones MoobFS loses first. Nothing of it has been measured.</p>''',
+ 'pt': f'''<p class="lead">Contra o que o MoobFS já foi medido, com o que ainda não foi comparado e o arcabouço que vai trazer as próximas comparações. Cada número é copiado do diário que ele liga; nada é afirmado além da máquina, dos dados e da configuração em que foi medido. Versão no repositório (em inglês): <a href="{CMPDOC}">comparisons.md</a>.</p>
+<h2 id="leitura">Como ler estes números</h2>
+<ul><li><strong>Uma só máquina</strong> nas comparações de consulta e de custo: uma máquina de testes x86-64 dedicada (Intel Core i7-2635QM, 8 threads), Debian 13, kernel 6.12.111, frequência da CPU fixada ({j("0042", "diário 0042")}). Nenhuma segunda máquina física repetiu essas séries.</li><li><strong>Dados sintéticos</strong>: de 1.000 a 60.000 arquivos em oito domínios, do gerador do projeto; nenhuma memória de agente real.</li><li><strong>Método</strong>: módulo carregado de novo a cada repetição, 30 repetições, intervalos bootstrap de 95 % e Mann-Whitney U; "difere" quer dizer que o intervalo exclui o zero e p &lt; 0,05 ({j("0317", "diário 0317")}). Séries menores são marcadas como exploratórias.</li><li><strong>Máquina virtual não é a máquina</strong>: os testes com agentes rodaram num convidado KVM aninhado numa instância s390x lenta e compartilhada; só a comparação dentro de uma mesma rodada vale para outras máquinas.</li><li><strong>Os concorrentes foram configurados pelo projeto</strong>, sem revisão dos projetos deles.</li></ul>
+<h2 id="sqlite">QUERY2 contra o SQLite e um índice em espaço de usuário</h2>
+<p>O relatório final do M4 ({j("0317", "diário 0317")}, aceito em 02/12/2026) rodou cinco formatos de consulta sobre ext4, btrfs e XFS, em três perfis, contra o SQLite em três configurações e contra o <code>udx</code>, um índice por domínio em espaço de usuário. O <code>QUERY2</code> foi mais rápido nas 180 comparações e, no perfil 8, levou de 0,27 a 0,58 do tempo da melhor configuração do SQLite. Perfil 8, ext4, domínio de 7.459 arquivos, mediana:</p>
+{tbl(('Formato, resultados', '<code>QUERY2</code>', 'SQLite, cache de 256 MiB', '<code>udx</code>'), CMPQ_PT)}
+<ul><li>Todos os sistemas devolveram as mesmas contagens; a ordem das respostas ordenadas não foi comparada.</li><li>Tamanho do índice: 37,4 MB de memória do kernel para 60.000 arquivos, cerca de 620 bytes por arquivo, sem paginação.</li><li><strong>Onde a camada perde</strong>: num domínio em modo de checagem por resultado (um diretório com permissões diferentes das do domínio), os três formatos sem ordem são mais lentos que o SQLite (506 contra 271 µs, 371 contra 248 µs, 5,2 contra 3,3 ms); os dois formatos ordenados empatam com o SQLite ou ficam mais rápidos desde o {j("0319", "diário 0319")}.</li><li>Não mostra: as junções e transações do SQL, o custo de manter um banco ao lado em dia com os arquivos, mais de uma máquina, CPU por consulta.</li></ul>
+<h2 id="udx">A alternativa sem módulo do kernel</h2>
+<p>Um índice SQLite por domínio mantido por um seguidor inotify ({j("0092", "diário 0092")}), medido uma vez contra a camada ({j("0094", "diário 0094")}, nível piloto): as consultas da camada foram de 2 a 150 vezes mais rápidas, sobretudo por causa do esquema genérico da alternativa; as escritas empataram para quem escreve, mas o seguidor gastou 54,9 s de CPU em cerca de 180.000 mudanças e a fila de eventos dele transbordou duas vezes. A memória do seguidor é paginável (19 a 22 MB, 69 MB em disco); os 36,4 MB da camada não são. O índice ficou no kernel ({j("0095", "diário 0095")}).</p>
+<h2 id="agentes">Ferramentas de agentes por servidores MCP</h2>
+<p>Dois agentes com dois uids, clientes MCP roteirizados, um convidado s390x lento e compartilhado ({j("0344", "diário 0344")}; <a href="agent-trials.html">resultados completos</a>): nenhum vazamento e nenhuma falta para os dois uids; o servidor MCP de arquivos de referência também não vazou. "Decisões recentes", p50: 138 / 194 ms (100 / 1.000 arquivos) pelo <code>moobfs.mcp</code> sobre a camada, 865 ms / 6,4 s pelo mesmo servidor varrendo uma cópia comum, 4,4 / 33,0 s pelo servidor de referência. Ler ou escrever um arquivo: igual, dentro do ruído.</p>
+<h2 id="cliente">Um cliente real sobre a camada e sobre arquivos comuns</h2>
+<p>O cliente de referência <code>BaseStore</code> do LangGraph ficou dentro de todos os limites registrados antes das rodadas sobre a camada; sobre arquivos comuns foi tão rápido ou mais, e nenhuma vantagem de velocidade é afirmada ({j("0314", "diário 0314")}).</p>
+<h2 id="ainda-nao">Ainda não comparado</h2>
+<ul><li><strong>FUSE</strong>: o plano do item E10 do roadmap está fixado (<a href="{GH}docs/e10-fuse-comparison-plan.md">plano</a>, em inglês, {j("0343", "diário 0343")}, {adr("0052")}); nenhum número foi medido.</li><li><strong>Bancos vetoriais e bancos com permissão por linha</strong> (Qdrant, pgvector): não medidos.</li><li><strong>Indexadores de desktop e de arquivos</strong> (Tracker, Baloo, Recoll, GUFI, plocate): não medidos.</li><li><strong>Mudanças de permissão sob carga</strong>: quanto tempo um chmod ou uma mudança de ACL leva para chegar às respostas não foi medido em nenhum sistema.</li></ul>
+<h2 id="arcabouco">Em breve: o arcabouço de comparação guiado pelo uso (proposto)</h2>
+<p><em>Uma proposta, não um resultado: ADR-0061 (proposta; pull request pendente), item E15 do roadmap.</em> Para agentes de IA que chegam aos arquivos por um servidor MCP, cada um como seu próprio usuário Unix sobre uma árvore compartilhada, o arcabouço vai comparar o MoobFS com SQLite e um indexador em espaço de usuário, FUSE (exploratório até a revisão externa do E10), Qdrant com uma cópia da lista de leitores e <code>find</code> com <code>getfattr</code> como piso, com 10.000 e 60.000 arquivos e 1, 4 e 8 agentes. Métricas: latência, as janelas de revogação e de concessão depois de uma mudança de permissão, vazamentos, faltas, atualização, CPU e memória, e o privilégio que cada sistema exige. Todas as linhas serão publicadas, primeiro as que o MoobFS perde. Nada disso foi medido ainda.</p>''',
+}
+
 def page(lang, name, title, desc, body):
     t = T[lang]
     here = name
@@ -304,7 +350,7 @@ def page(lang, name, title, desc, body):
 <p class="kicker">{t['updated']} {UPDATED}</p>
 <h1>{title}</h1>
 {body}
-<nav class="journey-nav" aria-label="{'Journey pages' if lang == 'en' else 'Páginas da trajetória'}"><a href="journey.html">{T[lang]['journey_title']}</a><a href="status.html">{T[lang]['status_title']}</a><a href="research.html">{T[lang]['research_title']}</a><a href="how.html">{T[lang]['how_title']}</a><a href="agent-trials.html">{T[lang]['trials_title']}</a></nav>
+<nav class="journey-nav" aria-label="{'Journey pages' if lang == 'en' else 'Páginas da trajetória'}"><a href="journey.html">{T[lang]['journey_title']}</a><a href="status.html">{T[lang]['status_title']}</a><a href="research.html">{T[lang]['research_title']}</a><a href="how.html">{T[lang]['how_title']}</a><a href="agent-trials.html">{T[lang]['trials_title']}</a><a href="comparisons.html">{T[lang]['compare_title']}</a></nav>
 </main></body></html>
 '''
 
@@ -325,6 +371,7 @@ def build(lang):
     (out / 'research.html').write_text(page(lang, 'research.html', t['research_title'], t['research_desc'], rb))
     (out / 'how.html').write_text(page(lang, 'how.html', t['how_title'], t['how_desc'], HOW[lang]))
     (out / 'agent-trials.html').write_text(page(lang, 'agent-trials.html', t['trials_title'], t['trials_desc'], TRIALS[lang]))
+    (out / 'comparisons.html').write_text(page(lang, 'comparisons.html', t['compare_title'], t['compare_desc'], COMPARE[lang]))
 
 build('en'); build('pt')
 print('ok')

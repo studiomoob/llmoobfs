@@ -723,6 +723,8 @@ alternative G) is the option kept for the rest, by its own ADR if taken. See [RO
 
 ## Compared with plain files, SQLite and memory frameworks
 
+Every measured comparison, its conditions, what is not compared yet and the coming harness: [comparisons.md](docs/comparisons.md) ([site](https://studiomoob.github.io/llmoobfs/comparisons.html)).
+
 **Plain files.** Same data model (files plus xattrs), no module, no root, total portability;
 queries are `find` plus `getfattr`, a linear scan with no query call. If attribute queries are
 rare, plain files win.
