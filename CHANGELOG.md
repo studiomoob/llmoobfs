@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The Arch recipe is at 0.8.0** (journal 0376): `packaging/arch/PKGBUILD` and `.SRCINFO`
+  take the tag `v0.8.0-experimental` and its published SHA-256; `make arch` and `make arch-test`
+  passed on the test host. Not published; the AUR does not take new accounts yet.
 - **Debian's 6.12.122 is a supported kernel** (journal 0369; merged after the tag
   `v0.8.0-experimental`). Tested on 2026-12-23/24: full `make vm-test`, fstests `quick` over
   ext4, btrfs and XFS (630, 629 and 630 passed, no failure) and the local KASAN/lockdep suite on
