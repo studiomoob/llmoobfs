@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## v0.8.0-experimental — 2026-12-25
+
+The first tag of stage 3, the public release ([ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md)),
+named by the maintainer on 2026-12-21 (journal 0363) and prepared the same day (journal 0365).
+A minor version by journal 0284's rule: since `v0.7.0-experimental` the UAPI header gained the
+request flag `MOOB_QUERY2_F_SCOPED` of `QUERY2`, `QUERY2_BATCH` and `QUERY3` and the feature bit
+`MOOB_FLAG_QUERY_SCOPED` (roadmap E14, ADR-0054, journal 0354), an addition that leaves the
+earlier commands' sizes, offsets and numbers unchanged; the on-disk conventions did not change;
+the module version is `0.8.0`. It carries every change on `main` since `v0.7.0-experimental`
+listed below: E14 in the kernel, the Python library, the MCP server and the C tool; Arch Linux,
+Fedora 45 and openSUSE Tumbleweed on 7.3 in the matrix (ADR-0060), with the recipes and install
+tests of their packages (ADR-0056, ADR-0057), not published; the Python library's PyPI
+workflow (ADR-0059), which published `moobfs` 0.1.0 on 2026-12-22 from its own tag `py-v0.1.0`. Stage 3's syzkaller criterion (ADR-0051, journal 0363):
+met. The campaign on snapshot `main-4a01a26f` (`main` at `4a01a26f`, whose `layer/` and UAPI header equal the tag's) fuzzed for 72 hours, from 2026-12-21 20:41 to 2026-12-24 20:41 Brasília time, with no interruption: 2,896,341 executions, a corpus of 1,145 programs and coverage 15,949, which last grew 7 hours before the fuzzing ended (0.0 % growth over the last 24 hours, under ADR-0051's 1 % limit). No crash directory and no open report. Its replay (ADR-0032) ran from 2026-12-24 20:41 to 2026-12-25 00:55 and finished: 1,164 of 1,164 programs replayed, none failed. Full VM suite and local KASAN/lockdep suite on the tagged commit: both passed on the release commit `f71b543b` (full `MOOB_VM_KVM=1 make vm-test`, rc 0, 2026-12-22, 1,347 s; full `sh vm/kasan-local.sh`, rc 0, ended 2026-12-23, 13,532 s, no kernel diagnostic), which differs from the tagged commit in documents only (maintainer's decision of 2026-12-22, journal 0365). From this tag the
+latest stage-3 tag and `main` are supported, with no backports (`SECURITY.md`, ADR-0049 item
+6). Its source archive is to be signed with Sigstore and to carry SLSA provenance, as before; no
+binaries are attached, and its packages are a separate decision. No independent human review of
+the kernel code.
+
 - **The VM suite's Debian 6.12 kernels come from snapshot.debian.org** (journal 0366). On
   2026-12-22 Debian's mirrors dropped `6.12.111`, `6.12.113` and `6.12.115+deb13.1` (trixie-security
   lists only 6.12.122), and `make vm-test`, the required `Native Linux VM` check, the 6.12.113 and
@@ -24,6 +43,18 @@
   `QUERY2_BATCH` and `QUERY3` calls with `MOOB_QUERY2_F_SCOPED` always set and two seeds that
   query a directory below the domain; `vm/syzkaller-local.sh` enables `QUERY3`, which the manager
   had never generated, and the scoped calls. The campaign itself has not started.
+- **The Python library is on PyPI: `moobfs` 0.1.0** (ADR-0059, journal 0359; 2026-12-22).
+  `pip install moobfs` (<https://pypi.org/project/moobfs/0.1.0/>). The tag `py-v0.1.0` on
+  `cdc1df79` ran `.github/workflows/pypi.yml` (run 51113898588): the tag, `pyproject.toml` and
+  `__version__` agreed, the two builds were equal, `twine check --strict` passed, and the publish
+  job uploaded by Trusted Publishing from the environment `pypi` with PEP 740 attestations.
+  SHA-256: wheel `moobfs-0.1.0-py3-none-any.whl`
+  `49be6198b6887c1ac7ec841cc2bfe8b270f8af37f9d5de59aeb8509c0c174029`, sdist
+  `moobfs-0.1.0.tar.gz` `aab244a456769d2868fc3c54b58fbdcec3b566bd5732c4726b20fd0c029d86d2`. The
+  maintainer's PyPI account holds the project, with 2FA; the environment `pypi` takes `py-v*`
+  tags only, with no secret and no administrator bypass, and a tag ruleset forbids moving or
+  deleting `py-v*` tags (`docs/security-operations.md` §1). The library's version is its own,
+  not the module's. Not checked yet: an install from PyPI in a fresh environment.
 - **The Python library is prepared for PyPI; nothing is published** (ADR-0059, proposed;
   journal 0359). `.github/workflows/pypi.yml` builds `moobfs` on a tag `py-v<version>` (the
   library keeps its own versions; the tag must equal `pyproject.toml` and `__version__`), with
@@ -36,7 +67,8 @@
   Linux only, works without the module through the walk, the module version it was tested
   with) and carries the MCP registry's `mcp-name:` marker; `python/MANIFEST.in` adds the test
   helpers to the sdist. Not run on GitHub: the PyPI account, the pending publisher and the
-  environment are the maintainer's steps (journal 0359).
+  environment are the maintainer's steps (journal 0359). Done and published on 2026-12-22: the
+  entry above.
 - **UAPI: scoped queries (roadmap E14, ADR-0054, spec-query-v2 §4.7, journal 0354; merged in
   PR #245).** A new request flag, `MOOB_QUERY2_F_SCOPED` (bit 0 of
   `flags`, a field checked for zero until now; `base.flags` in `QUERY3`), lets `QUERY2`,
@@ -72,7 +104,7 @@
   directory, opened at start without following links; the tools then take no domain argument
   and the server refuses to start without scoped queries. The C tool's scoped mode is
   `moobfs query --scoped` (below).
-- File-manager integrations (ADR-0058, proposed; journal 0357): `moobfs.desktop` in the Python
+- File-manager integrations (ADR-0058, accepted on 2026-12-22; journal 0357): `moobfs.desktop` in the Python
   library, a GNOME Files (Nautilus 43+) and Nemo extension with columns, a properties page and a
   "MoobFS" menu, Dolphin service menus, Thunar custom actions, and the `moobfs-fm` helper
   (`show`, `edit`, `find`). Typed attributes are shown and edited through the layer and "find

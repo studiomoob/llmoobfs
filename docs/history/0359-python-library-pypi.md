@@ -1,10 +1,17 @@
-# 0359 — The Python library prepared for PyPI: ADR-0059 (accepted), the Trusted Publishing workflow, the local build check
+# 0359 — The Python library on PyPI: ADR-0059 (accepted), the Trusted Publishing workflow, the local build check, the first publication (`moobfs` 0.1.0)
 
-Started: 2026-12-18, 16:01 Brasília time. Ended: (in progress; see "Next steps") (read from
-`date`). Status: **in progress: prepared locally on branch `claudiofp/b57-pypi`, not pushed;
-ADR-0059 is accepted (2026-12-18; it read "proposed" before); no PyPI account, publisher, environment or upload exists, and the workflow
-has not run on GitHub.** Written by Claude Code (an AI assistant, a subagent of the session) for
-the maintainer. Effort recorded: calendar time. Estimated effort: S (ADR-0059).
+Started: 2026-12-18, 16:01 Brasília time. Ended: 2026-12-22, 13:47 Brasília time, the upload of
+`moobfs` 0.1.0 to PyPI (16:47:36 UTC); this record closed at 14:06 the same day (read from
+`date`). Status: **done: `moobfs` 0.1.0 is published on PyPI**
+(<https://pypi.org/project/moobfs/0.1.0/>) by the workflow `pypi.yml` from the tag `py-v0.1.0`
+on `main` (`cdc1df79`, the merge of PR 251), with PEP 740 attestations; an install from PyPI
+in a fresh environment is not verified yet (see "Limitations"). ADR-0059 is accepted
+(2026-12-18; it read "proposed" before). *Status until 2026-12-22:* in progress, prepared on
+branch `claudiofp/b57-pypi` (merged with the batch in PR 251), with no PyPI account, publisher,
+environment or upload, and the workflow never run on GitHub. Written by Claude Code (an AI
+assistant, a subagent of the session) for the maintainer; the publication section below names
+which steps were the maintainer's and which the assistant's. Effort recorded: calendar time.
+Estimated effort: S (ADR-0059).
 
 ## Goal
 
@@ -122,6 +129,59 @@ branch; `SOURCE_DATE_EPOCH=1797618757` (the commit time of `4c6ba877`, the branc
   attestation docs (PEP 740), MCP registry (`mcp-name:` format). The action's inputs were read
   from its `action.yml` at the pinned commit with `gh api` (read only).
 
+## The first publication (2026-12-22)
+
+The steps of "Next steps" below, done on 2026-12-22 (Brasília time), and what was read back.
+
+- **Step 1, the PyPI account (the maintainer).** The maintainer created the account `studiomoob`
+  (its e-mail address is not public and is written nowhere in the repository) and turned on
+  two-factor authentication.
+- **Step 2, the pending publisher (the assistant, at the maintainer's request).** Registered on
+  that account: project `moobfs`, owner `studiomoob`, repository `llmoobfs`, workflow `pypi.yml`,
+  environment `pypi`. Claude Code filled in the form in the maintainer's signed-in browser through
+  Orca's computer-use tool and submitted it; PyPI answered "Registered a new pending publisher to
+  create the project 'moobfs'".
+- **Step 3, GitHub (the assistant, with the maintainer's approval, through `gh api`).** The
+  environment `pypi`: deployment rule of type tag, pattern `py-v*` only, no branch rule;
+  `can_admins_bypass: false`; no secret (environment secrets `total_count` 0). A repository tag
+  ruleset "py-v tags" (id 30235284) on `refs/tags/py-v*`, active, with the rules `update` and
+  `deletion` and no bypass actor: a `py-v*` tag, once pushed, cannot be moved or deleted. No
+  required reviewer (ADR-0059, open decision 2). Creating a `py-v*` tag is not restricted beyond
+  push access (the three organization owners).
+- **Step 4, the tag and the run.** The annotated tag `py-v0.1.0` ("moobfs 0.1.0 (Python
+  library)") on `main`'s merge commit `cdc1df79` (the merge of PR 251, which brought
+  `pypi.yml` to `main`), pushed at 13:46. Workflow run 51113898588 of `.github/workflows/pypi.yml`:
+  both jobs succeeded, "Build, check and test the distributions" and "Publish to PyPI (Trusted
+  Publishing)". The build job found the tag's version, `pyproject.toml` and `__version__` all
+  `0.1.0`; the step comparing the two builds passed (equal bytes); `twine check --strict` passed.
+  `SOURCE_DATE_EPOCH` is the tag commit's time (2026-12-22 11:01:46 -03:00), not the base commit
+  of the local check of 2026-12-18, so the hashes differ from those under "Evidence".
+- **PyPI.** <https://pypi.org/project/moobfs/0.1.0/> holds two files, with the SHA-256 the run
+  printed:
+
+  ```
+  49be6198b6887c1ac7ec841cc2bfe8b270f8af37f9d5de59aeb8509c0c174029  moobfs-0.1.0-py3-none-any.whl   (uploaded 16:47:35 UTC)
+  aab244a456769d2868fc3c54b58fbdcec3b566bd5732c4726b20fd0c029d86d2  moobfs-0.1.0.tar.gz            (uploaded 16:47:36 UTC)
+  ```
+
+  `https://pypi.org/integrity/moobfs/0.1.0/<file>/provenance` answers HTTP 200 for both files,
+  with PEP 740 publish attestations (predicate type `https://docs.pypi.org/attestations/publish/v1`).
+  The first upload created the project, so the pending publisher became the project's Trusted
+  Publisher; the account `studiomoob` is its only owner.
+- **Step 5 (the assistant, this record):** the PyPI row of `docs/security-operations.md` §1
+  replaces its planned-change note; ADR-0059 gains a dated note; the public surfaces say the
+  library is on PyPI (`pip install moobfs`) in both languages where they have two (READMEs,
+  status pages, `python/README.md`, `ROADMAP.md` C5, the site's plan page,
+  `docs/public-surfaces.md`), and `docs/retired-claims.txt` lists the wordings that stopped being
+  true; `CHANGELOG.md` in the `v0.8.0-experimental` section. The references' section number is
+  96 on `main` (journal 0360), as written. Made on the local branch `claudiofp/v0.8.0-release`, not
+  pushed.
+
+Which steps were whose: the account, its 2FA and every approval were the maintainer's; the
+pending publisher's form, the environment, the ruleset and these records were the assistant's
+(Claude Code). The assistant also created the annotated tag and pushed it, after the maintainer
+approved that step; the tag carries the maintainer's identity as tagger (the local git identity).
+
 ## Limitations
 
 - The workflow has not run: no tag was pushed, the environment does not exist, and the publish
@@ -134,10 +194,35 @@ branch; `SOURCE_DATE_EPOCH=1797618757` (the commit time of `4c6ba877`, the branc
   test helpers compile no C in `python:*-slim` (no compiler), so `test_uapi` skipped there.
 - A pending publisher does not reserve the name `moobfs`: until the first upload anyone can take
   it.
+- *Note of 2026-12-22:* the first and last items above held until the publication. Since then
+  the workflow has run once on GitHub (run 51113898588, both jobs green) and the name is taken by
+  the project. Still not verified: an install of `moobfs` from PyPI in a fresh environment (the
+  coordinator's machine installs nothing, and no container or VM ran it yet), and
+  `pypi-attestations verify pypi` on the published files; only the provenance endpoints' HTTP 200
+  and their predicate type were read. The double build compared two builds of one runner, not a
+  rebuild elsewhere against PyPI's hashes.
+
+- Checked on 2026-12-22 on the test host, in a clean `python:3.13-slim` container (CPUs 0-3, no VM):
+  `pip download` of `moobfs==0.1.0` gave the wheel `49be6198…4029` and the sdist `aab244a4…86d2`,
+  the hashes the run printed; the wheel installed in a fresh venv and `import moobfs` reported
+  `0.1.0`; `python -m pypi_attestations verify pypi --repository
+  https://github.com/studiomoob/llmoobfs` printed `OK` for both files. Not done: a rebuild from
+  the tag compared with PyPI's files (the run's own double build compared equal).
 
 ## Next steps
 
-The maintainer's steps, in this order, after ADR-0059 is accepted and this branch is merged
+*Done on 2026-12-22* (section "The first publication" above): steps 1 to 5 below. What is left:
+
+- Install `moobfs==0.1.0` from PyPI in a fresh container on the test host (for example
+  `python:3.12-slim`, as uid 1000), check `moobfs.__version__` and run the README's example;
+  verify the attestations with `pypi-attestations verify pypi` against the repository identity;
+  optionally rebuild the wheel from `py-v0.1.0` with the pinned tools and compare it with
+  `49be6198…`.
+- The next library release: a new version in `pyproject.toml` and `__init__.py` in the same pull
+  request, its CHANGELOG entry and a new `py-v*` tag (ADR-0059, "Consequences").
+- The MCP registry listing of `moobfs.mcp` (ADR-0059, open decision 3), a later step.
+
+The steps as written on 2026-12-18. The maintainer's steps, in this order, after ADR-0059 is accepted and this branch is merged
 (the workflow must be on `main` before the tag; the tag is made from `main`):
 
 1. **PyPI account.** Register at <https://pypi.org/account/register/> with an e-mail address of

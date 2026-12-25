@@ -783,3 +783,37 @@ an Ubuntu series whose one
 kernel upgrade with DKMS is not tested
 the kernel-upgrade step does not yet
 fails on Tumbleweed, where nothing rebuilds
+
+# Journal 0365, 2026-12-21: v0.8.0-experimental, the first stage-3 tag, is the latest tag.
+the latest, `v0.7.0-experimental` (2026-12-18), is a
+a mais recente, `v0.7.0-experimental`
+the latest is `v0.7.0-experimental`
+`v0.7.0-experimental` has every fix up to 2026-12-18
+a `v0.7.0-experimental` tem todas as correções até 2026-12-18
+Source pre-release tags exist through v0.7.0-experimental
+The latest tag, <strong>v0.7.0-experimental</strong>
+tag, `v0.7.0-experimental` (2026-12-18), a release of stage 2
+A tag mais recente, `v0.7.0-experimental`
+`v0.7.0-experimental` (2026-12-18), is a source snapshot
+a release of the technical preview of stage 2
+Until then, only `main` is supported
+and support is `main` only
+e o suporte é só da `main`
+not yet in a tag
+`main`, ainda sem tag
+Ainda não está numa tag
+Administrators may bypass the environment's protection rules
+The Claude GitHub App is installed for all of the organization's repositories
+
+# Journal 0359, 2026-12-22: the Python library `moobfs` 0.1.0 is published on PyPI (ADR-0059).
+library `moobfs` (`pip install ./python`)
+`moobfs` (`pip install ./python`), que
+a Python library installable with pip, with
+from the first `py-v*` tag: planned
+The `pypi` environment (planned
+PyPI project `moobfs` (planned
+Planned change, not current state (ADR-0059
+
+# Journal 0365, 2026-12-25: stage 3 is met with v0.8.0-experimental (ADR-0049, ADR-0051, journal 0363).
+Stage 3 (public), in progress
+Etapa 3 (pública), em andamento

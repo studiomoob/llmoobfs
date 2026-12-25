@@ -281,3 +281,11 @@ newer one exists.
   UAPI header gained `MOOB_IOC_QUERY3` and its structures (ADR-0047, journal 0318), an addition
   that leaves the earlier commands' sizes, offsets and numbers unchanged; the on-disk conventions
   did not change; the module version is `0.7.0`.
+- 2026-12-25: `v0.8.0-experimental`, prepared on 2026-12-21 (journal 0365), the first stage-3 tag
+  (ADR-0049), named by the maintainer on 2026-12-21 (journal 0363). A minor version by journal
+  0284's rule: since `v0.7.0-experimental` the UAPI header gained the request flag
+  `MOOB_QUERY2_F_SCOPED` of `QUERY2`, `QUERY2_BATCH` and `QUERY3` and the feature bit
+  `MOOB_FLAG_QUERY_SCOPED` (ADR-0054, journal 0354), an addition that leaves the earlier
+  commands' sizes, offsets and numbers unchanged and a request without the flag answered as
+  before; the on-disk conventions did not change; the module version is `0.8.0`. From this tag
+  the support rule above applies.

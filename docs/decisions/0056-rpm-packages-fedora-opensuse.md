@@ -180,3 +180,23 @@ own MOK), [ADR-0041](0041-signed-apt-repository-on-pages.md) and
   first boot of the new kernel) or runs `dkms autoinstall` before rebooting;
   `docs/operations.md` says so, and `make rpm-test` does that step on Tumbleweed as the
   administrator's.
+- *Note, 2026-12-22 (maintainer's decisions, journal
+  [0365](../history/0365-v0-8-0-release-preparation.md)), for the first publication, after the tag
+  `v0.8.0-experimental`:*
+  - **What the channels serve is checked, not compared byte for byte.** COPR rebuilds the SRPM on
+    its own builders and OBS builds the spec and tarball against the current Tumbleweed; both
+    sign inside each package's header, so the packages they serve cannot equal decision 4's
+    reproducible local build. The check instead: the SRPM uploaded to COPR, and the spec and
+    tarball uploaded to OBS, are the ones `scripts/build-rpms.sh` made reproducibly from the
+    tag; the files inside the served `moobfs-dkms` have the same digests as the local build's;
+    `moobfs-tools` has the same file list (its binaries are compiled by the channel).
+  - **Correction to decision 5:** COPR signs the packages only, not the repository metadata (its
+    `.repo` files set `repo_gpgcheck=0` and it serves no `repomd.xml.asc`, read on 2026-12-22).
+    OBS signs the packages and `repomd.xml`.
+  - **Decision 8, narrowed:** COPR project `studiomoob/moobfs` with the chroot `fedora-45-x86_64`
+    only (no kernel of the list is a Fedora 44 kernel, so a Fedora 44 package would build
+    nothing), "Follow Fedora branching" and the automatic deletion of old builds turned off; OBS
+    project `home:studiomoob:moobfs`, repository `openSUSE_Tumbleweed` x86_64, with rebuilds
+    on changes of the base distribution turned off (`rebuild="local"`), so the channel serves the
+    build that was checked.
+  - **Decision 7:** the SELinux rule is not shipped in this publication; the announcement says so.

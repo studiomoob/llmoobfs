@@ -15,9 +15,10 @@ seção [Estado](../README.pt-BR.md#estado) do README mantém a lista-resumo, e
 revisão humana independente do código do kernel, só ferramentas automáticas e revisões assistidas por IA ([ADR-0030](decisions/0030-stage-2-review-criterion.md)): duas revisões do código, feitas por
 assistentes de IA, diários 0111 e 0114; as duas revisões da etapa 3 dos caminhos de credenciais e da autorização da `QUERY2`, pelo Claude Code e pelo Codex, cujos achados estão corrigidos com testes de regressão ou registrados como exceções, diário 0312; os relatos privados de um revisor externo, assistidos por IA e triados e reproduzidos por ele, acharam três defeitos do kernel, e o revisor
 escreveu a correção de um deles, F16, diários 0215, 0216 e 0218; um colaborador de fora revisou scripts,
-ferramentas e a biblioteca Python com um assistente de IA, pull requests 161 a 163. A tag mais recente, `v0.7.0-experimental` (2026-12-18), uma versão da etapa 2 (prévia técnica,
-[ADR-0039](decisions/0039-stage-2-declared-reproduction-pending.md)), contém as correções anteriores à tag; as mudanças posteriores abaixo indicam seu próprio estado de publicação. Tags anteriores:
-`v0.6.2-experimental` (2026-11-17), `v0.6.1-experimental` (2026-11-17), `v0.6.0-experimental` (2026-11-15), a primeira da etapa 2, `v0.5.0-experimental` (2026-10-28) e `v0.4.1-experimental` (2026-10-20), um retrato do
+ferramentas e a biblioteca Python com um assistente de IA, pull requests 161 a 163. A tag mais recente, `v0.8.0-experimental` (2026-12-25), a primeira tag da etapa 3
+([ADR-0049](decisions/0049-stage-3-criteria-defined.md); sua campanha de 72 horas de syzkaller passou em 2026-12-25: nenhum relato em aberto, cobertura estabilizada e o replay terminado), contém as correções anteriores à tag; as mudanças posteriores abaixo indicam seu próprio estado de publicação. Tags anteriores:
+`v0.7.0-experimental` (2026-12-18), a última da etapa 2 (prévia técnica,
+[ADR-0039](decisions/0039-stage-2-declared-reproduction-pending.md)), `v0.6.2-experimental` (2026-11-17), `v0.6.1-experimental` (2026-11-17), `v0.6.0-experimental` (2026-11-15), a primeira da etapa 2, `v0.5.0-experimental` (2026-10-28) e `v0.4.1-experimental` (2026-10-20), um retrato do
 código anterior a elas. Os dois achados da
 [revisão independente](history/0144-independent-review.md) têm correções na
 `main`. Esse lote passou na suíte completa integrada em VM e na
@@ -221,7 +222,7 @@ novo está no `SECURITY.md`.
 
 *Atualização, 2026-12-21 ([diário 0364](history/0364-e14-merged-surfaces-and-access-table.md)):*
 o item E14 do roadmap ([ADR-0054](decisions/0054-query-scoped-to-an-opened-directory.md)) está na
-`main`, ainda sem tag. Uma flag de pedido, `MOOB_QUERY2_F_SCOPED`, deixa `QUERY2`, `QUERY2_BATCH`
+`main`, sem tag nessa data; está na `v0.8.0-experimental` (próxima atualização). Uma flag de pedido, `MOOB_QUERY2_F_SCOPED`, deixa `QUERY2`, `QUERY2_BATCH`
 e `QUERY3` rodarem num diretório abaixo do diretório do domínio e responderem só pelos arquivos
 abaixo dele, cada um provado por uma busca a partir dele (spec-query-v2 §4.7; PR 245, diário
 0354). O passo `scopedquery` passou no CI desse pull request em todos os kernels da matriz e com
@@ -230,3 +231,19 @@ KASAN/lockdep no 6.12.116, 7.0.14, 7.3.3 e 7.3.4. O `moobfs.Scope` da biblioteca
 (PR 248, diário 0362) usam a flag, sem nunca cair numa resposta sem escopo. A tag da etapa 3
 espera uma nova campanha de 72 horas num `layer/` com a E14; a medição da E10 contra o FUSE roda
 depois dessa campanha, porque a máquina de benchmark precisa estar ociosa.
+
+*Atualização, 22/12/2026 ([diário 0359](history/0359-python-library-pypi.md)):* a biblioteca
+Python está no PyPI: `moobfs` 0.1.0 (<https://pypi.org/project/moobfs/>), instalada com `pip
+install moobfs`, publicada a partir da tag `py-v0.1.0` por Trusted Publishing, com atestados PEP
+740 ([ADR-0059](decisions/0059-python-library-on-pypi.md)). A biblioteca tem numeração de
+versão própria; foi testada com o módulo `0.7.0` e funciona sem o módulo, pelo percurso do
+diretório. A instalação a partir do PyPI num ambiente limpo ainda não foi verificada.
+
+*Atualização, 2026-12-25 ([diário 0365](history/0365-v0-8-0-release-preparation.md)):*
+a `v0.8.0-experimental`, a primeira tag da etapa 3 (ADR-0049), traz todas as mudanças da `main`
+até o diário 0364: o item E14 do roadmap (`MOOB_QUERY2_F_SCOPED`, ADR-0054) no kernel, na
+biblioteca Python, no servidor MCP e na ferramenta em C, e o Arch Linux, o Fedora 45 e o openSUSE
+Tumbleweed no 7.3 na matriz (ADR-0060). A versão do módulo é `0.8.0`. Critério de syzkaller da
+etapa 3 (ADR-0051, diário 0363): cumprido. A campanha no retrato `main-4a01a26f` (a `main` em `4a01a26f`, cujo `layer/` e cabeçalho da UAPI são iguais aos da tag) fez fuzzing por 72 horas, de 2026-12-21 20:41 a 2026-12-24 20:41, horário de Brasília, sem interrupção: 2.896.341 execuções, um corpus de 1.145 programas e cobertura 15.949, que cresceu pela última vez 7 horas antes do fim do fuzzing (0,0 % de crescimento nas últimas 24 horas, abaixo do limite de 1 % do ADR-0051). Nenhum diretório de crash e nenhum relato em aberto. O replay (ADR-0032) rodou de 2026-12-24 20:41 a 2026-12-25 00:55 e terminou: 1.164 de 1.164 programas reexecutados, nenhum falhou. Suíte completa em VM e suíte local de KASAN/lockdep no
+commit da tag: as duas passaram no commit da release `f71b543b` (`MOOB_VM_KVM=1 make vm-test` completa, rc 0, 2026-12-22, 1.347 s; `sh vm/kasan-local.sh` completa, rc 0, terminou em 2026-12-23, 13.532 s, sem diagnóstico do kernel), que difere do commit da tag só em documentos (decisão do mantenedor de 2026-12-22, diário 0365). Têm suporte a tag mais recente da etapa 3 e a `main` (`SECURITY.md`); os
+pacotes desta versão são uma decisão à parte.

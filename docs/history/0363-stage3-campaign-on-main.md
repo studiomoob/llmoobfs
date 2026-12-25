@@ -1,8 +1,11 @@
 # 0363 — The stage-3 campaign on `main` with E14: snapshot pipeline, driver, version `0.8.0` and scoped syzkaller calls
 
-Started: 2026-12-21, 13:43 Brasília time; this draft written by 15:05. Status: **in progress**: preparation done, the campaign
-not started. Branch `claudiofp/stage3-campaign-main`, from `origin/main` at `dbf61eb1`; not
-pushed. Written by Claude Code (an AI assistant, a subagent of the coordinating session) for the
+Started: 2026-12-21, 13:43 Brasília time; this draft written by 15:05. Ended: 2026-12-25 00:55
+Brasília time, when the replay finished. Status: **done**: the campaign ran from 2026-12-21 19:56 to
+2026-12-25 00:55 and met stage 3's syzkaller criterion (section "Result", added 2026-12-25);
+the tag is recorded in journal 0365. Branch `claudiofp/stage3-campaign-main`, from `origin/main`
+at `dbf61eb1`; merged by pull request 250 as `4a01a26f` on 2026-12-21.
+Written by Claude Code (an AI assistant, a subagent of the coordinating session) for the
 maintainer. Effort recorded: calendar time, most of it waiting for the shared host's VM lock.
 Estimated effort: S.
 
@@ -164,6 +167,39 @@ Not done: no full `make vm-test` or KASAN suite on this branch (its `layer/` cha
 version string); no negative round (no fix). The 600 s smokes say the pipeline and the
 description work; they are not campaign evidence.
 
+## Result (added 2026-12-25)
+
+Read on the test host from `~/b11night/stage3-72h-main/` (the driver's log, `manager.log`, the
+report and `replay/`) and from the snapshot `~/b11night/main-4a01a26f/`; times in Brasília time.
+
+- **Start.** Pull request 250 merged into `main` as `4a01a26f` on 2026-12-21. The snapshot was
+  prepared from it with `prepare-stage3-snapshot.sh` under the VM lock: `prep.done` `exit=0`, the
+  source checksums equal before and after, and its 600 s smoke from the seeds passed. The `@reboot`
+  entry of the crontab runs `stage3-72h-main.sh resume` instead of the stale `stage3-72h-fix2.sh`
+  one. The driver started at 2026-12-21 19:56 with `SEED_CORPUS` set to `fix-99dc380b`'s corpus
+  (decision 5); the extended-permissions step passed under KASAN by 2026-12-21 20:39, and the
+  manager started with `corpus : 1239 (36 seeds)`, the old corpus and the seeds.
+- **Fuzzing.** From 2026-12-21 20:41 to 2026-12-24 20:41, 72 hours, on CPUs 4 to 7 with two VMs,
+  with no interruption: the host did not reboot and `resume` never ran. At the end: 2,896,341
+  executions, a corpus of 1,145 programs, coverage 15,949.
+- **Coverage plateau.** 24 hours before the end, coverage was 15,948: 0.0 % growth over the
+  campaign's last 24 hours, under ADR-0051's 1 % limit. It last grew 7 hours before the fuzzing
+  ended.
+- **Reports.** No crash directory (`crash_dirs=0`) and no open report.
+- **Replay** (ADR-0032). From 2026-12-24 20:41 to 2026-12-25 00:55 (4 h 14 min), in `replay/`: 1,164
+  of 1,164 programs replayed, none failed; it finished within the driver's 12-hour reserve.
+- **Same code as the tag.** `git diff 4a01a26f 1127c908 -- layer/ include/` is empty, `1127c908`
+  being the release branch `claudiofp/v0.8.0-release` when its markers were filled (2026-12-25,
+  journal 0365); the tagged merge commit is checked again there.
+
+So ADR-0051 item 1 is met on this snapshot (72 hours of fuzzing, no open report, a coverage
+plateau), and so is decision 2 above (the replay finished).
+
+Limitations: the campaign started from `fix-99dc380b`'s corpus (decision 5), so its plateau is
+measured from near the old one, as the section "Corpus" says. A campaign with no crash shows that
+syzkaller found none in these hours with this description; it does not show that `layer/` has no
+defect.
+
 ## What remains
 
 1. The maintainer reviews this branch; pull request; merge into `main` (and the matrix branch).
@@ -177,3 +213,6 @@ description work; they are not campaign evidence.
 4. Seventy-two hours of fuzzing and the complete replay; the result in this journal, the
    surfaces, then the tag `v0.8.0-experimental` with its release commit (changelog section,
    `CITATION.cff`, the Arch and RPM recipe versions, surfaces naming the latest tag).
+
+*Note, 2026-12-25:* items 1 to 3 are done, and so is item 4's campaign (section "Result"). The
+result in the surfaces, the release commit and the tag are journal 0365's.

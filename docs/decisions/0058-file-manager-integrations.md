@@ -1,6 +1,7 @@
 # ADR-0058 — File-manager integrations: a core in the Python library, thin adapters per file manager
 
-Date: 2026-12-18. Status: **proposed** (journal 0357). The maintainer decided on 2026-12-18 to
+Date: 2026-12-18. Status: **accepted** on 2026-12-22 by the maintainer (journal 0365), after the
+implementation entered `main` with pull request 247; proposed on 2026-12-18 (journal 0357). The maintainer decided on 2026-12-18 to
 build file-manager plugins, to publish them in the stores later and to use them to reach people;
 this ADR records how. User space only: nothing under `layer/`, `include/` (the UAPI) or the
 on-disk conventions changes. Estimated effort: M (one to three days) for the core, the adapters,

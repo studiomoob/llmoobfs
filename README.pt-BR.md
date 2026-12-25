@@ -89,7 +89,7 @@ ou arquivos comuns são a melhor escolha ([when-not-to-use.md](docs/when-not-to-
 | Instalar num host de teste dedicado, montar no boot, dar diretórios aos usuários | Debian 13 com kernel `6.12.113+deb13-amd64` (instalação nova), `6.12.115+deb13.1-amd64` (instalação atualizada) ou `6.12.111+deb13-amd64`, ou o `7.3.4+deb14-amd64` ou o `7.3.3+deb14-amd64` do Debian (sid, só o módulo da camada); ou Ubuntu 26.04 (ou 24.04 com o kernel HWE) num kernel `7.0.0-*-generic`, testado no `7.0.0-43-generic` (só o módulo da camada); ou Arch Linux, Fedora 45 ou openSUSE Tumbleweed num kernel 7.3 da sua linha em [docs/matrix-and-limits.md](docs/matrix-and-limits.md) (só o módulo da camada), root, Secure Boot desligado (ou os pacotes DKMS experimentais do repositório apt assinado do projeto, com o módulo assinado por uma chave que você cadastra) | [docs/operations.md](docs/operations.md) (em inglês) |
 | Dar a cada agente num container Docker ou Podman a sua própria memória | Uma montagem no host; o container recebe o seu diretório de domínio com o uid do dono | [docs/container-integration.md](docs/container-integration.md) (em inglês) |
 | Consultar pelo terminal ou por um script | O comando `moobfs`, instalado pelo guia do host de teste: `moobfs query <domínio> kind eq string decision` | [docs/tools.md](docs/tools.md#moobfs) (em inglês) |
-| Usar a partir do seu programa | Arquivos, `setxattr` e um ioctl, ou a biblioteca Python experimental `moobfs` (`pip install ./python`), que dá as mesmas respostas sem o módulo e acrescenta IN, OR e mais de quatro termos sobre as respostas do kernel (diário 0341) | [python/README.md](python/README.md) (em inglês), [client-contract.md](docs/client-contract.md) |
+| Usar a partir do seu programa | Arquivos, `setxattr` e um ioctl, ou a biblioteca Python experimental `moobfs`, no PyPI desde 22/12/2026 (`pip install moobfs`; ADR-0059), que dá as mesmas respostas sem o módulo e acrescenta IN, OR e mais de quatro termos sobre as respostas do kernel (diário 0341) | [python/README.md](python/README.md) (em inglês), [client-contract.md](docs/client-contract.md) |
 
 ## Quatro números
 
@@ -161,12 +161,13 @@ na sua própria execução, veja [Experimente numa VM](#experimente-numa-vm).
 
 ## Estado
 
-**Experimental. Só tags de pré-lançamento do código-fonte; a mais recente, `v0.7.0-experimental`
-(2026-12-18), é uma versão da etapa 2, a prévia técnica, que a `v0.6.0-experimental`
-(2026-11-15) abriu antes de qualquer reprodução independente
+**Experimental. Só tags de pré-lançamento do código-fonte; a mais recente, `v0.8.0-experimental`
+(2026-12-25), é a primeira tag da etapa 3, o lançamento público
+([ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md); sua campanha de 72 horas de syzkaller passou em 2026-12-25: nenhum relato em aberto, cobertura estabilizada e o replay terminado). A etapa 2, a prévia
+técnica, foi aberta pela `v0.6.0-experimental` (2026-11-15) antes de qualquer reprodução independente
 ([ADR-0039](docs/decisions/0039-stage-2-declared-reproduction-pending.md)), que veio em
 2026-11-18: Marcelo Jorge Vieira reproduziu as Partes A, B e C na `v0.6.1-experimental` no seu
-próprio host com KVM, com seis achados ([diário 0306](docs/history/0306-first-independent-reproduction.md)); contém as correções
+próprio host com KVM, com seis achados ([diário 0306](docs/history/0306-first-independent-reproduction.md)). A tag mais recente contém as correções
 dos achados F1 a F17 do ADR-0011, inclusive as cotas justas do F2, e dos GHSA-w7w8-m49c-vrvr, GHSA-59qj-q6gj-8p72,
 GHSA-vv68-5wvq-3c3q e GHSA-hprj-f5m6-vr5j. Não é para produção.** A `v0.6.2-experimental` e as
 tags anteriores têm o GHSA-59qj-q6gj-8p72 (severidade moderada), o GHSA-vv68-5wvq-3c3q e o
@@ -183,7 +184,7 @@ os três relatos privados de 2026-10-27 listados abaixo e uma ACL mínima gravad
 que o índice julgava pelos bits de modo (F17, diário [0222](docs/history/0222-term-padding-admin-test-extended-acl.md)).
 Fatos em 2026-11-12:
 
-- **Etapa 3 (pública), em andamento** *(2026-12-12)*: os critérios estão fixados pelo
+- **Etapa 3 (pública), cumprida** *(2026-12-25, com a `v0.8.0-experimental`; em andamento desde 2026-12-12)*: os critérios estão fixados pelo
   [ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md) (diário
   [0323](docs/history/0323-stage-3-audit.md)). Feito: uma revisão independente assistida por IA
   do `QUERY3` e do ADR-0048 (um achado corrigido), as quatro exceções reabertas, o item S11 do
@@ -195,7 +196,7 @@ Fatos em 2026-11-12:
   ([0327](docs/history/0327-stage3-syzkaller-campaign.md)). *Nota, 2026-12-18:* ela não conta
   para uma tag da `main`, cujo `layer/` mudou depois dela (um apelido de tipo para o Linux 7.4 e a
   string de versão); a tag da etapa 3 espera uma nova campanha de 72 horas depois do item E14 do
-  roadmap (ADR-0054). *Atualização, 2026-12-21 (diário 0363):* a tag da etapa 3 será a `v0.8.0-experimental`; a campanha roda na `main` depois que a versão `0.8.0` do módulo e as chamadas com escopo da descrição do syzkaller entrarem, e seu replay precisa terminar; não iniciada.
+  roadmap (ADR-0054). *Atualização, 2026-12-21 (diário 0363):* a tag da etapa 3 será a `v0.8.0-experimental`; a campanha roda na `main` depois que a versão `0.8.0` do módulo e as chamadas com escopo da descrição do syzkaller entrarem, e seu replay precisa terminar; não iniciada. *Atualização, 2026-12-21 (diário 0365):* o commit de lançamento da `v0.8.0-experimental` está preparado. *Atualização, 2026-12-25 (diário 0363):* a campanha de syzkaller da etapa 3 (ADR-0051) passou no retrato `main-4a01a26f`, cujo `layer/` e cabeçalho da UAPI são iguais aos da tag: 72 horas de fuzzing de 2026-12-21 20:41 a 2026-12-24 20:41, horário de Brasília, 2.896.341 execuções, nenhum relato em aberto, cobertura 15.949 sem crescimento nas últimas 7 horas e um replay terminado de 1.164 programas.
 - **Kernels**, em VM, a cada pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 e 7.3.4, o
   7.0.0-43 do Ubuntu 26.04, o 7.3.9-arch1-1 do Arch, o 7.3.9-300 do Fedora 45 e o 7.3.8-1 do
   Tumbleweed no QEMU (os três últimos desde 2026-12-19, [diário 0360](docs/history/0360-matrix-arch-fedora-tumbleweed.md)), e os upstream 6.12.116, 7.0.14, 7.3.3 e 7.3.4 sob
@@ -666,7 +667,7 @@ sob KASAN (o arnês KASAN roda a suíte da camada), e não existe benchmark dele
   e idmapped são recusadas, assim como uma montagem idmapped como `lower=`. Um contêiner sem root não
   monta o layer; pode usar um que o host montou (Podman `--userns=keep-id`,
   [container-integration.md](docs/container-integration.md)).
-- As UAPIs v1, v2 e v3 (`QUERY3`) podem mudar, sem promessa de compatibilidade ([compatibility.md](docs/compatibility.md)). As tags `-experimental` são instantâneos do código-fonte; os pacotes do repositório apt assinado são gerados de `v0.7.0-experimental` para o Debian 13, com os de `v0.6.2-experimental` mantidos para voltar de versão (ADR-0041; assinados na publicação desde 18/12/2026, ADR-0055, e a chave de 17/11/2026 foi aposentada: [operations.md](docs/operations.md)), e o suporte é só da `main`, sem backports ([SECURITY.md](SECURITY.md)).
+- As UAPIs v1, v2 e v3 (`QUERY3`) podem mudar, sem promessa de compatibilidade ([compatibility.md](docs/compatibility.md)). As tags `-experimental` são instantâneos do código-fonte; os pacotes do repositório apt assinado são gerados de `v0.7.0-experimental` para o Debian 13, com os de `v0.6.2-experimental` mantidos para voltar de versão (ADR-0041; assinados na publicação desde 18/12/2026, ADR-0055, e a chave de 17/11/2026 foi aposentada: [operations.md](docs/operations.md)), e têm suporte a tag mais recente da etapa 3, `v0.8.0-experimental`, e a `main`, sem backports ([SECURITY.md](SECURITY.md)).
 - O relatório final do M4 (diário 0317) tem 30 repetições com intervalos, três sistemas de
   baixo e três perfis de dados, numa só máquina e com dados sintéticos; os números iniciais
   contra SQLite e com o cliente são pilotos (diários 0025 a 0088). Nenhuma afirmação de
@@ -682,7 +683,7 @@ sob KASAN (o arnês KASAN roda a suíte da camada), e não existe benchmark dele
   [0035](docs/history/0035-phase-q2a-domain-query.md),
   [0082](docs/history/0082-index-lock-and-reclaim.md) e
   [0083](docs/history/0083-index-inspection-fixes.md). As tags até a `v0.4.1-experimental` carregam
-  defeitos corrigidos depois; a `v0.7.0-experimental` tem todas as correções até 2026-12-18, e as posteriores entram na `main`. O grupo `quick` do fstests
+  defeitos corrigidos depois; a `v0.8.0-experimental` tem todas as correções até 2026-12-25, e as posteriores entram na `main`. O grupo `quick` do fstests
   passa com uma lista de exclusões. A primeira rodada do grupo `auto` teve 1 a 4 falhas por
   sistema de arquivos de baixo, nenhuma delas defeito da camada; a repetição com exclusões
   justificadas passou nos três, sem falhas ([vm/fstests/](vm/fstests/README.md), diários
