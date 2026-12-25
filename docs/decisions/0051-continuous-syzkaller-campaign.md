@@ -76,6 +76,11 @@ of four weeks.
   and, if it still stops, continues it from its cache until it finishes. The stage-3 tag will be
   `v0.8.0-experimental`; the module version `0.8.0` is set in `layer/` before the snapshot, so
   the tag needs no later `layer/` change.*
+  *Note, 2026-12-25 (journal 0363): the campaign on `main-4a01a26f`
+  met item 1: 72 hours of fuzzing from 2026-12-21 20:41 to 2026-12-24 20:41 Brasília
+  time with no interruption, no crash directory and no open report, coverage 15,949 with
+  0.0 % growth over the last 24 hours, and a finished replay of 1,164
+  programs. The stage-3 tag `v0.8.0-experimental` follows it (journal 0365).*
 - Every surface that stated four weekly rounds states the 72-hour campaign (journal 0327); the
   old wording is in `docs/retired-claims.txt`.
 - The host fuzzes most of the time. Benchmark campaigns, which must not overlap a syzkaller run

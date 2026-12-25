@@ -153,9 +153,9 @@ from your own run, see [Try it in a VM](#try-it-in-a-vm).
 
 ## Status
 
-**Experimental. Source pre-release tags only; the latest, `v0.8.0-experimental` (TODO(v0.8.0): tag date), is the
+**Experimental. Source pre-release tags only; the latest, `v0.8.0-experimental` (2026-12-25), is the
 first tag of stage 3, the public release ([ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md);
-TODO(v0.8.0): campaign result). Stage 2, the technical preview, was opened by `v0.6.0-experimental` (2026-11-15)
+its 72-hour syzkaller campaign passed on 2026-12-25: no open report, a coverage plateau and a finished replay). Stage 2, the technical preview, was opened by `v0.6.0-experimental` (2026-11-15)
 before any independent reproduction
 ([ADR-0039](docs/decisions/0039-stage-2-declared-reproduction-pending.md)), which came on
 2026-11-18: Marcelo Jorge Vieira reproduced Parts A, B and C at `v0.6.1-experimental` on his own
@@ -175,7 +175,7 @@ the three private reports of 2026-10-27 listed below, and a minimal ACL written 
 that the index judged by the mode bits (F17, journal [0222](docs/history/0222-term-padding-admin-test-extended-acl.md)).
 Facts as of 2026-11-12:
 
-- **Stage 3 (public), in progress** *(2026-12-12; TODO(v0.8.0): "met" once the campaign passes)*: its criteria are fixed by
+- **Stage 3 (public), met** *(2026-12-25, with `v0.8.0-experimental`; in progress since 2026-12-12)*: its criteria are fixed by
   [ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md) (journal
   [0323](docs/history/0323-stage-3-audit.md)). Done: an independent AI-assisted review of
   `QUERY3` and ADR-0048 (one finding fixed), the four reopened exceptions, security roadmap item
@@ -186,7 +186,7 @@ Facts as of 2026-11-12:
   2026-12-14 to 2026-12-17 on the integrated tree, ended with no crash and a coverage plateau
   ([0327](docs/history/0327-stage3-syzkaller-campaign.md)). *Note, 2026-12-18:* it does not count
   for a tag of `main`, whose `layer/` changed after it (a type alias for Linux 7.4 and the version
-  string); the stage-3 tag waits for a new 72-hour campaign after roadmap item E14 (ADR-0054). *Update, 2026-12-21 (journal 0363):* the stage-3 tag will be `v0.8.0-experimental`; the campaign runs on `main` after the module version `0.8.0` and the scoped calls of the syzkaller description are merged, and its replay must finish; not started. *Update, 2026-12-21 (journal 0365):* the release commit of `v0.8.0-experimental` is prepared; TODO(v0.8.0): campaign result.
+  string); the stage-3 tag waits for a new 72-hour campaign after roadmap item E14 (ADR-0054). *Update, 2026-12-21 (journal 0363):* the stage-3 tag will be `v0.8.0-experimental`; the campaign runs on `main` after the module version `0.8.0` and the scoped calls of the syzkaller description are merged, and its replay must finish; not started. *Update, 2026-12-21 (journal 0365):* the release commit of `v0.8.0-experimental` is prepared. *Update, 2026-12-25 (journal 0363):* the stage-3 syzkaller campaign (ADR-0051) passed on snapshot `main-4a01a26f`, whose `layer/` and UAPI header equal the tag's: 72 hours of fuzzing from 2026-12-21 20:41 to 2026-12-24 20:41 Brasília time, 2,896,341 executions, no open report, coverage 15,949 with no growth in its last 7 hours, and a finished replay of 1,164 programs.
 - **Kernels**, in VMs, on every pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 and 7.3.4,
   Ubuntu 26.04's 7.0.0-43, Arch's 7.3.9-arch1-1, Fedora 45's 7.3.9-300 and Tumbleweed's 7.3.8-1
   in QEMU (the last three since 2026-12-19, [journal 0360](docs/history/0360-matrix-arch-fedora-tumbleweed.md)), and upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 under
@@ -646,7 +646,7 @@ KASAN harness runs the layer suite), and no benchmark exists.
   [0035](docs/history/0035-phase-q2a-domain-query.md),
   [0082](docs/history/0082-index-lock-and-reclaim.md) and
   [0083](docs/history/0083-index-inspection-fixes.md). Tags up to `v0.4.1-experimental` carry
-  defects fixed later; `v0.8.0-experimental` has every fix up to TODO(v0.8.0): tag date, later ones land on `main`. fstests' `quick` group passes with an exclusion list. The initial `auto` run had 1 to 4
+  defects fixed later; `v0.8.0-experimental` has every fix up to 2026-12-25, later ones land on `main`. fstests' `quick` group passes with an exclusion list. The initial `auto` run had 1 to 4
   failures per lower filesystem, none a layer defect; the rerun with justified exclusions
   passed on all three lowers with zero failures ([vm/fstests/](vm/fstests/README.md),
   journals 0239 and 0248). Skipped cases are not counted as executed tests. syzkaller ran for seven six-hour rounds with no open report. The last two cover every

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## v0.8.0-experimental — TODO(v0.8.0): tag date
+## v0.8.0-experimental — 2026-12-25
 
 The first tag of stage 3, the public release ([ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md)),
 named by the maintainer on 2026-12-21 (journal 0363) and prepared the same day (journal 0365).
@@ -15,7 +15,7 @@ listed below: E14 in the kernel, the Python library, the MCP server and the C to
 Fedora 45 and openSUSE Tumbleweed on 7.3 in the matrix (ADR-0060), with the recipes and install
 tests of their packages (ADR-0056, ADR-0057), not published; the Python library's PyPI
 workflow (ADR-0059), which published `moobfs` 0.1.0 on 2026-12-22 from its own tag `py-v0.1.0`. Stage 3's syzkaller criterion (ADR-0051, journal 0363):
-TODO(v0.8.0): campaign result. Full VM suite and local KASAN/lockdep suite on the tagged commit: both passed on the release commit `b1acb82e` (full `MOOB_VM_KVM=1 make vm-test`, rc 0, 2026-12-22, 1,347 s; full `sh vm/kasan-local.sh`, rc 0, ended 2026-12-23, 13,532 s, no kernel diagnostic), which differs from the tagged commit in documents only (maintainer's decision of 2026-12-22, journal 0365). From this tag the
+met. The campaign on snapshot `main-4a01a26f` (`main` at `4a01a26f`, whose `layer/` and UAPI header equal the tag's) fuzzed for 72 hours, from 2026-12-21 20:41 to 2026-12-24 20:41 Brasília time, with no interruption: 2,896,341 executions, a corpus of 1,145 programs and coverage 15,949, which last grew 7 hours before the fuzzing ended (0.0 % growth over the last 24 hours, under ADR-0051's 1 % limit). No crash directory and no open report. Its replay (ADR-0032) ran from 2026-12-24 20:41 to 2026-12-25 00:55 and finished: 1,164 of 1,164 programs replayed, none failed. Full VM suite and local KASAN/lockdep suite on the tagged commit: both passed on the release commit `b1acb82e` (full `MOOB_VM_KVM=1 make vm-test`, rc 0, 2026-12-22, 1,347 s; full `sh vm/kasan-local.sh`, rc 0, ended 2026-12-23, 13,532 s, no kernel diagnostic), which differs from the tagged commit in documents only (maintainer's decision of 2026-12-22, journal 0365). From this tag the
 latest stage-3 tag and `main` are supported, with no backports (`SECURITY.md`, ADR-0049 item
 6). Its source archive is to be signed with Sigstore and to carry SLSA provenance, as before; no
 binaries are attached, and its packages are a separate decision. No independent human review of

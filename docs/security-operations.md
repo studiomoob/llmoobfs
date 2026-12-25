@@ -88,6 +88,13 @@ administrator bypass: `github-pages` (branch `main`, one secret `APT_SIGNING_KEY
 (tags `py-v*`, no secret); immutable releases on; the four organization apps on selected
 repositories, the Claude GitHub App among them since 2026-12-22. Matches the table.
 
+*Re-read on 2026-12-25 at 08:55 (journal 0365), on the day of the tag:* the same answers as on
+2026-12-22, item by item: three admins by inheritance and none direct, three organization admins,
+no repository secret, no deploy key, no webhook, no pending invitation; the classic protection of
+`main` unchanged; the rulesets `main` and `py-v tags` active with no bypass actor; `github-pages`
+(one secret `APT_SIGNING_KEY`) and `pypi` (no secret) with no administrator bypass; immutable
+releases on; the four organization apps on selected repositories. Matches the table.
+
 ## 2. Incidents
 
 An incident is anything that may have let someone change the code, the history, the site or a

@@ -162,8 +162,8 @@ na sua própria execução, veja [Experimente numa VM](#experimente-numa-vm).
 ## Estado
 
 **Experimental. Só tags de pré-lançamento do código-fonte; a mais recente, `v0.8.0-experimental`
-(TODO(v0.8.0): tag date), é a primeira tag da etapa 3, o lançamento público
-([ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md); TODO(v0.8.0): campaign result). A etapa 2, a prévia
+(2026-12-25), é a primeira tag da etapa 3, o lançamento público
+([ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md); sua campanha de 72 horas de syzkaller passou em 2026-12-25: nenhum relato em aberto, cobertura estabilizada e o replay terminado). A etapa 2, a prévia
 técnica, foi aberta pela `v0.6.0-experimental` (2026-11-15) antes de qualquer reprodução independente
 ([ADR-0039](docs/decisions/0039-stage-2-declared-reproduction-pending.md)), que veio em
 2026-11-18: Marcelo Jorge Vieira reproduziu as Partes A, B e C na `v0.6.1-experimental` no seu
@@ -184,7 +184,7 @@ os três relatos privados de 2026-10-27 listados abaixo e uma ACL mínima gravad
 que o índice julgava pelos bits de modo (F17, diário [0222](docs/history/0222-term-padding-admin-test-extended-acl.md)).
 Fatos em 2026-11-12:
 
-- **Etapa 3 (pública), em andamento** *(2026-12-12; TODO(v0.8.0): "cumprida" quando a campanha passar)*: os critérios estão fixados pelo
+- **Etapa 3 (pública), cumprida** *(2026-12-25, com a `v0.8.0-experimental`; em andamento desde 2026-12-12)*: os critérios estão fixados pelo
   [ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md) (diário
   [0323](docs/history/0323-stage-3-audit.md)). Feito: uma revisão independente assistida por IA
   do `QUERY3` e do ADR-0048 (um achado corrigido), as quatro exceções reabertas, o item S11 do
@@ -196,7 +196,7 @@ Fatos em 2026-11-12:
   ([0327](docs/history/0327-stage3-syzkaller-campaign.md)). *Nota, 2026-12-18:* ela não conta
   para uma tag da `main`, cujo `layer/` mudou depois dela (um apelido de tipo para o Linux 7.4 e a
   string de versão); a tag da etapa 3 espera uma nova campanha de 72 horas depois do item E14 do
-  roadmap (ADR-0054). *Atualização, 2026-12-21 (diário 0363):* a tag da etapa 3 será a `v0.8.0-experimental`; a campanha roda na `main` depois que a versão `0.8.0` do módulo e as chamadas com escopo da descrição do syzkaller entrarem, e seu replay precisa terminar; não iniciada. *Atualização, 2026-12-21 (diário 0365):* o commit de lançamento da `v0.8.0-experimental` está preparado; TODO(v0.8.0): campaign result.
+  roadmap (ADR-0054). *Atualização, 2026-12-21 (diário 0363):* a tag da etapa 3 será a `v0.8.0-experimental`; a campanha roda na `main` depois que a versão `0.8.0` do módulo e as chamadas com escopo da descrição do syzkaller entrarem, e seu replay precisa terminar; não iniciada. *Atualização, 2026-12-21 (diário 0365):* o commit de lançamento da `v0.8.0-experimental` está preparado. *Atualização, 2026-12-25 (diário 0363):* a campanha de syzkaller da etapa 3 (ADR-0051) passou no retrato `main-4a01a26f`, cujo `layer/` e cabeçalho da UAPI são iguais aos da tag: 72 horas de fuzzing de 2026-12-21 20:41 a 2026-12-24 20:41, horário de Brasília, 2.896.341 execuções, nenhum relato em aberto, cobertura 15.949 sem crescimento nas últimas 7 horas e um replay terminado de 1.164 programas.
 - **Kernels**, em VM, a cada pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 e 7.3.4, o
   7.0.0-43 do Ubuntu 26.04, o 7.3.9-arch1-1 do Arch, o 7.3.9-300 do Fedora 45 e o 7.3.8-1 do
   Tumbleweed no QEMU (os três últimos desde 2026-12-19, [diário 0360](docs/history/0360-matrix-arch-fedora-tumbleweed.md)), e os upstream 6.12.116, 7.0.14, 7.3.3 e 7.3.4 sob
@@ -683,7 +683,7 @@ sob KASAN (o arnês KASAN roda a suíte da camada), e não existe benchmark dele
   [0035](docs/history/0035-phase-q2a-domain-query.md),
   [0082](docs/history/0082-index-lock-and-reclaim.md) e
   [0083](docs/history/0083-index-inspection-fixes.md). As tags até a `v0.4.1-experimental` carregam
-  defeitos corrigidos depois; a `v0.8.0-experimental` tem todas as correções até TODO(v0.8.0): tag date, e as posteriores entram na `main`. O grupo `quick` do fstests
+  defeitos corrigidos depois; a `v0.8.0-experimental` tem todas as correções até 2026-12-25, e as posteriores entram na `main`. O grupo `quick` do fstests
   passa com uma lista de exclusões. A primeira rodada do grupo `auto` teve 1 a 4 falhas por
   sistema de arquivos de baixo, nenhuma delas defeito da camada; a repetição com exclusões
   justificadas passou nos três, sem falhas ([vm/fstests/](vm/fstests/README.md), diários

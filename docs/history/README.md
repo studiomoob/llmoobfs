@@ -378,7 +378,7 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0360 — Arch Linux, Fedora 45 and openSUSE Tumbleweed on 7.3 join the matrix (ADR-0060); ADR-0056 and ADR-0057 accepted](0360-matrix-arch-fedora-tumbleweed.md)
 - [0361 — E14 in user space: `moobfs.Scope` and the MCP server's `--scope`; AI review addressed and validated under KASAN (merged by PR 246)](0361-e14-library-and-mcp.md)
 - [0362 — E14 in the C tool: `moobfs query --scoped`; the MCP tests first run on LinuxONE (merged by PR 248)](0362-e14-cli-scoped-query.md)
-- [0363 — The stage-3 campaign on `main` with E14: snapshot pipeline, driver, version `0.8.0`, scoped syzkaller calls (in progress)](0363-stage3-campaign-on-main.md)
+- [0363 — The stage-3 campaign on `main` with E14: snapshot pipeline, driver, version `0.8.0`, scoped syzkaller calls; the 72-hour campaign passed on 2026-12-25](0363-stage3-campaign-on-main.md)
 - [0364 — E14 on `main`: public surfaces brought in step, E10 after the campaign, the scoped flag in the compatibility policy; the access table re-read against GitHub (S22)](0364-e14-merged-surfaces-and-access-table.md)
 - [0365 — v0.8.0-experimental: the release commit, prepared before the campaign, with markers for its result (in progress)](0365-v0-8-0-release-preparation.md)
 - [0366 — Debian's 6.12.111, 6.12.113 and 6.12.115 from trixie-security's snapshot of 2026-12-15, after Debian's mirrors dropped them](0366-debian-6-12-kernels-from-snapshot.md)

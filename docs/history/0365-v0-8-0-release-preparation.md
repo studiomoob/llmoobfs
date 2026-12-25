@@ -1,8 +1,9 @@
 # 0365 — v0.8.0-experimental: the release commit, prepared before the campaign
 
 Started: 2026-12-21, 17:37 Brasília time. Ended: 2026-12-21, 17:45 Brasília time (read from
-`date`). Status: **in progress**: the release commit is prepared on a local branch, not pushed,
-with explicit `TODO(v0.8.0)` markers where the text depends on the stage-3 campaign; no tag.
+`date`). Status: **in progress**: the release commit is prepared on a local branch, not
+pushed; its `TODO(v0.8.0)` markers were filled on 2026-12-25 with the result of the stage-3
+campaign (section "The campaign's result filled in", added 2026-12-25); no tag.
 Written by Claude Code (an AI assistant, a subagent of the coordinating session) for the
 maintainer. Effort recorded: calendar time, about 8 minutes. Estimated effort: S.
 
@@ -207,6 +208,46 @@ were run on the rebased commit `b1acb82e` (worktree `~/rel080`, same host, CPUs 
 The commits after `b1acb82e` on this branch are to change documents only, so these runs count
 for the tag commit (log `~/rel080b-tests.log`).
 
+## The campaign's result filled in (2026-12-25, added before the tag)
+
+The campaign of journal 0363 passed on 2026-12-25 (its section "Result"): 72 hours of fuzzing on
+`main-4a01a26f` with no open report, 0.0 % coverage growth over the last 24 hours and a finished
+replay of 1,164 programs. Remaining tag step 1 is done. On 2026-12-25 at 08:29 Brasília time, on the
+release branch at `1127c908`:
+
+- **Markers** (remaining step 3): every marker of the table above filled by `fill-todos.py`, a
+  script kept outside the repository, from a parameter file with the campaign's numbers. It refuses
+  any outcome but a clean one and checks again that `layer/` and `include/` equal the snapshot's.
+  The tag date is 2026-12-25 everywhere, `CITATION.cff`'s `date-released` included, and its comment
+  line is gone; the old stage-3 headings ("in progress", "em andamento") are in
+  `docs/retired-claims.txt`; `site/faq.html` regenerated. `git grep -n 'TODO(v0.8.0)' -- .
+  ':(exclude)docs/history'` prints nothing.
+- **Journey milestone** (remaining step 3): 2026-12-25, in both languages, in
+  `scripts/site-journey.py`, its "Updated" date set to 2026-12-25;
+  `python3 scripts/site-journey.py .` regenerated `site/journey.html`, `site/pt/journey.html` and
+  the other journey pages, whose date changed.
+- Journal 0363's result section and status line, a dated note in ADR-0051 and the journal index.
+- **Tests on the tag commit** (Decisions, 2026-12-22): `git diff --stat b1acb82e` on the working
+  tree lists 28 files, all documents: `CHANGELOG.md`, `CITATION.cff`, `README.md`,
+  `README.pt-BR.md`, `ROADMAP.md`, `SECURITY.md`, `docs/compatibility.md`,
+  `docs/decisions/0051-continuous-syzkaller-campaign.md`, `docs/faq.md`,
+  `docs/history/0363-stage3-campaign-on-main.md`, `docs/history/0365-v0-8-0-release-preparation.md`,
+  `docs/history/README.md`, `docs/retired-claims.txt`, `docs/status.md`, `docs/status.pt-BR.md`,
+  `scripts/site-journey.py` and 12 pages under `site/`. No file under `layer/`, `include/`,
+  `tools/`, `common/`, `vm/` or the build changed, so the full VM suite and the full KASAN/lockdep
+  suite run on `b1acb82e` count for the tag commit, if nothing else enters the branch before the
+  tag.
+- **Checks** on the Mac, after the changes: `python3 scripts/site-faq.py --check`,
+  `sh scripts/check-retired-claims.sh`, `python3 scripts/check-site.py .`,
+  `sh scripts/check-matrix-page.sh`, `git diff --check`, `make lint` all passed. Not run in this
+  step: `sh scripts/check-pins.sh` (it fetches kernel.org's signatures) and the pre-push checks of
+  the test host (checklist step 8).
+
+Remaining step 4's access table was re-read on 2026-12-22 at 14:45 (`docs/security-operations.md`
+§1).
+
 ## Next step
 
-The campaign of journal 0363; then the steps above, in order.
+`sh scripts/check-pins.sh` and the pre-push checks of the test host (checklist step 8); then
+remaining tag steps 5 to 7: the maintainer's tag decision, the sign-off, the pull request, the
+merge, the tag and its verification, the Arch recipe, the packages.

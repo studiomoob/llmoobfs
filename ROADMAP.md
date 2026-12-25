@@ -74,8 +74,8 @@ campaign, not in parallel with it, because the benchmark host must be idle
 named the stage-3 tag `v0.8.0-experimental`; the module version `0.8.0` and the scoped calls of
 the syzkaller description go to `main` first, then the snapshot of `main` is taken and the
 campaign starts; its replay must finish. *Update, 2026-12-21 (journal
-0365):* the release commit of `v0.8.0-experimental` is prepared, not pushed; TODO(v0.8.0): campaign result; then step
-(3).
+0365):* the release commit of `v0.8.0-experimental` is prepared, not pushed; then step
+(3). *Update, 2026-12-25 (journal 0363):* step (2) is done: the stage-3 syzkaller campaign (ADR-0051) passed on snapshot `main-4a01a26f`, whose `layer/` and UAPI header equal the tag's: 72 hours of fuzzing from 2026-12-21 20:41 to 2026-12-24 20:41 Brasília time, 2,896,341 executions, no open report, coverage 15,949 with no growth in its last 7 hours, and a finished replay of 1,164 programs.
 
 | Item | Current evidence | Remaining work |
 | --- | --- | --- |

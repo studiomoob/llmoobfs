@@ -12,8 +12,8 @@ meets what the project is before its status history. The facts are unchanged. Th
 human review of the kernel code yet, only automated tools and AI-assisted reviews ([ADR-0030](decisions/0030-stage-2-review-criterion.md)): two source reviews by AI assistants, journals 0111 and 0114; the two stage-3 reviews of the credential paths and the `QUERY2` authorization, by Claude Code and by Codex, whose findings are fixed with regression tests or recorded exceptions, journal 0312;
 an external reviewer's AI-assisted private reports, triaged and reproduced by the reviewer, found three kernel defects, and the reviewer wrote the fix of one, F16, journals 0215, 0216 and 0218;
 an outside contributor reviewed the scripts, tools and Python library with an AI assistant, pull requests 161 to 163. The latest
-tag, `v0.8.0-experimental` (TODO(v0.8.0): tag date), the first tag of stage 3
-([ADR-0049](decisions/0049-stage-3-criteria-defined.md); TODO(v0.8.0): campaign result), contains the corrections made before that tag; later changes below identify their own publication state. Earlier tags are
+tag, `v0.8.0-experimental` (2026-12-25), the first tag of stage 3
+([ADR-0049](decisions/0049-stage-3-criteria-defined.md); its 72-hour syzkaller campaign passed on 2026-12-25: no open report, a coverage plateau and a finished replay), contains the corrections made before that tag; later changes below identify their own publication state. Earlier tags are
 `v0.7.0-experimental` (2026-12-18), the last of stage 2 (technical preview,
 [ADR-0039](decisions/0039-stage-2-declared-reproduction-pending.md)), `v0.6.2-experimental` (2026-11-17), `v0.6.1-experimental` (2026-11-17), `v0.6.0-experimental` (2026-11-15), the first of stage 2, `v0.5.0-experimental` (2026-10-28) and `v0.4.1-experimental` (2026-10-20), a source snapshot before this review batch.
 The two findings of the [independent review](history/0144-independent-review.md)
@@ -227,11 +227,11 @@ moobfs`, published from the tag `py-v0.1.0` by Trusted Publishing with PEP 740 a
 numbers; it was tested with the module `0.7.0` and works without the module through the walk.
 An install from PyPI in a fresh environment has not been checked yet.
 
-*Update, TODO(v0.8.0): tag date ([journal 0365](history/0365-v0-8-0-release-preparation.md)):*
+*Update, 2026-12-25 ([journal 0365](history/0365-v0-8-0-release-preparation.md)):*
 `v0.8.0-experimental`, the first tag of stage 3 (ADR-0049), carries every change on `main` up to
 journal 0364: roadmap item E14 (`MOOB_QUERY2_F_SCOPED`, ADR-0054) in the kernel, the Python
 library, the MCP server and the C tool, and Arch Linux, Fedora 45 and openSUSE Tumbleweed on 7.3
 in the matrix (ADR-0060). The module version is `0.8.0`. Stage 3's syzkaller criterion
-(ADR-0051, journal 0363): TODO(v0.8.0): campaign result. Full VM suite and local KASAN/lockdep suite on the tagged commit:
+(ADR-0051, journal 0363): met. The campaign on snapshot `main-4a01a26f` (`main` at `4a01a26f`, whose `layer/` and UAPI header equal the tag's) fuzzed for 72 hours, from 2026-12-21 20:41 to 2026-12-24 20:41 Brasília time, with no interruption: 2,896,341 executions, a corpus of 1,145 programs and coverage 15,949, which last grew 7 hours before the fuzzing ended (0.0 % growth over the last 24 hours, under ADR-0051's 1 % limit). No crash directory and no open report. Its replay (ADR-0032) ran from 2026-12-24 20:41 to 2026-12-25 00:55 and finished: 1,164 of 1,164 programs replayed, none failed. Full VM suite and local KASAN/lockdep suite on the tagged commit:
 both passed on the release commit `b1acb82e` (full `MOOB_VM_KVM=1 make vm-test`, rc 0, 2026-12-22, 1,347 s; full `sh vm/kasan-local.sh`, rc 0, ended 2026-12-23, 13,532 s, no kernel diagnostic), which differs from the tagged commit in documents only (maintainer's decision of 2026-12-22, journal 0365). The latest stage-3 tag and `main` are supported (`SECURITY.md`); the packages of this
 version are a separate decision.

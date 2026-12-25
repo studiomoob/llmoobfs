@@ -813,3 +813,7 @@ from the first `py-v*` tag: planned
 The `pypi` environment (planned
 PyPI project `moobfs` (planned
 Planned change, not current state (ADR-0059
+
+# Journal 0365, 2026-12-25: stage 3 is met with v0.8.0-experimental (ADR-0049, ADR-0051, journal 0363).
+Stage 3 (public), in progress
+Etapa 3 (pública), em andamento
