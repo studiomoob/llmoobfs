@@ -239,15 +239,23 @@ release branch at `1127c908`:
   tag.
 - **Checks** on the Mac, after the changes: `python3 scripts/site-faq.py --check`,
   `sh scripts/check-retired-claims.sh`, `python3 scripts/check-site.py .`,
-  `sh scripts/check-matrix-page.sh`, `git diff --check`, `make lint` all passed. Not run in this
-  step: `sh scripts/check-pins.sh` (it fetches kernel.org's signatures) and the pre-push checks of
-  the test host (checklist step 8).
+  `sh scripts/check-matrix-page.sh`, `git diff --check`, `make lint` and `sh scripts/check-pins.sh`
+  (`PINS_OK`) all passed.
+- **Status page, by hand:** the "Sanitizers and fuzzing" row of `scripts/site-journey.py` names
+  the campaign in both languages; the site was regenerated and `check-site.py` passed again.
+- **Pre-push checks of the test host** (checklist step 8), on a clone of `b2d0edba`: `make lint`
+  rc 0, and the CI's clang build with AddressSanitizer and UndefinedBehaviorSanitizer
+  (`make test CC=clang BUILD=build/asan`, with the CI's `CFLAGS` and `LDFLAGS`) rc 0. A first
+  attempt on a `git archive` copy failed for reasons of the copy, not of the code: `make lint`
+  lists its files with `git ls-files`, and a loop of single-file clang links missed the tools'
+  other objects.
+- **Access table** (step 4) re-read on 2026-12-25 at 08:55, the day of the tag: it matches
+  (`docs/security-operations.md` §1).
 
-Remaining step 4's access table was re-read on 2026-12-22 at 14:45 (`docs/security-operations.md`
-§1).
+Reviewed by the maintainer's AI assistant (Claude Code), which ran the scripts and the checks; the
+wording goes to the maintainer in the release pull request.
 
 ## Next step
 
-`sh scripts/check-pins.sh` and the pre-push checks of the test host (checklist step 8); then
-remaining tag steps 5 to 7: the maintainer's tag decision, the sign-off, the pull request, the
-merge, the tag and its verification, the Arch recipe, the packages.
+Remaining tag steps 5 to 7: the maintainer's approval, the sign-off, the pull request, the merge,
+the tag and its verification, the Arch recipe, the packages.
