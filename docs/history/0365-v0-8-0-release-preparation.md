@@ -1,9 +1,9 @@
-# 0365 — v0.8.0-experimental: the release commit, prepared before the campaign
+# 0365 — v0.8.0-experimental: the release commit, prepared before the campaign; the tag and the release
 
 Started: 2026-12-21, 17:37 Brasília time. Ended: 2026-12-21, 17:45 Brasília time (read from
-`date`). Status: **in progress**: the release commit is prepared on a local branch, not
-pushed; its `TODO(v0.8.0)` markers were filled on 2026-12-25 with the result of the stage-3
-campaign (section "The campaign's result filled in", added 2026-12-25); no tag.
+`date`). Status: **done: the tag `v0.8.0-experimental` exists, its release is published and verified
+(section "The tag and the release", added 2026-12-25, 12:00).** The markers were filled on
+2026-12-25 (section "The campaign's result filled in").
 Written by Claude Code (an AI assistant, a subagent of the coordinating session) for the
 maintainer. Effort recorded: calendar time, about 8 minutes. Estimated effort: S.
 
@@ -255,7 +255,7 @@ release branch at `1127c908`:
 Reviewed by the maintainer's AI assistant (Claude Code), which ran the scripts and the checks; the
 wording goes to the maintainer in the release pull request.
 
-## Next step
+## Next step (before the tag)
 
 Remaining tag steps 5 to 7: the maintainer's approval, the sign-off, the pull request, the merge,
 the tag and its verification, the Arch recipe, the packages.
@@ -265,3 +265,51 @@ commit identifiers; the trees did not change. The release commit on which the fu
 full KASAN/lockdep suite passed, written `b1acb82e` above, is `f71b543b` on GitHub, with the same
 tree `040c3df7dab2`; `1127c908` is `071354ea` and `b2d0edba` is `722568bb`. The current-state
 pages (`CHANGELOG.md`, `docs/status.md`, `docs/status.pt-BR.md`) name `f71b543b`.
+
+## The tag and the release (2026-12-25, added after the tag)
+
+With the maintainer's agreement for each publishing step (times Brasília):
+
+- Sign-off by the maintainer, then pull request #255 (`claudiofp/v0.8.0-release`), opened at
+  08:42 on `e4c09e1e`. The sign-off rewrote the branch's commit identifiers, not its trees: the
+  tested release commit `b1acb82e` became `f71b543b`, and a commit before the push made the
+  current-state pages name `f71b543b` (dated note above). All 24 checks passed on `e4c09e1e` by
+  09:02, the KASAN/lockdep jobs (Debian 6.12, 7.0.14, 7.3.3, 7.3.4) among them. Merged with a merge
+  commit at 11:48 as `ca430f88` (parents `6c787484` and `e4c09e1e`), the merge call pinned to the
+  checked head; the merge commit's tree equals `e4c09e1e`'s.
+- Tests on the tag commit (Decisions, 2026-12-22): between `f71b543b` and `ca430f88` only
+  documents, `scripts/site-journey.py` and `site/` differ; `git diff 4a01a26f ca430f88 -- layer/
+  include/` is empty (ADR-0051 item 1).
+- The annotated tag `v0.8.0-experimental` on `ca430f88`, pushed at 11:49 by the maintainer's AI
+  assistant (Claude Code) with the maintainer's approval, from a script that refuses unless
+  `origin/main` is that merge commit, the tag does not exist and the module says `0.8.0`.
+- The release workflow, run `51802301398`: `Source archive, signature and pre-release`, the SLSA
+  generator (`upload-assets` skipped, as configured) and `Attach the provenance and publish`
+  succeeded; the pre-release was published at 11:50 (immutable) with
+  `llmoobfs-v0.8.0-experimental.tar.gz`, its `.sha256`, its `.sigstore.json` and
+  `llmoobfs-v0.8.0-experimental.intoto.jsonl`:
+  <https://github.com/studiomoob/llmoobfs/releases/tag/v0.8.0-experimental>.
+- Verification (checklist step 11), the four assets downloaded from the release, on the test host
+  in a throwaway `python:3.13-slim` container pinned by digest: `sha256sum -c`: `OK`
+  (`9b93b573...`); `python -m sigstore verify github ... --repository studiomoob/llmoobfs --ref
+  refs/tags/v0.8.0-experimental`, sigstore 4.6.0: `OK`; `slsa-verifier verify-artifact ...
+  --source-uri github.com/studiomoob/llmoobfs --source-tag v0.8.0-experimental`, slsa-verifier
+  v2.7.1, downloaded from its release and checked against a pinned SHA-256 before use: `PASSED:
+  SLSA verification passed`, built at commit `ca430f88`; the archive's `layer/main.c` has
+  `MODULE_VERSION("0.8.0")`.
+- The tag was cut on the day the changelog, `CITATION.cff` and `SECURITY.md` give, 2026-12-25.
+- Release notes: the release's generic text was replaced at about 11:55 by the notes of this tag;
+  the assets did not change.
+- Issue #195 (checklist step 12): not yet; the maintainer edits the body.
+- Zenodo (checklist step 14): not checked yet.
+
+Not done yet: the Arch recipe of ADR-0057 decision 5; the packages of 0.8.0 (apt, COPR, OBS, AUR)
+as separate decisions; issue #195; Zenodo.
+
+## Next step (after the tag)
+
+Remaining tag step 6, the Arch recipe on the release's verified SHA-256 (`pkgver=0.8.0`,
+`pkgrel=1`, `.SRCINFO`, two builds with `scripts/build-arch.sh`, `make arch-test`); then step 7,
+the packages of `0.8.0` as separate decisions (apt, COPR and OBS approved on 2026-12-22, each with
+an install test from the real channel in a VM before any announcement; AUR when its registration
+reopens).
