@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **ADR-0061 (proposed): a use-driven comparison harness** (roadmap E15, journal 0372). Designs,
+  without implementing it, a reproducible comparison for agents reaching files through MCP
+  servers as several Unix users over one tree: MoobFS against SQLite with a fanotify or inotify
+  follower, E10's FUSE opponent and Qdrant with a payload filter on a copied reader list, with
+  `find` + `getfattr` as the floor; permission changes during load (including changes behind the
+  layer, measured rather than excluded); latency, revocation and grant windows, leaks and misses
+  against the lower kernel's own decision, freshness, resources, privilege and cold start; the
+  M4 statistics; what counts as MoobFS losing and what each loss triggers. Nothing measured.
 - **M1: FIEMAP over the whole range works again on Debian 6.12.117 and later** (issue 254,
   journal 0371). `moob_iomap_begin()` in `kernel/main.c` returned `-EINVAL` past the object's
   aligned end; since stable commit `512d832beec8` (6.12.117) `iomap_fiemap()` returns that error,

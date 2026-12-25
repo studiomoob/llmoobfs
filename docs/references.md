@@ -2861,3 +2861,42 @@ Follows §104 (journal 0366); the services are those of §102 and §103.
   ("If reading past EOF, act as if there is a hole up to the file maximum size"): past the end
   it returns `IOMAP_HOLE` with `addr = IOMAP_NULL_ADDR` and the requested length instead of an
   error. `kernel/main.c`'s `moob_iomap_begin()` now does the same past the object's aligned end.
+## 108. A use-driven comparison harness: agents through MCP, several users on one tree (ADR-0061, journal 0372, proposed)
+
+Numbered 108 because §105 to §107 are taken on branches not yet merged on 2026-12-25.
+Sources the design of ADR-0061 relies on; nothing here was measured. Earlier sections it reuses:
+§2 (GUFI; the bootstrap and Mann-Whitney U of `bench/compare.py`), §3 (fanotify, inotify, FUSE),
+§81 and §89 (FUSE passthrough, io_uring, libfuse 3.18.3, E10's opponent), §90 (the MCP SDK, the
+reference filesystem server and CVE-2025-53110 and CVE-2025-53109).
+
+- Qdrant documentation (unversioned; read through Context7, library `/websites/qdrant_tech`, on
+  2026-12-25): [Multitenancy](https://qdrant.tech/documentation/manage-data/multitenancy/)
+  (partition by payload; a keyword or uuid payload index with `is_tenant`, from v1.11.0, for one
+  tenant field per point); [Indexing](https://qdrant.tech/documentation/manage-data/indexing/);
+  [Points](https://qdrant.tech/documentation/manage-data/points/) (scroll with `order_by` needs a
+  payload index supporting range conditions on that field and disables offset pagination; pages
+  continue with `start_from` and a `must_not` `has_id` filter);
+  [Optimizer](https://qdrant.tech/documentation/ops-optimization/optimizer/) (`wait=true` returns
+  after the update is applied and visible to search; REST, Go and Rust default to `false`,
+  Python, TypeScript, .NET and Java to `true`). Basis of competitor (c)'s configuration.
+- [fanotify_init(2)](https://man7.org/linux/man-pages/man2/fanotify_init.2.html), read on
+  2026-12-25: since Linux 5.13 an unprivileged caller may use fanotify only with file-handle
+  reporting (for example `FAN_REPORT_FID`), inode marks only (no mount or filesystem marks), no
+  permission classes and no unlimited queue; `FAN_UNLIMITED_QUEUE` needs `CAP_SYS_ADMIN`. Why
+  `sql-root` needs `CAP_SYS_ADMIN` and `sql-user` uses inotify.
+- [inotify(7)](https://man7.org/linux/man-pages/man7/inotify.7.html), read on 2026-12-25:
+  `IN_Q_OVERFLOW` and lost events; watches are not recursive; `IN_ATTRIB` covers permissions,
+  ownership, extended attributes and link count; the `IN_MOVED_FROM`/`IN_MOVED_TO` pair is
+  matched by a cookie and the match is "inherently racy"; changes through `mmap` are not reported.
+- ClickBench, <https://github.com/ClickHouse/ClickBench>, README read on 2026-12-25: "The goal of
+  the benchmark is to produce numbers. You need to interpret them by your own."; default settings
+  preferred, tuned results reported apart from vanilla ones, corrections by pull request. The
+  model for ADR-0061 §6 and §8 (review and separate reporting of competitor configurations).
+- M. Raasveldt, P. Holanda, T. Gubner, H. Mühleisen, "Fair Benchmarking Considered Difficult:
+  Common Pitfalls in Database Performance Testing", DBTest 2018, doi:10.1145/3209950.3209955,
+  <https://ir.cwi.nl/pub/27862>: the pitfalls list checked for each competitor (ADR-0061 §8).
+- B. Schroeder, A. Wierman, M. Harchol-Balter, "Open Versus Closed: A Cautionary Tale", NSDI
+  2006, <https://www.usenix.org/node/144154>: why ADR-0061 §2.3 measures latency under an open
+  arrival schedule, from the scheduled start.
+- [unix(7)](https://man7.org/linux/man-pages/man7/unix.7.html), `SO_PEERCRED`: how a broker for a
+  shared daemon learns the caller's pid, uid and gid from the socket rather than from the request.
