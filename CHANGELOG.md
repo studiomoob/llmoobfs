@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Debian's 6.12.122 is a supported kernel** (journal 0369; to merge after the tag
+- **Debian's 6.12.122 is a supported kernel** (journal 0369; merged after the tag
   `v0.8.0-experimental`). Tested on 2026-12-23/24: full `make vm-test`, fstests `quick` over
   ext4, btrfs and XFS (630, 629 and 630 passed, no failure) and the local KASAN/lockdep suite on
   6.12.122, all passed. The M1 module is left out from 6.12.117, as on 7.x (issue #254).
@@ -12,8 +12,8 @@
   `MOOB_DEBIAN_KERNEL=6.12.122 make vm-test` installs `linux-image-6.12.122+deb13-amd64` and its
   headers at `6.12.122-1`, what trixie-security ships since 2026-12-16, from that suite's
   snapshot of `20261222T120000Z` with `check-valid-until=no`; a CI job
-  `Native Linux VM (Debian 6.12.122)` runs it, not as a required check. The default kernel stays
-  6.12.111 until the tag `v0.8.0-experimental` (maintainer's decision, journal 0366). The
+  `Native Linux VM (Debian 6.12.122)` runs it, not as a required check. The default kernel of
+  `make vm-test` stays 6.12.111, as journal 0366 decided before the tag. The
   evidence of the listing: the full suite, KASAN on upstream 6.12.122 and fstests `quick` on
   ext4, btrfs and XFS on the test host.
 - **`make rpm-test` on Fedora 45 takes its start kernel from Koji** (journal 0367). Fedora 45's
