@@ -259,3 +259,9 @@ wording goes to the maintainer in the release pull request.
 
 Remaining tag steps 5 to 7: the maintainer's approval, the sign-off, the pull request, the merge,
 the tag and its verification, the Arch recipe, the packages.
+
+*Note, 2026-12-25 (sign-off before the push):* the maintainer's sign-off rewrote the branch's
+commit identifiers; the trees did not change. The release commit on which the full VM suite and the
+full KASAN/lockdep suite passed, written `b1acb82e` above, is `f71b543b` on GitHub, with the same
+tree `040c3df7dab2`; `1127c908` is `071354ea` and `b2d0edba` is `722568bb`. The current-state
+pages (`CHANGELOG.md`, `docs/status.md`, `docs/status.pt-BR.md`) name `f71b543b`.
