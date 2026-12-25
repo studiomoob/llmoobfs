@@ -31,15 +31,21 @@ clone came from a bundle without the tag; nothing was built):
   `moobfs-dkms` (`Dependency included, but may not be needed ('dkms')`, as in journal 0356);
   nothing on the PKGBUILD or `moobfs-tools`.
 - `make arch-test` (under the host's VM lock, CPUs 0-3): rc 0, `MOOBFS_ARCH_PASS` on the Arch
-  cloud image 20261215; pacman installed both packages; `ARCH_REMOVED`: pacman removed both, the
-  dkms hook removed the module and the lower stayed readable with its attribute. 447 s under KVM;
-  the run took about 10 minutes with the build.
+  cloud image 20261215. **The first run without the test-only override:** the tag
+  `v0.8.0-experimental` carries the Arch row `7.3.*-arch1-*` (ADR-0060), so the package's own
+  `BUILD_EXCLUSIVE_KERNEL` lists the guest kernel. `ARCH_LISTED_BUILT_BY_HOOK`: DKMS built
+  `moobfs_layer` 0.8.0 for `7.3.8-arch1-1`, which loads (signed by the DKMS key);
+  `KERNEL_UNLISTED_SKIPPED`: for `7.3.9-zen1-1-zen` the hook built nothing; `ARCH_REMOVED`:
+  pacman removed both packages, the dkms hook removed the module and the lower stayed readable
+  with its attribute. 447 s under KVM; the run took about 10 minutes with the build.
 
 ## Limitations
 
-- As in journal 0356, the dkms hook builds the module only for kernels in
-  `scripts/supported-kernels`; no Arch kernel is on that list, so on a stock Arch kernel this
-  package installs the tools and skips the module.
+- The dkms hook builds the module only for kernels in the tag's `scripts/supported-kernels`:
+  Arch's `7.3.*-arch1-*` series; other Arch kernels (zen, lts, hardened) get the tools only.
+- ADR-0057 and ADR-0060 said the override stays while the PKGBUILD's tag predates the Arch
+  entry; that condition is over (dated notes added there). The override code in
+  `vm/arch-test/guest.sh` is kept, unused when the list has the row, for an older tag.
 - Not published: the AUR still refuses new registrations.
 
 ## Next step
