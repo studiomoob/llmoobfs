@@ -24,6 +24,7 @@ headers_version() {
 	6.12.111+deb13-amd64) echo 6.12.111-1 ;;
 	6.12.113+deb13-amd64) echo 6.12.113-1 ;;
 	6.12.115+deb13.1-amd64) echo 6.12.115-2 ;;   # trixie-security
+	6.12.122+deb13-amd64) echo 6.12.122-1 ;;   # trixie-security, snapshot of 2026-12-22 (journal 0369)
 	*) return 1 ;;
 	esac
 }
@@ -39,7 +40,8 @@ if [ "${1:-}" = --in-container ]; then
 	[ "$MOOB_REPRO_DEBS" = 1 ] && pkgs="$pkgs build-essential debhelper dh-dkms dh-python"
 	# Debian's mirrors dropped the three 6.12 builds on 2026-12-22; trixie-security's snapshot of
 	# 2026-12-15 has them (journal 0366)
-	echo 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/20261215T000000Z/ trixie-security main' >/etc/apt/sources.list.d/moob-snapshot.list
+	{ echo 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/20261215T000000Z/ trixie-security main'
+	  echo 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/20261222T120000Z/ trixie-security main'; } >/etc/apt/sources.list.d/moob-snapshot.list
 	# shellcheck disable=SC2086 # one word per package
 	{ apt-get update && apt-get install -y --no-install-recommends $pkgs; } >/out/apt.log 2>&1 ||
 		{ tail -n 20 /out/apt.log; exit 1; }

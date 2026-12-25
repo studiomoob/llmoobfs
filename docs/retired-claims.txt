@@ -817,3 +817,8 @@ Planned change, not current state (ADR-0059
 # Journal 0365, 2026-12-25: stage 3 is met with v0.8.0-experimental (ADR-0049, ADR-0051, journal 0363).
 Stage 3 (public), in progress
 Etapa 3 (pública), em andamento
+
+# 2026-12-23 (journal 0369, conditional on its runs): Debian's 6.12.122 entered the matrix
+Debian 6.12.111, 6.12.113 e 6.12.115,
+Debian kernels 6.12.111, 6.12.113 and 6.12.115 in a QEMU VM
+Debian 6.12.111, 6.12.113 and 6.12.115,

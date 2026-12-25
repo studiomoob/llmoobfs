@@ -7,7 +7,7 @@ document behind each statement. This page describes the code on the `main` of 20
 the directory-rename rebuild; `QUERY2` and the domains are specified in
 [spec-query-v2.md](spec-query-v2.md), the security findings in ADR-0011. It is a description of an **experimental research
 module**, not a compatibility promise: the UAPI versions are 1 (`QUERY`) and 2 (`QUERY2`) and may change, and the module
-has been tested on three kernel series only (Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 and 7.3.4
+has been tested on three kernel series only (Debian 6.12.111, 6.12.113, 6.12.115, 6.12.122, 7.3.3 and 7.3.4
 Ubuntu 7.0.0-43-generic, Arch 7.3.9-arch1-1, Fedora 45 7.3.9-300.fc45 and Tumbleweed
 7.3.8-1-default in QEMU; upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 under
 KASAN/UBSAN/lockdep;
