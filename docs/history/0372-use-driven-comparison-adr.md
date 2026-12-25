@@ -53,6 +53,11 @@ loss triggers, before any harness code or number exists.
   repository): ADR-0060, journal 0371, references §107 (on unmerged branches; `main` has §104),
   roadmap E14.
 
+- **The maintainer's answers to ADR-0061 §12 (2026-12-25, recorded here).** The first campaign
+  runs S3 and S6 with 1, 4 and 8 agents; the FUSE phase runs before E10's outside review, marked
+  exploratory until it; pgvector with row-level security joins in a later round; end to end,
+  one common MCP server with pluggable back ends. ADR-0061 §12 records them; it stays proposed.
+
 ## Alternatives considered
 
 - **Measure end to end only, through each competitor's own MCP server.** Rejected as the only
@@ -103,7 +108,5 @@ changes no stated state; they change when the ADR is accepted or the report is p
 
 ## Next step
 
-The maintainer accepts, amends or rejects ADR-0061 and answers its §12 (scale and concurrency of
-the first campaign; whether FUSE waits for E10's review; pgvector with row-level security later;
-the MCP server used end to end). If accepted, phase 1: the harness skeleton with `floor` and
+The maintainer accepts, amends or rejects ADR-0061 (its §12 is answered). If accepted, phase 1: the harness skeleton with `floor` and
 `moobfs`, smoke at S1 in a guest.

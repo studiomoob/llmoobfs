@@ -330,14 +330,17 @@ its own accepted ADR, one at a time (ADR-0042).
 - No change to `layer/`, the UAPI or the format as part of this track; triggers in §10 open
   their own items.
 
-## 12. Open questions for the maintainer
+## 12. Questions answered by the maintainer (2026-12-25)
 
-1. Concurrency and scale: 1, 4 and 8 agents at S3 and S6, or a smaller first campaign (S3 only).
-2. Whether the FUSE phase waits for E10's outside review, as proposed, or runs exploratory before.
-3. Whether pgvector with row-level security joins as a fourth competitor in a later round.
-4. Whether the end-to-end level uses `moobfs.mcp` and one common MCP server with pluggable
-   back ends for the competitors (proposed), or each competitor's own MCP server where one
-   exists.
+1. Scale: the first campaign runs S3 and S6 with 1, 4 and 8 agents.
+2. FUSE: the FUSE phase runs before E10's outside review, its results marked exploratory until
+   that review; this replaces the wait proposed in §9.
+3. pgvector with row-level security joins as a fourth competitor in a later round, after the
+   first three.
+4. End to end: one common MCP server (`moobfs.mcp`) with pluggable back ends for every system,
+   so that the difference measured is the query engine's.
+
+The ADR stays proposed until the maintainer accepts it.
 
 ## Consequences
 
