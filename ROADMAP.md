@@ -370,6 +370,35 @@ unless it is a security fix.
 | **E14 — A query scoped to a directory the caller opened** | P2 / M, kernel feature (layer/ and UAPI), first after v0.7.0-experimental; **done** and on `main`: the kernel part in PR 245 (2026-12-20), the Python library and MCP server in PR 246, the C tool in PR 248 (journals [0354](docs/history/0354-e14-scoped-query.md), [0361](docs/history/0361-e14-library-and-mcp.md), [0362](docs/history/0362-e14-cli-scoped-query.md)); in `v0.8.0-experimental` | [ADR-0054](docs/decisions/0054-query-scoped-to-an-opened-directory.md), accepted 2026-12-15 (ADR-0053 option E): a flag `MOOB_QUERY2_F_SCOPED` makes `QUERY2`, `QUERY2_BATCH` and `QUERY3` answer only for files below the directory the call is made on, with paths relative to it; each result proven by a lookup from it. | **Done.** Kernel (journal 0354): spec-query-v2 §4.7 written; step `scopedquery` on three lowers (the rename race widened, Landlock, bind mount, hiding mounts, equivalence); negative rounds and KASAN/lockdep as journal 0354 records; AI-assisted review (ADR-0042 3.4) made 2026-12-18, nothing critical or high, its findings addressed 2026-12-19 with the maintainer's decisions (the directories between the domain and the scope need read and search; the proof compares the generation). Merged in PR 245 (`07170030`, 2026-12-20), whose CI printed `SCOPEDQUERY_PASS` on Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 and 7.3.4 and Ubuntu 7.0.0-43, and under KASAN/lockdep on 6.12.116, 7.0.14, 7.3.3 and 7.3.4. User space: `moobfs.Scope` in the Python library and `--scope` in its MCP server (journal 0361, AI-assisted review addressed), merged in PR 246 (`00633fd9`, 2026-12-21); the C tool's `moobfs query --scoped` (journal 0362: no unscoped fallback, an older module told by `GET_INFO` or a probe; step `scopedquery` checks it against the filtered unscoped answer), PR 248. Left: the new 72-hour campaign on a `layer/` with E14 and the stage-3 tag (update of 2026-12-21 above). |
 | **E15 — Use-driven comparison: agents through MCP, several users on one tree** | P1 / L in all (harness and baseline M; each competitor M, FUSE S; campaign and report M), no layer/; **proposed** ([ADR-0061](docs/decisions/0061-use-driven-comparison-harness.md), [0372](docs/history/0372-use-driven-comparison-adr.md)), not started | The maintainer's direction of 2026-12-25: the next phase is driven by real use, compared with what people would use instead, and MoobFS improved where it loses. First scenario: agents reaching files through MCP servers, one Unix user each, over one tree, with `chmod`, `setfacl`, `chown`, renames, unlinks and changes behind the layer during load. Competitors: SQLite with a fanotify or inotify follower (root with a broker, and per user), E10's FUSE opponent (root and per user), Qdrant with a payload filter on a copied reader list; `find` + `getfattr` as the floor. Metrics: latency per query type, revocation and grant windows, leaks and misses against the lower kernel's own decision, freshness, memory and CPU, privilege and rootless use, cold start. | Accepted ADR; then the harness's `--dry-run` and a smoke run per system; the campaign with journal 0317's method (30 repetitions, bootstrap intervals, Mann-Whitney U) and a report journal that publishes every row, losses first; each trigger of ADR-0061 §10 opened as its own item (kernel features one per accepted ADR). |
 
+## Horizon to 2027-12, and what we will not do
+
+Added on 2026-12-25 ([journal 0374](docs/history/0374-silver-badge-documents.md)). The next twelve
+months as already decided or proposed; nothing here is new and nothing is a delivery date or a
+compatibility commitment. Effort: S (hours), M (one to three days), L (a week or more), estimates
+of work, not calendar time. The tables above keep each item's validation.
+
+| Intention | State on 2026-12-25 | Effort |
+| --- | --- | --- |
+| A use-driven comparison: agents reaching one tree through MCP servers, one Unix user each, against the systems people would use instead, and improvements where MoobFS loses | Proposed by the maintainer's direction of 2026-12-25; its ADR and roadmap item are on a branch (proposed, pending merge) | L |
+| E10, a measured case against FUSE | Prepared, not run (row E10 above) | M |
+| Packages of `v0.8.0-experimental`: the signed apt repository, COPR, OBS and the AUR | Recipes and install tests on `main` (ADR-0056, ADR-0057); publishing waits for the maintainer's decision and accounts | S per channel |
+| Debian's 6.12.122 kernel in the matrix | Prepared on a branch, not merged | S |
+| OpenSSF Best Practices silver badge | The four missing documents written (journal 0374); the form is the maintainer's | S |
+| E11 step 3, E7 and E8 | Open rows above | M, L, L |
+| A second reviewer of the kernel code | Called for in [help-wanted](docs/help-wanted.md); no one yet | — |
+| The items under "Depends on validation" below | Not scheduled; each needs its evidence first | — |
+
+What we will not do, each with the decision that says so:
+
+- Replace the kernel module with FUSE or a user-space API ([ADR-0052](docs/decisions/0052-why-not-fuse.md), `AGENTS.md` "Scope and validation").
+- Change `layer/` or the UAPI for one client's need; client-specific behavior lives in an adapter (`AGENTS.md`).
+- Change the on-disk conventions or the UAPI without a specification, tests of invalid inputs and an explicit compatibility decision, or add more than one kernel feature at a time, each by its own accepted ADR ([ADR-0042](docs/decisions/0042-no-human-review-gate-and-kernel-features-one-at-a-time.md)).
+- Persist the index before measurements justify it (row "Index persistence" below, [ADR-0045](docs/decisions/0045-m4-final-campaign.md)).
+- Accept user-namespace or idmapped mounts without a new ADR ([ADR-0011](docs/decisions/0011-threat-and-credential-model.md), "Credentials").
+- Provide encryption or confidentiality against root; the lower's dm-crypt or fscrypt serve that ([ADR-0011](docs/decisions/0011-threat-and-credential-model.md), non-promise 1).
+- Backport fixes to older tags: the latest stage-3 tag and `main` are supported ([SECURITY.md](SECURITY.md), [ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md) item 6).
+- Call any release stable or production-ready before its stage's criteria are met ([ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md)).
+
 ## Depends on validation
 
 These are deliberately **not** scheduled: each is conditioned on M4 results or

@@ -771,7 +771,7 @@ Every document under `docs/`, with its language, is listed in the [docs index](d
 | Which kernels are supported, and what may change between versions? | [compatibility.md](docs/compatibility.md) | EN |
 | The kernel matrix and the known limitations, on one page | [matrix-and-limits.md](docs/matrix-and-limits.md) | EN |
 | How can I help? | [help-wanted.md](docs/help-wanted.md) | EN |
-| Changes, governance, conduct, security | [CHANGELOG.md](CHANGELOG.md), [GOVERNANCE.md](GOVERNANCE.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md) | EN |
+| Changes, governance, conduct, security | [CHANGELOG.md](CHANGELOG.md), [GOVERNANCE.md](GOVERNANCE.md) (roles, continuity of access), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md), [assurance case](docs/assurance-case.md) | EN |
 
 Git records exact changes; journals record concise rationale, experiments and results. Future
 work must distinguish proposals from implemented and tested behavior.

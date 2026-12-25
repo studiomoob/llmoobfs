@@ -2914,3 +2914,20 @@ not read or measured, in this work.
   <https://www.postgresql.org/docs/current/ddl-rowsecurity.html>: the "pgvector with row-level
   security" candidate the maintainer placed in a later round of the comparison harness
   (ADR-0061, proposed; journal 0372).
+
+## 110. The OpenSSF Best Practices silver criteria: roles, continuity, roadmap and assurance case (journal 0374)
+
+- OpenSSF Best Practices badge, criteria for the silver level, <https://www.bestpractices.dev/en/criteria/1>,
+  and the criteria's source, `criteria/criteria.yml` and `config/locales/en.yml` of
+  <https://github.com/coreinfrastructure/best-practices-badge>, read on 2026-12-25: the criteria
+  `roles_responsibilities`, `access_continuity`, `documentation_roadmap` and `assurance_case`
+  answered by `GOVERNANCE.md`, `ROADMAP.md` and `docs/assurance-case.md`. The project's entry:
+  <https://www.bestpractices.dev/projects/15408>.
+- J. H. Saltzer and M. D. Schroeder, "The Protection of Information in Computer Systems",
+  Proceedings of the IEEE 63(9), 1278–1308, 1975, doi:10.1109/PROC.1975.9939; the design
+  principles of its section I.A.3 (economy of mechanism, fail-safe defaults, complete mediation,
+  open design, separation of privilege, least privilege, least common mechanism, psychological
+  acceptability), as mapped in `docs/assurance-case.md` §4.
+- MITRE, Common Weakness Enumeration, the entries cited in `docs/assurance-case.md` §5:
+  <https://cwe.mitre.org/data/definitions/20.html>, `200`, `269`, `284`, `362`, `367`, `400`,
+  `416`, `125`, `494`, `770`, `787`, `829`, `862` and `908` (same URL form, `<id>.html`).

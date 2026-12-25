@@ -183,6 +183,12 @@ the project uses: [docs/security-operations.md](docs/security-operations.md).
 The same contact is published at
 `https://studiomoob.github.io/llmoobfs/.well-known/security.txt`.
 
+## Assurance case
+
+What is protected and from whom, the trust boundaries, the claims with their evidence, the design
+principles applied, the countermeasures for common weakness classes and the residual risks, on one
+page: [docs/assurance-case.md](docs/assurance-case.md).
+
 ## Current boundaries
 
 The [review of 2026-10-20](docs/history/0144-independent-review.md) found two defects beyond
