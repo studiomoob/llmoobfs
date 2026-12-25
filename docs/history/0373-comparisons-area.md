@@ -21,8 +21,8 @@ a branch not yet merged). Until now the measured comparisons were spread over th
    reader has `site/pt/comparisons.html`. Only the README and the status page keep `*.pt-BR.md`
    mirrors.
 2. **Generated, not hand-written.** The pages are produced by `scripts/site-journey.py`, like the
-   agent-trials page, and linked from the journey pages' secondary navigation, not from the
-   top navigation; whether to promote them is left to the maintainer.
+   agent-trials page, and linked from the journey pages' secondary navigation. *Updated the same
+   day by the maintainer's decision (below):* also in the top navigation and on the home page.
 3. **Only recorded numbers, each with its journal.** M4 (journal 0317, with the fallback
    correction of 0319), the `udx` baseline (0092, 0094, the decision of 0095), the agent trials
    (0344), the G6 client (0314), the layer's cost against the bare lower (0317, 0321, by
@@ -41,6 +41,21 @@ a branch not yet merged). Until now the measured comparisons were spread over th
    `scripts/check-retired-claims.sh` reads, and `docs/public-surfaces.md` lists it with its site
    pages.
 
+## The maintainer's decisions of 2026-12-25
+
+Taken after the first commit of this branch, on the audit of the public surfaces made alongside
+it (kept outside the repository):
+
+1. **The comparisons page goes into the site's top navigation**, in English and Portuguese, on
+   every page that carries it (the generated pages through `scripts/site-journey.py`; `index.html`,
+   `guide.html`, `plan.html` and the header of `faq.html`, which `scripts/site-faq.py` does not
+   generate, by hand), **and gets a card on the home page** (`site/index.html`, among the
+   documentation links). The site has no Portuguese home page, so there is no Portuguese card.
+2. **The audit's corrections are applied later**, in one batch after the post-tag queue (the
+   `prep/*` branches and pull requests 253 and 256) is merged, not on this branch.
+3. **The bodies of the pinned issues and of the welcome discussion** are drafted outside the
+   repository and pasted by the maintainer; nothing is edited on GitHub by an agent.
+
 ## Changes
 
 - `docs/comparisons.md` (new).
@@ -48,6 +63,8 @@ a branch not yet merged). Until now the measured comparisons were spread over th
   journey pages' navigation; `site/comparisons.html`, `site/pt/comparisons.html` generated, and
   the ten other generated pages regenerated (only their navigation line changed).
 - `site/sitemap.xml`: the two pages.
+- Second commit (decision 1 above): the link in the top navigation of every page and a card on
+  `site/index.html`.
 - `README.md`, `README.pt-BR.md`: one line in "Compared with plain files, SQLite and memory
   frameworks" / "Comparado com arquivos comuns, SQLite e frameworks de memória".
 - `docs/README.md` (index), `docs/public-surfaces.md` (inventory), `scripts/check-retired-claims.sh`

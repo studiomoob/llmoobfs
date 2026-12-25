@@ -131,7 +131,7 @@ MILESTONES = [
 
 T = {
  'en': dict(lang='en', other='pt', other_label='Português', home='index.html', prefix='',
-   nav=[('guide.html', 'Documentation'), ('plan.html', 'Plan'), ('journey.html', 'Journey'), ('faq.html', 'FAQ')],
+   nav=[('guide.html', 'Documentation'), ('plan.html', 'Plan'), ('journey.html', 'Journey'), ('comparisons.html', 'Comparisons'), ('faq.html', 'FAQ')],
    journey_title='Journey', journey_desc='How MoobFS got here, milestone by milestone, from the first question to the current tests, with every step linked to its journal.',
    journey_lead='Every work session of the project is recorded in a journal: what was asked, what was decided, what was tested and what failed. This page picks the milestones. The full list is the journal index.',
    full='The full journal index', full_note='journals are in English',
@@ -144,7 +144,7 @@ T = {
    compare_title='Comparisons', compare_desc='What MoobFS has been measured against (SQLite, a user-space index, MCP file servers), what is not compared yet, and the coming comparison harness.',
    updated='Updated'),
  'pt': dict(lang='pt-BR', other='en', other_label='English', home='../index.html', prefix='../',
-   nav=[('../guide.html', 'Documentação (inglês)'), ('../plan.html', 'Plano (inglês)'), ('journey.html', 'Trajetória'), ('../faq.html', 'Perguntas (inglês)')],
+   nav=[('../guide.html', 'Documentação (inglês)'), ('../plan.html', 'Plano (inglês)'), ('journey.html', 'Trajetória'), ('comparisons.html', 'Comparações'), ('../faq.html', 'Perguntas (inglês)')],
    journey_title='Trajetória', journey_desc='Como o MoobFS chegou até aqui, marco a marco, da primeira pergunta aos testes de hoje, com cada passo ligado ao seu diário.',
    journey_lead='Cada sessão de trabalho do projeto fica registrada num diário: o que foi pedido, o que se decidiu, o que foi testado e o que deu errado. Esta página escolhe os marcos. A lista completa é o índice dos diários.',
    full='O índice completo dos diários', full_note='os diários são em inglês',
