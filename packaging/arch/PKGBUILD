@@ -13,7 +13,7 @@
 # 3), the module is not built on Arch by this package.
 pkgbase=moobfs
 pkgname=(moobfs-dkms moobfs-tools)
-pkgver=0.7.0
+pkgver=0.8.0
 _tag=v${pkgver}-experimental
 pkgrel=1
 pkgdesc='Stacking Linux filesystem that indexes typed user.moob.* attributes (experimental)'
@@ -28,7 +28,7 @@ options=(!debug)
 source=("https://github.com/studiomoob/llmoobfs/releases/download/${_tag}/llmoobfs-${_tag}.tar.gz")
 # the release's own llmoobfs-<tag>.tar.gz.sha256; the Sigstore bundle next to it is checked by
 # the maintainer at each update (ADR-0057, decision 5), since makepkg verifies OpenPGP only
-sha256sums=('86cecb06f0737e3dabbb3df1cd217c736bc7dfb9f1b6ca7b86a1f59c39bf6b39')
+sha256sums=('9b93b573704b33b08e1e9abd47092cfce02c6799c5790fb9d17f46553ef6fc1b')
 
 _src=llmoobfs-${_tag}
 _tools=(moobfs moobfs-attr moobfs-check moobfs-index)
