@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **`make rpm-test` on Fedora 45 takes its start kernel from Koji** (journal 0367). Fedora 45's
+  `updates` replaced `7.3.9-300.fc45` with 7.3.10 by 2026-12-22, and phase `p` installed 7.3.9
+  from there by name. It now downloads Koji's five 7.3.9 RPMs, checks each against a SHA-256 pin
+  (the four that `vm/distro-kernel.sh` also pins carry the same hashes, which
+  `scripts/check-pins.sh` now checks) and installs the files; the kernels and the upgrade it
+  tests are unchanged. Tumbleweed has no permanent archive: its cloud image has left the mirrors
+  (the test host's cache keeps it) and history snapshots 20261216 and 20261218 go in January
+  2027; the test now fails with a message naming the missing image or snapshot. Arch's pins
+  already come from the Arch Linux Archive.
+
 ## v0.8.0-experimental — 2026-12-25
 
 The first tag of stage 3, the public release ([ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md)),
