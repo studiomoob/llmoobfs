@@ -6,7 +6,8 @@
 # suite's snapshot of 2026-12-15, which lists all three (journal 0366). 6.12.122, what trixie-security
 # ships since 2026-12-16, comes from its snapshot of 2026-12-22, 12:00 UTC (journal 0369).
 ARG MOOB_BASE=debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f
-FROM $MOOB_BASE
+# Braced so that OpenSSF Scorecard, which substitutes only ${NAME}, sees the digest (journal 0375).
+FROM ${MOOB_BASE}
 ARG MOOB_DEBIAN_KERNEL=6.12.111
 # MOOB_ARCH=s390x: Debian's s390x build of 6.12.111 and QEMU's s390x system emulator, for the
 # exploratory big-endian run of journal 0280. The amd64 default installs what it always did.
