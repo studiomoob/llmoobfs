@@ -4,9 +4,9 @@
 #   echo 'virtme-ng==<version>' > /tmp/kasan-requirements.in
 #   pip-compile --generate-hashes --allow-unsafe --strip-extras --no-header \
 #     --output-file vm/kasan-requirements.txt /tmp/kasan-requirements.in   # pip-tools 7.4.1, Python 3.12
-argcomplete==3.8.0 \
-    --hash=sha256:0114d634013e11ac92cc329b3a7d886c3506e98ddc7bb23c99b1782aacc8b8bd \
-    --hash=sha256:1fcc7b143e22a22b04629773a40751fb78976bc9cc0912f1fef6c70b51b48ef9
+argcomplete==3.9.3 \
+    --hash=sha256:4a5c5e3fa695b75c0d8691c9240d9720c076f22590009f34f3ee5695f8bef138 \
+    --hash=sha256:ef2964bcf8ec0b46015be696bf5fa2ad78e2f3b176163da58a0439f01a11cc3b
     # via virtme-ng
 certifi==2026.11.20 \
     --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f \
