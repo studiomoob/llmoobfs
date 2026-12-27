@@ -11,7 +11,7 @@ The layer module has been tested on three kernel series (Debian 6.12.111, 6.12.1
 Tumbleweed 7.3.8-1-default in QEMU, upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 under KASAN/lockdep), over ext4, btrfs and XFS, in a
 VM; the M1 module on 6.12 only. The
 attribute index lives only in RAM, built per domain by the first query on it and released under
-memory pressure (ADR-0012). The UAPI (v1 and v2) may
+memory pressure (ADR-0012). The UAPI (v1, v2 and v3, `QUERY3`) may
 change. The M4 measurements (journal 0317) come from one host. Our own tests and reviews keep
 finding kernel-side defects (the README banner and `CHANGELOG.md` list them);
 there has been no independent human review of the kernel code, only automated tools and AI-assisted reviews (two source reviews by AI assistants, journals 0111 and 0114;
@@ -195,7 +195,7 @@ code, docs, site or commit messages unless it cites an evidence file in the
 repository (for example `build/bench/<date>/...` attached to a journal entry)
 with the command, kernel, hardware, repetitions and the raw numbers. The
 benchmark methodology is in [docs/benchmark-plan.md](docs/benchmark-plan.md)
-and [docs/benchmark-harness.md](docs/benchmark-harness.md) (M4, not started).
+and [docs/benchmark-harness.md](docs/benchmark-harness.md) (M4; final report in journal 0317).
 
 ## Labels
 
