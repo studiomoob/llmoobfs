@@ -12,6 +12,10 @@ script and the VM test, done in journal 0356; M again for the Arch row of decisi
 job on an Arch kernel and the weekly drift build), when the maintainer takes it; S per tag for the
 AUR update of decision 5. Estimates, not labor time.
 
+*Note, 2026-12-25:* the PKGBUILD now takes `v0.8.0-experimental`, which carries the Arch row;
+`make arch-test` passed with the package's own list, without the test-only override (journal
+0376).
+
 User space and packaging only: nothing under `layer/`, `include/` (UAPI) or the on-disk
 conventions changes. Builds on [ADR-0028](0028-dkms-and-debian-packages.md) (the Debian DKMS
 packages, whose split, contents and kernel list it reuses) and

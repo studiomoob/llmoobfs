@@ -384,3 +384,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0366 — Debian's 6.12.111, 6.12.113 and 6.12.115 from trixie-security's snapshot of 2026-12-15, after Debian's mirrors dropped them](0366-debian-6-12-kernels-from-snapshot.md)
 - [0367 — The distribution package tests' pins against permanent archives: Fedora's start kernel of `make rpm-test` from Koji; Tumbleweed's pins expire](0367-distro-package-pins-from-archives.md)
 - [0369 — Debian's 6.12.122 prepared for the matrix, to merge after the tag; M1 left out from 6.12.117 (issue #254), vm-test, fstests and KASAN passed](0369-debian-6-12-122-prepared.md)
+- [0376 — The Arch recipe at 0.8.0: PKGBUILD and .SRCINFO on the tag v0.8.0-experimental, built and installed in the Arch VM](0376-arch-recipe-0-8-0.md)

@@ -123,3 +123,7 @@ conventions changes.
   with a negative round.
 - `make rpm-test` no longer overrides `BUILD_EXCLUSIVE_KERNEL`; `make arch-test` still does
   while the PKGBUILD's tag, `v0.7.0-experimental`, predates the Arch entry.
+
+*Note, 2026-12-25:* the PKGBUILD now takes `v0.8.0-experimental`, which carries the Arch row;
+`make arch-test` passed with the package's own list, without the test-only override (journal
+0376).
