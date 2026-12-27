@@ -628,6 +628,12 @@ all three. On Tumbleweed nothing rebuilds the module after a kernel upgrade unle
 administrator enables `dkms.service` (or runs `dkms autoinstall` before rebooting); the package
 does not enable it (maintainer's decision, 2026-12-21), and the test does that documented step.
 
+*Note, 2026-12-27 (journals [0363](history/0363-stage3-campaign-on-main.md),
+[0365](history/0365-v0-8-0-release-preparation.md) and 0377):* stage 3 is met; its first tag,
+`v0.8.0-experimental`, was cut on 2026-12-25 on the merge `ca430f88`, and its release is
+published and verified. Separate steps, still open: the packages of `0.8.0` in the apt
+repository (it serves `0.7.0` and `0.6.2`) and publication on COPR, OBS and the AUR.
+
 ## 9. Repository files that would need to change
 
 This document creates only `docs/distribution-strategy.md`.
