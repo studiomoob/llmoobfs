@@ -176,6 +176,9 @@ host: `~/k122.log`, `~/k122-vmtest.log`, `~/k122-fst-*-console.log`, `~/k122-kas
 
 - M1, the frozen image-format prototype, is not run on 6.12.117 and later until issue #254 is
   fixed; the layer, which the packages install, ran in full.
+- *Note of 2026-12-24 (journal 0371):* issue #254 is fixed by journal 0371's branch, stacked on
+  this one for the merge after the tag, and that branch's last commits remove the skip from
+  `vm/in-container.sh`: M1 runs on 6.12.117 and later again, 7.x stays without M1.
 - The CI job has not run on GitHub; its first run is this branch's pull request.
 - KASAN ran on kernel.org's 6.12.122 with `vm/kasan.config`, not on Debian's build, and not in
   CI; the workflow's 6.12 pin (6.12.116) is unchanged.
@@ -187,3 +190,6 @@ host: `~/k122.log`, `~/k122-vmtest.log`, `~/k122-fst-*-console.log`, `~/k122-kas
 After the tag `v0.8.0-experimental`: rebase on `main`, sign, and open the pull request with the
 maintainer's approval; merge after CI with a new approval. Later, issue #254 (M1's FIEMAP past
 the end) as a kernel correction with its regression test, negative round and KASAN.
+
+*Note of 2026-12-24:* issue #254 is fixed by journal 0371 (branch `claudiofp/m1-fiemap-hole`),
+which merges after this branch; the skip of M1 from 6.12.117 is removed on top of both.
