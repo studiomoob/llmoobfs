@@ -110,7 +110,9 @@ injection and syzkaller provide additional coverage.
 ## 9. What is not implemented?
 A persistent index (it lives in RAM and each domain's part is built by its first query),
 user-namespace and idmapped mounts (both refused, as is an idmapped mount as `lower=`), batch
-reads of results, a change cursor, revisions, published packages (DKMS and `.deb` packages are built and tested in a VM only, journal 0229), a stable UAPI, and the full
+reads of results, a change cursor, revisions, published packages outside Debian (the Debian
+packages are in a signed apt repository, ADR-0041 and ADR-0055; the RPM and Arch packages are
+built and tested in VMs, not published, ADR-0056 and ADR-0057), a stable UAPI, and the full
 xfstests suite.
 [`docs/spec-m3.md`; `docs/distribution-strategy.md`; `ROADMAP.md`]
 
@@ -140,7 +142,7 @@ Prior art in agent filesystems such as YoloFS (2026) is acknowledged.
 ## 13. What is proven and what is still a hypothesis?
 Shown in the author's VM runs: answers equal to the oracle, isolation between users and domains
 on three lower filesystems, git and SQLite acceptance, and the suite under KASAN, UBSAN and
-lockdep on kernel 6.12.112. Measured on one host, in the M4 final report (journal 0317: the
+lockdep on upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4. Measured on one host, in the M4 final report (journal 0317: the
 current module, 30 repetitions with intervals, ext4, btrfs and XFS, three synthetic data
 profiles): `QUERY2` on one domain took 0.27 to 0.58 of the time of SQLite with a 256 MiB cache
 on five shapes at profile 8, and was faster than SQLite and a user-space per-domain index in all
