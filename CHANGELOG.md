@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- **Public surfaces brought in step after `v0.8.0-experimental`** (journal 0377, from an audit of
+  2026-12-25). The landing page no longer says the tags come without packaging or support and
+  names UAPI v3, the supported tag, the apt repository and PyPI, with E14 and stage-3 cards; the
+  test guide lists every kernel `make install` accepts and says the Debian packages are
+  published; ADR-0031 reads "accepted" on every page; the README, the site and the FAQ name the
+  two 72-hour syzkaller campaigns and the KASAN kernels of the harness; the README's security
+  property covers scoped calls; ROADMAP records step (3) done, E10 free to start and the public
+  release met; help-wanted and ROADMAP move issue #195's route to `v0.8.0-experimental` (the
+  issue's own text is the maintainer's to edit); the current-state sections of adoption-risks and
+  security-roadmap start from the tag; ADR-0049 and distribution-strategy §8 gain dated notes that
+  stage 3 is met. A directory rename is no longer described as giving false negatives until
+  remount: since ADR-0012 the next query builds the renamed domain again (matrix, architecture
+  overview; dated corrections in distribution-strategy). The old wordings are in
+  `docs/retired-claims.txt`.
+- **Correction to the notes of `v0.8.0-experimental`** (journal 0377): ADR-0059 is accepted and
+  `moobfs` 0.1.0 is on PyPI; the entry "The Python library is prepared for PyPI; nothing is
+  published" describes the state of 2026-12-18, and the install from PyPI in a fresh environment,
+  listed there as not checked, was checked on 2026-12-22 in a clean container, with the
+  attestations verified (journal 0359). The tagged section is left as released.
+
 - **Scorecard pinning** (journal 0375): `vm/Dockerfile` writes `FROM ${MOOB_BASE}` so that
   Scorecard reads the pinned digest (to be confirmed by the CI's VM jobs);
   [ADR-0062](docs/decisions/0062-release-provenance-after-slsa-generator.md), proposed, replaces
