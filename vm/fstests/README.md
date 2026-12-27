@@ -181,6 +181,25 @@ had never run before.
 | --- | --- | --- | --- |
 | Ubuntu `7.0.0-43-generic`, 2026-11-10/11, `exclude-quick.txt` (and `exclude-quick-btrfs.txt` on btrfs), before `generic/798` was excluded | 630 passed, `generic/798` failed | 629 passed, `generic/798` failed | 630 passed, `generic/798` failed |
 
+## Debian 6.12.122 (journal 0369)
+
+Debian's `6.12.122+deb13-amd64` from trixie-security's snapshot of `20261222T120000Z`, booted by
+`MOOB_KVER` in the guest on the dedicated host (which runs 6.12.111), module built from
+`9bff71d7`, 2026-12-23, with `exclude-quick.txt` (and `exclude-quick-btrfs.txt` on btrfs). Each
+run ended with `Passed all`, no failure and no kernel diagnostic; the `CPA detected W^X
+violation` warning described under step 3 did not appear in any of the three consoles. Against
+the per-test lists of 6.12.113, the only changes are the two exclusions decided since
+(`generic/798`, and `generic/301` on btrfs). Per test:
+[`results-ext4-quick-6.12.122.txt`](results-ext4-quick-6.12.122.txt),
+[`results-btrfs-quick-6.12.122.txt`](results-btrfs-quick-6.12.122.txt),
+[`results-xfs-quick-6.12.122.txt`](results-xfs-quick-6.12.122.txt).
+
+| Lower | Guest time | `./check` |
+| --- | --- | --- |
+| ext4 | 7 832 s | Passed all 630 tests |
+| btrfs | 9 126 s | Passed all 629 tests |
+| XFS | 8 943 s | Passed all 630 tests |
+
 ## Group `auto`, three lower filesystems (journal 0239)
 
 `sh vm/fstests-local.sh ~/fstests <lower> -g auto -E "$PWD/vm/fstests/exclude-quick.txt"` on

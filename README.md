@@ -70,7 +70,7 @@ this directory have `kind = decision`" without a second database kept in step.
 
 **Not yet if** you need production guarantees, a kernel other than
 Debian's `6.12.111+deb13-amd64`, `6.12.113+deb13-amd64`, `6.12.115+deb13.1-amd64`,
-`7.3.3+deb14-amd64` or `7.3.4+deb14-amd64`, Ubuntu 26.04's `7.0.0-*-generic` series (tested on `7.0.0-43-generic`), and the 7.3 series of Arch Linux (`7.3.*-arch1-*`, tested on `7.3.9-arch1-1`), Fedora 45 (`7.3.*-*.fc45.x86_64`, tested on `7.3.9-300.fc45.x86_64`) and openSUSE Tumbleweed (`7.3.*-*-default`, tested on `7.3.8-1-default`), macOS or Windows, a rootless container that mounts by itself, semantic or
+`6.12.122+deb13-amd64`, `7.3.3+deb14-amd64` or `7.3.4+deb14-amd64`, Ubuntu 26.04's `7.0.0-*-generic` series (tested on `7.0.0-43-generic`), and the 7.3 series of Arch Linux (`7.3.*-arch1-*`, tested on `7.3.9-arch1-1`), Fedora 45 (`7.3.*-*.fc45.x86_64`, tested on `7.3.9-300.fc45.x86_64`) and openSUSE Tumbleweed (`7.3.*-*-default`, tested on `7.3.8-1-default`), macOS or Windows, a rootless container that mounts by itself, semantic or
 vector search, or a home for data you cannot lose. SQLite or plain files are the better choice
 then ([when-not-to-use.md](docs/when-not-to-use.md)).
 
@@ -79,7 +79,7 @@ then ([when-not-to-use.md](docs/when-not-to-use.md)).
 | Path | Needs | Where |
 | --- | --- | --- |
 | Watch it run in a disposable VM; nothing is installed on your machine | Docker; 7 to 8 minutes on an x86-64 runner, longer on Apple Silicon | [Try it in a VM](#try-it-in-a-vm) |
-| Install it on a dedicated test host, mount it at boot, give users their directories | Debian 13 with kernel `6.12.113+deb13-amd64` (a fresh install), `6.12.115+deb13.1-amd64` (an updated one) or `6.12.111+deb13-amd64`, or Debian's `7.3.4+deb14-amd64` or `7.3.3+deb14-amd64` (sid, layer module only); or Ubuntu 26.04 (or 24.04 with the HWE kernel) on a `7.0.0-*-generic` kernel, tested on `7.0.0-43-generic` (layer module only); or Arch Linux, Fedora 45 or openSUSE Tumbleweed on a 7.3 kernel of its row in [docs/matrix-and-limits.md](docs/matrix-and-limits.md) (layer module only), root, Secure Boot off (or the experimental DKMS packages from the project's signed apt repository, the module signed by a key you enrol) | [docs/operations.md](docs/operations.md) |
+| Install it on a dedicated test host, mount it at boot, give users their directories | Debian 13 with kernel `6.12.113+deb13-amd64` (a fresh install), `6.12.122+deb13-amd64` (an updated one), `6.12.115+deb13.1-amd64` or `6.12.111+deb13-amd64`, or Debian's `7.3.4+deb14-amd64` or `7.3.3+deb14-amd64` (sid, layer module only); or Ubuntu 26.04 (or 24.04 with the HWE kernel) on a `7.0.0-*-generic` kernel, tested on `7.0.0-43-generic` (layer module only); or Arch Linux, Fedora 45 or openSUSE Tumbleweed on a 7.3 kernel of its row in [docs/matrix-and-limits.md](docs/matrix-and-limits.md) (layer module only), root, Secure Boot off (or the experimental DKMS packages from the project's signed apt repository, the module signed by a key you enrol) | [docs/operations.md](docs/operations.md) |
 | Give each agent in a Docker or Podman container its own memory | A host mount; the container gets its domain directory under the owner's uid | [docs/container-integration.md](docs/container-integration.md) |
 | Query it from the shell or a script | The `moobfs` command, installed by the test-host guide: `moobfs query <domain> kind eq string decision` | [docs/tools.md](docs/tools.md#moobfs) |
 | Use it from your own program | Files, `setxattr` and one ioctl, or the experimental Python library `moobfs`, on PyPI since 2026-12-22 (`pip install moobfs`; ADR-0059), which falls back to the same answers without the module and adds IN, OR and more than four terms over the kernel's answers (journal 0341) | [python/README.md](python/README.md), [client-contract.md](docs/client-contract.md) |
@@ -187,7 +187,7 @@ Facts as of 2026-11-12:
   ([0327](docs/history/0327-stage3-syzkaller-campaign.md)). *Note, 2026-12-18:* it does not count
   for a tag of `main`, whose `layer/` changed after it (a type alias for Linux 7.4 and the version
   string); the stage-3 tag waits for a new 72-hour campaign after roadmap item E14 (ADR-0054). *Update, 2026-12-21 (journal 0363):* the stage-3 tag will be `v0.8.0-experimental`; the campaign runs on `main` after the module version `0.8.0` and the scoped calls of the syzkaller description are merged, and its replay must finish; not started. *Update, 2026-12-21 (journal 0365):* the release commit of `v0.8.0-experimental` is prepared. *Update, 2026-12-25 (journal 0363):* the stage-3 syzkaller campaign (ADR-0051) passed on snapshot `main-4a01a26f`, whose `layer/` and UAPI header equal the tag's: 72 hours of fuzzing from 2026-12-21 20:41 to 2026-12-24 20:41 Brasília time, 2,896,341 executions, no open report, coverage 15,949 with no growth in its last 7 hours, and a finished replay of 1,164 programs.
-- **Kernels**, in VMs, on every pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 and 7.3.4,
+- **Kernels**, in VMs, on every pull request: Debian 6.12.111, 6.12.113, 6.12.115, 6.12.122, 7.3.3 and 7.3.4,
   Ubuntu 26.04's 7.0.0-43, Arch's 7.3.9-arch1-1, Fedora 45's 7.3.9-300 and Tumbleweed's 7.3.8-1
   in QEMU (the last three since 2026-12-19, [journal 0360](docs/history/0360-matrix-arch-fedora-tumbleweed.md)), and upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 under
   KASAN/UBSAN/lockdep; on 7.0 and 7.3 the layer module only; x86-64; lower filesystems ext4,
@@ -563,8 +563,8 @@ KASAN harness runs the layer suite), and no benchmark exists.
   required pull-request checks passed before that batch merged.
   `v0.4.1-experimental` still contains both defects; `v0.5.0-experimental` has the fixes.
 
-- Three kernel series tested, x86-64, in a VM: 6.12 (Debian 6.12.111, 6.12.113 and 6.12.115,
-  upstream 6.12.116 under KASAN), 7.0 (Ubuntu 26.04's 7.0.0-43-generic, upstream 7.0.14 under
+- Three kernel series tested, x86-64, in a VM: 6.12 (Debian 6.12.111, 6.12.113, 6.12.115 and 6.12.122,
+  upstream 6.12.116 and 6.12.122 under KASAN), 7.0 (Ubuntu 26.04's 7.0.0-43-generic, upstream 7.0.14 under
   KASAN; `make install` and DKMS accept Ubuntu's whole `7.0.0-*-generic` series, ADR-0036) and 7.3
   (Debian 7.3.3 and 7.3.4, Arch's 7.3.9-arch1-1, Fedora 45's 7.3.9-300.fc45 and Tumbleweed's
   7.3.8-1-default, upstream 7.3.3 and 7.3.4 under KASAN; `make install` and DKMS accept the 7.3

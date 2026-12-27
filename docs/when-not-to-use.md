@@ -108,10 +108,10 @@ These limits update the cases discussed in the value assessment, §9.6.
   leaves out what Smack hides from the caller (one run, one kernel,
   [journal 0294](history/0294-smack-run.md)).
 - **Your kernel is outside the tested matrix.** Only Debian 6.12.111, 6.12.113, 6.12.115,
-  7.3.3 and 7.3.4, Ubuntu 7.0.0-43-generic, Arch 7.3.9-arch1-1, Fedora 45 7.3.9-300.fc45 and
+  6.12.122, 7.3.3 and 7.3.4, Ubuntu 7.0.0-43-generic, Arch 7.3.9-arch1-1, Fedora 45 7.3.9-300.fc45 and
   openSUSE Tumbleweed 7.3.8-1-default (QEMU; on 7.0 and 7.3 the layer module only) and upstream
-  6.12.112 (KASAN; on arm64 too, under emulation, as an exploratory job), 6.12.116, 7.0.14,
-  7.3.3 and 7.3.4 (KASAN, journals 0272, 0275, 0281 and 0287) have run the module. Ubuntu's other
+  6.12.112 (KASAN; on arm64 too, under emulation, as an exploratory job), 6.12.116, 6.12.122, 7.0.14,
+  7.3.3 and 7.3.4 (KASAN, journals 0272, 0275, 0281, 0287 and 0369) have run the module. Ubuntu's other
   `7.0.0-*-generic` releases (ADR-0036) and the other 7.3 releases of Arch, Fedora 45 and
   Tumbleweed (`7.3.*-arch1-*`, `7.3.*-*.fc45.x86_64`, `7.3.*-*-default`, ADR-0060, journal 0360)
   are accepted by `make install` and DKMS but were not tested; other kernels are not promised to compile or behave

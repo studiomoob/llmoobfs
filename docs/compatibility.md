@@ -31,6 +31,7 @@ On 7.0 and 7.3 only the layer module (`layer/`) builds and is tested; the M1 rea
 | Debian 6.12.111+deb13-amd64 | yes, every pull request | no (distribution kernel) | yes, three lower filesystems, by hand |
 | Debian 6.12.113+deb13-amd64 | yes, every pull request (first passed in PR 148) | no (distribution kernel) | yes, three lower filesystems, on the dedicated host (journal 0206) |
 | Debian 6.12.115+deb13.1-amd64 | yes, every pull request (job added in journal 0277) | no (distribution kernel) | yes, three lower filesystems, on the dedicated host (journal 0272; btrfs with `exclude-quick-btrfs.txt`, journal 0277) |
+| Debian 6.12.122+deb13-amd64 | yes, every pull request (job added in journal 0369) | no (distribution kernel); upstream 6.12.122 under KASAN once, by hand (journal 0369) | yes, three lower filesystems, on the dedicated host (journal 0369) |
 | Debian 7.3.3+deb14-amd64 (layer module only) | yes, every pull request (job added in journal 0277) | no (distribution kernel) | the upstream 7.3.3 build below stands for it (journal 0275) |
 | Debian 7.3.4+deb14-amd64 (layer module only) | yes, every pull request (job added in journal 0287) | no (distribution kernel) | the upstream 7.3.4 build below stands for it (journal 0287) |
 | Upstream 6.12.116, `vm/kasan.config` | yes, every pull request that touches `layer/` or `vm/` | yes | no |
@@ -127,6 +128,13 @@ On 7.0 and 7.3 only the layer module (`layer/`) builds and is tested; the M1 rea
    on the three lowers over upstream 7.3.4 built with `vm/fstests.config` (630, 629 and 630 tests
    with today's exclusions). It has a native CI job and a fourth leg of the KASAN workflow. 7.3.3
    stays; its removal in the release after the next one is announced in the changelog.
+   *Note, 2026-12-23 (journal [0369](history/0369-debian-6-12-122-prepared.md)):* Debian's
+   `6.12.122+deb13-amd64` (trixie-security since 2026-12-16, what an updating Debian 13 host
+   installs by itself) was added after the tag `v0.8.0-experimental`, by the maintainer's decision
+   of 2026-12-22 (journal 0366): the full suite passed on it, fstests `quick` passed on the three
+   lowers over Debian's own build, and the full suite passed under KASAN, UBSAN and lockdep on
+   upstream 6.12.122, run by hand; the KASAN workflow's 6.12 leg stays on 6.12.116. It has a
+   native CI job, not a required check. The default kernel of `make vm-test` stays 6.12.111.
 4. Lower filesystems: ext4, btrfs and XFS, on a local block device. A network or FUSE filesystem
    as the lower is unsupported.
    *Note, 2026-10-29 (journal 0234):* one reason is now part of the rule. Since journal 0216

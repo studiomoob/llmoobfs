@@ -76,7 +76,7 @@ sincronia.
 
 **Ainda não se** você precisa de garantias de produção, de um kernel diferente do
 `6.12.111+deb13-amd64`, do `6.12.113+deb13-amd64`, do `6.12.115+deb13.1-amd64`, do
-`7.3.3+deb14-amd64` ou do `7.3.4+deb14-amd64` do Debian, da série `7.0.0-*-generic` do Ubuntu 26.04 (testada no
+`6.12.122+deb13-amd64`, do `7.3.3+deb14-amd64` ou do `7.3.4+deb14-amd64` do Debian, da série `7.0.0-*-generic` do Ubuntu 26.04 (testada no
 `7.0.0-43-generic`) e da série 7.3 do Arch Linux (`7.3.*-arch1-*`, testada no `7.3.9-arch1-1`), do Fedora 45 (`7.3.*-*.fc45.x86_64`, testada no `7.3.9-300.fc45.x86_64`) e do openSUSE Tumbleweed (`7.3.*-*-default`, testada no `7.3.8-1-default`), de macOS ou Windows, de um container sem root que monte sozinho,
 de busca semântica ou vetorial, ou de um lugar para dados que não pode perder. Nesses casos, SQLite
 ou arquivos comuns são a melhor escolha ([when-not-to-use.md](docs/when-not-to-use.md)).
@@ -86,7 +86,7 @@ ou arquivos comuns são a melhor escolha ([when-not-to-use.md](docs/when-not-to-
 | Caminho | Precisa de | Onde |
 | --- | --- | --- |
 | Ver funcionando numa VM descartável; nada é instalado na sua máquina | Docker; 7 a 8 minutos num runner x86-64, mais no Apple Silicon | [Experimente numa VM](#experimente-numa-vm) |
-| Instalar num host de teste dedicado, montar no boot, dar diretórios aos usuários | Debian 13 com kernel `6.12.113+deb13-amd64` (instalação nova), `6.12.115+deb13.1-amd64` (instalação atualizada) ou `6.12.111+deb13-amd64`, ou o `7.3.4+deb14-amd64` ou o `7.3.3+deb14-amd64` do Debian (sid, só o módulo da camada); ou Ubuntu 26.04 (ou 24.04 com o kernel HWE) num kernel `7.0.0-*-generic`, testado no `7.0.0-43-generic` (só o módulo da camada); ou Arch Linux, Fedora 45 ou openSUSE Tumbleweed num kernel 7.3 da sua linha em [docs/matrix-and-limits.md](docs/matrix-and-limits.md) (só o módulo da camada), root, Secure Boot desligado (ou os pacotes DKMS experimentais do repositório apt assinado do projeto, com o módulo assinado por uma chave que você cadastra) | [docs/operations.md](docs/operations.md) (em inglês) |
+| Instalar num host de teste dedicado, montar no boot, dar diretórios aos usuários | Debian 13 com kernel `6.12.113+deb13-amd64` (instalação nova), `6.12.122+deb13-amd64` (instalação atualizada), `6.12.115+deb13.1-amd64` ou `6.12.111+deb13-amd64`, ou o `7.3.4+deb14-amd64` ou o `7.3.3+deb14-amd64` do Debian (sid, só o módulo da camada); ou Ubuntu 26.04 (ou 24.04 com o kernel HWE) num kernel `7.0.0-*-generic`, testado no `7.0.0-43-generic` (só o módulo da camada); ou Arch Linux, Fedora 45 ou openSUSE Tumbleweed num kernel 7.3 da sua linha em [docs/matrix-and-limits.md](docs/matrix-and-limits.md) (só o módulo da camada), root, Secure Boot desligado (ou os pacotes DKMS experimentais do repositório apt assinado do projeto, com o módulo assinado por uma chave que você cadastra) | [docs/operations.md](docs/operations.md) (em inglês) |
 | Dar a cada agente num container Docker ou Podman a sua própria memória | Uma montagem no host; o container recebe o seu diretório de domínio com o uid do dono | [docs/container-integration.md](docs/container-integration.md) (em inglês) |
 | Consultar pelo terminal ou por um script | O comando `moobfs`, instalado pelo guia do host de teste: `moobfs query <domínio> kind eq string decision` | [docs/tools.md](docs/tools.md#moobfs) (em inglês) |
 | Usar a partir do seu programa | Arquivos, `setxattr` e um ioctl, ou a biblioteca Python experimental `moobfs`, no PyPI desde 22/12/2026 (`pip install moobfs`; ADR-0059), que dá as mesmas respostas sem o módulo e acrescenta IN, OR e mais de quatro termos sobre as respostas do kernel (diário 0341) | [python/README.md](python/README.md) (em inglês), [client-contract.md](docs/client-contract.md) |
@@ -197,7 +197,7 @@ Fatos em 2026-11-12:
   para uma tag da `main`, cujo `layer/` mudou depois dela (um apelido de tipo para o Linux 7.4 e a
   string de versão); a tag da etapa 3 espera uma nova campanha de 72 horas depois do item E14 do
   roadmap (ADR-0054). *Atualização, 2026-12-21 (diário 0363):* a tag da etapa 3 será a `v0.8.0-experimental`; a campanha roda na `main` depois que a versão `0.8.0` do módulo e as chamadas com escopo da descrição do syzkaller entrarem, e seu replay precisa terminar; não iniciada. *Atualização, 2026-12-21 (diário 0365):* o commit de lançamento da `v0.8.0-experimental` está preparado. *Atualização, 2026-12-25 (diário 0363):* a campanha de syzkaller da etapa 3 (ADR-0051) passou no retrato `main-4a01a26f`, cujo `layer/` e cabeçalho da UAPI são iguais aos da tag: 72 horas de fuzzing de 2026-12-21 20:41 a 2026-12-24 20:41, horário de Brasília, 2.896.341 execuções, nenhum relato em aberto, cobertura 15.949 sem crescimento nas últimas 7 horas e um replay terminado de 1.164 programas.
-- **Kernels**, em VM, a cada pull request: Debian 6.12.111, 6.12.113, 6.12.115, 7.3.3 e 7.3.4, o
+- **Kernels**, em VM, a cada pull request: Debian 6.12.111, 6.12.113, 6.12.115, 6.12.122, 7.3.3 e 7.3.4, o
   7.0.0-43 do Ubuntu 26.04, o 7.3.9-arch1-1 do Arch, o 7.3.9-300 do Fedora 45 e o 7.3.8-1 do
   Tumbleweed no QEMU (os três últimos desde 2026-12-19, [diário 0360](docs/history/0360-matrix-arch-fedora-tumbleweed.md)), e os upstream 6.12.116, 7.0.14, 7.3.3 e 7.3.4 sob
   KASAN/UBSAN/lockdep; no 7.0 e no 7.3 só o módulo da camada; x86-64; sistemas de arquivos de
@@ -595,8 +595,8 @@ sob KASAN (o arnês KASAN roda a suíte da camada), e não existe benchmark dele
   request passaram antes do merge desse lote. A `v0.4.1-experimental` ainda
   contém os dois defeitos; a `v0.5.0-experimental` tem as correções.
 
-- Três séries de kernel testadas, x86-64, em VM: 6.12 (Debian 6.12.111, 6.12.113 e 6.12.115,
-  6.12.116 upstream sob KASAN), 7.0 (7.0.0-43-generic do Ubuntu 26.04, 7.0.14 upstream sob KASAN;
+- Três séries de kernel testadas, x86-64, em VM: 6.12 (Debian 6.12.111, 6.12.113, 6.12.115 e 6.12.122,
+  6.12.116 e 6.12.122 upstream sob KASAN), 7.0 (7.0.0-43-generic do Ubuntu 26.04, 7.0.14 upstream sob KASAN;
   `make install` e o DKMS aceitam toda a série `7.0.0-*-generic` do Ubuntu, ADR-0036) e 7.3
   (Debian 7.3.3 e 7.3.4, 7.3.9-arch1-1 do Arch, 7.3.9-300.fc45 do Fedora 45 e 7.3.8-1-default do
   Tumbleweed, 7.3.3 e 7.3.4 upstream sob KASAN; `make install` e o DKMS aceitam a série 7.3

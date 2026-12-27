@@ -160,8 +160,8 @@ stage-2 test evidence was reproduced independently on 2026-11-18 (issue #195, jo
 [`README.md` "What was measured"; journals 0088, 0306, 0314, 0316, 0317, 0318; ADR-0046; `docs/benchmark-plan.md`]
 
 ## 14. Which kernels are supported?
-Three series. 6.12: Debian kernels 6.12.111, 6.12.113 and 6.12.115 in a QEMU VM, and upstream
-6.12.116 with KASAN, UBSAN and lockdep. 7.0: Ubuntu 26.04's 7.0.0-43-generic in a QEMU VM and
+Three series. 6.12: Debian kernels 6.12.111, 6.12.113, 6.12.115 and 6.12.122 in a QEMU VM, and upstream
+6.12.116 (and 6.12.122, once, by hand) with KASAN, UBSAN and lockdep. 7.0: Ubuntu 26.04's 7.0.0-43-generic in a QEMU VM and
 upstream 7.0.14 with KASAN, UBSAN and lockdep. 7.3: Debian's 7.3.3 and 7.3.4, Arch Linux's
 7.3.9-arch1-1, Fedora 45's 7.3.9-300.fc45 and openSUSE Tumbleweed's 7.3.8-1-default in a QEMU VM,
 and upstream 7.3.3 and 7.3.4 with KASAN, UBSAN and lockdep. On 7.0 and 7.3 the layer module only (the M1 module stays on 6.12).

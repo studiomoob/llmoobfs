@@ -2802,6 +2802,24 @@ Numbered at integration (journal 0360); written as `§TBD-rpm` on its branch.
   live `trixie-security` index lists only 6.12.122 since the snapshot of `20261222T120000Z`;
   that of `20261222T000000Z` still listed the three. The expired `Valid-Until` is why the source
   line carries `check-valid-until=no` ([sources.list(5)](https://manpages.debian.org/trixie/apt/sources.list.5.en.html)).
+- *Added 2026-12-23 (journal 0369):* the same API for Debian's 6.12.122:
+  `/mr/package/linux/` lists source `6.12.122-1`; `linux-headers-6.12.122+deb13-amd64` 6.12.122-1
+  was first seen in `debian-security` at `20261216T150903Z` (`pool/updates/main/l/linux`). The
+  signed `linux-image-6.12.122+deb13-amd64` 6.12.122-1 comes from source `linux-signed-amd64`
+  (6.12.122+1). `dists/trixie-security/main/binary-amd64/Packages.xz` of `20261222T120000Z`
+  lists both at 6.12.122-1, with `linux-headers-6.12.122+deb13-common` and
+  `linux-kbuild-6.12.122+deb13` (the headers' dependencies); its `InRelease` says `Date`
+  2026-12-22 10:04 UTC and `Valid-Until` 2026-12-29 10:04 UTC, so the line carries
+  `check-valid-until=no` too, or the build would fail from 2026-12-29 on. The upstream tarball for
+  a KASAN run on the same release: `linux-6.12.122.tar.xz`, SHA-256 `9996dbb2…18f3a` in
+  kernel.org's <https://cdn.kernel.org/pub/linux/kernel/v6.x/sha256sums.asc> (read on 2026-12-23;
+  the file's signature was not checked on the workstation).
+- *Added 2026-12-23 (journal 0369):* the stable commit `512d832beec8` of `linux-6.12.y`, "iomap:
+  don't lose a fiemap iteration error when emitting the last extent"
+  (<https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/commit/?h=linux-6.12.y&id=512d832beec8d2487e058befb90258e2bce89319>),
+  in kernel.org's `incr/patch-6.12.116-117.xz` (`fs/iomap/fiemap.c`): from 6.12.117
+  `iomap_fiemap()` returns an iteration error before emitting the last extent, which makes the
+  M1 module's `FS_IOC_FIEMAP` fail with `EINVAL`.
 
 ## 105. The distribution package tests' pins, read again (journal 0367)
 

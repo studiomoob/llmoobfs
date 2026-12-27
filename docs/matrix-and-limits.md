@@ -13,6 +13,7 @@ checks in CI that the releases below match `scripts/supported-kernels` and the K
 | Debian `6.12.111+deb13-amd64` | x86-64 | supported | full suite every PR; fstests `quick` on 3 lowers by hand ([compatibility.md](compatibility.md) §1) |
 | Debian `6.12.113+deb13-amd64` | x86-64 | supported | full suite every PR; fstests `quick` ([0206](history/0206-debian-6-12-113-supported.md)) and `auto` once ([0239](history/0239-s2-auto-and-s3-round.md)) |
 | Debian `6.12.115+deb13.1-amd64` | x86-64 | supported | full suite every PR; fstests `quick` ([0272](history/0272-kernel-matrix.md), [0277](history/0277-kernels-6-12-115-and-7-3-supported.md)) |
+| Debian `6.12.122+deb13-amd64` | x86-64 | supported | full suite every PR; KASAN on upstream 6.12.122 and fstests `quick` on 3 lowers by hand ([0369](history/0369-debian-6-12-122-prepared.md)) |
 | Debian `7.3.3+deb14-amd64` | x86-64 | supported, layer module only | full suite every PR ([0277](history/0277-kernels-6-12-115-and-7-3-supported.md)); the M1 module stays 6.12-only |
 | Debian `7.3.4+deb14-amd64` | x86-64 | supported, layer module only | full suite every PR ([0287](history/0287-debian-7-3-4.md)); the M1 module stays 6.12-only |
 | Ubuntu 26.04 `7.0.0-*-generic` (also 24.04 HWE) | x86-64 | supported series, layer module only ([ADR-0036](decisions/0036-ubuntu-abi-series-policy.md)) | tested on `7.0.0-43-generic`: full suite every PR, fstests `quick` on 3 lowers ([0281](history/0281-port-ubuntu-7-0.md)); weekly build on the newest ABI |
@@ -36,8 +37,7 @@ checks in CI that the releases below match `scripts/supported-kernels` and the K
 installed in one VM, also under Secure Boot with lockdown ([0229](history/0229-dkms-and-debian-packages.md),
 [ADR-0028](decisions/0028-dkms-and-debian-packages.md)); the same pair, with a kernel upgrade by apt, on Debian 13, sid (Debian 14's row) and Ubuntu 26.04 ([0325](history/0325-b53-merge-and-dkms-upgrade.md)), and published since 2026-11-17 in a signed apt repository, whose install, upgrade and refusals
 are tested in a Debian 13 VM (`make apt-test`, [ADR-0041](decisions/0041-signed-apt-repository-on-pages.md)); RPM packages for Fedora 45 and Tumbleweed and Arch packages, tested in VMs, not published ([ADR-0056](decisions/0056-rpm-packages-fedora-opensuse.md), [ADR-0057](decisions/0057-arch-aur-packages.md)). What each suite step proves:
-[testing.md](testing.md) §3; what no step covers: [testing.md](testing.md) §9. **Leaks between
-users:** none known open; the fixed ones are the published
+[testing.md](testing.md) §3; what no step covers: [testing.md](testing.md) §9. **Leaks between users:** none known open; the fixed ones are the published
 [advisories](https://github.com/studiomoob/llmoobfs/security/advisories) and the findings of
 [review-findings.md](review-findings.md); GHSA-756j-cgwq-gvwm is fixed and published, not an open
 leak ([0283](history/0283-stage-2-decisions.md)).

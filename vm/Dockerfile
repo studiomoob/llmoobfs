@@ -3,7 +3,8 @@
 # snapshot.debian.org at a fixed time, still checked against the image's Debian keyring (journals
 # 0284 and 0287): sid moving on does not break either build. The 6.12 packages came from
 # trixie-security until Debian's mirrors dropped them (seen on 2026-12-22); they come from that
-# suite's snapshot of 2026-12-15, which lists all three (journal 0366).
+# suite's snapshot of 2026-12-15, which lists all three (journal 0366). 6.12.122, what trixie-security
+# ships since 2026-12-16, comes from its snapshot of 2026-12-22, 12:00 UTC (journal 0369).
 ARG MOOB_BASE=debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f
 FROM $MOOB_BASE
 ARG MOOB_DEBIAN_KERNEL=6.12.111
@@ -35,6 +36,10 @@ RUN QEMU=qemu-system-x86 && \
       6.12.115) set -- linux-image-6.12.115+deb13.1-amd64=6.12.115-2 \
         linux-headers-6.12.115+deb13.1-amd64=6.12.115-2 && \
         echo 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/20261215T000000Z/ trixie-security main' \
+          > /etc/apt/sources.list.d/moob-snapshot.list ;; \
+      6.12.122) set -- linux-image-6.12.122+deb13-amd64=6.12.122-1 \
+        linux-headers-6.12.122+deb13-amd64=6.12.122-1 && \
+        echo 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/20261222T120000Z/ trixie-security main' \
           > /etc/apt/sources.list.d/moob-snapshot.list ;; \
       7.3.3) set -- linux-image-7.3.3+deb14-amd64=7.3.3-1 \
         linux-headers-7.3.3+deb14-amd64=7.3.3-1 && \
