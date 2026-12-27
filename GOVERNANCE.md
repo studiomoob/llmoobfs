@@ -36,7 +36,7 @@ role; one person holds several of them. Nothing here promises a role that nobody
 
 | Role | Who holds it today | Responsibilities |
 | --- | --- | --- |
-| Maintainer | One person, the project contact above (review requests are routed to `@claudiofp` by `.github/CODEOWNERS`) | Decides scope, priorities and releases; accepts or rejects ADRs; reviews and merges pull requests; adds the DCO sign-off to agent-written commits after review (`AGENTS.md`); runs or delegates the tests a change needs; keeps the public surfaces in step (`docs/public-surfaces.md`) |
+| Maintainer | One person, the project contact above (review requests are routed to the maintainer by `.github/CODEOWNERS`) | Decides scope, priorities and releases; accepts or rejects ADRs; reviews and merges pull requests; adds the DCO sign-off to agent-written commits after review (`AGENTS.md`); runs or delegates the tests a change needs; keeps the public surfaces in step (`docs/public-surfaces.md`) |
 | Security contact | The maintainer | Receives private reports (GitHub private vulnerability reporting or the e-mail of `SECURITY.md`), acknowledges and triages them within `SECURITY.md`'s targets, coordinates fixes and advisories, credits reporters; runs the incident procedure of `docs/security-operations.md` §2 |
 | Release manager | The maintainer | Follows `docs/tag-checklist.md`: decides a tag, pushes it, checks the release workflow's signed assets and publishes packages (apt, PyPI) |
 | Organization owners | The owners of the Studio Moob organization on GitHub, the maintainer among them | Hold administrative access to the repository by inheritance (`docs/security-operations.md` §1); do not take part in day-to-day decisions; are the continuity path below |
