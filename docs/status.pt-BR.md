@@ -237,7 +237,9 @@ Python está no PyPI: `moobfs` 0.1.0 (<https://pypi.org/project/moobfs/>), insta
 install moobfs`, publicada a partir da tag `py-v0.1.0` por Trusted Publishing, com atestados PEP
 740 ([ADR-0059](decisions/0059-python-library-on-pypi.md)). A biblioteca tem numeração de
 versão própria; foi testada com o módulo `0.7.0` e funciona sem o módulo, pelo percurso do
-diretório. A instalação a partir do PyPI num ambiente limpo ainda não foi verificada.
+diretório. Foi instalada a partir do PyPI num contêiner limpo em 22/12/2026 (hashes iguais aos da
+publicação, atestados verificados, diário 0359); uma reconstrução a partir da tag comparada com
+os arquivos do PyPI não foi feita.
 
 *Atualização, 2026-12-25 ([diário 0365](history/0365-v0-8-0-release-preparation.md)):*
 a `v0.8.0-experimental`, a primeira tag da etapa 3 (ADR-0049), traz todas as mudanças da `main`

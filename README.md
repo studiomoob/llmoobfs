@@ -48,9 +48,9 @@ cursor on error ([client contract](docs/client-contract.md#6-writing-and-queryin
 
 ## Security property
 
-For every caller and every `QUERY2`, `QUERY2_BATCH` or `QUERY3` answer on a domain directory,
-each file named is one the caller could, when the call began, list its way to from that
-directory, open for reading and read with `getxattr` through the layer, and each projected value
+For every caller and every `QUERY2`, `QUERY2_BATCH` or `QUERY3` answer on a domain directory, or
+on a directory below it with `MOOB_QUERY2_F_SCOPED`, each file named is one the caller could, when
+the call began, list its way to from that directory, open for reading and read with `getxattr` through the layer, and each projected value
 is one `getxattr` would give it. The hypotheses are part of the statement: nothing was changed
 behind the layer since the domain was built; no mount inside the domain hides part of it from the
 caller; path-based LSMs (AppArmor, Landlock) are not consulted; authorization holds when the call
@@ -173,7 +173,7 @@ domain that could leave the file in `QUERY2` answers to users who can no longer 
 [0151](docs/history/0151-review-d110d4e.md), [0152](docs/history/0152-chmod-during-build-fixed.md)),
 the three private reports of 2026-10-27 listed below, and a minimal ACL written outside the VFS
 that the index judged by the mode bits (F17, journal [0222](docs/history/0222-term-padding-admin-test-extended-acl.md)).
-Facts as of 2026-11-12:
+Facts as of 2026-12-27:
 
 - **Stage 3 (public), met** *(2026-12-25, with `v0.8.0-experimental`; in progress since 2026-12-12)*: its criteria are fixed by
   [ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md) (journal
@@ -197,7 +197,8 @@ Facts as of 2026-11-12:
   under emulation ([journal 0137](docs/history/0137-arm64-guest-boots-under-emulation.md)).
 - **Tested with** fault injection inside the module, fstests' `quick` group on the three lower
   filesystems and its `auto` group with justified exclusion lists, syzkaller
-  (seven six-hour runs; one defect found and fixed), KCSAN (no race in the module), and
+  (seven six-hour runs, one defect found and fixed, then two 72-hour campaigns with no report,
+  the second on the tagged code: journals 0327, 0363), KCSAN (no race in the module), and
   SELinux enforcing, including a mount made by a confined domain (journals 0091, 0096, 0104,
   0109, 0112, 0115, 0133, 0138, 0143, 0239, 0248, 0286). Every finding of the AI-assisted
   reviews has a regression test that fails without its fix, or a recorded reason why not
@@ -652,7 +653,7 @@ KASAN harness runs the layer suite), and no benchmark exists.
   journals 0239 and 0248). Skipped cases are not counted as executed tests. syzkaller ran for seven six-hour rounds with no open report. The last two cover every
   handler function, `moobl_xattr_get` included, and the handlers reach 88.1 % of their KCOV call
   sites, above the 85 % threshold of [security roadmap](docs/security-roadmap.md) S3, which counts
-  call sites since ADR-0032 (journals 0239 and 0245); S3 is done. SELinux enforcing was exercised once (journal
+  call sites since ADR-0032 (journals 0239 and 0245); S3 is done. Two continuous 72-hour campaigns followed, with no report, the second on the tagged code (journals 0327 and 0363). SELinux enforcing was exercised once (journal
   0104), AppArmor once (journal 0290: a process is checked by the layer path, the mounter by
   the lower path), Smack in two runs (journal 0294: the lower's labels and decisions through the layer;
   a `QUERY2` caller needs write access to the domain's label). Journal 0298 added mappings,
