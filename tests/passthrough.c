@@ -185,13 +185,22 @@ static int t_fadvise(void)
 	} else {
 		printf("PT_FADVISE_PASS tries=%d\n", tries);
 	}
-	/* empty the lower cache through the lower itself, so that readahead starts from nothing */
+	/*
+	 * Empty the lower cache through the lower itself, so that readahead starts from nothing.
+	 * DONTNEED is best effort here too: retry up to 2 s, as above (issue 262, where one try
+	 * left a 2 MiB folio's 512 pages on a busy guest).
+	 */
 	lfd = open(lp, O_RDONLY);
-	if (lfd >= 0) {
-		posix_fadvise(lfd, 0, 0, POSIX_FADV_DONTNEED);
-		close(lfd);
+	for (tries = 1; ; tries++) {
+		if (lfd >= 0)
+			posix_fadvise(lfd, 0, 0, POSIX_FADV_DONTNEED);
+		before = resident(size);
+		if ((before >= 0 && before <= pages / 10) || tries == 40)
+			break;
+		usleep(50000);
 	}
-	before = resident(size);
+	if (lfd >= 0)
+		close(lfd);
 	if (readahead(fd, 0, 4 << 20))
 		perror("readahead");
 	for (i = 0; i < 40; i++) {	/* the reads were submitted; wait up to 2 s for them */
@@ -201,7 +210,8 @@ static int t_fadvise(void)
 		usleep(50000);
 	}
 	/* readahead(2) reads at most the device's readahead window: ask for a few pages only */
-	printf("PT_READAHEAD pages=%d resident_before=%d after_readahead=%d\n", pages, before, ra);
+	printf("PT_READAHEAD pages=%d resident_before=%d after_readahead=%d tries=%d\n", pages, before,
+	       ra, tries);
 	if (before < 0 || before > pages / 10 || ra < 16) {
 		puts("PT_READAHEAD_FAIL");
 		ok = 0;
