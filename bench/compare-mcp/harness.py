@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""bench/compare-mcp: the use-driven comparison harness, phases 1 and 2 (ADR-0061 section 9,
-journals 0379 and 0388). One repetition of one system at one scale, inside a disposable guest,
-as root:
+"""bench/compare-mcp: the use-driven comparison harness, phases 1, 2 and 3 (ADR-0061 section
+9, journals 0379, 0388 and 0389). One repetition of one system at one scale, inside a disposable
+guest, as root:
 
-    python3 -I bench/compare-mcp/harness.py run --system floor|moobfs|sql-root|sql-user \\
-        --scale S1|S3|S6 --gen build/gen | --manifest FILE  --lower EMPTY_DIR [--mount DIR] \\
+    python3 -I bench/compare-mcp/harness.py run \\
+        --system floor|moobfs|sql-root|sql-user|fuse-kernel|fuse-user --scale S1|S3|S6 \\
+        --gen build/gen | --manifest FILE  --lower EMPTY_DIR [--mount DIR] \\
         [--state NEW_DIR] --out NEW_DIR \\
         [--agents 1|4|8] [--rate 20] [--duration 30] [--mut-rate 1] [--seed 1] \\
         [--probe-period-ms 1] [--probe-window-s 30] [--overlay contract|realistic] \\
-        [--gate stop|report] [--dry-run]
+        [--gate stop|report] [--e10fs PATH] [--fuse-channel rw|xattr] \\
+        [--fuse-transport uring|dev] [--dry-run]
     python3 -I bench/compare-mcp/harness.py judge RUN_DIR
 
 --dry-run prints the whole plan (tree, overlay, schedules, mutations, processes, files) and
@@ -20,6 +22,9 @@ For sql-root and sql-user it starts the back end's daemons (sqlfollow.py) with t
 --state, a new directory on another filesystem than the lower, after the tree is in place and
 before the gate (their initial scan is not part of the load), and stops them after the load;
 their counters (events, batches, overflows, rescans, scan time) go to backend.json.
+For fuse-kernel and fuse-user it starts E10's opponent (--e10fs, built by bench/e10/build.sh)
+on --mount, one root daemon or one daemon per user (fusesys.py), and stops it. Their results
+are exploratory until E10's outside review of the opponent (ADR-0061 section 12.2).
 
 Steps of a run: the manifest of bench/gen (seed, scale, profile 8) and the harness's `tags`;
 the overlay (overlay.py) applied on --lower; the initial readable set of every user from the
@@ -39,7 +44,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 # the project's Python library, for moobfs (python -I ignores PYTHONPATH)
 sys.path.insert(1, os.path.join(HERE, "..", "..", "python", "src"))
-from backends import SQL_SYSTEMS  # noqa: E402
+from backends import FUSE_SYSTEMS, SQL_SYSTEMS  # noqa: E402
 from common import UIDS, now_ns, user_name  # noqa: E402
 import overlay as ov  # noqa: E402
 import workload as wl  # noqa: E402
@@ -53,7 +58,8 @@ def parse(argv):
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="one repetition of one system (or --dry-run)")
-    r.add_argument("--system", choices=("floor", "moobfs") + SQL_SYSTEMS, required=True)
+    r.add_argument("--system", choices=("floor", "moobfs") + SQL_SYSTEMS + FUSE_SYSTEMS,
+                   required=True)
     r.add_argument("--scale", choices=sorted(SCALES), default="S1")
     src = r.add_mutually_exclusive_group(required=True)
     src.add_argument("--gen", help="bench/gen binary (built from bench/gen.c)")
@@ -74,6 +80,12 @@ def parse(argv):
                    "rule (default); realistic: the separate series of ADR-0061 section 2.1")
     r.add_argument("--gate", choices=("stop", "report"), default=None,
                    help="default: stop for the contract overlay, report for the realistic one")
+    r.add_argument("--e10fs", help="bench/e10/e10fs, for fuse-kernel and fuse-user")
+    r.add_argument("--fuse-channel", choices=("rw", "xattr"), default="rw",
+                   help="E10's query channel: rw, two trips (E10's default), or xattr, one "
+                   "fgetxattr with a two-trip fallback")
+    r.add_argument("--fuse-transport", choices=("uring", "dev"), default="uring",
+                   help="io_uring (E10's furing-kernel and fuser-uring) or /dev/fuse")
     r.add_argument("--lower")
     r.add_argument("--mount")
     r.add_argument("--state", help="sql-root, sql-user: a new directory for the indexes, on "
@@ -115,6 +127,15 @@ def print_plan(args, entries, perms, scheds, muts):
       f"{args.rate:g} requests/s each, {args.duration:g} s; mutations {args.mut_rate:g}/s")
     p(f"  probers: one per user ({len(UIDS)}), period {args.probe_period_ms:g} ms, window "
       f"{args.probe_window_s:g} s; gate: {args.gate}")
+    if args.system == "fuse-kernel":
+        p(f"  daemon: bench/e10/e10fs as root, --authz kernel --passthrough, "
+          f"{args.fuse_transport}, allow_other, on the mount; channel {args.fuse_channel}; "
+          "mutations through the mount; exploratory until E10's outside review")
+    elif args.system == "fuse-user":
+        p(f"  daemons: bench/e10/e10fs, one per user ({len(UIDS)}) as that user, --authz self, "
+          f"{args.fuse_transport}, no passthrough, no allow_other, on <mount>/u1..u8; channel "
+          f"{args.fuse_channel}; mutations on the lower (no daemon reaches every user's "
+          "files); exploratory until E10's outside review")
     by_dom = {}
     for e in entries:
         by_dom[e.domain] = by_dom.get(e.domain, 0) + 1
@@ -251,13 +272,18 @@ def run(args):
         raise SystemExit(f"{args.lower} must be an empty directory")
     if args.system in SQL_SYSTEMS and (not args.state or os.path.exists(args.state)):
         raise SystemExit("--state must name a new directory for sql-root and sql-user")
-    if args.system == "moobfs" and (not args.mount or not os.path.isdir(args.mount)
-                                    or os.listdir(args.mount)):
-        raise SystemExit("--mount must be an empty directory for moobfs")
+    fuse = args.system in FUSE_SYSTEMS
+    if (args.system == "moobfs" or fuse) and (not args.mount or not os.path.isdir(args.mount)
+                                              or os.listdir(args.mount)):
+        raise SystemExit(f"--mount must be an empty directory for {args.system}")
+    if fuse and not (args.e10fs and os.access(args.e10fs, os.X_OK)):
+        raise SystemExit("--e10fs must name the opponent's binary (bench/e10/build.sh)")
     # every module now, as root: the test users cannot read the checkout after the switch
     import agents, backends, collector, judge, mutator  # noqa: F401,E401
     if args.system in SQL_SYSTEMS:
         import sqlfollow  # noqa: F401
+    import e10chan  # noqa: F401
+    backends.FUSE["channel"] = args.fuse_channel
     lines = manifest_lines(args)
     entries, perms, scheds, muts = build_plan(args, lines)
     out = args.out
@@ -283,6 +309,8 @@ def run(args):
     root = args.lower
     mounted = False
     daemon = None
+    daemons = None
+    fuse_info = {}
     try:
         if args.system in SQL_SYSTEMS:
             backends.configure(args.state)
@@ -295,6 +323,18 @@ def run(args):
                             f"lower={args.lower},domain_depth=1", "none", args.mount], check=True)
             mounted, root = True, args.mount
             say("mounted moobfs_layer")
+        elif fuse:
+            from fusesys import Daemons
+            daemons = Daemons(args.system, args.e10fs, args.lower, args.mount,
+                              os.path.join(out, "daemons"), UIDS, args.fuse_transport, say)
+            t = now_ns()
+            pids = daemons.start()
+            root = args.mount
+            fuse_info = daemons.describe()
+            say(f"started {len(pids)} e10fs daemon(s) in {(now_ns() - t) / 1e9:.2f} s, "
+                f"enable_uring={fuse_info['enable_uring']}: "
+                + "; ".join(f"{n}: {' '.join(v['lines'])}" for n, v in fuse_info.items()
+                            if isinstance(v, dict)))
         from mutator import Oracle, run_mutator
         oracle = Oracle(args.lower)
         initial = oracle.walk()
@@ -316,8 +356,10 @@ def run(args):
             say("gate failed: no load for this system (ADR-0061 section 7); see gate.json")
             oracle.close()
             return 2
+        if daemons:
+            fuse_info = daemons.describe()      # threads after the gate's first queries
         _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say,
-              daemon.pids if daemon else None)
+              daemon.pids if daemon else None, daemons, fuse_info)
         oracle.close()
     finally:
         if daemon:
@@ -328,6 +370,9 @@ def run(args):
         if mounted:
             subprocess.run(["umount", args.mount], check=False)
             say("unmounted")
+        if daemons:
+            daemons.stop()
+            say("e10fs daemons stopped")
         log.close()
     from judge import judge
     s = judge(out)
@@ -350,7 +395,8 @@ def _child(fn, *a):
     os._exit(code)
 
 
-def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say, extra_pids=None):
+def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say, extra_pids=None,
+          daemons=None, fuse_info=None):
     from agents import run_agent, run_prober
     from collector import run_collector
     pids, pipes = {}, {}
@@ -383,6 +429,9 @@ def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say, extr
     pids.update(extra_pids or {})
     for u, helper in oracle.helpers.items():
         pids[f"oracle{u}"] = helper[0]
+    if daemons:
+        for name, (p, _, _) in daemons.procs.items():
+            pids[name] = p.pid
     stop_r, stop_w = os.pipe()
     cpid = os.fork()
     if cpid == 0:
@@ -400,6 +449,12 @@ def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say, extr
                 "requests": {str(u): len(s) for u, s in scheds.items()},
                 "planned_mutations": len(muts), "uname": " ".join(os.uname()),
                 "python": sys.version.split()[0]}
+    if daemons:
+        # fuse-user: no per-user daemon can apply root's operations or reach every user's
+        # files, so the mutator works on the lower, behind the daemons (journal 0389)
+        run_info["fuse"] = dict(fuse_info or {}, channel=args.fuse_channel,
+                                mutations_through="lower" if args.system == "fuse-user"
+                                else "mount", exploratory="before E10's outside review")
     ids = {e.path: e.attrs["memory_id"][1] for e in entries}
     say(f"load starts at t0={t0}: {len(scheds)} agents, {len(muts)} mutations")
 
@@ -410,7 +465,8 @@ def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say, extr
             os.write(pipes[uid][1], (json.dumps(ev) + "\n").encode())
         except BrokenPipeError:            # the prober died: recorded, the run goes on
             lost.append(ev["ev"])
-    run_mutator(root, oracle, muts, ids, t0, os.path.join(out, "mutations.jsonl"), notify,
+    mut_root = args.lower if args.system == "fuse-user" else root
+    run_mutator(mut_root, oracle, muts, ids, t0, os.path.join(out, "mutations.jsonl"), notify,
                 window)
     for u, pid in agent_pids.items():
         _, status = os.waitpid(pid, 0)

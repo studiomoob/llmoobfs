@@ -21,6 +21,15 @@ Terms are [name, op, type letter, value] with op "==", "prefix" or "exists"; ord
   connection per process; the broker knows the caller from SO_PEERCRED, never from the request.
 - sql-user (phase 2): the caller's own index, read directly (sqlindex.py); a domain its follower
   could not list is refused with EACCES, as the floor's open() is.
+- fuse-kernel and fuse-user (phase 3, journal 0389; exploratory until E10's outside review of
+  the opponent, ADR-0061 section 12.2): E10's opponent bench/e10/e10fs, unchanged, asked
+  through its control file (e10chan.py). fuse-kernel is one root daemon with allow_other on the
+  mount; fuse-user is one daemon per user, each on its own mount below the given root
+  (<root>/u1 ... <root>/u8), as that user. The opponent has no cursor and no scope, so the
+  client does what an MCP server over it would do: Q5 pages by offset (each page asks for
+  offset + page results and keeps the last page, as the floor's cursor does), Q4 asks the
+  domain and keeps the names below the scope; an answer that would need more than 4096 results
+  (MOOB_QUERY_MAX_LIMIT, the opponent's limit) fails with E2BIG rather than being cut.
 The SQL back ends find their daemons in the state directory set by configure().
 
 Q6 (list one directory with attributes) and R (read one file) are the filesystem's own calls,
@@ -75,7 +84,7 @@ class Floor:
     name = "floor"
 
     def __init__(self, root):
-        self.root = root
+        self.root = self.tree = root
 
     def _walk(self, rel, wanted):
         """[(name, ino, {attr: raw})] of every regular file below rel whose attributes the
@@ -142,6 +151,7 @@ class MoobFS:
         if moobfs is None:
             raise SystemExit("moobfs: the project's Python library (python/src) is needed")
         self.root, self.m, self.mq = root, moobfs, moobfs_query
+        self.tree = root
         self._domains = {}
 
     def _terms(self, terms):
@@ -225,8 +235,57 @@ class SqlUser:
             self.db.execute("COMMIT")
 
 
-SYSTEMS = {"floor": Floor, "moobfs": MoobFS, "sql-root": SqlRoot, "sql-user": SqlUser}
+FUSE = {"channel": "rw"}      # set by harness.py before any fork (--fuse-channel)
+
+
+class FuseKernel:
+    """E10's root daemon (authz kernel, allow_other) mounted on root."""
+    name = "fuse-kernel"
+
+    def __init__(self, root):
+        from e10chan import Channel
+        self.root = self.tree = self._mount(root)
+        self.ch = Channel(self.tree, FUSE["channel"])
+
+    @staticmethod
+    def _mount(root):
+        return root
+
+    def query(self, domain, terms, order=None, limit=None, cursor=None, scope=None):
+        from e10chan import MAX_LIMIT
+        if scope:
+            names, trunc = self.ch.ask(domain, terms, order, MAX_LIMIT)
+            if trunc:
+                raise OSError(errno.E2BIG, "answer over the opponent's limit")
+            pre = f"{domain}/{scope}/"
+            return [n for n in names if n.startswith(pre)], None
+        if limit is None:
+            names, trunc = self.ch.ask(domain, terms, order, MAX_LIMIT)
+            if trunc:
+                raise OSError(errno.E2BIG, "answer over the opponent's limit")
+            return names, None
+        start = int(cursor or 0)
+        if start + limit > MAX_LIMIT:
+            raise OSError(errno.E2BIG, "page beyond the opponent's limit")
+        names, trunc = self.ch.ask(domain, terms, order, start + limit)
+        page = names[start:start + limit]
+        return page, (start + limit if trunc else None)
+
+
+class FuseUser(FuseKernel):
+    """E10's per-user daemon (authz self, no allow_other): this user's own mount."""
+    name = "fuse-user"
+
+    @staticmethod
+    def _mount(root):
+        from common import user_name
+        return os.path.join(root, user_name(os.getuid()))
+
+
+SYSTEMS = {"floor": Floor, "moobfs": MoobFS, "sql-root": SqlRoot, "sql-user": SqlUser,
+           "fuse-kernel": FuseKernel, "fuse-user": FuseUser}
 SQL_SYSTEMS = ("sql-root", "sql-user")
+FUSE_SYSTEMS = ("fuse-kernel", "fuse-user")
 
 
 def list_dir(root, rel):
