@@ -1,12 +1,12 @@
 # 0389 — Phase 3 of the comparison harness: `fuse-kernel` and `fuse-user`, E10's opponent wired in, exploratory before E10's outside review
 
-Started: 2026-12-28, 12:56 Brasília time. Ended: 2026-12-28, 13:40 Brasília time (both read from
+Started: 2026-12-28, 12:56 Brasília time. Ended: 2026-12-28, 13:28 Brasília time (both read from
 `TZ=America/Sao_Paulo date`). Status: **phase 3 done on a branch, not pushed; exploratory, before
 E10's outside review of the FUSE opponent.** Branch `claudiofp/compare-phase3-fuse`, stacked on
 `claudiofp/compare-harness-phase1` (pull request 274) at `931d6032`. Written by Claude Code (an AI
 assistant, a subagent of the maintainer's session); no human reviewed the code or this record yet.
 Estimated effort of phase 3 (ADR-0061 §9): S (hours). Recorded: calendar time of one session,
-about 45 minutes (12:56 to 13:40), of which about 10 minutes waiting for the host's shared VM
+about 32 minutes (12:56 to 13:28), of which about 10 minutes waiting for the host's shared VM
 lock; that is calendar time, not effort.
 
 ## Goal
@@ -142,8 +142,8 @@ All on 2026-12-28.
   timing, and the realistic series of the campaign would report it as rows MoobFS loses (§1).
   The daemon of `fuse-kernel` exited with status 1 after the harness's `SIGTERM`: libfuse stores
   the signal as its loop's error (`lib/fuse_signals.c`) and `e10fs` exits 1 for any error; the
-  harness now logs it as an end by `SIGTERM` (a log message only, committed after the smoke,
-  offline tests rerun).
+  harness now logs it as an end by `SIGTERM` (a log message only, committed after the smoke;
+  the 19 offline tests passed again at the final commit, on this Mac and on the test host).
 
 ## Limitations
 
