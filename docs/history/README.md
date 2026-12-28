@@ -391,3 +391,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0375 — Scorecard Pinned-Dependencies: `vm/Dockerfile` braced; ADR-0062 (proposed) replaces the archived SLSA generator for release provenance](0375-scorecard-pinning.md)
 - [0376 — The Arch recipe at 0.8.0: PKGBUILD and .SRCINFO on the tag v0.8.0-experimental, built and installed in the Arch VM](0376-arch-recipe-0-8-0.md)
 - [0377 — The public surfaces after v0.8.0-experimental: 20 of an audit's 29 items applied; a directory rename rebuilds its domain at the next query, not false negatives until remount; the stage-3 replay's call-site coverage](0377-public-surfaces-after-v0-8-0.md)
+- [0380 — The apt repository's index for 0.8.0: seven packages from v0.8.0-experimental, two equal builds; `apt-index.sh` indexes every package](0380-apt-0-8-0.md)

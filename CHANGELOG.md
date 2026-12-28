@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **apt: the index for 0.8.0** (journal 0380, maintainer's approval of 2026-12-28): the seven
+  packages of `v0.8.0-experimental` (`moobfs-dkms`, `moobfs-tools` and, for the first time,
+  `python3-moobfs`, `moobfs-file-manager`, `nautilus-moobfs`, `nemo-moobfs`, `dolphin-moobfs`)
+  join those of `0.7.0` and `0.6.2` in `site/apt/expected` and the index, from two builds that
+  agreed (CI run 52298832563 and the test host, snapshot `20261225T000000Z`). Built; published
+  once the pull request merges. `scripts/apt-index.sh` now indexes every package of its
+  directory, not only `moobfs-*`, which would have left four of them out and failed the deploy.
+  `docs/faq.md` question 9 no longer lists published packages as not implemented.
 - **Public surfaces brought in step after `v0.8.0-experimental`** (journal 0377, from an audit of
   2026-12-25). The landing page no longer says the tags come without packaging or support and
   names UAPI v3, the supported tag, the apt repository and PyPI, with E14 and stage-3 cards; the

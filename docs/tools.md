@@ -330,7 +330,8 @@ Debian packages (ADR-0058, amendment of 2026-12-19): `make deb` also builds `pyt
 (the library), `moobfs-file-manager` (`moobfs-fm` and the Thunar actions), `nautilus-moobfs`,
 `nemo-moobfs` and `dolphin-moobfs`, which install into the system directories each file manager
 reads, so Nemo needs no copy. Each recommends its file manager's Python binding (`kdialog` for
-Dolphin). They are built and tested (`make package-test`) but not yet in the apt repository.
+Dolphin). They are built and tested (`make package-test`); from `0.8.0` on they are in the apt repository's
+index, published once the pull request of journal 0380 merges.
 `make fm-install` refuses to run while `moobfs-file-manager` is installed: Nautilus would load
 both copies.
 
