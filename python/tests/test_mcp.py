@@ -86,6 +86,21 @@ class Server(unittest.TestCase):
                                                   "terms": [{"name": "kind", "op": "exists"}]})
         self.assertEqual(out["count"], 0)
 
+    def test_replace_keeps_a_narrower_mode(self):
+        """write with replace never widens a file narrowed after it was written (journal 0387)."""
+        os.chmod(os.path.join(self.root, "alice"), 0o755)
+        err, _, text = call(self.server, "write", {"domain": "alice", "path": "a.md",
+                                                   "content": "v1"})
+        self.assertFalse(err, text)
+        path = os.path.join(self.root, "alice", "a.md")
+        os.chmod(path, 0o600)
+        err, _, text = call(self.server, "write", {"domain": "alice", "path": "a.md",
+                                                   "content": "v2", "replace": True})
+        self.assertFalse(err, text)
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        with open(path) as f:
+            self.assertEqual(f.read(), "v2")
+
     def test_paths_stay_inside_the_root(self):
         outside = tempfile.mkdtemp(prefix="moobfs-mcp-out-")
         try:

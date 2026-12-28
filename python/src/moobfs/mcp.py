@@ -495,7 +495,8 @@ def build_server(memory):
                   attributes: dict[str, Any] | None = None, replace: bool = False) -> dict[str, Any]:
             """Publish one memory: content and typed attributes ({name: value} or
             {name: {"value", "type"}}) written in one sequence; an existing path is refused
-            unless replace is true."""
+            unless replace is true. A replacement keeps the replaced file's owner,
+            group and access ACL, and never a wider mode."""
             return guard(memory.write, domain, path, content, attributes, replace)
 
         @server.tool()
@@ -551,7 +552,8 @@ def _build_scoped(memory, MCPServer, SDKToolError):
                   replace: bool = False) -> dict[str, Any]:
             """Publish one memory below the scope: content and typed attributes ({name: value}
             or {name: {"value", "type"}}) written in one sequence; an existing path is refused
-            unless replace is true."""
+            unless replace is true. A replacement keeps the replaced file's owner,
+            group and access ACL, and never a wider mode."""
             return guard(memory.write, label, path, content, attributes, replace)
 
         @server.tool()

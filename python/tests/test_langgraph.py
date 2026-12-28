@@ -107,6 +107,20 @@ class Store(unittest.TestCase):
         with self.assertRaises(NotImplementedError):
             store.search(("team",), query="text")
 
+    def test_put_keeps_a_narrower_mode(self):
+        """Updating an item never widens a mode narrowed after it was written (journal 0387)."""
+        store = pkg.MoobStore(self.root, domain_depth=1)
+        os.mkdir(os.path.join(self.root, "alice"))
+        os.chmod(os.path.join(self.root, "alice"), 0o755)     # a space others may read
+        store.put(("alice",), "p", {"note": "v1"})
+        store.put(("alice",), "p", {"note": "v2"})
+        path = store._file(("alice",), "p")
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o666)
+        os.chmod(path, 0o600)
+        store.put(("alice",), "p", {"note": "v3"})
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        self.assertEqual(store.get(("alice",), "p").value["note"], "v3")
+
     def test_publication_stopped_leaves_the_old_file(self):
         store = pkg.MoobStore(self.root, domain_depth=1)
         store.put(("alice",), "p", {"note": "v1"})
