@@ -1,14 +1,13 @@
 # 0379 — ADR-0061 accepted; phase 1 of the comparison harness: `bench/compare-mcp/` with the floor and MoobFS
 
-Started: 2026-12-28, 09:51 Brasília time. Ended: 2026-12-28, 10:45 Brasília time (both read
-from `TZ=America/Sao_Paulo date`). Status: **phase 1's skeleton done on a branch, not pushed**, with
-open items listed below; the smoke at S1 ran in a guest on the test host; nothing is a measured
-comparison. Branch
-`claudiofp/compare-harness-phase1`, from `origin/main` at `0e9edc1b`. Written by Claude Code (an
-AI assistant, a subagent of the maintainer's session); no human reviewed the code or this
-record yet. Estimated effort of phase 1 (ADR-0061 §9): M (one to three days). Recorded: calendar
-time of one session, about 54 minutes (09:51 to 10:45); that is calendar time, not effort, and it covers a smaller
-phase 1 than the ADR's (the open items below).
+Started: 2026-12-28, 09:51 Brasília time. Ended: 2026-12-28, 10:45 Brasília time (both read from
+`TZ=America/Sao_Paulo date`). Status: **phase 1's skeleton done on a branch, not pushed**, with open
+items listed below; the smoke at S1 ran in a guest on the test host; nothing is a measured
+comparison. Branch `claudiofp/compare-harness-phase1`, from `origin/main` at `0e9edc1b`. Written by
+Claude Code (an AI assistant, a subagent of the maintainer's session); no human reviewed the code or
+this record yet. Estimated effort of phase 1 (ADR-0061 §9): M (one to three days). Recorded:
+calendar time of one session, about 54 minutes (09:51 to 10:45); that is calendar time, not effort,
+and it covers a smaller phase 1 than the ADR's (the open items below).
 
 ## Goal and decision
 
