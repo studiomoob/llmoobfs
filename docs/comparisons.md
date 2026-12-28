@@ -191,6 +191,10 @@ instead, and improve it where it loses. The plan:
   in the report's summary. A loss on something MoobFS declares it does not promise (changes made
   directly on the lower filesystem) is counted as a loss. Competitors' maintainers are invited to
   review their configuration before the run.
+- **Two series** (decided on 2026-12-28, before any number): the measured one on a tree laid out
+  as the client contract asks (one owner per domain), and a realistic one with mixed owners,
+  modes and ACLs, where the files MoobFS's homogeneity rule leaves out of its answers count as
+  MoobFS's misses; both are published.
 
 Nothing of this has been measured. Phase 1 builds the harness itself; competitors and the campaign come in later phases.
 

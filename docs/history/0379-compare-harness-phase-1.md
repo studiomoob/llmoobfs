@@ -85,7 +85,8 @@ changing §1, §4 or §10 after it, not these).
 5. **The engine level only, in Python.** §2.3 asks for an engine level with a C client and an
    end-to-end level through one common MCP server with pluggable back ends (§12.4). Phase 1's
    list in §9 names neither; the agents call the back ends in-process, so the interpreter's
-   cost is common to both systems. The C client and the MCP level are open (below).
+   cost is common to both systems. The C client and the MCP level are open (below; where the
+   MCP server lives was decided afterwards, decision 2 of the last section).
 6. **Mutations** are limited to the public domains `ns6` and `ns7` (and renames into a private
    domain), where a change affects several users; the shares are in `workload.MUTATION_MIX`.
    `chown` moves a file to another user with 0600 and is not undone. Group membership changes
@@ -103,7 +104,8 @@ changing §1, §4 or §10 after it, not these).
    its return) is never the basis of a leak.
 9. **The gate** compares every user's Q1–Q5 answers with the floor's on the unchanged tree in
    every domain (Q2 for four agent values, Q4 for every subdirectory); `--gate stop` is the
-   default, as §7 says; `--gate report` records the differences and runs the load anyway.
+   default, as §7 says; `--gate report` records the differences and runs the load anyway (the
+   default by series came with the maintainer's decision below).
 
 ## Tests run
 
@@ -126,7 +128,8 @@ All on 2026-12-28.
   bugs (below, "Errors found and fixed"; the third hung after the floor's load, whose records
   were judged offline on the host: 0 leaks, 0 misses); the fourth (`dbb89eb7`) passed; the fifth
   (`0ee03cfb`, with the time limit) and the sixth (`35c08b67`, the final code after line-length
-  edits) passed with the same leak, miss, gate and window counts. The table is the fifth's,
+  edits) passed with the same leak, miss, gate and window counts. All three used the overlay
+  later named "realistic" (the only one then). The table is the fifth's,
   exploratory (`bench/results/2026-12-28-macmini-compare-mcp-smoke/`):
 
   | | floor | moobfs |
@@ -187,25 +190,35 @@ All on 2026-12-28.
 - One repetition per system, S1, in a guest with a shared host: exploratory, no difference
   claimed (§7). Nothing was run at S3 or S6.
 
-## For the maintainer to decide
+## Decisions of the maintainer after the smoke (2026-12-28)
 
-1. **The overlay against the correctness gate.** As §2.1 specifies it, the tree has group
-   domains whose files belong to their members and a public domain of mixed modes and ACLs;
-   MoobFS's homogeneity rule leaves those files out of every answer, so the gate of §7 fails
-   for MoobFS (320 differences at S1) and, with `--gate stop`, MoobFS would never be measured.
-   Options: (a) keep the overlay and the gate as written (no MoobFS numbers); (b) keep the
-   overlay, run the gate in report mode and count those files as MoobFS's misses in the main
-   series (the ADR's "a loss is a loss" reading; the smoke used this); (c) a gate per domain,
-   MoobFS measured where it passes and reported as failing elsewhere; (d) change the overlay
-   to the contract's deployable arrangement (one owner per domain) and keep today's overlay as
-   a separate series. A change of the gate is a change of §7 before any measured number.
-2. **Where the pluggable back ends of §12.4 live**: a back-end hook in `moobfs.mcp` (the
-   published library) or a server inside the harness that keeps `moobfs.mcp`'s tools.
+The smoke showed that, with the overlay as §2.1 specified it, MoobFS fails §7's gate (320
+differences at S1): its homogeneity rule leaves out the group-domain files owned by members and
+`ns6`'s mixed-mode and ACL files, so with `--gate stop` MoobFS would never be measured.
+
+1. **Two series.** The main, measured series uses a contract overlay that follows the client
+   contract (one owner and group per domain; files the homogeneity rule admits); the overlay of
+   the smoke stays as a separate, published "realistic" series where the files the rule leaves
+   out count as MoobFS's misses. `--gate stop` stays the default for the contract series; the
+   realistic series records the gate's differences without stopping. ADR-0061 §2.1 and §7
+   amended with a dated note, before any measured number. Implemented in `0beea3d1`:
+   `overlay.compute_contract()`, `--overlay contract|realistic` (contract by default), the
+   gate's default by overlay, and files created by the mutator owned by the domain's owner (in
+   the realistic overlay `ns6` and `ns7` belong to root, as before). The mutation plan's
+   candidate directories now follow the domain's owner rather than root, the same set in the
+   realistic overlay. Tested offline (a new test checks that every file of the contract overlay
+   has its domain's owner and group, no ACL, and read for every class that can enter); its smoke
+   is below.
+2. **The common MCP server of §12.4 lives inside the harness**, with the same tools as
+   `moobfs.mcp`; the published library does not change. ADR-0061 §12.4 amended with a dated
+   note. Not implemented yet (the MCP level is an open item of phase 1).
+
+A research item to reduce what the homogeneity rule leaves out (a kernel change, so an ADR
+before any code) is the coordinating session's, outside this branch.
 
 ## Next step
 
-Phase 1's open items above, in this order: the MCP level once item 2 is decided, the
-calibration step, a lower notification delay for the probers (an event sent before the
-oracle's sample, judged afterwards), S3 and S6, then phases 2 to 4 (ADR-0061 §9), which may
-start in parallel once this branch is merged. The decision on item 1 comes first, since it
-decides what the campaign measures for MoobFS.
+Phase 1's open items above, in this order: the harness's MCP server with pluggable back ends
+(decision 2), the calibration step, a lower notification delay for the probers (an event sent
+before the oracle's sample, judged afterwards), S3 and S6 in both series, then phases 2 to 4
+(ADR-0061 §9), which may start in parallel once this branch is merged.

@@ -75,9 +75,12 @@
   `moobfs` at the engine level; 13 offline tests. A smoke at S1 in a guest (Linux 7.3.4, one
   repetition per system, exploratory, not a comparison) ran every component: no leak and no
   revocation window on either system; MoobFS failed the gate (320 differences) because its
-  homogeneity rule leaves out the overlay's group-domain and mixed-mode files, a decision for
-  the maintainer recorded in the journal. No MCP level, C client or calibration yet. No change
-  to `layer/` or the UAPI.
+  homogeneity rule leaves out the overlay's group-domain and mixed-mode files. The maintainer
+  then decided (2026-12-28; ADR-0061 §2.1, §7 and §12.4 amended before any number): two series,
+  the measured one on a contract overlay (`--overlay contract`, the default, gate stops) and the
+  realistic one (`--overlay realistic`, its left-out files counted as MoobFS's misses); the
+  common MCP server with pluggable back ends lives inside the harness, the published library
+  unchanged. No MCP level, C client or calibration yet. No change to `layer/` or the UAPI.
 
 - **Scorecard pinning** (journal 0375): `vm/Dockerfile` writes `FROM ${MOOB_BASE}` so that
   Scorecard reads the pinned digest (to be confirmed by the CI's VM jobs);
