@@ -138,9 +138,11 @@ update fails after a lower write has already succeeded, only that domain is affe
 built again by its next query, or that query fails with `ENOMEM` if the domain does not fit
 the budget alone ([ADR-0016](decisions/0016-failed-index-update-rebuilds-its-domain.md);
 before it, the whole index was marked incomplete until remount). Renaming a
-directory sets `paths_stale`, because descendants keep their recorded paths; `QUERY` then
-resolves those entries through the dentry cache and reports `MOOB_FLAG_PATHS_STALE`; a
-`QUERY2` on a domain where a directory was renamed builds that domain again first. Build cost is
+directory sets `paths_stale`, because descendants keep their recorded paths; a `QUERY2` or
+`QUERY3` on a domain where a directory was renamed, and the mount-wide `QUERY`
+(`domain_ensure_all()`), build that domain again first; until then a result's name is taken
+from the dentry cache. `GET_INFO` reports `MOOB_FLAG_PATHS_STALE` from the first rename until
+remount (to administrators only when domains are on). Build cost is
 linear in the number of files of the domain: 2.7 s cold and 0.10 s warm for 7 459 files on one
 host (journal 0098). Behaviour near a saturated budget on large trees is
 not tested ([testing.md](testing.md) §3).

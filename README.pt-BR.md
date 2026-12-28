@@ -54,8 +54,8 @@ e cursores de saída em caso de erro ([contrato do cliente](docs/client-contract
 ## Propriedade de segurança
 
 Para todo chamador e toda resposta de `QUERY2`, `QUERY2_BATCH` ou `QUERY3` num diretório de
-domínio, cada arquivo nomeado é um que o chamador poderia, no início da chamada, alcançar listando
-os diretórios a partir daquele, abrir para leitura e ler com `getxattr` através da camada, e cada
+domínio, ou num diretório abaixo dele com `MOOB_QUERY2_F_SCOPED`, cada arquivo nomeado é um que o
+chamador poderia, no início da chamada, alcançar listando os diretórios a partir daquele, abrir para leitura e ler com `getxattr` através da camada, e cada
 valor projetado é um que o `getxattr` lhe daria. As hipóteses fazem parte da afirmação: nada foi
 mudado por trás da camada desde que o domínio foi construído; nenhuma montagem dentro do domínio
 esconde parte dele do chamador; LSMs baseados em caminho (AppArmor, Landlock) não são consultados;
@@ -182,7 +182,7 @@ respostas do `QUERY2` para usuários que já não conseguem lê-lo (diários
 [0151](docs/history/0151-review-d110d4e.md), [0152](docs/history/0152-chmod-during-build-fixed.md)),
 os três relatos privados de 2026-10-27 listados abaixo e uma ACL mínima gravada por fora do VFS
 que o índice julgava pelos bits de modo (F17, diário [0222](docs/history/0222-term-padding-admin-test-extended-acl.md)).
-Fatos em 2026-11-12:
+Fatos em 2026-12-27:
 
 - **Etapa 3 (pública), cumprida** *(2026-12-25, com a `v0.8.0-experimental`; em andamento desde 2026-12-12)*: os critérios estão fixados pelo
   [ADR-0049](docs/decisions/0049-stage-3-criteria-defined.md) (diário
@@ -208,7 +208,8 @@ Fatos em 2026-11-12:
   ([diário 0137](docs/history/0137-arm64-guest-boots-under-emulation.md)).
 - **Testado com** injeção de falhas dentro do módulo, o grupo `quick` do fstests nos três sistemas
   de arquivos de baixo e o grupo `auto` com listas de exclusão justificadas,
-  syzkaller (sete rodadas de seis horas; um defeito achado e corrigido), KCSAN (nenhuma corrida
+  syzkaller (sete rodadas de seis horas, um defeito achado e corrigido, depois duas campanhas de
+  72 horas sem relato, a segunda no código da tag: diários 0327, 0363), KCSAN (nenhuma corrida
   no módulo) e SELinux em modo enforcing, inclusive com a montagem feita por um domínio
   confinado (diários 0091, 0096, 0104, 0109, 0112, 0115, 0133, 0138, 0143, 0239, 0248, 0286).
   Todo achado das revisões assistidas por IA tem um teste de regressão que falha sem a correção,
@@ -691,7 +692,7 @@ sob KASAN (o arnês KASAN roda a suíte da camada), e não existe benchmark dele
   as funções dos handlers, inclusive o `moobl_xattr_get`, e os handlers chegam a 88,1 % dos seus
   pontos de chamada do KCOV, acima do limiar de 85 % do item S3 do
   [roteiro de segurança](docs/security-roadmap.md), que conta pontos de chamada desde o ADR-0032
-  (diários 0239 e 0245); o S3 está concluído. O SELinux em
+  (diários 0239 e 0245); o S3 está concluído. Depois vieram duas campanhas contínuas de 72 horas, sem relato, a segunda no código da tag (diários 0327 e 0363). O SELinux em
   modo enforcing foi exercitado uma vez (diário 0104), o AppArmor uma vez (diário 0290: um processo
   é verificado pelo caminho da camada, o montador pelo caminho de baixo), o Smack em duas rodadas (diário
   0294: os rótulos e as decisões de baixo valem pela camada; quem chama o `QUERY2` precisa de

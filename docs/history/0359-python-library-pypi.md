@@ -5,7 +5,10 @@ Started: 2026-12-18, 16:01 Brasília time. Ended: 2026-12-22, 13:47 Brasília ti
 `date`). Status: **done: `moobfs` 0.1.0 is published on PyPI**
 (<https://pypi.org/project/moobfs/0.1.0/>) by the workflow `pypi.yml` from the tag `py-v0.1.0`
 on `main` (`cdc1df79`, the merge of PR 251), with PEP 740 attestations; an install from PyPI
-in a fresh environment is not verified yet (see "Limitations"). ADR-0059 is accepted
+in a fresh environment is not verified yet (see "Limitations"). *Dated note, 2026-12-27
+(journal 0377):* that install and the attestations' verification were done on 2026-12-22, as the
+bullet "Checked on 2026-12-22 on the test host" below records; only a rebuild from the tag
+compared with PyPI's files is not done. ADR-0059 is accepted
 (2026-12-18; it read "proposed" before). *Status until 2026-12-22:* in progress, prepared on
 branch `claudiofp/b57-pypi` (merged with the batch in PR 251), with no PyPI account, publisher,
 environment or upload, and the workflow never run on GitHub. Written by Claude Code (an AI
@@ -213,7 +216,8 @@ approved that step; the tag carries the maintainer's identity as tagger (the loc
 
 *Done on 2026-12-22* (section "The first publication" above): steps 1 to 5 below. What is left:
 
-- Install `moobfs==0.1.0` from PyPI in a fresh container on the test host (for example
+- *Done on 2026-12-22 except the optional rebuild (noted 2026-12-27, journal 0377; see "Checked
+  on 2026-12-22 on the test host"):* install `moobfs==0.1.0` from PyPI in a fresh container on the test host (for example
   `python:3.12-slim`, as uid 1000), check `moobfs.__version__` and run the README's example;
   verify the attestations with `pypi-attestations verify pypi` against the repository identity;
   optionally rebuild the wheel from `py-v0.1.0` with the pinned tools and compare it with

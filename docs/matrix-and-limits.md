@@ -56,8 +56,8 @@ leak ([0283](history/0283-stage-2-decisions.md)).
 - **A very slow lower disk**: CPU-time build deadline, 120 s elapsed backstop; no run on a slow device ([ADR-0031](decisions/0031-build-deadline-counts-cpu-time.md)).
 - **Index in RAM only**, per-mount `index_budget`; one uid may fill it; no CPU or I/O cap on a
   build ([when-not-to-use.md](when-not-to-use.md) §3).
-- **Stale paths after a directory rename** until remount; **lower changed while mounted** is
-  undefined; **root bypasses the layer** ([distribution-strategy.md](distribution-strategy.md) §7).
+- **A directory rename** through the layer makes its domain stale: the next query builds it
+  again; **lower changed while mounted** is undefined; **root bypasses the layer** ([distribution-strategy.md](distribution-strategy.md) §7).
 - **Depth**: nothing below 64 path components is indexed (F14, [when-not-to-use.md](when-not-to-use.md) §3).
 - **LSMs**: SELinux needs a policy rule; a confined mounter reads through the layer with no rule
   on its callers' domains since ADR-0037 ([0104](history/0104-selinux-investigation.md),

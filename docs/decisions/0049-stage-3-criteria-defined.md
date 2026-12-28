@@ -4,6 +4,10 @@ Date: 2026-12-09. Status: **accepted** by the maintainer on 2026-12-09 (journal 
 decision and its amendments. The work it defines is estimated item by item in journal 0323.
 These are estimates, not labor time.
 
+*Note, 2026-12-27 (journals [0363](../history/0363-stage3-campaign-on-main.md),
+[0365](../history/0365-v0-8-0-release-preparation.md) and 0377):* the criteria below are met;
+the first stage-3 tag, `v0.8.0-experimental`, was cut on 2026-12-25 on the merge `ca430f88`.
+
 Amends: [`docs/distribution-strategy.md`](../distribution-strategy.md) §8, stage 3. Builds on
 [ADR-0030](0030-stage-2-review-criterion.md) and
 [ADR-0042](0042-no-human-review-gate-and-kernel-features-one-at-a-time.md), which it does not

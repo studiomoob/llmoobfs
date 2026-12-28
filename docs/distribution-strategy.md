@@ -146,7 +146,8 @@ out of `QUERY2` answers. The layout is now `<ns>` (`root:moob-<ns>` `0750`), `<n
 Facts: every directory in the path needs `x` for the caller, otherwise the `QUERY` result
 is omitted; changing `user.moob.namespace`/`agent` does not grant access; `chmod`/`setfacl` take effect on the
 next `QUERY`; POSIX ACLs pass through the layer since `d0c8911`; renaming a directory leaves
-stale paths until remount (section 7); `nolinks` prevents hard links between agents.
+stale paths until remount (section 7; *corrected 2026-12-27, journal 0377:* since ADR-0012 the
+next query builds the renamed directory's domain again); `nolinks` prevents hard links between agents.
 
 ### 2.3 Preventing agents from bypassing the layer through the lower directory
 
@@ -275,7 +276,7 @@ A client's first call (ioctl on the root, EXISTS; no command-line tool).
 | `caps` REFLINK / DATA_CHECKSUMS / SNAPSHOTS | announced by the lower's **type** (btrfs: all three; xfs, ocfs2, bcachefs: reflink), not by probing; XFS without `reflink=1` may announce what it does not have, so handle `EOPNOTSUPP` |
 | `caps` XATTR | the lower accepts xattrs; without it typed attributes do not work |
 | `flags` NOLINKS / INDEX_OFF | do not attempt `ln`; with `noindex`, scan instead of `QUERY` |
-| `flags` PATHS_STALE | expect false negatives in `QUERY` until remount |
+| `flags` PATHS_STALE | expect false negatives in `QUERY` until remount (*corrected 2026-12-27, journal 0377:* since ADR-0012 it only reports that a directory was renamed since mount, to administrators when domains are on; the next query builds the renamed domain again) |
 | `flags` INDEX_INCOMPLETE | modules before ADR-0016 only: budget reached, `QUERY` may omit |
 | `index_budget`, `index_used`, `index_entries`, `index_inodes`, `lower_fs` | monitor occupancy (alert near the budget), record the lower |
 
@@ -398,7 +399,7 @@ Kernel matrix (what was actually run):
 | Root bypasses the layer | unrestricted read and write on the lower | document; dm-crypt/fscrypt; auditing | structural limit |
 | Lower modified with the layer mounted | stale index and paths; undefined behavior (overlayfs rule) | 0700 permissions; do not back up by writing; `moobfs-check` afterwards | EXISTS (rule); real-time detection does not exist |
 | Index memory | `index_budget` of up to 4 GiB per mount; several mounts add up; index and query buffers are charged to the caller's memory cgroup (ADR-0018) | per-mount budget and per-uid shares (ADR-0027); `GET_INFO` monitored; `memory.max` on the users' cgroups as the per-user ceiling, tested when hit (journal 0235) | EXISTS; S9 done with ADR-0029 (accepted 2026-10-29) |
-| Stale paths after renaming a directory | `QUERY` with false negatives until remount (`MOOB_FLAG_PATHS_STALE`) | avoid renaming namespace directories in production; remount afterwards; dentry alias covers cached entries | EXISTS (documented, measurement pending) |
+| Stale paths after renaming a directory | `QUERY` with false negatives until remount (`MOOB_FLAG_PATHS_STALE`) | avoid renaming namespace directories in production; remount afterwards; dentry alias covers cached entries | EXISTS (documented, measurement pending). *Note, 2026-12-27 (journal 0377):* stale since ADR-0012 (journal 0098): a directory renamed through the layer marks its domain stale, and the next `QUERY2`, `QUERY3` or mount-wide `QUERY` builds it again before answering (`domain_fresh()`, `domain_ensure_all()` in `layer/index.c`); the cost is a rebuild, measured in the suite's `query-build-cost` step. Changes behind the layer are the row above |
 | TOCTOU between `QUERY` and `open()` | result listed and then refused | client handles `EACCES`/`ENOENT` | v1 contract |
 | Mount/userns/idmap | overlayfs CVE class avoided by flags turned off | flags turned off; `EINVAL` and `EPERM` tests in the suite (journal 0020) | EXISTS (code and test) |
 
@@ -627,6 +628,12 @@ kernel-upgrade step (ADR-0049 item 4) runs in `make rpm-test` and `make arch-tes
 all three. On Tumbleweed nothing rebuilds the module after a kernel upgrade unless the
 administrator enables `dkms.service` (or runs `dkms autoinstall` before rebooting); the package
 does not enable it (maintainer's decision, 2026-12-21), and the test does that documented step.
+
+*Note, 2026-12-27 (journals [0363](history/0363-stage3-campaign-on-main.md),
+[0365](history/0365-v0-8-0-release-preparation.md) and 0377):* stage 3 is met; its first tag,
+`v0.8.0-experimental`, was cut on 2026-12-25 on the merge `ca430f88`, and its release is
+published and verified. Separate steps, still open: the packages of `0.8.0` in the apt
+repository (it serves `0.7.0` and `0.6.2`) and publication on COPR, OBS and the AUR.
 
 ## 9. Repository files that would need to change
 

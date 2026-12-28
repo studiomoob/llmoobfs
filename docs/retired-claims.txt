@@ -822,3 +822,35 @@ Etapa 3 (pública), em andamento
 Debian 6.12.111, 6.12.113 e 6.12.115,
 Debian kernels 6.12.111, 6.12.113 and 6.12.115 in a QEMU VM
 Debian 6.12.111, 6.12.113 and 6.12.115,
+
+# Journal 0377, 2026-12-27: audit of the public surfaces after v0.8.0-experimental. Packages are
+# published (apt since 2026-11-17, PyPI since 2026-12-22), the latest stage-3 tag is supported,
+# UAPI v3 exists, ADR-0031 is accepted, the PyPI install was checked on 2026-12-22, stage 3 is
+# met, and a directory rename makes its domain rebuild at the next query.
+without binaries, packaging or support
+The packages are not published.
+built and tested in a VM only, journal 0229
+An install from PyPI in a fresh environment has not been checked yet
+ambiente limpo ainda não foi verificada
+Facts as of 2026-11-12
+Fatos em 2026-11-12
+as of 2026-11-12:
+ADR-0031</a>, proposed
+ADR-0031</a>, proposto
+(UAPI v1 and v2) may change
+The UAPI (v1 and v2) may
+(M4, not started)
+Try another kernel than 6.12
+Three kernels, all 6.12
+Published baseline `main` at `e59a244`
+Published baseline: `main` at `e59a244`
+with KVM, pinned to the tag `v0.6.1-experimental`
+Persistence, change cursor, release
+a change cursor and any public release wait
+after a directory rename** until remount
+one kernel series; ext4, btrfs and XFS
+v0.6.0-experimental has every fix up to 2026-11-15
+it is published with the batch's pull request
+long corrected campaigns remain open
+its last change was the reserved byte of a query term
+lockdep on kernel 6.12.112

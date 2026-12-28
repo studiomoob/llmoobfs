@@ -225,7 +225,9 @@ is on PyPI: `moobfs` 0.1.0 (<https://pypi.org/project/moobfs/>), installed with 
 moobfs`, published from the tag `py-v0.1.0` by Trusted Publishing with PEP 740 attestations
 ([ADR-0059](decisions/0059-python-library-on-pypi.md)). The library keeps its own version
 numbers; it was tested with the module `0.7.0` and works without the module through the walk.
-An install from PyPI in a fresh environment has not been checked yet.
+It was installed from PyPI in a clean container on 2026-12-22 (hashes equal to the publishing
+run's, attestations verified, journal 0359); a rebuild from the tag compared with PyPI's files
+has not been done.
 
 *Update, 2026-12-25 ([journal 0365](history/0365-v0-8-0-release-preparation.md)):*
 `v0.8.0-experimental`, the first tag of stage 3 (ADR-0049), carries every change on `main` up to
