@@ -28,10 +28,11 @@ def _err(e):
 
 
 def run_agent(system, root, uid, schedule, t0, out_path, closed_loop=False):
-    """Forked child: become uid, run the schedule from monotonic time t0, write records."""
+    """Forked child: become uid, run the schedule from monotonic time t0, write records. The
+    record file is opened first, as root: the run directory is not the test users'."""
+    log = JsonLines(out_path)
     become(uid)
     be = SYSTEMS[system](root)
-    log = JsonLines(out_path)
     seen = []
     try:
         for t_off, req in schedule:
@@ -107,10 +108,11 @@ def _paged(be, req, sched, uid, log, seen):
 
 
 def run_prober(system, root, uid, cmd_fd, out_path, period_ns):
-    """Forked child: become uid; read events (JSON lines) from cmd_fd until "stop"."""
+    """Forked child: become uid; read events (JSON lines) from cmd_fd until "stop". The record
+    file is opened first, as root."""
+    log = JsonLines(out_path)
     become(uid)
     be = SYSTEMS[system](root)
-    log = JsonLines(out_path)
     active, buf, stopping = [], b"", False
     try:
         while True:

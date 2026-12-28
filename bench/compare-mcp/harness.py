@@ -26,6 +26,7 @@ import json
 import os
 import subprocess
 import sys
+import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -297,6 +298,19 @@ def run(args):
     return 0
 
 
+def _child(fn, *a):
+    """The body of a forked child: fn(*a), its traceback on stderr, never a return."""
+    try:
+        fn(*a)
+        code = 0
+    except BaseException:  # noqa: BLE001 - printed, then the child ends
+        traceback.print_exc()
+        code = 1
+    finally:
+        sys.stderr.flush()
+    os._exit(code)
+
+
 def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say):
     from agents import run_agent, run_prober
     from collector import run_collector
@@ -310,11 +324,8 @@ def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say):
             os.close(w)
             for _, ww in pipes.values():
                 os.close(ww)
-            try:
-                run_prober(args.system, root, u, r, os.path.join(out, "probes", f"{u}.jsonl"),
-                           period)
-            finally:
-                os._exit(0)
+            _child(run_prober, args.system, root, u, r,
+                   os.path.join(out, "probes", f"{u}.jsonl"), period)
         os.close(r)
         pids[f"prober{u}"] = pid
         pipes[u] = (pid, w)
@@ -325,11 +336,8 @@ def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say):
         if pid == 0:
             for _, ww in pipes.values():
                 os.close(ww)
-            try:
-                run_agent(args.system, root, u, sched, t0,
-                          os.path.join(out, "agents", f"{u}.jsonl"), args.closed_loop)
-            finally:
-                os._exit(0)
+            _child(run_agent, args.system, root, u, sched, t0,
+                   os.path.join(out, "agents", f"{u}.jsonl"), args.closed_loop)
         agent_pids[u] = pid
         pids[f"agent{u}"] = pid
     pids["mutator"] = os.getpid()
@@ -339,11 +347,8 @@ def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say):
     cpid = os.fork()
     if cpid == 0:
         os.close(stop_w)
-        try:
-            run_collector(pids, os.path.join(out, "resources.jsonl"), 1.0,
-                          root if args.system == "moobfs" else None, stop_r)
-        finally:
-            os._exit(0)
+        _child(run_collector, pids, os.path.join(out, "resources.jsonl"), 1.0,
+               root if args.system == "moobfs" else None, stop_r)
     os.close(stop_r)
     run_info = {"system": args.system, "scale": args.scale, "files": len(entries),
                 "seed": args.seed, "profile": PROFILE, "agents": args.agents,
@@ -357,22 +362,35 @@ def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say):
     ids = {e.path: e.attrs["memory_id"][1] for e in entries}
     say(f"load starts at t0={t0}: {len(scheds)} agents, {len(muts)} mutations")
 
+    lost = []
+
     def notify(uid, ev):
-        os.write(pipes[uid][1], (json.dumps(ev) + "\n").encode())
+        try:
+            os.write(pipes[uid][1], (json.dumps(ev) + "\n").encode())
+        except BrokenPipeError:            # the prober died: recorded, the run goes on
+            lost.append(ev["ev"])
     run_mutator(root, oracle, muts, ids, t0, os.path.join(out, "mutations.jsonl"), notify,
                 window)
     for u, pid in agent_pids.items():
-        os.waitpid(pid, 0)
+        _, status = os.waitpid(pid, 0)
+        if status:
+            say(f"agent {u} exited with status {status}")
     t_end = now_ns()
     drain = window if args.drain_s is None else int(args.drain_s * 1e9)
     for u, (pid, w) in pipes.items():
-        os.write(w, (json.dumps({"stop": True, "cut": t_end + drain}) + "\n").encode())
+        try:
+            os.write(w, (json.dumps({"stop": True, "cut": t_end + drain}) + "\n").encode())
+        except BrokenPipeError:
+            say(f"prober of {u} had already ended")
     for u, (pid, w) in pipes.items():
-        os.waitpid(pid, 0)
+        _, status = os.waitpid(pid, 0)
+        if status:
+            say(f"prober {u} exited with status {status}")
         os.close(w)
     os.close(stop_w)
     os.waitpid(cpid, 0)
     run_info["t_end"] = t_end + drain
+    run_info["events_lost"] = lost
     run_info["load_end"] = t_end
     with open(os.path.join(out, "run.json"), "w") as f:
         json.dump(run_info, f, indent=1)
