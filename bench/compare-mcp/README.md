@@ -1,4 +1,4 @@
-# Use-driven comparison harness (ADR-0061), phases 1 and 2
+# Use-driven comparison harness (ADR-0061), phases 1, 2 and 3
 
 The harness of [ADR-0061](../../docs/decisions/0061-use-driven-comparison-harness.md): agents
 reaching one tree as several Unix users while a mutator changes permissions and attributes,
@@ -6,18 +6,24 @@ judged against the lower kernel's own decision. Phase 1 (journal
 [0379](../../docs/history/0379-compare-harness-phase-1.md)) has the skeleton and two systems,
 `floor` and `moobfs`, at the engine level; phase 2 (journal
 [0388](../../docs/history/0388-compare-harness-phase2-sql.md)) adds `sql-root` and `sql-user`,
-SQLite with a follower (ADR-0061 §6 (a)). Every result so far is exploratory: one repetition,
-no claimed difference. Standard library only (with `sqlite3` and `ctypes`), plus the project's
-Python library (`python/src`) for `moobfs`.
+SQLite with a follower (ADR-0061 §6 (a)). Phase 3 (journal
+[0389](../../docs/history/0389-compare-harness-phase3-fuse.md)) adds `fuse-kernel` and
+`fuse-user`, E10's FUSE opponent `bench/e10/e10fs` unchanged; by the maintainer's decision
+(ADR-0061 §12.2) it runs before E10's outside review of that opponent, so its results stay
+exploratory until that review. Every result so far is exploratory: one repetition, no claimed
+difference. Standard library only (with `sqlite3` and `ctypes`), plus the project's Python
+library (`python/src`) for `moobfs`.
 
 | File | What it does |
 | --- | --- |
 | `harness.py` | `run` (one repetition of one system, or `--dry-run`, which prints the whole plan and writes nothing) and `judge` |
 | `overlay.py` | bench/gen's manifest, the `tags` attribute, the seeded permission overlay of ADR-0061 §2.1, and its application on the lower |
 | `workload.py` | the query mix (§2.2) on a seeded Poisson schedule per agent (§2.3); the mutation plan (§3), simulated on the overlay so every operation is resolved before the run |
-| `backends.py` | `floor` (a walk with `getxattr` as the caller), `moobfs` (`QUERY2` through the library, kernel only; Q4 scoped), and the clients of `sql-root` (the broker's socket) and `sql-user` (the caller's own index) |
+| `backends.py` | `floor` (a walk with `getxattr` as the caller), `moobfs` (`QUERY2` through the library, kernel only; Q4 scoped), the clients of `sql-root` (the broker's socket) and `sql-user` (the caller's own index), and `fuse-kernel` and `fuse-user` (E10's control file; Q5 paged by offset and Q4 filtered by the client, since the opponent has neither cursor nor scope) |
 | `sqlindex.py` | the SQL back ends' index: the wide-table schema with composite indexes for Q1–Q5, the refresh of one path, the translation of the mix's queries, the kernel's POSIX rule (`acl_permission_check`, `posix_acl_permission`) |
 | `sqlfollow.py` | their daemons: `sql-root`'s fanotify follower (filesystem mark) and broker (`SO_PEERCRED`, groups from `/proc`, one process per connection); `sql-user`'s inotify follower per user; start and stop |
+| `e10chan.py` | E10's query channel (`bench/e10/e10.h`) in Python: `struct e10_req`, the one-trip attribute name, the answer |
+| `fusesys.py` | starts and stops the opponent: one root daemon (`--authz kernel`, passthrough, io_uring, `allow_other`) or one daemon per user (`--authz self`, io_uring, mounted for it as `fusermount3` would) |
 | `agents.py` | the agents (one process per user, open loop, latency from the scheduled start) and the probers (one per user, the narrowest query naming a changed file, every period) |
 | `mutator.py` | the oracle (one helper per user asking the lower kernel) and the mutator (root, logs start and return of every call, samples readability before and after) |
 | `collector.py` | CPU, RSS and PSS per process (a daemon with its descendants), slab totals, and the module's `GET_INFO` index counters, every second |
@@ -50,9 +56,25 @@ FANOTIFY`, `make olddefconfig`, `make`) and pass the copy as KDIR. The SQL back 
 `--state NEW_DIR` for their indexes, on another filesystem than `--lower` (`guest-smoke.sh` uses
 the guest's `/tmp`); their daemons' counters go to `backend.json`.
 
+For the FUSE systems, build libfuse 3.18.3 and the opponent first
+(`sh bench/e10/libfuse-build.sh DIR`, then `LIBFUSE_PREFIX=DIR/prefix sh bench/e10/build.sh
+BUILD`) and pass them to the smoke:
+
+```sh
+E10FS=BUILD/e10fs LIBFUSE_LIB=DIR/prefix/lib CMCP_ARGS="--agents 4 --rate 20 --duration 20 \
+    --probe-window-s 3" sh bench/compare-mcp/host-smoke.sh ~/e13/kcache/linux-7.3.4 ~/cmcp/out \
+    fuse-kernel fuse-user
+```
+
+`--fuse-channel rw|xattr` chooses E10's two-trip or one-trip channel (two trips by default,
+as E10); `--fuse-transport uring|dev` io_uring (default) or `/dev/fuse`. For `fuse-user` the
+mutator works on the lower directory, behind the daemons: no per-user daemon can apply root's
+operations or reach the other users' files (journal 0389).
+
 Each run directory holds `manifest.txt`, `overlay.tsv`, `attrs.json`, `initial.json`,
 `gate.json`, `run.json`, `agents/`, `probes/`, `mutations.jsonl`, `resources.jsonl`,
-`judgement.json`, `leaks.jsonl`, `misses.jsonl`, `windows.jsonl` and `rec/<system>/`, which
+`judgement.json`, `leaks.jsonl`, `misses.jsonl`, `windows.jsonl`, `daemons/` (FUSE systems:
+each daemon's output) and `rec/<system>/`, which
 `bench/compare.py --a floor RUN... --b moobfs RUN...` reads (with `rec/` as the repetition
 directory).
 
