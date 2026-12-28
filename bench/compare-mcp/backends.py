@@ -17,14 +17,22 @@ Terms are [name, op, type letter, value] with op "==", "prefix" or "exists"; ord
   them. Its cursor is an offset: each page walks again.
 - moobfs: QUERY2 through the Python library (python/src/moobfs), the kernel only, never its
   scan fallback; Q4 is a scoped query (moobfs.Scope, E14).
+- sql-root (phase 2, journal 0388): a request on the broker's Unix socket (sqlfollow.py), one
+  connection per process; the broker knows the caller from SO_PEERCRED, never from the request.
+- sql-user (phase 2): the caller's own index, read directly (sqlindex.py); a domain its follower
+  could not list is refused with EACCES, as the floor's open() is.
+The SQL back ends find their daemons in the state directory set by configure().
 
 Q6 (list one directory with attributes) and R (read one file) are the filesystem's own calls,
 the same code for every system that keeps a tree (the mount for moobfs, the tree for floor).
 """
 import errno
+import json
 import os
+import socket
 import stat
 
+import sqlindex
 from common import GEN_TYPES, XATTR_PREFIX, decode, encode
 
 try:
@@ -166,7 +174,59 @@ class MoobFS:
         return [f"{domain}/{x.path}" for x in found], nxt
 
 
-SYSTEMS = {"floor": Floor, "moobfs": MoobFS}
+STATE = None
+
+
+def configure(state):
+    """The SQL back ends' state directory (set by the harness, as root, before any fork)."""
+    global STATE
+    STATE = state
+
+
+class SqlRoot:
+    name = "sql-root"
+
+    def __init__(self, root):
+        if STATE is None:
+            raise SystemExit("sql-root: no state directory (backends.configure)")
+        self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.s.connect(os.path.join(STATE, "sock", "broker.sock"))
+        self.f = self.s.makefile("rwb")
+
+    def query(self, domain, terms, order=None, limit=None, cursor=None, scope=None):
+        req = {"dom": domain, "terms": terms, "order": order, "limit": limit,
+               "cursor": cursor, "scope": scope}
+        self.f.write(json.dumps(req, separators=(",", ":")).encode() + b"\n")
+        self.f.flush()
+        line = self.f.readline()
+        if not line:
+            raise OSError(errno.ECONNRESET, "the broker closed the connection")
+        resp = json.loads(line)
+        if "err" in resp:
+            raise OSError(resp["err"], os.strerror(resp["err"]))
+        return resp["names"], resp["cursor"]
+
+
+class SqlUser:
+    name = "sql-user"
+
+    def __init__(self, root):
+        if STATE is None:
+            raise SystemExit("sql-user: no state directory (backends.configure)")
+        self.db = sqlindex.open_db(os.path.join(STATE, f"u{os.getuid()}", "index.db"))
+
+    def query(self, domain, terms, order=None, limit=None, cursor=None, scope=None):
+        self.db.execute("BEGIN")
+        try:
+            if not sqlindex.has_dir(self.db, domain):
+                raise OSError(errno.EACCES, os.strerror(errno.EACCES))
+            return sqlindex.run_query(self.db, domain, terms, order, limit, cursor, scope)
+        finally:
+            self.db.execute("COMMIT")
+
+
+SYSTEMS = {"floor": Floor, "moobfs": MoobFS, "sql-root": SqlRoot, "sql-user": SqlUser}
+SQL_SYSTEMS = ("sql-root", "sql-user")
 
 
 def list_dir(root, rel):

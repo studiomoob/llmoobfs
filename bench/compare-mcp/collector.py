@@ -4,7 +4,11 @@ per process CPU (utime + stime from /proc/<pid>/stat, in clock ticks) and RSS an
 (/proc/<pid>/smaps_rollup, kB); the kernel's slab totals (/proc/meminfo); and, for moobfs,
 the index's memory as GET_INFO reports it (used bytes and entries), when the library can
 read it. CPU per answered query is computed by the judge from the first and last samples.
+A role named daemon-* (the SQL back ends' daemons, journal 0388) is sampled with its descendants:
+utime and stime are then the sums, over the process and every live descendant, of their own
+and their reaped children's times (the broker's per-connection children), RSS and PSS the sums.
 """
+import os
 import time
 
 from common import JsonLines, now_ns
@@ -28,6 +32,39 @@ def proc_sample(pid):
     except OSError:
         pass
     return out
+
+
+def _stat_fields(pid):
+    with open(f"/proc/{pid}/stat") as f:
+        return f.read().rsplit(")", 1)[1].split()
+
+
+def tree_sample(pid):
+    """proc_sample of pid and all its live descendants, summed (module docstring)."""
+    kids = {}
+    for name in os.listdir("/proc"):
+        if name.isdigit():
+            try:
+                kids.setdefault(int(_stat_fields(name)[1]), []).append(int(name))
+            except (OSError, IndexError, ValueError):
+                continue
+    out = {"utime": 0, "stime": 0, "rss_kb": 0, "pss_kb": 0, "procs": 0}
+    stack, found = [pid], False
+    while stack:
+        p = stack.pop()
+        try:
+            fields = _stat_fields(p)
+        except OSError:
+            continue
+        found = True
+        out["procs"] += 1
+        out["utime"] += int(fields[11]) + int(fields[13])
+        out["stime"] += int(fields[12]) + int(fields[14])
+        s = proc_sample(p) or {}
+        out["rss_kb"] += s.get("rss_kb", 0)
+        out["pss_kb"] += s.get("pss_kb", 0)
+        stack.extend(kids.get(p, ()))
+    return out if found else None
 
 
 def meminfo():
@@ -54,7 +91,7 @@ def run_collector(pids, out_path, period_s=1.0, mount=None, stop_fd=None):
         while True:
             rec = {"t": now_ns(), "mem": meminfo(), "procs": {}}
             for role, pid in pids.items():
-                s = proc_sample(pid)
+                s = tree_sample(pid) if role.startswith("daemon") else proc_sample(pid)
                 if s:
                     rec["procs"][role] = s
             if get_info:
