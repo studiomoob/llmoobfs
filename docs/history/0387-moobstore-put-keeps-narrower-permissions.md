@@ -5,11 +5,13 @@ journal stays on the branch `sec/ghsa-2vqw` until then and is not to be pushed o
 disclosure. When the advisory is published, a dated note here records its identifier and link.
 
 Started: 2026-12-28, 12:02 Brasília time. Ended: 2026-12-28, 12:14 Brasília time (read from
-`TZ=America/Sao_Paulo date`). Status: **fixed locally, tested on Linux without the module, not
-pushed, not released**. Branch `sec/ghsa-2vqw`, from `origin/main` at `c8cfa38a`. Written by
+`TZ=America/Sao_Paulo date`). Status: **fixed, tested on Linux without the module and on a
+mounted layer in a VM, pushed only to the advisory's private fork, not released**. Branch `sec/ghsa-2vqw`, from `origin/main` at `c8cfa38a`. Written by
 Claude Code (an AI assistant, a subagent of the maintainer's coordinating session); no human
 reviewed the change yet. Estimated effort: S (hours). Recorded: calendar time of about 12
-minutes in one session, which is also the labor time of the agent.
+minutes in one session, which is also the labor time of the agent. The test on a mounted layer
+(below) was added in a second session the same day, from 12:19 to 13:25 Brasília time, about 66
+minutes of calendar time, most of it waiting on the VM runs (about 11 to 18 minutes each).
 
 ## Defect
 
@@ -131,12 +133,58 @@ and `mcp` tests, whose packages that venv does not have, as in CI.
 Here: `make lint` passed, `sh scripts/check-retired-claims.sh` printed `RETIRED_CLAIMS_OK`,
 `git diff --check origin/main HEAD` reported nothing.
 
+### On a mounted layer (added 2026-12-28, second session)
+
+New `python/tests/replace_mounted.py`, run by the suite's `pylib` step (`vm/suite.sh`) after
+`kernel_equal.py` and `forms_equal.py`, on the same `moobfs_layer` mount over ext4 with
+`domain_depth=1`. As root, through the mount, in a domain `replace` (root, `0755`):
+
+- (a) a file narrowed to `0600` and given to uid 2001, group 2100, then replaced with
+  `publish(..., replace=True)`;
+- (b) a file given an access ACL with `user:2002:---` (mode `0644`), then replaced;
+- (c) a `MoobStore` item in the domain `lg` made private (`chmod 0600`) and then updated with
+  `put()`;
+
+each next to an unnarrowed control replaced the same way. After the replacement it checks,
+through the layer: the new content; the mode, owner, group and ACL equal to the narrowed file's
+before; as uid 2002, the narrowed file does not open and `QUERY2` (`backend="kernel"`) does not
+return it, while the control opens and is returned; for (a), uid 2001 still reads it. Every
+case runs and each failed case prints its own `MOOBFS_REPLACE_FAIL` line.
+
+The `MoobStore` case needs `langgraph`, which the KASAN guest's interpreter (the host's
+`python3`) does not have: `MOOB_PYTHON` names another interpreter for this script, and
+`vm/kasan-local.sh` passes it into the guest; without one, (c) is reported as not run and (a)
+and (b) still decide the step. `make vm-test` still skips `pylib` (no `python3` in its guest).
+
+Run on the test host (Debian 13, host kernel 6.12.111) under the KASAN harness, whose guest runs
+the pinned Linux 6.12.116 with KASAN, UBSAN and lockdep and boots the host's root (Python 3.13.5,
+`langgraph` 1.3.6 in a venv for the run, unpinned, test only), one VM at a time:
+
+    flock ~/hostvm.lock taskset -c 0-3 env PATH=$HOME/.cache/moobfs-kasan/venv/bin:$PATH \
+        MOOB_ONLY=pylib MOOB_PYTHON=<venv>/bin/python sh vm/kasan-local.sh
+
+| Tree | Result |
+|---|---|
+| this branch | `MOOBFS_REPLACE_PASS` (all three cases), `MOOBFS_KASAN_ONLY_PASS`, no kernel diagnostics; `kernel_equal.py` and `forms_equal.py` pass as before |
+| this branch with `origin/main`'s `publish.py` (negative round) | `MOOBFS_VM_FAIL: pylib (python/tests/replace_mounted.py)`, one line per case: (a) `('0o666', 0, 0, None)`, want `('0o600', 2001, 2100, None)`; (b) `('0o666', 0, 0, None)`, want `0o644` with the ACL's five entries; (c) `('0o666', 0, 0, None)`, want `('0o600', 0, 0, None)` |
+
+So the replacement widened each narrowed file to the domain's computed `0666` and root's
+identity before the fix, and keeps it after. The negative round stops each case at that first
+difference, so the open and `QUERY2` checks were seen to pass on the fixed tree only; on the
+unfixed one the file is `0666` and homogeneous, which uid 2002 may open. A first version of the
+script stopped at the first failed case; its negative round showed only (a), and the script was
+changed to run every case before both rounds were run again (the table above is the second
+pair; the first fixed round passed as well).
+
+The step changes only Python test code and the harness's environment, not the module, so the
+full KASAN suite and `make vm-test` were not run for it (the KASAN run above is the harness in
+which `pylib` runs, with one step).
+
 ## Limitations
 
-- Not exercised on a mounted MoobFS layer: no VM step was run. The change uses only `open`
-  with `O_PATH`, `getxattr`, `setxattr`, `removexattr`, `fchmod` and `fchown`, which the layer
-  is expected to pass to the lower file (not verified here), but a `kernel_equal.py`-style case with `replace=True` and an ACL
-  on a mounted layer is still to be run in the VM harness.
+- On a mounted layer only over ext4, as root replacing, under the KASAN harness; not on btrfs
+  or XFS lowers, and not with a non-root publisher in a shared domain (covered without the
+  module by `test_replace.py`).
 - The window between the last look at the old file and `rename` remains (see Races).
 - Without `/proc` mounted, `publish(..., replace=True)` over an existing file fails.
 - Only the access ACL is carried; other extended attributes of the old file are not (the
@@ -149,4 +197,3 @@ Here: `make lint` passed, `sh scripts/check-retired-claims.sh` printed `RETIRED_
   `py-v0.1.1`, update the PyPI surfaces (`docs/status.md` and `status.pt-BR.md`,
   `docs/security-operations.md`, `docs/public-surfaces.md`) and complete the `CHANGELOG.md`
   entry with the advisory link; a dated note here with the advisory's identifier.
-- A VM case on a mounted layer as above.
