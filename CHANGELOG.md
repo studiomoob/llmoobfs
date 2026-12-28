@@ -31,6 +31,17 @@
   `scripts/check-pins.sh` now refuses any action not pinned by commit SHA. Releases up to
   `v0.8.0-experimental` keep their provenance and commands (`docs/security-operations.md` §4).
   Not exercised by a tag yet.
+
+- **ADR-0063 (proposed): heterogeneous files in query answers** (issue #272, roadmap E16, journal
+  0385). The homogeneity rule leaves files with another owner, a narrower mode or an extended ACL
+  out of every `QUERY2` answer, with no signal; the first harness smoke (exploratory) had 0 leaks
+  and 16 767 misses on a multi-user tree. The ADR weighs a per-result check of those files
+  (rejected: its cost depends on values the caller cannot read, the timing channel ADR-0009
+  closed), a "not evaluated" signal in the reply, partitions by permission signature decided by
+  one kernel check per signature before the scan, and the status quo; it recommends the signal
+  first, then the signature partitions, each its own kernel feature. Prior art in
+  `docs/references.md` §116. No code changed.
+
 - **Public surfaces brought in step after `v0.8.0-experimental`** (journal 0377, from an audit of
   2026-12-25). The landing page no longer says the tags come without packaging or support and
   names UAPI v3, the supported tag, the apt repository and PyPI, with E14 and stage-3 cards; the

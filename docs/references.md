@@ -2996,3 +2996,52 @@ as not to collide with them.
   GitHub CLI 2.106.0 (read on 2026-12-28 from
   <https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md>), so the
   release workflow installs neither.
+## 116. Heterogeneous files in query answers (ADR-0063, journal 0385, proposed)
+
+Numbered 116 because §112 to §115 may be taken on branches not yet merged on 2026-12-28. Read on
+2026-12-28 for ADR-0063; nothing here was measured. Already cited and reused: §2 "The
+domain-scoped query" (Büttcher and Clarke; Singh, Srivatsa and Liu; Lethe; Wang et al.; Bailey,
+Hawking and Matson; Goods; GUFI; Parker-Wood et al.) and §16 (plocate's per-directory check).
+
+- Linux 6.12.112, `fs/namei.c` (`acl_permission_check()`, `check_acl()`, `generic_permission()`,
+  `inode_permission()`) and `fs/posix_acl.c` (`posix_acl_permission()`), read in a local copy of
+  the tag; `kernel/groups.c` (`groups_search()`, `in_group_p()` on `current_cred()->group_info`),
+  [source](https://github.com/gregkh/linux/blob/v6.12.112/kernel/groups.c): the discretionary
+  verdict is a function of owner, group, mode and ACL entries and of the caller's credentials;
+  group membership belongs to a credential, not to a uid. Basis of option C's per-signature
+  decision and of option E's rejection. 7.3 not read.
+- S. Büttcher, C. L. A. Clarke, FAST 2005, the paper's text,
+  <https://www.usenix.org/legacy/events/fast05/tech/full_papers/buettcher/buettcher_html/index.html>:
+  the score and rank-order attacks on post-filtering, and the per-query set of searchable files
+  applied to each posting list before ranking.
+- A. Singh, M. Srivatsa, L. Liu, technical report GIT-CERCS-07-07 (the ICWS 2007 paper's long
+  form), <https://cercs.gatech.edu/www.cercs.gatech.edu/tech-reports/tr2007/git-cercs-07-07.pdf>:
+  access control barrels, one per searchability credential (the file's ACL with the path's
+  directories), minimal without duplication; a query searches only the barrels the user's
+  credentials dominate, with no per-result check.
+- GUFI documentation, `docs/latex/sections/rollup.tex` and `xattrs.tex`,
+  <https://github.com/mar-file-system/GUFI> (main at `824e88d`): rollup conditions, and extended
+  attributes that fail the "roll-in" conditions kept in per-uid or per-gid databases beside the
+  directory's, guarded by those databases' own file permissions.
+- Microsoft, "Search Security" (SharePoint Server 2007 Enterprise Search),
+  <https://learn.microsoft.com/en-us/previous-versions/office/developer/sharepoint-2007/aa981314(v=office.12)>:
+  each item's security descriptor stored in the index, an access check per result at query time,
+  results cached "for each unique security descriptor".
+- Microsoft, Indexing Service, "Deferring Nonindexed Trimming",
+  <https://learn.microsoft.com/en-us/previous-versions/windows/desktop/indexsrv/deferring-nonindexed-trimming>:
+  security trimming after retrieval, so an answer may hold fewer results than the limit.
+- Elastic, "Controlling access at the document and field level",
+  <https://www.elastic.co/docs/deploy-manage/users-roles/cluster-or-deployment-auth/controlling-access-at-document-field-level>:
+  role queries filter documents; scores are computed without them, and aggregations and counts
+  can still reveal inaccessible documents.
+- Apache ManifoldCF, "Concepts" (release 2.27),
+  <https://manifoldcf.apache.org/release/release-2.27/en_US/concepts.html>: allow and deny access
+  tokens stored with each document at index time and turned into a query filter from the user's
+  tokens (early binding).
+- plocate(1), <https://manpages.debian.org/unstable/plocate/plocate.1.en.html>: files are shown
+  when the caller has read and execute on every parent directory; the file itself is not checked.
+- Two sources consulted only through abstracts or search summaries, not relied on: Zerr et al.,
+  "Zerber: r-Confidential Indexing for Distributed Documents" (EDBT 2008), on bounding what an
+  index leaks about unreadable documents; and the per-user stores of GNOME Tracker/LocalSearch
+  (<https://tracker.gnome.org/faq/>). No primary statement was found on how Spotlight, Windows
+  Search or Robinhood filter results by permission today.
