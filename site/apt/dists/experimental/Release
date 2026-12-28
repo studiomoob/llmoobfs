@@ -1,12 +1,12 @@
 Architectures: amd64
 Codename: experimental
 Components: main
-Date: Fri, 18 Dec 2026 14:19:56 +0000
+Date: Fri, 25 Dec 2026 14:48:29 +0000
 Description: MoobFS experimental packages (ADR-0041); for disposable test hosts only
 Label: MoobFS
 Origin: MoobFS
 Suite: experimental
 SHA256:
- f2a49ff1525ab3dd5f7459ce830a4e83594587d72044f4794ea8c5e34acc114d             3980 main/binary-amd64/Packages
+ e90852ec65aa482b9022b6e97e58f1d0e976adf48c7b215856d3363bde12f292            11205 main/binary-amd64/Packages
 SHA512:
- cf9c11eae8bc1af1257344aa652616d19fba7974451f633e6fab378cb58d2f5bdfc002c502f9001e79f69e7242f7b4e1ce86621fccf09666dd4972b5dde76bb3             3980 main/binary-amd64/Packages
+ 53819cac1c64402a98f360b4b1450ce60403ba3fd32ec705f6b2ce445c64816bcdd1d3322f1871bd082e4c19a922f549fe08ac48af6d733232d5c541540b298b            11205 main/binary-amd64/Packages

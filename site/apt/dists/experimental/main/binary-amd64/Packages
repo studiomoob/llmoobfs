@@ -1,3 +1,26 @@
+Package: dolphin-moobfs
+Architecture: all
+Version: 0.8.0
+Priority: optional
+Section: kde
+Source: moobfs
+Maintainer: MoobFS maintainers <claudio@studiomoob.com>
+Installed-Size: 15
+Depends: moobfs-file-manager (= 0.8.0)
+Recommends: kdialog
+Enhances: dolphin
+Filename: pool/main/m/moobfs/dolphin-moobfs_0.8.0_all.deb
+Size: 2400
+SHA256: aa499efd9932171ece89d1589973733cfc4f1f05246aa0d244e5cc946dff276a
+SHA512: 307a9fcef6a8df646c92fee3a7ad17ee9a8ea08ac593eb4f087d23cf0c103836b52824c8a49f5ab3d8f0a7784c9e7fc9e6113e327c2bcd636530b6e735c37353
+Homepage: https://github.com/studiomoob/llmoobfs
+Description: MoobFS attributes in Dolphin (experimental)
+ Two service menus, under a "MoobFS" submenu: show and edit a file's
+ attributes, and find files in a directory domain. Off a MoobFS layer they
+ show the plain user.* attributes.
+ .
+ Experimental research software, for disposable test hosts only.
+
 Package: moobfs-dkms
 Architecture: all
 Version: 0.6.2
@@ -48,6 +71,60 @@ Description: MoobFS layer module as DKMS sources (experimental)
  Experimental research software, for disposable test hosts only. Tested in
  virtual machines (ADR-0028, ADR-0041).
 
+Package: moobfs-dkms
+Architecture: all
+Version: 0.8.0
+Priority: optional
+Section: kernel
+Source: moobfs
+Maintainer: MoobFS maintainers <claudio@studiomoob.com>
+Installed-Size: 312
+Depends: dkms (>= 2.1.0.0)
+Recommends: linux-headers-amd64 | linux-headers-generic
+Filename: pool/main/m/moobfs/moobfs-dkms_0.8.0_all.deb
+Size: 74624
+SHA256: d096c73416b4c7ab29763048a5780c7fa052528330900d1df96b142b3d8dd19d
+SHA512: e8db0c235cc1f4a14440678241b8a86ed93592fd702222397e69ef1adac3e69208b4b413bc139e651cf0d875c6106081940a7e4ba75ecb28c87832ed225d2c0a
+Homepage: https://github.com/studiomoob/llmoobfs
+Description: MoobFS layer module as DKMS sources (experimental)
+ Sources of moobfs_layer, a stacking Linux filesystem that keeps an index of
+ the typed user.moob.* attributes of each directory domain and answers
+ queries from it. DKMS builds the module only for the kernel releases the
+ project tests (BUILD_EXCLUSIVE_KERNEL) and signs it with the DKMS machine
+ owner key when the kernel supports module signing.
+ .
+ Experimental research software, for disposable test hosts only. Tested in
+ virtual machines (ADR-0028, ADR-0041).
+
+Package: moobfs-file-manager
+Architecture: all
+Version: 0.8.0
+Priority: optional
+Section: utils
+Source: moobfs
+Maintainer: MoobFS maintainers <claudio@studiomoob.com>
+Installed-Size: 26
+Depends: python3-moobfs (= 0.8.0), python3:any
+Recommends: zenity | kdialog
+Suggests: nautilus-moobfs, nemo-moobfs, dolphin-moobfs, thunar
+Enhances: thunar
+Filename: pool/main/m/moobfs/moobfs-file-manager_0.8.0_all.deb
+Size: 6444
+SHA256: 889c48adece6f16493ce6eb25eec2008b7549b687340a16be9869b7e82f5ee1b
+SHA512: 20842dd0634e512194293178c694bd8c8fa15083d0edc4bfb70679e4829a1a67e503422b66e79ab7d79cb2de869e460297b308de51847d1c56aca4857223498b
+Homepage: https://github.com/studiomoob/llmoobfs
+Description: MoobFS attributes in file managers: helper and Thunar actions (experimental)
+ The moobfs-fm dialogs that show and edit a file's attributes and search a
+ directory domain, and Thunar custom actions to merge into
+ ~/.config/Thunar/uca.xml by hand. On a MoobFS layer it shows the typed
+ user.moob.* attributes and searches through the kernel; off a layer, or with
+ the module not loaded, it shows and edits the plain user.* attributes
+ (user.xdg.tags, user.xdg.comment) and offers no search (ADR-0058).
+ nautilus-moobfs, nemo-moobfs and dolphin-moobfs add it to those file
+ managers.
+ .
+ Experimental research software, for disposable test hosts only.
+
 Package: moobfs-tools
 Architecture: amd64
 Version: 0.6.2
@@ -89,6 +166,99 @@ Description: MoobFS user-space tools (experimental)
  moobfs (query and inspect a mount), moobfs-attr (typed attributes),
  moobfs-check (consistency check of a lower directory) and moobfs-index
  (user-space index of a domain), with their manual pages.
+ .
+ Experimental research software, for disposable test hosts only.
+
+Package: moobfs-tools
+Architecture: amd64
+Version: 0.8.0
+Priority: optional
+Section: kernel
+Source: moobfs
+Maintainer: MoobFS maintainers <claudio@studiomoob.com>
+Installed-Size: 194
+Depends: libc6 (>= 2.38)
+Recommends: moobfs-dkms
+Filename: pool/main/m/moobfs/moobfs-tools_0.8.0_amd64.deb
+Size: 65564
+SHA256: 1bed521d6c326314f3e60cc1670f468592302a33563b8f70061087fa4cbfc425
+SHA512: d07823349b69c5e16d1666c17650b80343fb7f06e02f6cc8670b94e77d995189527637808e5bf447a03dd0c36533ec4fd6db5bac9925b63ccc7a0019b60b5df5
+Homepage: https://github.com/studiomoob/llmoobfs
+Description: MoobFS user-space tools (experimental)
+ moobfs (query and inspect a mount), moobfs-attr (typed attributes),
+ moobfs-check (consistency check of a lower directory) and moobfs-index
+ (user-space index of a domain), with their manual pages.
+ .
+ Experimental research software, for disposable test hosts only.
+
+Package: nautilus-moobfs
+Architecture: all
+Version: 0.8.0
+Priority: optional
+Section: gnome
+Source: moobfs
+Maintainer: MoobFS maintainers <claudio@studiomoob.com>
+Installed-Size: 20
+Depends: moobfs-file-manager (= 0.8.0)
+Recommends: python3-nautilus
+Enhances: nautilus
+Filename: pool/main/m/moobfs/nautilus-moobfs_0.8.0_all.deb
+Size: 5128
+SHA256: 46523d91df9ef7bbc543a05d6d2b1b9be4e53bb770976a5ba7824eb1d505ff31
+SHA512: 09c942c69d55a4a331d9e21f7691150db6cdd9a940052d4fefe64879902c1bd0128da01aa3b4adfb35573e9b8336416cf9178fdcce588e14791afba55bf40306
+Homepage: https://github.com/studiomoob/llmoobfs
+Description: MoobFS attributes in GNOME Files (experimental)
+ A nautilus-python extension: list-view columns with the attributes, a
+ context menu to show, edit and search, and a properties page with each
+ typed value. Off a MoobFS layer it shows the plain user.* attributes.
+ .
+ Experimental research software, for disposable test hosts only.
+
+Package: nemo-moobfs
+Architecture: all
+Version: 0.8.0
+Priority: optional
+Section: x11
+Source: moobfs
+Maintainer: MoobFS maintainers <claudio@studiomoob.com>
+Installed-Size: 20
+Depends: moobfs-file-manager (= 0.8.0)
+Recommends: nemo-python
+Enhances: nemo
+Filename: pool/main/m/moobfs/nemo-moobfs_0.8.0_all.deb
+Size: 5112
+SHA256: 715bbaa64ae05a973014c6feacff7aff49c49542246d8c6732f35c73172781c7
+SHA512: e836be3f26fc40229286d2a74f8395c6317003403777e7c7c53709b7d894e664354e16a2bc8d0d7f6e8eb45bb79002cf7c4ece6ebd6a069757b78e437e2d16f9
+Homepage: https://github.com/studiomoob/llmoobfs
+Description: MoobFS attributes in Nemo (experimental)
+ A nemo-python extension: list-view columns with the attributes, a context
+ menu to show, edit and search, and a properties page with each typed value.
+ Off a MoobFS layer it shows the plain user.* attributes.
+ .
+ Experimental research software, for disposable test hosts only.
+
+Package: python3-moobfs
+Architecture: all
+Version: 0.8.0
+Priority: optional
+Section: python
+Source: moobfs
+Maintainer: MoobFS maintainers <claudio@studiomoob.com>
+Installed-Size: 182
+Depends: python3:any
+Suggests: moobfs-dkms, moobfs-tools
+Filename: pool/main/m/moobfs/python3-moobfs_0.8.0_all.deb
+Size: 43716
+SHA256: 08164c392954ff5585caf2d3f383dd893a7d552f7579f01c4e61b3928495db57
+SHA512: 1eac99358917a89148da50b95bf9dc92c88fd5dec8b709be29778a99753cda97d722c97ceee0a8d60e57c0cf3ecaf2720ec32b668bcc4a1d8f88da62f1b8b6ec
+Homepage: https://github.com/studiomoob/llmoobfs
+Description: MoobFS client library for Python 3 (experimental)
+ Typed user.moob.* attributes (read, write, encode and decode), publishing
+ with a final rename, and queries of a directory domain: QUERY2 through the
+ kernel on a MoobFS layer, a directory walk with the same results elsewhere.
+ The moobfs.desktop module serves the file-manager integrations. Standard
+ library only; the moobfs.mcp and moobfs.langgraph adapters also need the mcp
+ and langgraph distributions, which Debian does not package.
  .
  Experimental research software, for disposable test hosts only.
 
