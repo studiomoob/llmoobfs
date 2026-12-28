@@ -1,7 +1,9 @@
 # ADR-0062 — Release provenance after the archiving of slsa-github-generator
 
-Date: 2026-12-25. Status: **proposed** (journal [0375](../history/0375-scorecard-pinning.md)); the
-maintainer decides. Nothing is changed by this ADR: `.github/workflows/release.yml` is as it was.
+Date: 2026-12-25. Status: **accepted** on 2026-12-28 by the maintainer, option A, implemented in
+journal [0384](../history/0384-release-attestations.md) (see "Decision" below); proposed in journal
+[0375](../history/0375-scorecard-pinning.md). *Note, 2026-12-28:* until then this ADR said that
+nothing was changed by it and `release.yml` was as it was; that described the proposal.
 Estimated effort: S (hours) to change `release.yml`, `docs/security-operations.md` §4,
 `docs/tag-checklist.md` and the status pages; S for the rehearsal on a fork; calendar time
 depends on when a tag is next made. Estimates, not labor time.
@@ -75,7 +77,40 @@ to the draft as `llmoobfs-<tag>.intoto.jsonl` (a Sigstore bundle of an in-toto s
 line), so the provenance asset stays and the check does not depend on the immutable-release probe
 alone. The publish job's asset check keeps its four names.
 
-## Consequences (if accepted)
+## Decision (2026-12-28)
+
+Accepted by the maintainer: option A, in the `archive` job of `release.yml`. The details the
+proposal left open were settled as follows, recorded in journal 0384:
+
+- **`actions/attest` v4.2.2, pinned at `1e69f48acb82d1966a394da916b4c1698aa569d6`**, rather than
+  the wrapper `actions/attest-build-provenance`: the wrapper's own README at v4.2.2 says it is "simply
+  a wrapper on top of `actions/attest`" and that new implementations should use `actions/attest`;
+  calling it directly also avoids the wrapper's nested pin (it calls `actions/attest` v4.2.1). With
+  no predicate input, `actions/attest` makes SLSA build provenance v1.
+- **Permissions of the `archive` job**: `contents: write`, `id-token: write`, `attestations: write`.
+  `artifact-metadata: write` is not given: the README ties it to the artifact storage record,
+  which requires `push-to-registry`, and nothing is pushed to a registry.
+- **SLSA Build Level 2** (the attestation in the build workflow itself), not the reusable-workflow
+  variant for Level 3; that variant stays available as a later change of effort S.
+- The step's `bundle-path` is compacted by `jq -c` into one line and attached to the draft as
+  `llmoobfs-<tag>.intoto.jsonl`; the step fails unless the file is one non-empty line.
+- **One addition**: the `publish` job downloads the draft's archive, `.sha256` and
+  `.intoto.jsonl`, runs `sha256sum -c` and `gh attestation verify --bundle` with
+  `--signer-workflow`, `--source-ref` and `--deny-self-hosted-runners`, and publishes only if
+  both pass; with immutable releases a bad provenance would otherwise be published for good.
+- The `provenance` job, its `actions: read` permission, the subject-hash step and the download of
+  the generator's artifact are gone. `scripts/check-pins.sh` had no exception in code (only the
+  documents named one); it now refuses any `uses:` that is not a full commit SHA with a version
+  comment, and requires `actions/attest` pinned by SHA in `release.yml`.
+- Verification: `scripts/verify-release.sh` (new) picks the form by the predicate type of the
+  asset. A finding while testing: the generator's `.intoto.jsonl` is also a Sigstore bundle, and
+  `gh attestation verify --bundle --predicate-type https://slsa.dev/provenance/v0.2
+  --cert-identity <generator workflow>@refs/tags/v2.1.0` verifies `v0.8.0-experimental` offline,
+  so the older releases can be checked with `gh` alone; `slsa-verifier` stays documented for them.
+- The test plan's fork rehearsal (step 1) was not run: pushing a tag, even on a fork, waits for the
+  maintainer. Without it, the next tag of this repository is the first run of the new job.
+
+## Consequences (as proposed; the decision above says what was done)
 
 - `release.yml`: the `provenance` job and its `actions: read` permission go; the `archive` job
   gains `attestations: write` (and `artifact-metadata: write` if `actions/attest` asks for it) and
@@ -111,4 +146,4 @@ alone. The publish job's asset check keeps its four names.
 
 ## References
 
-`docs/references.md` §111.
+`docs/references.md` §111 (proposal) and §115 (decision and implementation).

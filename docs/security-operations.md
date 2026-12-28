@@ -149,7 +149,7 @@ tool, a test or an optional client.
 | fstests with the project's patch | `vm/fstests/` | Tag `v2026.09.22`, cloned by hand as `vm/fstests/README.md` says |
 | syzkaller | `vm/syzkaller-local.sh` | A local checkout given by `SYZ=`; the revision of each run is in its journal |
 | virtme-ng and its Python dependencies | `vm/kasan-requirements.txt` | Version and SHA-256 (`pip --require-hashes`) |
-| GitHub Actions | `.github/workflows/` | Full commit SHA; `scripts/check-pins.sh` in CI. The one exception is the SLSA generator of `release.yml`, a reusable workflow that must be referenced by its release tag (`v2.1.0`); its repository is archived, and its replacement is proposed in [ADR-0062](decisions/0062-release-provenance-after-slsa-generator.md) (journal 0375) |
+| GitHub Actions | `.github/workflows/` | Full commit SHA with a version comment, every one; `scripts/check-pins.sh` in CI refuses any other form since journal 0384. The archived SLSA generator, which had to be referenced by its release tag, was replaced by `actions/attest` pinned by SHA ([ADR-0062](decisions/0062-release-provenance-after-slsa-generator.md), accepted 2026-12-28) |
 | `libsqlite3` ≥ 3.38 | optional `sqlite/` extension | The system's library |
 
 **SBOM.** GitHub exports an SPDX SBOM from the dependency graph
@@ -163,16 +163,62 @@ to each `v*-experimental` pre-release a source archive of the tag, its SHA-256, 
 and SLSA provenance (journal 0225). Since journal 0284 the release is created as a draft, the four
 assets are attached to the draft, and the last job publishes it: the repository has immutable
 releases, so a published release takes no new asset. The workflow was rehearsed in a fork on
-2026-11-12 (journal 0288): the commands below accepted its assets, with the fork's repository in
-place of `studiomoob/llmoobfs`. They accepted the assets of `v0.6.0-experimental`, the first
-release made this way, on 2026-11-16 (journal 0297). To verify them:
+2026-11-12 (journal 0288). The commands below accepted the assets of `v0.6.0-experimental`, the
+first release made this way, on 2026-11-16 (journal 0297), and those of every tag since.
+
+The provenance asset `llmoobfs-<tag>.intoto.jsonl` comes in two forms
+([ADR-0062](decisions/0062-release-provenance-after-slsa-generator.md), journal 0384):
+
+- **Up to `v0.8.0-experimental`**: made by `slsa-framework/slsa-github-generator` v2.1.0 (now
+  archived), a Sigstore bundle of an SLSA v0.2 provenance statement signed by the generator's
+  reusable workflow. These releases are immutable and keep it.
+- **From the first tag after 2026-12-28**: a GitHub artifact attestation made by `actions/attest`
+  (pinned by SHA) in `release.yml`'s archive job, an SLSA v1 provenance statement signed by
+  `release.yml`'s own identity, stored in GitHub's attestations API and the public transparency
+  log; the asset is that Sigstore bundle as one JSON line. GitHub states SLSA Build Level 2 for
+  attestations made in the build workflow, below the generator's Level 3 (the ADR gives the
+  reason and the variant that would reach Level 3). Before publishing, the workflow's last job
+  downloads the draft's assets and runs `sha256sum -c` and the offline `gh attestation verify`
+  below; a failure leaves the draft unpublished. As of 2026-12-28 no tag has run this form; the
+  next tag is its first run.
+
+`sh scripts/verify-release.sh <tag>` runs every check below that has its tool installed, picks
+the provenance form from the predicate, and then requires each verifier to refuse a copy of the
+archive with one byte appended (and, for attestations, another tag as source ref); it installs
+nothing, reports a missing tool as `MISSING` and fails. By hand, for any tag:
 
 ```sh
+sha256sum -c llmoobfs-<tag>.tar.gz.sha256
 python -m pip install sigstore
 python -m sigstore verify github llmoobfs-<tag>.tar.gz --bundle llmoobfs-<tag>.tar.gz.sigstore.json \
     --repository studiomoob/llmoobfs --ref refs/tags/<tag>
+gh release verify <tag> -R studiomoob/llmoobfs          # GitHub's attestation of the immutable release
+```
+
+The provenance, for a tag after `v0.8.0-experimental` (commands checked with GitHub CLI 2.89.0):
+
+```sh
+gh attestation verify llmoobfs-<tag>.tar.gz --repo studiomoob/llmoobfs \
+    --signer-workflow studiomoob/llmoobfs/.github/workflows/release.yml \
+    --source-ref refs/tags/<tag> --deny-self-hosted-runners
+# offline, from the release asset instead of the attestations API:
+gh attestation verify llmoobfs-<tag>.tar.gz --bundle llmoobfs-<tag>.intoto.jsonl --repo studiomoob/llmoobfs \
+    --signer-workflow studiomoob/llmoobfs/.github/workflows/release.yml \
+    --source-ref refs/tags/<tag> --deny-self-hosted-runners
+```
+
+The provenance, for `v0.8.0-experimental` and older (as before; `slsa-verifier` is no longer
+actively maintained, and its successor `slsa-framework/verifier` keeps the binary name):
+
+```sh
 slsa-verifier verify-artifact llmoobfs-<tag>.tar.gz --provenance-path llmoobfs-<tag>.intoto.jsonl \
     --source-uri github.com/studiomoob/llmoobfs --source-tag <tag>
+# or with gh alone, offline, pinned to the generator's exact identity (accepted v0.8.0-experimental
+# on 2026-12-28, journal 0384):
+gh attestation verify llmoobfs-<tag>.tar.gz --bundle llmoobfs-<tag>.intoto.jsonl --repo studiomoob/llmoobfs \
+    --predicate-type https://slsa.dev/provenance/v0.2 \
+    --cert-identity https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@refs/tags/v2.1.0 \
+    --source-ref refs/tags/<tag> --deny-self-hosted-runners
 ```
 
 The tags before that date have no such assets; their source is the tag itself.

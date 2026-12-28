@@ -126,9 +126,11 @@ Limits: R5 below.
 ### C6. What users download is what CI built from a tag
 
 *Argument and evidence.* Actions are pinned by full commit SHA and checked by
-`scripts/check-pins.sh` in CI, with one exception (the SLSA generator, see
-[ADR-0062](decisions/0062-release-provenance-after-slsa-generator.md), proposed); releases carry a
-Sigstore bundle and SLSA provenance made by `release.yml` with no private key, and are immutable
+`scripts/check-pins.sh` in CI, with no exception since the archived SLSA generator was replaced by
+GitHub artifact attestations ([ADR-0062](decisions/0062-release-provenance-after-slsa-generator.md),
+accepted 2026-12-28, journal 0384); releases carry a Sigstore bundle and SLSA provenance made by
+`release.yml` with no private key (the generator's up to `v0.8.0-experimental`, an attestation by
+`actions/attest` from the next tag, verified before publishing), and are immutable
 once published; the apt index is signed at deploy by a key held only as an environment secret
 ([ADR-0055](decisions/0055-apt-index-signed-at-deploy.md)); PyPI files carry PEP 740 attestations
 ([ADR-0059](decisions/0059-python-library-on-pypi.md)); the module builds byte-identically in two

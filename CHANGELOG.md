@@ -20,6 +20,17 @@
   journals 0016, 0020, 0025, 0128, 0129, 0147 (superseded by journal 0313), 0248, 0250, 0253,
   0259, 0273 and 0308, with the merge or journal that ended each; the history index follows.
   No other text of those journals changed.
+
+- **Release provenance by GitHub artifact attestations** (ADR-0062 accepted 2026-12-28, journal
+  0384): `.github/workflows/release.yml` drops the archived `slsa-github-generator` and attests
+  the source archive with `actions/attest` v4.2.2 pinned by SHA, attached as
+  `llmoobfs-<tag>.intoto.jsonl`; its publish job verifies the draft's archive and provenance
+  before publishing. New `scripts/verify-release.sh` verifies any tag (SHA-256, Sigstore bundle,
+  provenance in either form, GitHub's release attestation) with a negative round; it accepted
+  `v0.8.0-experimental`, whose generator provenance it also checks with `gh attestation verify`.
+  `scripts/check-pins.sh` now refuses any action not pinned by commit SHA. Releases up to
+  `v0.8.0-experimental` keep their provenance and commands (`docs/security-operations.md` §4).
+  Not exercised by a tag yet.
 - **Public surfaces brought in step after `v0.8.0-experimental`** (journal 0377, from an audit of
   2026-12-25). The landing page no longer says the tags come without packaging or support and
   names UAPI v3, the supported tag, the apt repository and PyPI, with E14 and stage-3 cards; the
@@ -44,7 +55,8 @@
   Scorecard reads the pinned digest (to be confirmed by the CI's VM jobs);
   [ADR-0062](docs/decisions/0062-release-provenance-after-slsa-generator.md), proposed, replaces
   the archived SLSA generator by GitHub artifact attestations pinned by SHA. `release.yml` is
-  unchanged until the ADR is decided.
+  unchanged until the ADR is decided. *(ADR-0062 was accepted and applied on 2026-12-28, entry
+  above.)*
 
 - **Documents for the OpenSSF Best Practices silver level** (journal 0374, maintainer's decision
   of 2026-12-25): `GOVERNANCE.md` gains "Roles and responsibilities" and "Continuity of access"
