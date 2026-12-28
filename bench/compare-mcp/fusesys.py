@@ -155,7 +155,11 @@ class Daemons:
                 self.say(f"{name} still running after the unmount; killed")
                 p.kill()
                 p.wait()
-            if p.returncode:
+            if p.returncode == 1 and self.system == "fuse-kernel":
+                # libfuse's signal handler stores the signal as the loop's error
+                # (lib/fuse_signals.c), and e10fs exits 1 for any error
+                self.say(f"{name} ended by SIGTERM (status 1)")
+            elif p.returncode:
                 self.say(f"{name} exited with status {p.returncode}")
             if _mounted(mp):
                 err = _umount(mp, MNT_DETACH)
