@@ -860,3 +860,5 @@ built and tested (`make package-test`) but not yet in the apt repository
 DKMS and `.deb` packages are built and tested in a VM only
 The one exception is the SLSA generator
 with one exception (the SLSA generator
+it was tested with the module `0.7.0` and works
+foi testada com o módulo `0.7.0` e funciona

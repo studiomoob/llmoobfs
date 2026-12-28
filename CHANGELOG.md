@@ -42,6 +42,11 @@
   first, then the signature partitions, each its own kernel feature. Prior art in
   `docs/references.md` §116. No code changed.
 
+- **The Python library is stated as tested with the module 0.8.0** (journal 0382): the library in
+  the tree is that of `moobfs` 0.1.0, and the tag's KASAN run printed `MOOBFS_PYLIB_PASS` and
+  `MOOBFS_FORMS_PASS`; `python/README.md` and the status pages updated. The PyPI page keeps
+  0.1.0's text until the next library release.
+
 - **Public surfaces brought in step after `v0.8.0-experimental`** (journal 0377, from an audit of
   2026-12-25). The landing page no longer says the tags come without packaging or support and
   names UAPI v3, the supported tag, the apt repository and PyPI, with E14 and stage-3 cards; the
