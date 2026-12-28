@@ -65,7 +65,7 @@ checks one limitation the audit flagged (directory renames) against `layer/`.
 | B11 | journal 0365 and the index | **Already fixed** by pull request 256 |
 | B12 | journal 0359 | **Applied**: dated notes on the status line and on the next step that was done; nothing struck |
 | B13 | journals 0020, 0248, 0250, 0259, 0273 "in progress" | **Not applied**: each needs its closure verified and named; not done in this batch |
-| B15 | issue #254 | **Not applied**: closes with pull request 260, which is open |
+| B15 | issue #254 | **Not applied**: closes with pull request 260, which is open. *Note, 2026-12-28:* 260 merged and closed #254 |
 | B16 | CHANGELOG, v0.8.0 section | **Applied** as a dated correction under "Unreleased" |
 | B17 | `site/index.html` | **Applied**: cards "DONE · E14" and "DONE · STAGE 3"; the last card no longer says a public release waits; one line in "Try it in a VM" on apt and PyPI |
 | B18 | GitHub topics | **Already done** by the maintainer on 2026-12-25 (`mcp`, `python`) |
@@ -139,6 +139,10 @@ made.
 - The landing page and the README say "the M1 module on 6.12 only"; on 6.12.122 the M1 module
   is left out until pull request 260 merges (issue #254). Not changed here, to avoid wording
   that pull request 260 would revert.
+  *Note, 2026-12-28:* pull requests 260 and 263 merged (`main` at `0e9edc1b`); issue #254 closed
+  with 260. The M1 module runs on 6.12.122 again and is left out on 7.x only, so "the M1 module
+  on 6.12 only" is right as it stands and was not changed. This branch was rebased on that `main`
+  with no conflict and no change to its content.
 - The coverage counts above were not read again from the host by this session.
 
 ## Next steps
