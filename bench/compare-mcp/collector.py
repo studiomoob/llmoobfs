@@ -5,7 +5,6 @@ per process CPU (utime + stime from /proc/<pid>/stat, in clock ticks) and RSS an
 the index's memory as GET_INFO reports it (used bytes and entries), when the library can
 read it. CPU per answered query is computed by the judge from the first and last samples.
 """
-import os
 import time
 
 from common import JsonLines, now_ns
@@ -61,8 +60,8 @@ def run_collector(pids, out_path, period_s=1.0, mount=None, stop_fd=None):
             if get_info:
                 try:
                     info = get_info(mount)
-                    rec["moobfs"] = {k: v for k, v in info.items() if k.startswith(("index_", "domain",
-                                                                               "fallback", "heterogeneous"))}
+                    keep = ("index_", "domain", "fallback", "heterogeneous")
+                    rec["moobfs"] = {k: v for k, v in info.items() if k.startswith(keep)}
                 except OSError as e:
                     rec["moobfs"] = {"err": e.errno}
             log.write(rec)
@@ -74,6 +73,3 @@ def run_collector(pids, out_path, period_s=1.0, mount=None, stop_fd=None):
                 time.sleep(period_s)
     finally:
         log.close()
-
-
-CLK_TCK = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100

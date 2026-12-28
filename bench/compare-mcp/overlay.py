@@ -71,7 +71,8 @@ def add_tags(entries, seed):
     rng = random.Random(f"tags:{seed}")
     for e in entries:
         nn = rng.randrange(10)
-        e.attrs["tags"] = (T_STRING, (f"proj-{nn:02d}" if rng.random() < 0.40 else f"misc-{nn:02d}"))
+        tag = f"proj-{nn:02d}" if rng.random() < 0.40 else f"misc-{nn:02d}"
+        e.attrs["tags"] = (T_STRING, tag)
 
 
 class Perm:

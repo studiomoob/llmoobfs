@@ -330,4 +330,3 @@ def export_records(run_dir, system, calls, workload=1):
     for u, recs in per.items():
         with open(os.path.join(d, f"w{workload}.{u}.rec"), "wb") as f:
             f.write(b"".join(recs))
-
