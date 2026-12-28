@@ -77,6 +77,9 @@ replaces the planned-change note of 2026-12-18 (ADR-0059 item 9). Read back with
 repos/studiomoob/llmoobfs/environments/pypi`, `.../environments/pypi/deployment-branch-policies`,
 `.../environments/pypi/secrets` (`total_count` 0) and `.../rulesets/30235284`. The number of
 Actions secrets did not change: one, `APT_SIGNING_KEY`.
+*Changed on 2026-12-28 (journal 0387):* `moobfs` 0.1.1 was published from the tag `py-v0.1.1` by
+the same environment and workflow; it fixes
+[GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj).
 *Re-read on 2026-12-22 at 14:45 (journal 0365), before the tag `v0.8.0-experimental`, to be
 repeated on the day of the tag:* the three admins by inheritance (`collaborators`: three, role
 admin; `affiliation=direct`: none) and three organization admins; no repository secret, no deploy

@@ -230,6 +230,15 @@ It was installed from PyPI in a clean container on 2026-12-22 (hashes equal to t
 run's, attestations verified, journal 0359); a rebuild from the tag compared with PyPI's files
 has not been done.
 
+*Update, 2026-12-28 ([journal 0387](history/0387-moobstore-put-keeps-narrower-permissions.md)):*
+`moobfs` 0.1.1 is on PyPI, from the tag `py-v0.1.1`. It fixes
+[GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj) (medium, no CVE): in 0.1.0, replacing a file with
+`moobfs.publish.publish(replace=True)`, which `MoobStore.put` and the MCP server's write tool use,
+gave the new file the space's mode and the caller's owner, so a file made narrower than its space
+became readable again. 0.1.1 keeps the old file's owner, group, access ACL and a mode no wider than
+the old one; `widen=True` asks for the 0.1.0 behaviour, and a replace that cannot keep the owner
+fails with `PermissionError`. Users of 0.1.0 should upgrade with `pip install -U moobfs`.
+
 *Update, 2026-12-25 ([journal 0365](history/0365-v0-8-0-release-preparation.md)):*
 `v0.8.0-experimental`, the first tag of stage 3 (ADR-0049), carries every change on `main` up to
 journal 0364: roadmap item E14 (`MOOB_QUERY2_F_SCOPED`, ADR-0054) in the kernel, the Python

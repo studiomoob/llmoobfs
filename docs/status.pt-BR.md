@@ -242,6 +242,16 @@ diretório. Foi instalada a partir do PyPI num contêiner limpo em 22/12/2026 (h
 publicação, atestados verificados, diário 0359); uma reconstrução a partir da tag comparada com
 os arquivos do PyPI não foi feita.
 
+*Atualização, 28/12/2026 ([diário 0387](history/0387-moobstore-put-keeps-narrower-permissions.md)):*
+`moobfs` 0.1.1 está no PyPI, a partir da tag `py-v0.1.1`. Corrige
+[GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj) (média, sem CVE): na 0.1.0, substituir um arquivo com
+`moobfs.publish.publish(replace=True)`, que o `MoobStore.put` e a ferramenta de escrita do
+servidor MCP usam, dava ao arquivo novo o modo do espaço e o dono de quem chamou, e um arquivo
+deixado mais restrito que o seu espaço voltava a ser legível. A 0.1.1 mantém o dono, o grupo, a
+ACL de acesso e um modo não mais largo que o do arquivo antigo; `widen=True` pede o comportamento
+da 0.1.0, e uma substituição que não consegue manter o dono falha com `PermissionError`. Quem usa
+a 0.1.0 deve atualizar com `pip install -U moobfs`.
+
 *Atualização, 2026-12-25 ([diário 0365](history/0365-v0-8-0-release-preparation.md)):*
 a `v0.8.0-experimental`, a primeira tag da etapa 3 (ADR-0049), traz todas as mudanças da `main`
 até o diário 0364: o item E14 do roadmap (`MOOB_QUERY2_F_SCOPED`, ADR-0054) no kernel, na
