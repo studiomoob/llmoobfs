@@ -766,6 +766,8 @@ trava (ADR-0048, alternativa G) é a opção guardada para o resto, com ADR pró
 
 ## Comparado com arquivos comuns, SQLite e frameworks de memória
 
+Cada comparação medida, as condições dela, o que ainda não foi comparado e o arcabouço que vem aí: [comparisons.md](docs/comparisons.md) (em inglês; [no site, em português](https://studiomoob.github.io/llmoobfs/pt/comparisons.html)).
+
 **Arquivos comuns.** Mesmo modelo de dados (arquivos mais xattrs), sem módulo, sem root,
 portabilidade total; as consultas são `find` mais `getfattr`, uma varredura linear sem chamada de
 consulta. Se consultas por atributo são raras, arquivos comuns vencem.
@@ -812,7 +814,7 @@ Os documentos estão em inglês (ADR-0010).
 | Que kernels são suportados, e o que pode mudar entre versões? | [compatibility.md](docs/compatibility.md) |
 | A matriz de kernels e as limitações conhecidas, numa página | [matrix-and-limits.md](docs/matrix-and-limits.md) |
 | Como posso ajudar? | [help-wanted.md](docs/help-wanted.md) |
-| Mudanças, governança, conduta, segurança | [CHANGELOG.md](CHANGELOG.md), [GOVERNANCE.md](GOVERNANCE.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md) |
+| Mudanças, governança, conduta, segurança | [CHANGELOG.md](CHANGELOG.md), [GOVERNANCE.md](GOVERNANCE.md) (papéis, continuidade de acesso), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md), [caso de garantia](docs/assurance-case.md) (em inglês) |
 
 O Git registra as mudanças exatas; os diários registram justificativas concisas, experimentos e
 resultados. O trabalho futuro precisa distinguir propostas de comportamento implementado e

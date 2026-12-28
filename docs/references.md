@@ -2861,3 +2861,101 @@ Follows §104 (journal 0366); the services are those of §102 and §103.
   ("If reading past EOF, act as if there is a hole up to the file maximum size"): past the end
   it returns `IOMAP_HOLE` with `addr = IOMAP_NULL_ADDR` and the requested length instead of an
   error. `kernel/main.c`'s `moob_iomap_begin()` now does the same past the object's aligned end.
+## 108. A use-driven comparison harness: agents through MCP, several users on one tree (ADR-0061, journal 0372, proposed)
+
+Numbered 108 because §105 to §107 are taken on branches not yet merged on 2026-12-25.
+Sources the design of ADR-0061 relies on; nothing here was measured. Earlier sections it reuses:
+§2 (GUFI; the bootstrap and Mann-Whitney U of `bench/compare.py`), §3 (fanotify, inotify, FUSE),
+§81 and §89 (FUSE passthrough, io_uring, libfuse 3.18.3, E10's opponent), §90 (the MCP SDK, the
+reference filesystem server and CVE-2025-53110 and CVE-2025-53109).
+
+- Qdrant documentation (unversioned; read through Context7, library `/websites/qdrant_tech`, on
+  2026-12-25): [Multitenancy](https://qdrant.tech/documentation/manage-data/multitenancy/)
+  (partition by payload; a keyword or uuid payload index with `is_tenant`, from v1.11.0, for one
+  tenant field per point); [Indexing](https://qdrant.tech/documentation/manage-data/indexing/);
+  [Points](https://qdrant.tech/documentation/manage-data/points/) (scroll with `order_by` needs a
+  payload index supporting range conditions on that field and disables offset pagination; pages
+  continue with `start_from` and a `must_not` `has_id` filter);
+  [Optimizer](https://qdrant.tech/documentation/ops-optimization/optimizer/) (`wait=true` returns
+  after the update is applied and visible to search; REST, Go and Rust default to `false`,
+  Python, TypeScript, .NET and Java to `true`). Basis of competitor (c)'s configuration.
+- [fanotify_init(2)](https://man7.org/linux/man-pages/man2/fanotify_init.2.html), read on
+  2026-12-25: since Linux 5.13 an unprivileged caller may use fanotify only with file-handle
+  reporting (for example `FAN_REPORT_FID`), inode marks only (no mount or filesystem marks), no
+  permission classes and no unlimited queue; `FAN_UNLIMITED_QUEUE` needs `CAP_SYS_ADMIN`. Why
+  `sql-root` needs `CAP_SYS_ADMIN` and `sql-user` uses inotify.
+- [inotify(7)](https://man7.org/linux/man-pages/man7/inotify.7.html), read on 2026-12-25:
+  `IN_Q_OVERFLOW` and lost events; watches are not recursive; `IN_ATTRIB` covers permissions,
+  ownership, extended attributes and link count; the `IN_MOVED_FROM`/`IN_MOVED_TO` pair is
+  matched by a cookie and the match is "inherently racy"; changes through `mmap` are not reported.
+- ClickBench, <https://github.com/ClickHouse/ClickBench>, README read on 2026-12-25: "The goal of
+  the benchmark is to produce numbers. You need to interpret them by your own."; default settings
+  preferred, tuned results reported apart from vanilla ones, corrections by pull request. The
+  model for ADR-0061 §6 and §8 (review and separate reporting of competitor configurations).
+- M. Raasveldt, P. Holanda, T. Gubner, H. Mühleisen, "Fair Benchmarking Considered Difficult:
+  Common Pitfalls in Database Performance Testing", DBTest 2018, doi:10.1145/3209950.3209955,
+  <https://ir.cwi.nl/pub/27862>: the pitfalls list checked for each competitor (ADR-0061 §8).
+- B. Schroeder, A. Wierman, M. Harchol-Balter, "Open Versus Closed: A Cautionary Tale", NSDI
+  2006, <https://www.usenix.org/node/144154>: why ADR-0061 §2.3 measures latency under an open
+  arrival schedule, from the scheduled start.
+- [unix(7)](https://man7.org/linux/man-pages/man7/unix.7.html), `SO_PEERCRED`: how a broker for a
+  shared daemon learns the caller's pid, uid and gid from the socket rather than from the request.
+
+## 109. The comparisons page (journal 0373)
+
+`docs/comparisons.md` and the site's comparisons page collect comparisons already recorded; their
+sources are cited in the sections of those journals (SQLite, Mann-Whitney U, the bootstrap,
+GUFI, Recoll, Tracker, Baloo, `plocate`, Qdrant, the reference MCP filesystem server). One
+system is named there for the first time, as not compared yet, and is cited here; it was named,
+not read or measured, in this work.
+
+- pgvector, vector similarity search for PostgreSQL, <https://github.com/pgvector/pgvector>, with
+  PostgreSQL's row security policies,
+  <https://www.postgresql.org/docs/current/ddl-rowsecurity.html>: the "pgvector with row-level
+  security" candidate the maintainer placed in a later round of the comparison harness
+  (ADR-0061, proposed; journal 0372).
+
+## 110. The OpenSSF Best Practices silver criteria: roles, continuity, roadmap and assurance case (journal 0374)
+
+- OpenSSF Best Practices badge, criteria for the silver level, <https://www.bestpractices.dev/en/criteria/1>,
+  and the criteria's source, `criteria/criteria.yml` and `config/locales/en.yml` of
+  <https://github.com/coreinfrastructure/best-practices-badge>, read on 2026-12-25: the criteria
+  `roles_responsibilities`, `access_continuity`, `documentation_roadmap` and `assurance_case`
+  answered by `GOVERNANCE.md`, `ROADMAP.md` and `docs/assurance-case.md`. The project's entry:
+  <https://www.bestpractices.dev/projects/15408>.
+- J. H. Saltzer and M. D. Schroeder, "The Protection of Information in Computer Systems",
+  Proceedings of the IEEE 63(9), 1278–1308, 1975, doi:10.1109/PROC.1975.9939; the design
+  principles of its section I.A.3 (economy of mechanism, fail-safe defaults, complete mediation,
+  open design, separation of privilege, least privilege, least common mechanism, psychological
+  acceptability), as mapped in `docs/assurance-case.md` §4.
+- MITRE, Common Weakness Enumeration, the entries cited in `docs/assurance-case.md` §5:
+  <https://cwe.mitre.org/data/definitions/20.html>, `200`, `269`, `284`, `362`, `367`, `400`,
+  `416`, `125`, `494`, `770`, `787`, `829`, `862` and `908` (same URL form, `<id>.html`).
+
+## 111. Release provenance after the archiving of slsa-github-generator (ADR-0062, journal 0375, proposed)
+
+- slsa-github-generator, <https://github.com/slsa-framework/slsa-github-generator>, README read on
+  2026-12-25 (archived; recommends GitHub artifact attestations, `gh attestation verify`,
+  slsa-framework/verifier and slsa-framework/actions); repository state from the GitHub API
+  (`archived: true`).
+- slsa-framework/actions, <https://github.com/slsa-framework/actions>: README, `attest/actions/README.md`,
+  `docs/migration.md` and `docs/migration-generator.md` ("Pinning and versions", "Where the
+  provenance ends up"), read on 2026-12-25; releases v0.1.0 to v0.2.3, not immutable.
+- GitHub artifact attestations: <https://docs.github.com/en/actions/concepts/security/artifact-attestations>
+  (SLSA v1.0 Build Level 2 by default; Level 3 with a reusable workflow), read on 2026-12-25;
+  `actions/attest` (<https://github.com/actions/attest>, README through Context7
+  `/actions/attest`: permissions `id-token`, `attestations`, `artifact-metadata`; input
+  `subject-path`; output `bundle-path`) and `actions/attest-build-provenance`
+  (<https://github.com/actions/attest-build-provenance>), latest releases v4.2.2, immutable.
+- GitHub CLI 2.89.0, `gh attestation verify --help` (`--repo`, `--signer-workflow`,
+  `--source-ref`, `--bundle`) and `gh release verify`; manual
+  <https://cli.github.com/manual/gh_attestation_verify>.
+- OpenSSF Scorecard, <https://github.com/ossf/scorecard>, at `main` `c138c5e6` and release v5.7.0,
+  read on 2026-12-25: `checks/raw/pinned_dependencies.go` (a Dockerfile `FROM` is pinned when it
+  matches `@sha256:<64 hex>` after replacing `${NAME}` with the value of an earlier `ARG NAME=`;
+  the unbraced `$NAME` is not replaced), `probes/releasesHaveProvenance/impl.go` (provenance
+  assets end in `.intoto.jsonl`), `probes/releasesAreImmutable/impl.go` and
+  `checks/evaluation/signed_releases.go` (10 per release with provenance or immutable, 8 with a
+  signature only); documentation <https://github.com/ossf/scorecard/blob/main/docs/checks.md>.
+- Dockerfile reference, variable substitution (`$variable_name` and `${variable_name}` are
+  equivalent), <https://docs.docker.com/reference/dockerfile/#environment-replacement>.

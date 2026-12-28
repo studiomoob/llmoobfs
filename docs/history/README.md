@@ -385,4 +385,8 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0367 — The distribution package tests' pins against permanent archives: Fedora's start kernel of `make rpm-test` from Koji; Tumbleweed's pins expire](0367-distro-package-pins-from-archives.md)
 - [0369 — Debian's 6.12.122 prepared for the matrix, to merge after the tag; M1 left out from 6.12.117 (issue #254), vm-test, fstests and KASAN passed](0369-debian-6-12-122-prepared.md)
 - [0371 — M1: a hole past the object's end in `moob_iomap_begin()`, so FIEMAP works on 6.12.117 and later (issue 254)](0371-m1-fiemap-hole-past-end.md)
+- [0372 — The use-driven phase: ADR-0061 (proposed), a comparison harness for agents through MCP with several users on one tree](0372-use-driven-comparison-adr.md)
+- [0373 — A comparisons area: `docs/comparisons.md` and the site's comparisons page, every measured comparison with its journal, what is not compared yet, the coming harness](0373-comparisons-area.md)
+- [0374 — The four documents the OpenSSF Best Practices silver level was missing: roles, continuity of access, a horizon to 2027-12, the assurance case](0374-silver-badge-documents.md)
+- [0375 — Scorecard Pinned-Dependencies: `vm/Dockerfile` braced; ADR-0062 (proposed) replaces the archived SLSA generator for release provenance](0375-scorecard-pinning.md)
 - [0376 — The Arch recipe at 0.8.0: PKGBUILD and .SRCINFO on the tag v0.8.0-experimental, built and installed in the Arch VM](0376-arch-recipe-0-8-0.md)

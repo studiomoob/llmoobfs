@@ -723,6 +723,8 @@ alternative G) is the option kept for the rest, by its own ADR if taken. See [RO
 
 ## Compared with plain files, SQLite and memory frameworks
 
+Every measured comparison, its conditions, what is not compared yet and the coming harness: [comparisons.md](docs/comparisons.md) ([site](https://studiomoob.github.io/llmoobfs/comparisons.html)).
+
 **Plain files.** Same data model (files plus xattrs), no module, no root, total portability;
 queries are `find` plus `getfattr`, a linear scan with no query call. If attribute queries are
 rare, plain files win.
@@ -769,7 +771,7 @@ Every document under `docs/`, with its language, is listed in the [docs index](d
 | Which kernels are supported, and what may change between versions? | [compatibility.md](docs/compatibility.md) | EN |
 | The kernel matrix and the known limitations, on one page | [matrix-and-limits.md](docs/matrix-and-limits.md) | EN |
 | How can I help? | [help-wanted.md](docs/help-wanted.md) | EN |
-| Changes, governance, conduct, security | [CHANGELOG.md](CHANGELOG.md), [GOVERNANCE.md](GOVERNANCE.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md) | EN |
+| Changes, governance, conduct, security | [CHANGELOG.md](CHANGELOG.md), [GOVERNANCE.md](GOVERNANCE.md) (roles, continuity of access), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md), [assurance case](docs/assurance-case.md) | EN |
 
 Git records exact changes; journals record concise rationale, experiments and results. Future
 work must distinguish proposals from implemented and tested behavior.
