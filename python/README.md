@@ -22,8 +22,8 @@ either for data you cannot rebuild.
   the project's [apt repository](https://github.com/studiomoob/llmoobfs/blob/main/docs/apt-repository.md)
   or built from source, and a mounted layer.
 - **Module versions.** The library keeps its own version numbers (ADR-0059). This release was
-  tested with the module `0.7.0` (`v0.7.0-experimental`); on an older module it detects what the
-  kernel lacks and falls back (to the walk without `QUERY2`, to reading the file without
+  tested with the modules `0.7.0` (`v0.7.0-experimental`) and `0.8.0`
+  (`v0.8.0-experimental`); on an older module it detects what the kernel lacks and falls back (to the walk without `QUERY2`, to reading the file without
   `QUERY3`), which is not tested on every release.
 - Python 3.9 or later, standard library only. Extras: `moobfs[langgraph]` (LangGraph store) and
   `moobfs[mcp]` (MCP server over stdio).
