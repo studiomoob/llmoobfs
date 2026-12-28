@@ -631,7 +631,7 @@ KASAN harness runs the layer suite), and no benchmark exists.
   mounts are refused, and so is an idmapped mount as `lower=`. A rootless container cannot mount
   the layer; it can use one the host mounted (Podman `--userns=keep-id`,
   [container-integration.md](docs/container-integration.md)).
-- UAPI v1, v2 and v3 (`QUERY3`) may change, with no compatibility promise ([compatibility.md](docs/compatibility.md)). The `-experimental` tags are source snapshots; the packages in the signed apt repository are built from `v0.7.0-experimental` for Debian 13, with those of `v0.6.2-experimental` kept for a roll back, and those of `v0.8.0-experimental` (with, for the first time, `python3-moobfs` and the file-manager packages) are built and published once the pull request of journal 0380 merges (ADR-0041; signed at deploy since 2026-12-18, ADR-0055, and the key of 2026-11-17 is retired: [operations.md](docs/operations.md)), and the latest stage-3 tag, `v0.8.0-experimental`, and `main` are supported, with no backports ([SECURITY.md](SECURITY.md)).
+- UAPI v1, v2 and v3 (`QUERY3`) may change, with no compatibility promise ([compatibility.md](docs/compatibility.md)). The `-experimental` tags are source snapshots; the packages in the signed apt repository are built from `v0.8.0-experimental` for Debian 13 (with, for the first time, `python3-moobfs` and the file-manager packages; published on 2026-12-28, journal 0380), with those of `v0.7.0-experimental` and `v0.6.2-experimental` kept for a roll back (ADR-0041; signed at deploy since 2026-12-18, ADR-0055, and the key of 2026-11-17 is retired: [operations.md](docs/operations.md)), and the latest stage-3 tag, `v0.8.0-experimental`, and `main` are supported, with no backports ([SECURITY.md](SECURITY.md)).
 - The M4 final report (journal 0317) has 30 repetitions with intervals, three lowers and three
   data profiles, on one host and synthetic data; the early SQLite/client figures are pilots
   (journals 0025 to 0088). No speed or efficiency claim beyond the conditions stated in
@@ -740,7 +740,7 @@ a prompt; MoobFS stores files and answers attribute predicates. They are potenti
 top of the layer, not competitors; the M4 plan uses them as workloads.
 
 **MoobFS.** One store, per-result authorization by the OS, no daemon, data readable without
-the module; in exchange, a kernel module written mostly by one author, one tested kernel, a RAM-only index
+the module; in exchange, a kernel module written mostly by one author, kernels tested in three series, a RAM-only index
 and a measured
 query advantage that holds on one host and disappears in a domain that falls back to per-result
 checks ([What was measured](#what-was-measured)). Full comparison table and the conditions under which it may be

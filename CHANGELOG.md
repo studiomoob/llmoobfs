@@ -12,6 +12,11 @@
   the tag `py-v0.1.1` on 2026-12-28, the advisory the same day; status pages and security
   operations carry dated notes.
 
+- **apt: 0.8.0 published** (journal 0380): the deploy after pull request 268 built the 11 packages
+  again from their tags, matched them with the index and signed it; `make apt-live-test` installed
+  `moobfs-dkms` and `moobfs-tools` 0.8.0 from the published repository with the project's key.
+  The surfaces say "published"; the README no longer says "one tested kernel".
+
 - **apt: the index for 0.8.0** (journal 0380, maintainer's approval of 2026-12-28): the seven
   packages of `v0.8.0-experimental` (`moobfs-dkms`, `moobfs-tools` and, for the first time,
   `python3-moobfs`, `moobfs-file-manager`, `nautilus-moobfs`, `nemo-moobfs`, `dolphin-moobfs`)

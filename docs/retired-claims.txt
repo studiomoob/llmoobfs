@@ -867,3 +867,8 @@ foi testada com o módulo `0.7.0` e funciona
 ADR-0061 (proposed; pull request pending)
 ADR-0061 (proposta; pull request pendente)
 the use-driven comparison harness (proposed)
+# Journal 0380, 2026-12-28: the packages of 0.8.0 were published the same day (deploy after the merge, make apt-live-test passed); the README lists three kernel series.
+built, and published once its pull request merges
+built, and published once the pull request of
+one tested kernel, a RAM-only index
+um kernel testado, um índice só

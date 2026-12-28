@@ -264,8 +264,9 @@ seguinte).
 
 *Atualização, 2026-12-28 ([diário 0380](history/0380-apt-0-8-0.md)):* os pacotes da `0.8.0`,
 gerados da `v0.8.0-experimental` no retrato do Debian de 2026-12-25, entram no índice do
-repositório apt ao lado dos da `0.7.0` e da `0.6.2`; estão gerados e são publicados quando o pull
-request do diário 0380 entrar (a publicação os gera de novo e assina o índice). Pela primeira vez o
+repositório apt ao lado dos da `0.7.0` e da `0.6.2`; a publicação depois do
+merge do pull request do diário 0380 os gerou de novo e assinou o índice em 28/12/2026, e o
+`make apt-live-test` instalou dele o `moobfs-dkms` e o `moobfs-tools` 0.8.0 (publicados). Pela primeira vez o
 repositório recebe `python3-moobfs`, `moobfs-file-manager`, `nautilus-moobfs`, `nemo-moobfs` e
 `dolphin-moobfs` (ADR-0058, emenda de 2026-12-19), sete pacotes nesta versão. O build da CI e o
 do host de testes deram os mesmos sete hashes.

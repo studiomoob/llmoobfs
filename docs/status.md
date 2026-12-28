@@ -250,8 +250,9 @@ version are a separate decision (for apt, approved on 2026-12-28, the next updat
 
 *Update, 2026-12-28 ([journal 0380](history/0380-apt-0-8-0.md)):* the packages of `0.8.0`,
 built from `v0.8.0-experimental` at the Debian snapshot of 2026-12-25, are added to the apt
-repository's index next to those of `0.7.0` and `0.6.2`; they are built, and published once the
-pull request of journal 0380 merges (the deploy builds them again and signs the index). For the
+repository's index next to those of `0.7.0` and `0.6.2`; the deploy after the
+merge of journal 0380's pull request built them again and signed the index on 2026-12-28, and
+`make apt-live-test` installed `moobfs-dkms` and `moobfs-tools` 0.8.0 from it (published). For the
 first time the repository gets `python3-moobfs`, `moobfs-file-manager`, `nautilus-moobfs`,
 `nemo-moobfs` and `dolphin-moobfs` (ADR-0058, amendment of 2026-12-19), seven packages for this
 version. The CI build and the test host's build gave the same seven hashes.
