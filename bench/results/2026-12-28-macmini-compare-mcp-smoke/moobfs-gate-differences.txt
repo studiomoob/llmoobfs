@@ -1,0 +1,15 @@
+Q1 ns4: 4
+Q1 ns5: 2
+Q1 ns6: 8
+Q2 ns4: 16
+Q2 ns5: 8
+Q2 ns6: 12
+Q3 ns4: 4
+Q3 ns5: 2
+Q3 ns6: 8
+Q4 ns4: 104
+Q4 ns5: 46
+Q4 ns6: 92
+Q5 ns4: 4
+Q5 ns5: 2
+Q5 ns6: 8

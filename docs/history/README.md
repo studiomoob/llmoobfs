@@ -397,3 +397,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0384 — Release provenance by GitHub artifact attestations: ADR-0062 accepted, `actions/attest` pinned by SHA in `release.yml`, `scripts/verify-release.sh`](0384-release-attestations.md)
 - [0385 — Heterogeneous files in query answers: ADR-0063 (proposed), prior art, four options, a "not evaluated" signal first and partitions by permission signature next](0385-heterogeneous-files-adr.md)
 - [0382 — The Python library with the module 0.8.0: the evidence already in the tag's KASAN run](0382-python-library-with-module-0-8-0.md)
+- [0379 — ADR-0061 accepted; phase 1 of the comparison harness: `bench/compare-mcp/` with the floor and MoobFS, offline tests and a smoke at S1 in a guest](0379-compare-harness-phase-1.md)

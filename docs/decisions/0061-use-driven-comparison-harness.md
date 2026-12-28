@@ -1,7 +1,9 @@
 # ADR-0061 — A use-driven comparison harness: agents through MCP file servers, several Unix users on one tree
 
-Date: 2026-12-25. Status: **proposed**. Nothing here is implemented or measured; the harness,
-its workloads and its decision rules are a design for the maintainer to accept, amend or reject.
+Date: 2026-12-25. Status: **accepted** (note of 2026-12-28: accepted by the maintainer on
+2026-12-28; phase 1 starts, journal 0379). Proposed on 2026-12-25; the text below is the
+proposal as accepted, with the answers of §12. Nothing in it is measured; what phase 1
+implemented and ran is recorded in journal 0379, not here.
 Estimated effort: L (a week or more) for the whole track, split by phase in §9. Estimate, not
 labor time. No `layer/`, UAPI or on-disk change; a change the results ask for follows §10.
 
@@ -340,10 +342,10 @@ its own accepted ADR, one at a time (ADR-0042).
 4. End to end: one common MCP server (`moobfs.mcp`) with pluggable back ends for every system,
    so that the difference measured is the query engine's.
 
-The ADR stays proposed until the maintainer accepts it.
+The maintainer accepted the ADR on 2026-12-28 (journal 0379).
 
 ## Consequences
 
-- If accepted: roadmap item E15 moves from proposed to planned; phase 1 starts.
+- Accepted on 2026-12-28: roadmap item E15 moved from proposed to planned; phase 1 started (journal 0379).
 - No public claim of a comparison with these competitors is made before the phase 5 report, and
   none beyond what it measured.

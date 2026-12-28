@@ -3045,3 +3045,27 @@ Hawking and Matson; Goods; GUFI; Parker-Wood et al.) and §16 (plocate's per-dir
   index leaks about unreadable documents; and the per-user stores of GNOME Tracker/LocalSearch
   (<https://tracker.gnome.org/faq/>). No primary statement was found on how Spotlight, Windows
   Search or Robinhood filter results by permission today.
+## 113. The comparison harness, phase 1 (ADR-0061, journal 0379)
+
+Numbered 113 because another open branch may take §112 on 2026-12-28. The design's sources are
+in §108; this section adds what the implementation of phase 1 read. Reused from the repository:
+`bench/gen.c` (the manifest), `bench/compare.py` and `bench/report.py` (records, bootstrap,
+Mann-Whitney U), `bench/e10/e10-oracle.c` and `tests/permmatrix.c` (what the oracle asks), the
+Python library's `QUERY2`, scoped queries and `GET_INFO` (`python/src/moobfs`), and the guest
+of `bench/agent-trials/` (virtme-ng with the kernel of `kernel-build.sh`, §90).
+
+- Linux 7.3.4, `include/uapi/linux/posix_acl_xattr.h` and `include/uapi/linux/posix_acl.h`
+  (the guest kernel's tree on the test host, read on 2026-12-28): the extended-attribute form
+  of an access ACL (`a_version` 2, then `e_tag`, `e_perm`, `e_id` little-endian; tags
+  `ACL_USER_OBJ` 0x01 to `ACL_OTHER` 0x20; `ACL_UNDEFINED_ID` -1), which `overlay.acl_xattr()`
+  writes instead of running `setfacl`; the mask is the union of the group class, as setfacl(1)
+  computes it, <https://man7.org/linux/man-pages/man1/setfacl.1.html>.
+- [proc_pid_stat(5)](https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html) (`utime` and
+  `stime`, fields 14 and 15, in clock ticks) and
+  [proc_pid_smaps(5)](https://man7.org/linux/man-pages/man5/proc_pid_smaps.5.html)
+  (`smaps_rollup`, `Rss` and `Pss`), read on 2026-12-28: the collector's samples.
+- Python 3 `time.clock_gettime_ns(time.CLOCK_MONOTONIC)`,
+  <https://docs.python.org/3/library/time.html#time.clock_gettime_ns>, and the `-I` option
+  (isolated mode ignores `PYTHON*` variables and does not add the script's directory to
+  `sys.path`), <https://docs.python.org/3/using/cmdline.html#cmdoption-I>: the shared clock, and
+  why the harness inserts its own directory and `python/src` itself.
