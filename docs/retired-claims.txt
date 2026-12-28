@@ -872,3 +872,16 @@ built, and published once its pull request merges
 built, and published once the pull request of
 one tested kernel, a RAM-only index
 um kernel testado, um índice só
+# 2026-12-28 (journal 0383): Tumbleweed's tested kernel moved from 7.3.8-1-default to 7.3.10-1-default
+tested on `7.3.8-1-default`)
+testada no `7.3.8-1-default`
+Tumbleweed 7.3.8-1-default in QEMU
+Tumbleweed 7.3.8-1 in QEMU
+Tumbleweed's 7.3.8-1-default in a QEMU VM
+openSUSE Tumbleweed `7.3.8-1-default`
+Tumbleweed 7.3.8-1-default (QEMU
+Fedora 45 7.3.9-300.fc45 and Tumbleweed 7.3.8-1-default
+(Tumbleweed 7.3.8-1)
+Tumbleweed's **7.3.8-1-default**
+7.3.8-1-default do
+e o 7.3.8-1 do

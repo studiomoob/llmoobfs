@@ -165,7 +165,7 @@ stage-2 test evidence was reproduced independently on 2026-11-18 (issue #195, jo
 Three series. 6.12: Debian kernels 6.12.111, 6.12.113, 6.12.115 and 6.12.122 in a QEMU VM, and upstream
 6.12.116 (and 6.12.122, once, by hand) with KASAN, UBSAN and lockdep. 7.0: Ubuntu 26.04's 7.0.0-43-generic in a QEMU VM and
 upstream 7.0.14 with KASAN, UBSAN and lockdep. 7.3: Debian's 7.3.3 and 7.3.4, Arch Linux's
-7.3.9-arch1-1, Fedora 45's 7.3.9-300.fc45 and openSUSE Tumbleweed's 7.3.8-1-default in a QEMU VM,
+7.3.9-arch1-1, Fedora 45's 7.3.9-300.fc45 and openSUSE Tumbleweed's 7.3.10-1-default in a QEMU VM,
 and upstream 7.3.3 and 7.3.4 with KASAN, UBSAN and lockdep. On 7.0 and 7.3 the layer module only (the M1 module stays on 6.12).
 The five Debian kernels, Ubuntu's whole `7.0.0-*-generic` series (ADR-0036; only
 7.0.0-43-generic was tested) and the 7.3 series of Arch, Fedora 45 and Tumbleweed
