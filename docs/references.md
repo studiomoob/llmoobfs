@@ -3149,3 +3149,44 @@ services are the same.
   Snapshot20261221 image (7.3.9) is no longer listed; its SHA-256
   `79fcb851cb84e67f644559b48cede7806fa35de3ca29bda75f800080d3a51d5c` was read from its `.sha256`
   file on 2026-12-23 (journal 0367's note).
+## 121. Errors while checking query results (ADR-0065, journal 0390, proposed)
+
+Numbered 121 because §112 to §120 may be taken on branches not yet merged on 2026-12-28. Read on
+2026-12-28 for ADR-0065 (issue #269); nothing here was measured. Kernel sources: Linux 7.3.4, the
+tree the KASAN pin `KERNEL734_VERSION` builds, read on the test host; the default test kernel
+(Debian 6.12.111) was not read for this section. Already cited and reused: §16 (plocate's
+per-directory check) and §116 (the restrict-before-computing rule behind ADR-0063).
+
+- Linux 7.3.4, `fs/readdir.c` (`getdents()`, `getdents64()`): an error after some entries were
+  copied is dropped and the copied entries returned; the position stays, so the next call returns
+  the error. [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/fs/readdir.c?h=v7.3.4)
+- Linux 7.3.4, `fs/xfs/xfs_itable.c` (`xfs_bulkstat_one_int()`, `xfs_bulkstat_iwalk()`,
+  `xfs_bulkstat()`): `ENOENT` and `EINVAL` from `xfs_iget()` skip the inode; any other error ends
+  the walk, inodes already formatted are returned and the cursor left at the failing inode, so
+  the next call fails. [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/fs/xfs/xfs_itable.c?h=v7.3.4)
+- Linux 7.3.4, `fs/btrfs/ioctl.c` (`search_ioctl()`, `btrfs_ioctl_tree_search()`): errors fail the
+  whole call; `EOVERFLOW` alone becomes a short answer; `CAP_SYS_ADMIN` only.
+  [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/fs/btrfs/ioctl.c?h=v7.3.4)
+- Linux 7.3.4, `fs/notify/fanotify/fanotify_user.c` (`copy_event_to_user()`): `FAN_NOFD`, or the
+  errno itself with `FAN_REPORT_FD_ERROR`, in the event's descriptor field; `FAN_NOPIDFD` and
+  `FAN_EPIDFD`; `fs/notify/inotify/inotify_user.c`, `IN_Q_OVERFLOW`; `fs/fserror.c`
+  (`fserror_report()`, Darrick J. Wong, 2025): filesystem errors passed to fsnotify
+  (`FAN_FS_ERROR`), used by ext4, XFS and f2fs in 7.3.4.
+  [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/fs/fserror.c?h=v7.3.4)
+- Linux 7.3.4, `fs/stat.c` (`cp_statx()`, `stx_mask` from `result_mask`): fields not supplied
+  are absent from the mask, not an error.
+- Linux 7.3.4, `fs/namei.c`: `LOOKUP_NO_SYMLINKS` gives `ELOOP` in `pick_link()`;
+  `LOOKUP_NO_XDEV` gives `EXDEV` in `__traverse_mounts()`, `nd_jump_root()` and the
+  `follow_dotdot*()` helpers. Basis of ADR-0065 §2's classing of both as "gone".
+- Linux 7.3.4, `Documentation/admin-guide/device-mapper/dm-flakey.rst`: the down interval fails
+  all I/O; `error_reads`, `drop_writes`, `error_writes`. Basis of the test plan (ADR-0065 §7),
+  next to the `dm-flakey` use already in `vm/suite.sh` step `ioerror`.
+- The Open Group Base Specifications Issue 8 (POSIX.1-2024), `readdir()`,
+  <https://pubs.opengroup.org/onlinepubs/9799919799/functions/readdir.html>: a null pointer and
+  `errno` on error (`EOVERFLOW`, `EBADF`, `ENOENT`), no per-entry error.
+- The Open Group Base Specifications Issue 8, `nftw()`,
+  <https://pubs.opengroup.org/onlinepubs/9799919799/functions/nftw.html>: `FTW_NS` and `FTW_DNR`
+  for lack of permission, the walk going on; an error "other than [EACCES]" ends it with -1.
+  The split ADR-0065 recommends where the caller is entitled.
+- fts(3), Linux man-pages, <https://manpages.debian.org/unstable/manpages-dev/fts.3.en.html>:
+  `FTS_NS`, `FTS_DNR`, `FTS_ERR` with `fts_errno` in the entry.
