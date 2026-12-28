@@ -72,7 +72,7 @@
   an open-loop schedule per agent, the mutator with the lower kernel as oracle, probers,
   resource samples, a judge (leaks, misses, revocation, grant and freshness windows, latency,
   the export to `bench/compare.py`), the correctness gate and `--dry-run`, for `floor` and
-  `moobfs` at the engine level; 13 offline tests. A smoke at S1 in a guest (Linux 7.3.4, one
+  `moobfs` at the engine level; 14 offline tests. A smoke at S1 in a guest (Linux 7.3.4, one
   repetition per system, exploratory, not a comparison) ran every component: no leak and no
   revocation window on either system; MoobFS failed the gate (320 differences) because its
   homogeneity rule leaves out the overlay's group-domain and mixed-mode files. The maintainer

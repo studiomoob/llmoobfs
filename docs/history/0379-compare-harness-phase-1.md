@@ -47,7 +47,7 @@ smoke at S1 in a guest.
    - `harness.py`: `run` (one repetition of one system: manifest, overlay, initial readable
      sets, the correctness gate of §7, the load, the judge), `--dry-run` (prints the plan,
      writes nothing, needs neither root nor Linux) and `judge`.
-   - `test_harness.py`: 13 offline tests; `host-smoke.sh` and `guest-smoke.sh`: the smoke in a
+   - `test_harness.py`: 14 offline tests (13 at first, one added with the contract overlay); `host-smoke.sh` and `guest-smoke.sh`: the smoke in a
      virtme-ng guest with the kernel of `bench/agent-trials/kernel-build.sh` (Linux 7.3.4).
    - `README.md`.
 2. ADR-0061 status, `ROADMAP.md`, `docs/comparisons.md`, `scripts/site-journey.py` and the
