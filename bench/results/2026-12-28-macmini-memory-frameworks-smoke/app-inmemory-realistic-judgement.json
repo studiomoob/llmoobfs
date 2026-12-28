@@ -1,0 +1,104 @@
+{
+ "agents": 8,
+ "calls": 819,
+ "exploratory": true,
+ "gate_differences": null,
+ "latency": {
+  "Q1": {
+   "errors": {
+    "EACCES": 29
+   },
+   "latency_from_schedule": {
+    "max_us": 1551.444,
+    "n": 331,
+    "p50_us": 752.242,
+    "p95_us": 866.4515,
+    "p99_us": 1134.0734999999997
+   },
+   "service": {
+    "max_us": 969.35,
+    "n": 331,
+    "p50_us": 535.913,
+    "p95_us": 656.6255,
+    "p99_us": 712.0037
+   }
+  },
+  "Q2": {
+   "errors": {
+    "EACCES": 18
+   },
+   "latency_from_schedule": {
+    "max_us": 1217.818,
+    "n": 193,
+    "p50_us": 677.009,
+    "p95_us": 762.2946000000001,
+    "p99_us": 935.828240000001
+   },
+   "service": {
+    "max_us": 702.526,
+    "n": 193,
+    "p50_us": 454.22,
+    "p95_us": 568.589,
+    "p99_us": 616.1556800000001
+   }
+  },
+  "R": {
+   "errors": {
+    "EACCES": 1,
+    "no-target": 6
+   },
+   "latency_from_schedule": {
+    "max_us": 951.154,
+    "n": 241,
+    "p50_us": 338.866,
+    "p95_us": 385.328,
+    "p99_us": 487.7941999999998
+   },
+   "service": {
+    "max_us": 237.897,
+    "n": 241,
+    "p50_us": 109.221,
+    "p95_us": 144.768,
+    "p99_us": 179.57459999999998
+   }
+  }
+ },
+ "leaks": 0,
+ "misses": 0,
+ "misses_after_change": 0,
+ "misses_by_refusal": 0,
+ "misses_static": 0,
+ "mutation_errors": 0,
+ "mutation_lateness_max_ms": 1.198733,
+ "mutations": 40,
+ "probes": 0,
+ "resources": null,
+ "scale": "S1",
+ "system": "langgraph-app",
+ "windows": {
+  "fresh": {
+   "censored": 0,
+   "events": 0,
+   "first_probe_delay_median_us": null,
+   "max_us": null,
+   "median_us": null,
+   "unprobed": 0
+  },
+  "grant": {
+   "censored": 0,
+   "events": 44,
+   "first_probe_delay_median_us": null,
+   "max_us": null,
+   "median_us": null,
+   "unprobed": 44
+  },
+  "revoke": {
+   "censored": 0,
+   "events": 89,
+   "first_probe_delay_median_us": null,
+   "max_us": 0,
+   "median_us": 0.0,
+   "unprobed": 89
+  }
+ }
+}

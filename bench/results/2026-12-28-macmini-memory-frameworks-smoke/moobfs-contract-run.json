@@ -1,0 +1,41 @@
+{
+ "agent_uids": [
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008
+ ],
+ "agents": 8,
+ "duration_s": 20.0,
+ "fast": false,
+ "mutation_rate": 2.0,
+ "oracle": "lower kernel",
+ "oracle_policy_disagreements": 1,
+ "probe_period_ns": 0,
+ "probe_window_ns": 30000000000,
+ "python": "3.13.5",
+ "rate_per_agent": 5.0,
+ "scale": "S1",
+ "seed": 1,
+ "sequential": true,
+ "series": "contract",
+ "store": "moobfs.langgraph.MoobStore",
+ "system": "langgraph-moobfs",
+ "t0": 92543643738,
+ "t_end": 112557192142,
+ "uname": "Linux virtme-ng 7.3.4-virtme #1 SMP PREEMPT_DYNAMIC Thu Dec 17 20:15:15 -03 2026 x86_64",
+ "users": [
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008
+ ]
+}
