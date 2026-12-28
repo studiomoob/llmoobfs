@@ -75,6 +75,13 @@
   kernel upgrade. A missing channel stops before any VM boots (`CHANNEL_MISSING`). `make
   rpm-test` is unchanged in behaviour (diff review; not run). Checked: `make lint`, `sh -n`, `git
   diff --check`, the refusals without a fingerprint and with the channels missing.
+
+- **The passthrough test's readahead check no longer races the page cache** (issue 262, journal
+  0378): `tests/passthrough.c` retries the lower's `POSIX_FADV_DONTNEED` for up to 2 s before the
+  readahead check, as the fadvise check already does, and prints its tries. On pull request 261 a
+  single try left a 2 MiB folio's 512 pages resident on the Tumbleweed guest. Passed on ext4,
+  btrfs and XFS on the test host; the negative round without the layer's fadvise forwarding
+  still fails.
 - **Public surfaces brought in step after `v0.8.0-experimental`** (journal 0377, from an audit of
   2026-12-25). The landing page no longer says the tags come without packaging or support and
   names UAPI v3, the supported tag, the apt repository and PyPI, with E14 and stage-3 cards; the

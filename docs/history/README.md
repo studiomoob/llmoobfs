@@ -400,3 +400,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0382 — The Python library with the module 0.8.0: the evidence already in the tag's KASAN run](0382-python-library-with-module-0-8-0.md)
 - [0379 — ADR-0061 accepted; phase 1 of the comparison harness: `bench/compare-mcp/` with the floor and MoobFS, offline tests and a smoke at S1 in a guest](0379-compare-harness-phase-1.md)
 - [0387 — Replacing a memory keeps a narrower mode, owner and ACL: `publish(..., replace=True)`, Python library 0.1.1 (advisory GHSA-2vqw-7crr-7mqj)](0387-moobstore-put-keeps-narrower-permissions.md)
+- [0378 — The passthrough test's readahead check: retry the lower's DONTNEED (issue 262)](0378-readahead-test-race.md)
