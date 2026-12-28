@@ -2,7 +2,19 @@
 """The tree of a run: bench/gen's manifest, a `tags` attribute, and the seeded permission overlay
 of ADR-0061 section 2.1, computed offline and applied by root on the lower directory.
 
-The overlay (decided where the ADR leaves it open; journal 0379):
+Two overlays (ADR-0061 section 2.1 as amended on 2026-12-28, journal 0379):
+
+`contract` (the main, measured series; the default): every domain follows the client contract's
+deployable arrangement (docs/client-contract.md section 3): one owner and group per domain, every
+directory and file of the domain with that owner and group, files granting every class that can
+enter the domain the right to read, no ACL, so the homogeneity rule admits every file.
+- ns0..ns3: as below (private to u1..u4).
+- ns4 (root:team) and ns5 (root:ops): domain and subdirectories 2770, files 0660, all root:group.
+- ns6: public and owned by one user (u7:u7), directories 0755, files 0644.
+- ns7: public, root:root, directories 0755, files 0644.
+
+`realistic` (a separate series, reported, where files the homogeneity rule leaves out count as
+MoobFS's misses), decided where the ADR leaves it open:
 - ns0..ns3: private to u1..u4: domain and subdirectories 0700, files 0600, owner:owner.
 - ns4 (root:team) and ns5 (root:ops): domain and subdirectories 2770; each file owned by a
   member of the group, group the domain's, 0660 (70 %) or 0640 (30 %).
@@ -96,8 +108,47 @@ def _perm_text(p):
     return ("r" if p & 4 else "-") + ("w" if p & 2 else "-") + ("x" if p & 1 else "-")
 
 
+CONTRACT_NS6_OWNER = 2007        # u7
+
+
+def compute_contract(entries):
+    """{path: Perm} of the contract overlay (module docstring); no seed is needed."""
+    perms = {"": Perm(0, 0, 0o755)}
+    for e in entries:
+        parts = e.path.split("/")
+        dom = parts[0]
+        if dom in PRIVATE:
+            u = PRIVATE[dom]
+            dmode, fperm = 0o700, Perm(u, u, 0o600)
+            owner = (u, u)
+        elif dom in GROUP_DOMAINS:
+            g = GID[GROUP_DOMAINS[dom]]
+            dmode, owner = 0o2770, (0, g)
+            fperm = Perm(0, g, 0o660)
+        elif dom == PUBLIC_MIXED:
+            u = CONTRACT_NS6_OWNER
+            dmode, owner, fperm = 0o755, (u, u), Perm(u, u, 0o644)
+        else:
+            dmode, owner, fperm = 0o755, (0, 0), Perm(0, 0, 0o644)
+        for i in range(1, len(parts)):
+            perms.setdefault("/".join(parts[:i]), Perm(owner[0], owner[1], dmode))
+        perms[e.path] = fperm
+    return perms
+
+
+OVERLAYS = ("contract", "realistic")
+
+
+def compute_overlay(kind, entries, seed):
+    if kind == "contract":
+        return compute_contract(entries)
+    if kind == "realistic":
+        return compute(entries, seed)
+    raise ValueError(f"overlay is one of {', '.join(OVERLAYS)}")
+
+
 def compute(entries, seed):
-    """{path: Perm} for every directory (paths without a trailing slash, "" is the root) and
+    """{path: Perm} of the realistic overlay for every directory (paths without a trailing slash, "" is the root) and
     every file, from the seed (module docstring)."""
     rng = random.Random(f"overlay:{seed}")
     perms = {"": Perm(0, 0, 0o755)}

@@ -36,7 +36,7 @@ A smoke in a guest, on a Linux host with KVM, virtme-ng and the guest kernel of
 `bench/agent-trials/kernel-build.sh` (Linux 7.3.4), from the repository root:
 
 ```sh
-CMCP_ARGS="--agents 4 --rate 20 --duration 20 --probe-window-s 3 --gate report" \
+CMCP_ARGS="--agents 4 --rate 20 --duration 20 --probe-window-s 3" \
     sh bench/compare-mcp/host-smoke.sh ~/e13/kcache/linux-7.3.4 ~/cmcp/out floor moobfs
 ```
 
@@ -56,6 +56,11 @@ directory).
   Q6 is not judged for leaks (readdir names what the caller may not read, on every system).
 - Windows are measured from the return of the mutator's call; `first_probe_delay_us` bounds
   their resolution, since probers are told after the oracle's sample.
+- Two series (ADR-0061 §2.1 and §7 as amended on 2026-12-28): `--overlay contract`, the
+  default and the measured series, gives every domain one owner and group and files the
+  homogeneity rule admits; `--overlay realistic` is the separate series with mixed owners,
+  modes and ACLs, where the files that rule leaves out count as MoobFS's misses.
 - The correctness gate compares every user's Q1–Q5 answers with the floor's on the unchanged
-  tree. `--gate stop` (the default, ADR-0061 §7) runs no load for a system that differs;
-  `--gate report` records the differences and continues.
+  tree. `--gate stop` (the default with the contract overlay, ADR-0061 §7) runs no load for a
+  system that differs; `--gate report` (the default with the realistic overlay) records the
+  differences and continues.

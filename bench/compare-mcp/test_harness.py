@@ -85,6 +85,33 @@ class Overlay(unittest.TestCase):
         tags = sum(e.attrs["tags"][1].startswith("proj-") for e in entries) / len(entries)
         self.assertTrue(0.35 < tags < 0.45, tags)
 
+    def test_contract_is_homogeneous(self):
+        """Every file of a domain has the domain's owner and group, no ACL, and is readable by
+        every class that can enter the domain (client contract section 3)."""
+        entries = ov.parse_manifest(fake_manifest(2000))
+        perms = ov.compute_overlay("contract", entries, 1)
+        self.assertEqual(perms, ov.compute_contract(entries))
+        for path, p in perms.items():
+            if not path:
+                continue
+            d = perms[path.split("/")[0]]
+            self.assertEqual((p.uid, p.gid, p.acl), (d.uid, d.gid, {}), path)
+            for shift in (6, 3, 0):                  # owner, group, others
+                if (d.mode >> shift) & 1:             # this class can enter the domain
+                    self.assertTrue((p.mode >> shift) & 4, path)
+                    if path.count("/") == 1:             # a subdirectory: search too
+                        self.assertTrue((p.mode >> shift) & 1, path)
+        self.assertEqual(perms["ns6"].uid, ov.CONTRACT_NS6_OWNER)
+        self.assertEqual(perms["ns4"].mode, 0o2770)
+        plan = wl.plan_mutations(entries, perms, 1, 10, 30)
+        kinds = wl.summary(plan)
+        for k in ("chmod", "setacl", "chown", "rename", "create", "setattr"):
+            self.assertIn(k, kinds)
+        for _, op in plan:
+            if op["op"] == "create":
+                d = perms[op["path"].split("/")[0]]
+                self.assertEqual((op["uid"], op["gid"]), (d.uid, d.gid))
+
     def test_acl_xattr(self):
         raw = ov.acl_xattr(0o644, {2003: 0})
         version, = struct.unpack_from("<I", raw)
@@ -278,6 +305,13 @@ class DryRun(unittest.TestCase):
             self.assertEqual(rc, 0)
             out = buf.getvalue()
             self.assertIn("dry run: nothing written", out)
+            self.assertIn("overlay=contract", out)
+            self.assertIn("gate: stop", out)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                harness.main(["run", "--system", "moobfs", "--manifest", m, "--overlay",
+                              "realistic", "--duration", "5", "--dry-run"])
+            self.assertIn("gate: report", buf.getvalue())
             self.assertIn("u8 (uid 2008)", out)
             self.assertEqual(os.listdir(d), ["m.txt"])
 

@@ -170,6 +170,7 @@ def apply(root, op):
             os.write(fd, b"created by the compare-mcp mutator\n")
             for name, (t, v) in sorted(op["attrs"].items()):
                 os.setxattr(fd, XATTR_PREFIX + name, encode(t, v))
+            os.fchown(fd, op.get("uid", 0), op.get("gid", 0))
             os.fchmod(fd, op["mode"])
         finally:
             os.close(fd)

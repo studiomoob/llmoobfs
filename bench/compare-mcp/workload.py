@@ -151,7 +151,7 @@ def _one(kind, st, pending, rng):
     if kind == "chmod_dir":
         c = sorted(d for d in st.perms if d.count("/") == 1 and
                    d.split("/")[0] in (PUBLIC_MIXED, PUBLIC_HOMOG) and st.perms[d].mode == 0o755
-                   and st.perms[d].uid == 0)
+                   and st.perms[d].uid == st.perms[d.split("/")[0]].uid)
         if not c:
             return None
         d = rng.choice(c)
@@ -187,7 +187,7 @@ def _one(kind, st, pending, rng):
             dom = f.split("/", 1)[0]
         dirs = sorted(d for d in st.perms if d.startswith(dom + "/") and d.count("/") == 1
                       and d != f.rsplit("/", 1)[0] and st.perms[d].mode in (0o700, 0o755)
-                      and (dom in PRIVATE or st.perms[d].uid == 0))
+                      and (dom in PRIVATE or st.perms[d].uid == st.perms[dom].uid))
         if not dirs:
             return None
         to = rng.choice(dirs) + "/" + f.rsplit("/", 1)[1]
@@ -207,10 +207,11 @@ def _one(kind, st, pending, rng):
     if kind == "create":
         dirs = sorted(d for d in st.perms if d.count("/") == 1 and
                       d.split("/")[0] in (PUBLIC_MIXED, PUBLIC_HOMOG) and st.perms[d].mode == 0o755
-                      and st.perms[d].uid == 0)
+                      and st.perms[d].uid == st.perms[d.split("/")[0]].uid)
         if not dirs:
             return None
         d = rng.choice(dirs)
+        owner = st.perms[d.split("/")[0]]        # created by the domain's owner
         i = st.next_index
         st.next_index += 1
         st.max_created += 1_000_000
@@ -221,8 +222,9 @@ def _one(kind, st, pending, rng):
                  "kind": [T_STRING, rng.choice(KINDS)], "created": [T_TIME, st.max_created],
                  "tags": [T_STRING, f"proj-{rng.randrange(10):02d}"]}
         st.files[f] = {k: tuple(v) for k, v in attrs.items()}
-        st.perms[f] = Perm(0, 0, 0o644)
-        return {"op": "create", "path": f, "mode": 0o644, "attrs": attrs, "touched": [f]}
+        st.perms[f] = Perm(owner.uid, owner.gid, 0o644)
+        return {"op": "create", "path": f, "mode": 0o644, "uid": owner.uid, "gid": owner.gid,
+                "attrs": attrs, "touched": [f]}
     if kind == "setattr":
         c = st.public_files()
         if not c:

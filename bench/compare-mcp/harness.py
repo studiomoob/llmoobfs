@@ -5,7 +5,8 @@
     python3 -I bench/compare-mcp/harness.py run --system floor|moobfs --scale S1|S3|S6 \\
         --gen build/gen | --manifest FILE  --lower EMPTY_DIR [--mount DIR] --out NEW_DIR \\
         [--agents 1|4|8] [--rate 20] [--duration 30] [--mut-rate 1] [--seed 1] \\
-        [--probe-period-ms 1] [--probe-window-s 30] [--gate stop|report] [--dry-run]
+        [--probe-period-ms 1] [--probe-window-s 30] [--overlay contract|realistic] \\
+        [--gate stop|report] [--dry-run]
     python3 -I bench/compare-mcp/harness.py judge RUN_DIR
 
 --dry-run prints the whole plan (tree, overlay, schedules, mutations, processes, files) and
@@ -61,7 +62,11 @@ def parse(argv):
     r.add_argument("--probe-window-s", type=float, default=30.0)
     r.add_argument("--drain-s", type=float, default=None,
                    help="how long probers continue after the load (default: the window)")
-    r.add_argument("--gate", choices=("stop", "report"), default="stop")
+    r.add_argument("--overlay", choices=ov.OVERLAYS, default="contract",
+                   help="contract: the main series, every file admitted by the homogeneity "
+                   "rule (default); realistic: the separate series of ADR-0061 section 2.1")
+    r.add_argument("--gate", choices=("stop", "report"), default=None,
+                   help="default: stop for the contract overlay, report for the realistic one")
     r.add_argument("--lower")
     r.add_argument("--mount")
     r.add_argument("--out")
@@ -86,7 +91,7 @@ def build_plan(args, lines):
         raise SystemExit(f"manifest has {len(entries)} files; {args.scale} is "
                          f"{SCALES[args.scale]}")
     ov.add_tags(entries, args.seed)
-    perms = ov.compute(entries, args.seed)
+    perms = ov.compute_overlay(args.overlay, entries, args.seed)
     uids = UIDS[:args.agents]
     scheds = {u: wl.agent_schedule(u, perms, args.seed, args.rate, args.duration) for u in uids}
     muts = wl.plan_mutations(entries, perms, args.seed, args.mut_rate, args.duration)
@@ -96,7 +101,7 @@ def build_plan(args, lines):
 def print_plan(args, entries, perms, scheds, muts):
     p = print
     p(f"compare-mcp plan (ADR-0061 phase 1): system={args.system} scale={args.scale} "
-      f"({len(entries)} files) profile={PROFILE} seed={args.seed}")
+      f"({len(entries)} files) profile={PROFILE} seed={args.seed} overlay={args.overlay}")
     p(f"  load: {args.agents} agent(s), {'closed' if args.closed_loop else 'open'} loop, "
       f"{args.rate:g} requests/s each, {args.duration:g} s; mutations {args.mut_rate:g}/s")
     p(f"  probers: one per user ({len(UIDS)}), period {args.probe_period_ms:g} ms, window "
@@ -118,8 +123,9 @@ def print_plan(args, entries, perms, scheds, muts):
           f"{dict(sorted(modes.items()))}, ACL {acl}")
     special = [k for k, v in perms.items() if k.count("/") == 1 and v.mode in (0o711, 0o700)
                and k.startswith(ov.PUBLIC_MIXED)]
-    p(f"    special subdirectories of {ov.PUBLIC_MIXED}: "
-      + ", ".join(f"{k} {perms[k].mode:04o} owner {perms[k].uid}" for k in sorted(special)))
+    if special:
+        p(f"    special subdirectories of {ov.PUBLIC_MIXED}: "
+          + ", ".join(f"{k} {perms[k].mode:04o} owner {perms[k].uid}" for k in sorted(special)))
     tags = sum(1 for e in entries if e.attrs["tags"][1].startswith("proj-"))
     p(f"    tags: proj-* on {tags} files, misc-* on {len(entries) - tags}")
     p("  agents:")
@@ -356,6 +362,7 @@ def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say):
                 "duration_s": args.duration, "mutation_rate": args.mut_rate,
                 "probe_period_ns": period, "probe_window_ns": window, "t0": t0,
                 "users": UIDS, "agent_uids": list(scheds), "gate": args.gate,
+                "overlay": args.overlay,
                 "requests": {str(u): len(s) for u, s in scheds.items()},
                 "planned_mutations": len(muts), "uname": " ".join(os.uname()),
                 "python": sys.version.split()[0]}
@@ -399,6 +406,8 @@ def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say):
 
 def main(argv=None):
     args = parse(argv if argv is not None else sys.argv[1:])
+    if args.cmd == "run" and args.gate is None:
+        args.gate = "stop" if args.overlay == "contract" else "report"
     if args.cmd == "judge":
         from judge import judge
         print(json.dumps(judge(args.run_dir), indent=1, sort_keys=True))
