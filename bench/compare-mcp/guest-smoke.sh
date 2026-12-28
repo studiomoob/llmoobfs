@@ -15,16 +15,26 @@ DISK=$(for d in /sys/block/vd*; do [ "$(cat "$d/serial" 2>/dev/null)" = moob-cmc
 mkfs.ext4 -q -F "$DISK" || exit 1
 mkdir -p /tmp/c/disk && mount -t ext4 "$DISK" /tmp/c/disk && chmod 755 /tmp/c /tmp/c/disk || exit 1
 insmod "$OUT/moobfs_layer.ko" || { echo "COMPARE_MCP_FAIL: insmod"; exit 1; }
+# E10's opponent (journal 0389): copied where every test user can run it (the checkout and
+# OUT are in a home directory they cannot read), and FUSE over io_uring turned on
+E10ARGS=""
+if [ -x "$OUT/e10/e10fs" ]; then
+    mkdir -p /tmp/c/e10 && cp -a "$OUT/e10/." /tmp/c/e10/ && chmod -R a+rX /tmp/c/e10
+    echo 1 > /sys/module/fuse/parameters/enable_uring 2>/dev/null
+    echo "COMPARE_MCP_FUSE: enable_uring=$(cat /sys/module/fuse/parameters/enable_uring 2>/dev/null || echo absent) io_uring_disabled=$(cat /proc/sys/kernel/io_uring_disabled 2>/dev/null || echo absent)"
+    E10ARGS="--e10fs /tmp/c/e10/e10fs"
+fi
 for sys in "$@"; do
     L=/tmp/c/disk/$sys-lower M=/tmp/c/m-$sys ST=
     mkdir -p "$L" "$M"
     case $sys in sql-*) ST="--state /tmp/c/state-$sys" ;; esac
+    case $sys in fuse-*) XA=$E10ARGS ;; *) XA="" ;; esac
     echo "COMPARE_MCP_STEP $sys start $(date -u +%T)"
     # shellcheck disable=SC2086
     # a hung run must not keep the guest, and the host's shared VM lock, forever
     timeout "${CMCP_TIMEOUT:-1800}" python3 -I "$SRC/bench/compare-mcp/harness.py" run --system "$sys" --scale S1 \
-        --gen "$OUT/gen" --lower "$L" --mount "$M" --out "$OUT/run-$sys" $ST ${CMCP_ARGS:-}
+        --gen "$OUT/gen" --lower "$L" --mount "$M" --out "$OUT/run-$sys" $ST $XA ${CMCP_ARGS:-}
     echo "COMPARE_MCP_STEP $sys rc=$? end $(date -u +%T)"
 done
-dmesg | grep -E 'BUG:|WARNING:|Oops|moobfs' | head -20
+dmesg | grep -E 'BUG:|WARNING:|Oops|moobfs|fuse' | head -20
 echo "COMPARE_MCP_GUEST_DONE"
