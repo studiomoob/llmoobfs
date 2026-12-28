@@ -13,7 +13,6 @@ DISK=$(for d in /sys/block/vd*; do [ "$(cat "$d/serial" 2>/dev/null)" = moob-cmc
 mkfs.ext4 -q -F "$DISK" || exit 1
 mkdir -p /tmp/c/disk && mount -t ext4 "$DISK" /tmp/c/disk && chmod 755 /tmp/c /tmp/c/disk || exit 1
 insmod "$OUT/moobfs_layer.ko" || { echo "COMPARE_MCP_FAIL: insmod"; exit 1; }
-export PYTHONPATH="$SRC/python/src"
 for sys in "$@"; do
     L=/tmp/c/disk/$sys-lower M=/tmp/c/m-$sys
     mkdir -p "$L" "$M"

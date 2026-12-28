@@ -27,7 +27,10 @@ import os
 import subprocess
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+# the project's Python library, for moobfs (python -I ignores PYTHONPATH)
+sys.path.insert(1, os.path.join(HERE, "..", "..", "python", "src"))
 from common import UIDS, now_ns, user_name  # noqa: E402
 import overlay as ov  # noqa: E402
 import workload as wl  # noqa: E402
