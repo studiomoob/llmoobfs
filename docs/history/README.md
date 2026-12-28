@@ -395,3 +395,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0381 — Old journals left "in progress": twelve dated closing notes, none still open](0381-old-in-progress-journals.md)
 - [0381 — Old journals left "in progress": twenty-five dated closing notes, none still open](0381-old-in-progress-journals.md)
 - [0384 — Release provenance by GitHub artifact attestations: ADR-0062 accepted, `actions/attest` pinned by SHA in `release.yml`, `scripts/verify-release.sh`](0384-release-attestations.md)
+- [0385 — Heterogeneous files in query answers: ADR-0063 (proposed), prior art, four options, a "not evaluated" signal first and partitions by permission signature next](0385-heterogeneous-files-adr.md)
