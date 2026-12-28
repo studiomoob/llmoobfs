@@ -222,7 +222,7 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0200 — G5 protocol amendment proposed, before any package](0200-g5-protocol-amendment.md)
 - [0201 — G5 hybrid-retrieval package; mounted gate passed](0201-g5-hybrid-retrieval-package.md)
 - [0202 — JSON output for moobfs-index and tool JSON schemas (issue #7)](0202-tools-json-schema.md)
-- [0203 — Debian 6.12.113 added to VM CI; support pending fstests](0203-debian-6-12-113-in-ci.md)
+- [0203 — Debian 6.12.113 added to VM CI; support pending fstests then; closed, fstests passed in journal 0206](0203-debian-6-12-113-in-ci.md)
 - [0204 — Python client library, phase 1 (C5)](0204-python-client-library.md)
 - [0205 — Security operations from the OSTIF best-practices guide (S22)](0205-security-operations.md)
 - [0206 — Debian 6.12.113 supported: fstests quick passed on three lowers (issue 142)](0206-debian-6-12-113-supported.md)
@@ -393,3 +393,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0377 — The public surfaces after v0.8.0-experimental: 20 of an audit's 29 items applied; a directory rename rebuilds its domain at the next query, not false negatives until remount; the stage-3 replay's call-site coverage](0377-public-surfaces-after-v0-8-0.md)
 - [0380 — The apt repository's index for 0.8.0: seven packages from v0.8.0-experimental, two equal builds; `apt-index.sh` indexes every package](0380-apt-0-8-0.md)
 - [0381 — Old journals left "in progress": twelve dated closing notes, none still open](0381-old-in-progress-journals.md)
+- [0381 — Old journals left "in progress": twenty-five dated closing notes, none still open](0381-old-in-progress-journals.md)

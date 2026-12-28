@@ -5,6 +5,9 @@ KASAN/UBSAN/lockdep passed; publication pending. Work started at approximately
 06:37 and ended at 06:57 BRT on 2026-10-20 (20 minutes of calendar time,
 including VM wait; hands-on effort was not separately metered).
 
+*Note, 2026-12-28:* done. Published in pull request 107, merged on 2026-10-20 (`7cc6da8a`) with all
+its checks passing. Status left stale until journal 0381; no journal recorded the merge.
+
 ## Goal
 
 Correct R2 from the independent review (journal 0144). A `vfs_getxattr()`

@@ -4,6 +4,10 @@ Date: 2026-10-20. Status: corrections and local documentation checks complete; i
 publication pending. Review base: `syz-fifth-run` at `dfe114c`, including the pending pull
 request 105 evidence. Branch: `codex/public-docs-audit`.
 
+*Note, 2026-12-28:* done. The batch was integrated and published in pull request 107, merged on
+2026-10-20 (`7cc6da8a`) with all its checks passing. Status left stale until journal 0381; no
+journal recorded the merge.
+
 ## Goal and scope
 
 Audit the public surfaces listed in `docs/public-surfaces.md` against the current source and

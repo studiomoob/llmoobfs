@@ -3,6 +3,9 @@
 Date: 2026-10-10. Branch: `community/readiness`. Status: completed for the documents and
 configuration part (actions 1 to 14 of the plan); CI validation pending until the pull request.
 
+*Note, 2026-12-28:* done. Pull request 3 was merged on 2026-10-10 (`8260238b`) with its four checks
+passing, the KASAN/lockdep suite included (notes at the end). Status left stale until journal 0381.
+
 ## Goal
 
 Carry out the documents and configuration part of the plan approved in

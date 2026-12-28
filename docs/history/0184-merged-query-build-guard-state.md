@@ -4,6 +4,12 @@ Date: 2026-10-24. Status: local documentation correction complete;
 publication pending.
 Work started and ended: 2026-10-24. Labor time was not measured.
 
+*Note, 2026-12-28:* done. Published in pull request 136, merged on 2026-10-25 (`c2fc2df2`). The
+open policy question ended with journal 0210 (pull request 160, `f7c83cf1`): the maintainer
+accepted closing issue 118 on the evidence of a slow lower and of real 25,000-memory domains, and
+it was closed on 2026-10-27; the availability limit stays stated in `SECURITY.md`. Status left
+stale until journal 0381.
+
 ## Goal and observed state
 
 After the maintainer authorized merging PR 135, reconcile current-state

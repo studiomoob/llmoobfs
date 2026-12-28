@@ -6,6 +6,11 @@ not published; the VM runs and their negative rounds are pending** (the test hos
 unreachable, see "Pending"). Estimated effort S (hours); the time recorded is calendar time of
 one session, close to the effort.
 
+*Note, 2026-12-28:* done. The pending VM runs and negative rounds (`fallbackfault`,
+`image-setup-unit`) and the batch's full runs passed in journal 0284, and pull request 196 was
+merged on 2026-11-12 (`5b5b237d`, journal 0286) with its 19 checks passing. Status left stale until
+journal 0381.
+
 ## Goal
 
 Record four decisions the maintainer took on 2026-11-11, about 08:30 Brasília time, on the stage-2

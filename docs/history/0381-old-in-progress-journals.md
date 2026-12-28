@@ -1,6 +1,7 @@
-# 0381 — Old journals left "in progress": dated closing notes
+# 0381 — Old journals left "in progress" or "pending": dated closing notes
 
-Started: 2026-12-28, 09:51 Brasília time. Ended: 2026-12-28, 09:56 Brasília time. Status: **done
+Started: 2026-12-28, 09:51 Brasília time. Ended: 2026-12-28, 10:12 Brasília time (first round 09:51–09:56, second round
+from 10:00). Status: **done
 on branch `claudiofp/old-journals`; not pushed.** Estimated effort: S (hours); the time recorded
 is calendar time. Written by Claude Code (an AI assistant), as a subagent of the maintainer's
 session.
@@ -20,11 +21,19 @@ correction of a record.
   "ongoing", "not finished" and "pending"; each hit was read in full where its status is set.
 - For each journal: `git log --oneline -- docs/history/<file>`, the later journals, ADRs and
   `CHANGELOG.md` that cite its number, the merge commits of its branch, and, for 0129, the
-  checks of pull request 86 (`gh pr view 86`).
+  checks of the pull requests named in the table (`gh pr view`).
+- Every commit cited in a note was checked to be an ancestor of `origin/main`
+  (`git merge-base --is-ancestor`).
 - A note was added right after the status paragraph: `*Note, 2026-12-28:*` with what closed the
   work, the commit and the journal. Nothing else in those journals changed.
 
-## Journals checked
+## Decisions
+
+The maintainer decided on 2026-12-28 that journal 0147 closes as superseded, not completed, and
+that the thirteen journals whose status says "pending" (CI, publication or a VM run) get the same
+check and the same kind of dated note (second round below).
+
+## Journals checked: first round, "in progress"
 
 | Journal | Status found | Evidence | Decision |
 | --- | --- | --- | --- |
@@ -47,27 +56,51 @@ correction of a record.
 | 0308 G6 checker | in progress (heading and body) | journal 0314, PR 225 merged as `6c8f24fe` (2026-12-01) | note added: closed (the index line already said so) |
 | 0323, 0326, 0327, 0334, 0352, 0359 | in progress, then later notes | each has a dated note with its closing | already closed; unchanged |
 
+## Journals checked: second round, "pending"
+
+| Journal | Status found | Evidence | Decision |
+| --- | --- | --- | --- |
+| 0023 project review | fixes and reproductions pending | R1, R2, R4 fixed in journal 0083; R5 in journal 0117 (F12); R6 in journal 0027; R7 in journals 0213 and 0232; R3 as far as `docs/spec-m3.md` defines operational failures | note added: closed; R3 residue below |
+| 0024 community readiness | CI validation pending | PR 3 merged as `8260238b` (2026-10-10), four checks green | note added: done |
+| 0125 seven issues closed | CI of PR 81 pending | PR 81 merged as `a24fa3ab` (2026-10-18), eleven checks green | note added: done |
+| 0146 public documentation audit | integration and publication pending | PR 107 merged as `7cc6da8a` (2026-10-20), checks green | note added: done |
+| 0149 backing-file flags | publication pending | PR 107, `7cc6da8a` | note added: done |
+| 0150 attribute-read errors | publication pending | PR 107, `7cc6da8a` | note added: done |
+| 0176 review batch publication | exact-head CI pending | PR 126 merged as `ca52fa7e` (2026-10-21), checks green | note added: done |
+| 0178 allocation-fault queries | PR 127 open, remote CI pending | PR 127 merged as `0d378360` (2026-10-22), checks green | note added: done |
+| 0179 KVM over-budget race | PR 127 open, remote CI pending | the same merge, recorded in its own body | note added: done |
+| 0184 issue-118 guard | publication pending; open policy question | PR 136 merged as `c2fc2df2` (2026-10-25); issue 118 closed on the evidence of journal 0210 (PR 160, `f7c83cf1`) | note added: done |
+| 0203 Debian 6.12.113 in CI | fstests pending | PR 148 merged as `ace4acb2`; fstests `quick` passed in journal 0206 (PR 155, `46916971`); issue 142 closed | note added: done; index line updated |
+| 0263 private cursor fixture | full suites of the final unit pending | full suites passed (`cb471786`); PR 182 merged as `a1f313b2` (journal 0264) | note added: done |
+| 0283 stage-2 decisions | VM runs and negative rounds pending | the runs passed in journal 0284; PR 196 merged as `5b5b237d` (journal 0286), 19 checks green | note added: done |
+
+PR 107's merge is recorded in no journal; the notes on 0146, 0149 and 0150 say so.
+
 Journal 0368 (the rpm live test that waits for the package channels), which stays in progress on
 purpose, is not on `main` at `0e9edc1b`, so it was not touched.
 
 ## What stays open
 
-No journal with an "in progress" status remains open after this round.
+No journal with an "in progress" or "pending" status remains open after the two rounds.
 
-Out of scope and not changed: statuses that say "pending" for CI, publication or a VM run,
-not "in progress": 0023, 0024, 0125, 0146, 0149, 0150, 0176, 0178, 0179, 0184, 0203, 0263
-and 0283. Most of them were probably closed by later merges, but none carries a closing note;
-whether to give them the same treatment is the maintainer's decision.
+One residue is recorded, not reopened: finding R3 of journal 0023. `caller_may_read()` in
+`layer/index.c` turns an `ENOMEM` from a check into a failed call, as `docs/spec-m3.md` asks, but
+any other lookup error (for example `EIO`) still omits the result instead of failing the query.
+Whether that needs a change or an explicit statement in the specification is open.
 
 ## Changes
 
-- Dated notes in journals 0016, 0020, 0025, 0128, 0129, 0147, 0248, 0250, 0253, 0259, 0273 and
-  0308.
-- `docs/history/README.md`: the index lines of 0020, 0248, 0250, 0259 and 0273 no longer say
-  "in progress" alone; this journal's line.
+- First round: dated notes in journals 0016, 0020, 0025, 0128, 0129, 0147, 0248, 0250, 0253,
+  0259, 0273 and 0308.
+- Second round: dated notes in journals 0023, 0024, 0125, 0146, 0149, 0150, 0176, 0178, 0179,
+  0184, 0203, 0263 and 0283.
+- `docs/history/README.md`: the index lines of 0020, 0203, 0248, 0250, 0259 and 0273 no longer
+  say "in progress" or "pending" alone; this journal's line.
 - `CHANGELOG.md`: one line under Unreleased.
 
 ## Tests
+
+Both rounds:
 
 - `make lint`: exit 0 (`check-requirements: 51 requirements, 111 distinct markers`).
 - `sh scripts/check-retired-claims.sh`: `RETIRED_CLAIMS_OK`.
@@ -79,8 +112,9 @@ Documentation only; no build, VM or kernel test applies.
 
 The evidence is the repository's own records, the merge commits and GitHub's pull request and
 issue states; no test was rerun. The note on 0147 records that its question was overtaken, not
-answered.
+answered. The second round was limited to the thirteen journals named; other wordings of an
+unfinished status beyond the first eight lines of a journal were not searched.
 
 ## Next step
 
-The maintainer reviews the branch and decides on the "pending" statuses listed above.
+The maintainer reviews the branch, and decides whether the R3 residue above needs an issue.

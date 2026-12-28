@@ -3,6 +3,9 @@
 Date: 2026-10-18. Started 11:20, ended 12:30 (calendar time, local). Status: written, checked
 locally where the host allows; CI of pull request 81 pending. Estimated effort: M.
 
+*Note, 2026-12-28:* done. Pull request 81 was merged on 2026-10-18 (`a24fa3ab`) with all eleven
+checks passing. Status left stale until journal 0381.
+
 ## Decision
 
 The maintainer decided not to hold issues back for collaborators who may not come: every open

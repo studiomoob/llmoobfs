@@ -11,6 +11,11 @@
   directory, not only `moobfs-*`, which would have left four of them out and failed the deploy.
   `docs/faq.md` question 9 no longer lists published packages as not implemented.
 
+- **Old journals left "in progress" or "pending"** (journal 0381, audit item B13): dated notes
+  close 25 journals whose status had gone stale: 0016, 0020, 0025, 0128, 0129, 0147 (superseded
+  by journal 0313), 0248, 0250, 0253, 0259, 0273 and 0308, then 0023, 0024, 0125, 0146, 0149,
+  0150, 0176, 0178, 0179, 0184, 0203, 0263 and 0283, each with the merge or journal that ended
+  it; the history index follows. No other text of those journals changed.
 - **Old journals left "in progress"** (journal 0381, audit item B13): dated notes close
   journals 0016, 0020, 0025, 0128, 0129, 0147 (superseded by journal 0313), 0248, 0250, 0253,
   0259, 0273 and 0308, with the merge or journal that ended each; the history index follows.

@@ -4,6 +4,9 @@ Date: 2026-10-22. Status: **locally validated; PR 127 open, remote CI pending**.
 Estimated effort: M (one to three days). Work started on 2026-10-22; exact
 labor time has not yet been measured.
 
+*Note, 2026-12-28:* done. Pull request 127 was merged on 2026-10-22 (`0d378360`) with all its
+checks passing (journal 0179). Status left stale until journal 0381.
+
 ## Goal and scope
 
 Complete the remaining T9 test gap of issue 114. Journal 0172 and PR 124
