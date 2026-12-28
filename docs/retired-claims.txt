@@ -858,3 +858,5 @@ lockdep on kernel 6.12.112
 # packages, join the apt repository's index; packages have been published since 0.6.2.
 built and tested (`make package-test`) but not yet in the apt repository
 DKMS and `.deb` packages are built and tested in a VM only
+The one exception is the SLSA generator
+with one exception (the SLSA generator

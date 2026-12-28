@@ -152,6 +152,17 @@ $fpins
 EOF
 echo "Fedora start kernel of make rpm-test (vm/rpm-test/guest.sh): $frel from Koji"
 
+# every action and reusable workflow of .github/workflows/ is pinned by a full commit SHA with a
+# version comment; since ADR-0062 (journal 0384) there is no exception, the release provenance
+# included (actions/attest)
+unpinned=$(grep -Hn -E '^[[:space:]]*(-[[:space:]]*)?uses:' .github/workflows/*.yml |
+	grep -v -E 'uses:[[:space:]]*\./' | grep -v -E 'uses:[[:space:]]*[^[:space:]]+@[0-9a-f]{40}[[:space:]]+#[[:space:]]*v[0-9]' || true)
+[ -z "$unpinned" ] || bad "actions not pinned by a full commit SHA with a version comment:
+$unpinned"
+echo "GitHub Actions: $(grep -h -o -E 'uses:[[:space:]]*[^[:space:]./][^[:space:]]*@[0-9a-f]{40}' .github/workflows/*.yml | sort -u | wc -l | tr -d ' ') distinct pins by commit SHA"
+echo "release provenance (release.yml): $(grep -o -E 'actions/attest@[0-9a-f]{40} # v[0-9.]+' .github/workflows/release.yml)"
+grep -q -E 'actions/attest@[0-9a-f]{40} # v' .github/workflows/release.yml || bad "release.yml does not attest provenance with actions/attest pinned by SHA (ADR-0062)"
+
 # the tarballs against kernel.org's signed lists of sums (the signature itself is not checked here)
 if [ "$offline" -eq 0 ]; then
 	for pin in "$kver $ksum" "$k73ver $k73sum" "$k734ver $k734sum" "$k70ver $k70sum"; do

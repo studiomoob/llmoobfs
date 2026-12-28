@@ -305,6 +305,7 @@ the upstream kernel tarballs against kernel.org's `sha256sums.asc` (the Lint job
 | Debian image digest and kernel package of `make vm-test` | `vm/Dockerfile` (image and headers packages at the same version; its default base image is the trixie one of `vm/run.sh`, which picks a sid image for 7.3.3 and 7.3.4 and an ubuntu:26.04 image for `MOOB_UBUNTU_KERNEL=7.0.0-43`, both by digest); `tests/static/Dockerfile` uses the same trixie image and one of its kernels (`DEBIAN_KERNEL`) |
 | Static checkers of `make static` (smatch commit, sparse and Coccinelle package versions) | `tests/static/Dockerfile` only (journal 0242); a change of tool version usually changes the findings, so `tests/static/baseline.txt` is reviewed in the same commit |
 | virtme-ng and its dependencies | `vm/kasan-requirements.txt` (regenerate the hashes as its header says) |
+| GitHub Actions (full commit SHA and a `# vX.Y.Z` comment on every `uses:`) | each workflow under `.github/workflows/`; the same action at the same version everywhere. `scripts/check-pins.sh` refuses any other form and requires `actions/attest` pinned by SHA in `release.yml` (ADR-0062, journal 0384). Read a new SHA from the tag (`gh api repos/<owner>/<action>/commits/<tag> --jq .sha`), never guess it |
 | Tools of the interoperability test (fselect and cshatag with SHA-256, Recoll and KFileMetaData package versions) | `.github/workflows/interop.yml` only (journal 0140) |
 
 Take the new kernel SHA-256 from kernel.org's `sha256sums.asc` (whose signature can be checked

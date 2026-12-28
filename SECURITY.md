@@ -26,6 +26,14 @@ new tag, with no backports, and an older tag is not supported once a newer one e
 | `v0.3.0-experimental` | Source snapshot, not supported. It carries defects fixed since, security ones included (findings F6 to F12 of ADR-0011; see `CHANGELOG.md`). |
 | `v0.1.0-experimental`, `v0.2.0-experimental` | Source snapshots, not supported; they carry more of the same defects. |
 
+Each `v*-experimental` tag since `v0.5.0-experimental` has a source archive with its SHA-256, a
+Sigstore bundle and SLSA provenance, made by `.github/workflows/release.yml` without a private
+key. To verify one: `sh scripts/verify-release.sh <tag>`, or the commands of
+[docs/security-operations.md](docs/security-operations.md) §4. From the first tag after
+2026-12-28 the provenance is a GitHub artifact attestation (`gh attestation verify`); up to
+`v0.8.0-experimental` it came from the archived SLSA generator, and those commands stay valid
+([ADR-0062](docs/decisions/0062-release-provenance-after-slsa-generator.md)).
+
 ## How to report a vulnerability
 
 Report privately. Do **not** open a public issue, pull request or discussion.

@@ -2959,3 +2959,40 @@ not read or measured, in this work.
   signature only); documentation <https://github.com/ossf/scorecard/blob/main/docs/checks.md>.
 - Dockerfile reference, variable substitution (`$variable_name` and `${variable_name}` are
   equivalent), <https://docs.docker.com/reference/dockerfile/#environment-replacement>.
+
+## 115. Release provenance by GitHub artifact attestations (ADR-0062 accepted, journal 0384)
+
+Sections 112 to 114 may be taken by branches open on 2026-12-28; this one was numbered 115 so
+as not to collide with them.
+
+- `actions/attest` v4.2.2, <https://github.com/actions/attest/releases/tag/v4.2.2>, an immutable
+  release (GitHub API `immutable: true`, published 2026-08-04); tag commit
+  `1e69f48acb82d1966a394da916b4c1698aa569d6` from `gh api repos/actions/attest/commits/v4.2.2`
+  (the tag ref points straight at that commit). `README.md` and `action.yml` at that commit, read
+  on 2026-12-28 through `gh api` and Context7 (`/actions/attest`): attestation modes (provenance
+  when no predicate or SBOM input), permissions `id-token`, `attestations`, `artifact-metadata`
+  ("necessary to create the artifact storage record"), `create-storage-record` requiring
+  `push-to-registry`, input `subject-path` (a literal path must resolve to a file), output
+  `bundle-path` (a JSON Sigstore bundle).
+- `actions/attest-build-provenance` v4.2.2, <https://github.com/actions/attest-build-provenance>,
+  immutable release of 2026-08-06, commit `4d101475d8b20a2381f78447822ac1eab6504dd8`; `README.md`
+  ("As of version 4, `actions/attest-build-provenance` is simply a wrapper on top of
+  `actions/attest`"; new implementations should use `actions/attest`) and `action.yml` (calls
+  `actions/attest@508db95d…` v4.2.1), read on 2026-12-28.
+- GitHub CLI 2.89.0: `gh attestation verify --help` (`--bundle`, `--repo`, `--signer-workflow`,
+  `--source-ref`, `--cert-identity`, `--predicate-type`, default `https://slsa.dev/provenance/v1`,
+  `--deny-self-hosted-runners`), `gh attestation download`, `gh release verify` and
+  `gh release verify-asset`; manual <https://cli.github.com/manual/gh_attestation_verify>.
+- Test material for the command forms (journal 0384): the release `v2.108.0` of `cli/cli`, asset
+  `gh_2.108.0_linux_arm64.tar.gz`, whose provenance is made by `cli/cli`'s
+  `.github/workflows/deployment.yml`; and the assets of this repository's
+  `v0.8.0-experimental` (provenance by slsa-github-generator v2.1.0, SLSA v0.2 predicate in a
+  Sigstore bundle v0.3).
+- sigstore-python 4.6.0 (<https://pypi.org/project/sigstore/4.6.0/>) and slsa-verifier v2.7.1
+  (binary SHA-256 as in §60's entry), in a `python:3.13-slim` container pinned by digest
+  `sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7`.
+- `jq` 1.7 manual, `-c` (compact output, one JSON value per line),
+  <https://jqlang.org/manual/v1.7/>. GitHub's `ubuntu-24.04` runner image lists jq 1.7.1 and
+  GitHub CLI 2.106.0 (read on 2026-12-28 from
+  <https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md>), so the
+  release workflow installs neither.

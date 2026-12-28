@@ -44,16 +44,22 @@ tag misses none. Each step that publishes something needs the maintainer's agree
    merge commit: `git tag -a vX.Y.Z-experimental -m "..." <merge commit>`, then
    `git push origin vX.Y.Z-experimental`.
 10. **Pushing the tag publishes.** `.github/workflows/release.yml` creates a draft, attaches the
-    source archive, its SHA-256, the Sigstore bundle and the SLSA provenance, and its last job
+    source archive, its SHA-256, the Sigstore bundle and the SLSA provenance (a GitHub artifact
+    attestation by `actions/attest` since ADR-0062, journal 0384; the generator's up to
+    `v0.8.0-experimental`), and its last job checks and verifies the draft's assets, then
     publishes the pre-release. Releases are immutable: a published release takes no new asset,
     and a deleted release's tag name cannot be used again (journals 0284, 0288). There is no
     separate publishing step and no way back.
 
 ## After the tag
 
-11. **Verify.** Download the four assets and run the commands of `docs/security-operations.md`
-    §4 (`sha256sum -c`, `sigstore verify github`, `slsa-verifier verify-artifact`) against the
-    project's repository and the new tag.
+11. **Verify.** `sh scripts/verify-release.sh <tag>` with `gh` and `sigstore` installed (it
+    downloads the four assets, verifies them and runs its negative round), or the commands of
+    `docs/security-operations.md` §4 by hand (`sha256sum -c`, `sigstore verify github`,
+    `gh attestation verify` online and with `--bundle`, `gh release verify`) against the
+    project's repository and the new tag. The first tag after ADR-0062 is the first run of the
+    attestation step: record its result, and the Scorecard run that follows, in the tag's
+    journal.
 12. **Calls and pins.** Issues and pages pinned to a commit for the tagged state (issue #195 since
     ADR-0039) are pinned to the tag; the maintainer edits issue bodies.
 13. **Record.** The journal of the tag records the run id, the assets, the verification and the
