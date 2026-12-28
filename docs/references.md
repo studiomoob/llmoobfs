@@ -3244,3 +3244,65 @@ table with composite indexes of journal 0047.
   for explicit transactions; the per-connection statement cache, `cached_statements`) and
   [`ctypes`](https://docs.python.org/3/library/ctypes.html) (`CDLL(None, use_errno=True)`,
   `get_errno()`), for the system calls without a binding.
+## 117. Agent memory frameworks on two back ends (ADR-0064, journal 0386, proposed)
+
+Numbers 112 to 116 are taken by other open branches (among them journal 0379's harness, §113,
+ADR-0062's attestations, §115, and ADR-0063, §116); this section is 117 so that they do not
+collide. Every page below was read on 2026-12-28, through the GitHub API, PyPI's JSON API,
+Context7 or the page itself.
+
+- LangGraph, <https://github.com/langchain-ai/langgraph> (MIT): `libs/checkpoint/langgraph/store/base/__init__.py`
+  (`BaseStore`, abstract `batch` and `abatch`; `search` with `namespace_prefix`, `filter`
+  operators `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `limit`, `offset`; `TTLConfig`;
+  `IndexConfig.embed` taking a function), `libs/checkpoint/tests/embed_test_utils.py`
+  (`CharacterEmbeddings`), `libs/checkpoint-sqlite/langgraph/store/sqlite`,
+  `libs/sdk-py/langgraph_sdk/auth/__init__.py` (`@auth.on.store`). Docs:
+  <https://docs.langchain.com/oss/python/langgraph/stores>,
+  <https://docs.langchain.com/langsmith/custom-auth> (custom auth "does not apply to isolated
+  usage of the LangGraph open source library in your own custom server"). PyPI: `langgraph`
+  1.3.6, `langgraph-checkpoint-sqlite` 3.2.0, `langgraph-checkpoint-postgres` 3.3.0 (MIT);
+  `langgraph-api` 0.20.7 (Elastic-2.0), <https://pypi.org/project/langgraph-api/>. Installed
+  and run in a venv on the test host: `langgraph` 1.3.6, `langgraph-checkpoint` 4.4.2,
+  `langgraph-checkpoint-sqlite` 3.2.0 (`InMemoryStore`, `SqliteStore.from_conn_string`).
+- Letta: <https://github.com/letta-ai/letta> (README: the source now lives in letta-code; the
+  `archive` branch holds the retired V1 API server, last commit 2026-08-14, last release
+  0.16.8 of 2026-05-14; `letta/schemas/block.py`, `passage.py`, `identity.py` on `archive`);
+  <https://github.com/letta-ai/letta-code> (Apache-2.0; v0.34.127 of 2026-12-28; local mode
+  without sign-in, Ollama through `OLLAMA_BASE_URL`); MemFS,
+  <https://docs.letta.com/letta-code/memfs>; self-hosting,
+  <https://docs.letta.com/letta-code/selfhosting> ("The open source Docker image is no longer
+  supported as a backend for Letta Code"); Postgres guide of the old server,
+  <https://docs.letta.com/guides/selfhosting/postgres>. PyPI `letta` 0.34.12 (Apache-2.0).
+  Journal 0344 read memfs-v1 at letta-code `fdd5a40`.
+- ai-memory, <https://github.com/akitaonrails/ai-memory> (MIT; repository pushed 2026-12-27):
+  README sections "It works for a team" and "Teams and multiple machines" (multi-user auth,
+  per-project and workspace grants, audit log; "one server per data directory, never two");
+  issue 290, <https://github.com/akitaonrails/ai-memory/issues/290> (pluggable content storage
+  closed as not planned by the owner: Markdown in git stays canonical, an external tool may be
+  a companion sync or export), and issue 2343,
+  <https://github.com/akitaonrails/ai-memory/issues/2343> (the owner's guidance: an external
+  adapter over public MCP reads and writes, no core fork; per-project authorization shipped,
+  `docs/design-per-project-authz.md`); `docs/client-test-plan.md` and `docs/research-ai-memory.md` here.
+- mem0, <https://github.com/mem0ai/mem0> (Apache-2.0; `mem0ai` 2.2.1 of 2026-09-25):
+  `mem0/memory/main.py` (`add(..., infer=True)` and the `infer=False` path; `filters` with
+  `user_id`, `agent_id`, `run_id`, AND, OR, NOT), `mem0/vector_stores/base.py`
+  (`VectorStoreBase`), `mem0/vector_stores/configs.py` (default `qdrant`), `mem0/utils/factory.py`
+  (no registration of new vector stores), `mem0/embeddings/mock.py` (`MockEmbeddings`),
+  `mem0/configs/base.py` (`history_db_path`), `mem0/memory/telemetry.py` (`MEM0_TELEMETRY`),
+  `docs/migration/oss-v2-to-v3.mdx` (graph memory removed from open source),
+  `docs/platform/platform-vs-oss.mdx`; its code of conduct's line on fabricated benchmark
+  numbers was relayed by the maintainer's session and not read here.
+- Zep and Graphiti: Zep Community Edition deprecation,
+  <https://www.getzep.com/blog/announcing-a-new-direction-for-zeps-open-source-strategy/> and
+  <https://help.getzep.com/ce-deprecation-notice>; <https://github.com/getzep/zep> (now Zep Cloud
+  examples); <https://github.com/getzep/graphiti> (Apache-2.0; `graphiti-core` 1.0.1 of
+  2026-12-17): README (drivers Neo4j, FalkorDB, Neptune, Relate; reference servers let "any
+  caller" use any `group_id`), `graphiti_core/driver/driver.py` (`GraphDriver`),
+  `graphiti_core/graphiti.py` (`add_episode`, `add_triplet`), `graphiti_core/embedder/client.py`
+  (`EmbedderClient`), commit `3a8a78c9` (Kuzu driver removed, 2026-11-15); namespacing,
+  <https://help.getzep.com/graphiti/core-concepts/graph-namespacing> ("your application must
+  authorize each group_id").
+- Inside the project: `python/src/moobfs/langgraph.py` and `python/src/moobfs/publish.py`
+  (`file_mode_for`, used on replace); spec-query-v2 §3 (the homogeneity rule);
+  `bench/compare-mcp/judge.py` of pull request 274 at `9a37d271`, the judge the series writes
+  for.
