@@ -68,14 +68,15 @@ rather than guess.
   `0600` file gives `0600`. A caller's `mode` is usually a constant for every write, not a
   statement about this file, and an adapter passing one would bring the defect back. The new
   keyword `widen=True` opts out and restores the 0.1.0 behavior (computed or explicit mode, the
-  domain's identity, no ACL copied). The maintainer may prefer another name or to drop the
-  opt-out; nothing in the repository passes it.
+  domain's identity, no ACL copied). Nothing in the repository passes it. Confirmed by the
+  maintainer on 2026-12-28, with the name `widen` and the opt-out kept.
 - **Refuse rather than change the owner.** When the old file belongs to someone else and this
   process may not give the new file that owner (or group), `publish` raises `PermissionError`.
   The alternative, GNU sed's, keeps the group only and lets the file change owner; a new owner
   can read the file and change its mode, which is wider. Consequence: in a shared domain, a
   member (not root) can no longer replace another member's file; the MCP server reports
-  `permission denied`. Deleting and writing it again still works where the directory allows it.
+  `permission denied`. Deleting and writing it again still works where the directory allows it. Confirmed by the
+  maintainer on 2026-12-28.
 - **The homogeneity rule is not bent.** A file kept narrower than its domain stays out of
   `QUERY2` answers, as it already was before the replacement; making it homogeneous again would
   be the widening this fixes.
@@ -144,8 +145,7 @@ Here: `make lint` passed, `sh scripts/check-retired-claims.sh` printed `RETIRED_
 
 ## Next steps
 
-- Maintainer: review; decide on `widen=True` (name, or no opt-out) and on the shared-domain
-  refusal above; then the coordinated disclosure: publish the advisory, merge, tag
+- Maintainer: review (the two decisions above were confirmed on 2026-12-28); then the coordinated disclosure: publish the advisory, merge, tag
   `py-v0.1.1`, update the PyPI surfaces (`docs/status.md` and `status.pt-BR.md`,
   `docs/security-operations.md`, `docs/public-surfaces.md`) and complete the `CHANGELOG.md`
   entry with the advisory link; a dated note here with the advisory's identifier.
