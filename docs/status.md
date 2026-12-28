@@ -236,4 +236,12 @@ library, the MCP server and the C tool, and Arch Linux, Fedora 45 and openSUSE T
 in the matrix (ADR-0060). The module version is `0.8.0`. Stage 3's syzkaller criterion
 (ADR-0051, journal 0363): met. The campaign on snapshot `main-4a01a26f` (`main` at `4a01a26f`, whose `layer/` and UAPI header equal the tag's) fuzzed for 72 hours, from 2026-12-21 20:41 to 2026-12-24 20:41 Brasília time, with no interruption: 2,896,341 executions, a corpus of 1,145 programs and coverage 15,949, which last grew 7 hours before the fuzzing ended (0.0 % growth over the last 24 hours, under ADR-0051's 1 % limit). No crash directory and no open report. Its replay (ADR-0032) ran from 2026-12-24 20:41 to 2026-12-25 00:55 and finished: 1,164 of 1,164 programs replayed, none failed. Full VM suite and local KASAN/lockdep suite on the tagged commit:
 both passed on the release commit `f71b543b` (full `MOOB_VM_KVM=1 make vm-test`, rc 0, 2026-12-22, 1,347 s; full `sh vm/kasan-local.sh`, rc 0, ended 2026-12-23, 13,532 s, no kernel diagnostic), which differs from the tagged commit in documents only (maintainer's decision of 2026-12-22, journal 0365). The latest stage-3 tag and `main` are supported (`SECURITY.md`); the packages of this
-version are a separate decision.
+version are a separate decision (for apt, approved on 2026-12-28, the next update).
+
+*Update, 2026-12-28 ([journal 0380](history/0380-apt-0-8-0.md)):* the packages of `0.8.0`,
+built from `v0.8.0-experimental` at the Debian snapshot of 2026-12-25, are added to the apt
+repository's index next to those of `0.7.0` and `0.6.2`; they are built, and published once the
+pull request of journal 0380 merges (the deploy builds them again and signs the index). For the
+first time the repository gets `python3-moobfs`, `moobfs-file-manager`, `nautilus-moobfs`,
+`nemo-moobfs` and `dolphin-moobfs` (ADR-0058, amendment of 2026-12-19), seven packages for this
+version. The CI build and the test host's build gave the same seven hashes.

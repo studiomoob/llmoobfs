@@ -550,6 +550,10 @@ join those of `v0.6.2-experimental` in the same repository. The offline key's pa
 the index is now signed at each deploy of the site with a new key held only as a secret of the
 `github-pages` environment, and the old key is retired.
 
+*Amended, 2026-12-28 ([journal 0380](history/0380-apt-0-8-0.md)):* the packages of
+`v0.8.0-experimental` join the same repository, built, and published once the pull request of
+journal 0380 merges; with them `python3-moobfs` and the file-manager packages (ADR-0058).
+
 ### Stage 3 — Public release
 
 Preconditions: **M4 completed and published** (W3 with per-candidate authorization, mount

@@ -854,3 +854,7 @@ it is published with the batch's pull request
 long corrected campaigns remain open
 its last change was the reserved byte of a query term
 lockdep on kernel 6.12.112
+# Journal 0380, 2026-12-28: the packages of 0.8.0, with python3-moobfs and the file-manager
+# packages, join the apt repository's index; packages have been published since 0.6.2.
+built and tested (`make package-test`) but not yet in the apt repository
+DKMS and `.deb` packages are built and tested in a VM only

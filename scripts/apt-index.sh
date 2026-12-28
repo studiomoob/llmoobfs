@@ -19,8 +19,10 @@ die() { echo "MOOBFS_APT_FAIL: $*" >&2; exit 1; }
 DEBS=$1 OUT=$2
 command -v apt-ftparchive >/dev/null 2>&1 || die "apt-ftparchive not found (apt-utils)"
 if [ -e "$OUT" ] || [ -L "$OUT" ]; then die "$OUT exists"; fi
-set -- "$DEBS"/moobfs-*.deb
-[ -e "$1" ] || die "no moobfs-*.deb in $DEBS"
+# every package of the tags, not only moobfs-*: from 0.8.0 on a tag also builds python3-moobfs and
+# the file-manager packages (ADR-0058, amendment of 2026-12-19; journal 0380)
+set -- "$DEBS"/*.deb
+[ -e "$1" ] || die "no .deb in $DEBS"
 mkdir -p "$OUT/pool/main/m/moobfs" "$OUT/dists/experimental/main/binary-amd64"
 cp "$@" "$OUT/pool/main/m/moobfs/"
 cd "$OUT"
