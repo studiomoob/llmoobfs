@@ -229,6 +229,8 @@ def run(args):
     if args.system == "moobfs" and (not args.mount or not os.path.isdir(args.mount)
                                     or os.listdir(args.mount)):
         raise SystemExit("--mount must be an empty directory for moobfs")
+    # every module now, as root: the test users cannot read the checkout after the switch
+    import agents, backends, collector, judge, mutator  # noqa: F401,E401
     lines = manifest_lines(args)
     entries, perms, scheds, muts = build_plan(args, lines)
     out = args.out
@@ -331,8 +333,8 @@ def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say):
         agent_pids[u] = pid
         pids[f"agent{u}"] = pid
     pids["mutator"] = os.getpid()
-    for u, (pid, _) in oracle.helpers.items():
-        pids[f"oracle{u}"] = pid
+    for u, helper in oracle.helpers.items():
+        pids[f"oracle{u}"] = helper[0]
     stop_r, stop_w = os.pipe()
     cpid = os.fork()
     if cpid == 0:

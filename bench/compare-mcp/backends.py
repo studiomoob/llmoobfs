@@ -27,6 +27,14 @@ import stat
 
 from common import GEN_TYPES, XATTR_PREFIX, decode, encode
 
+try:
+    # imported here, as root, before any process becomes a test user: those users cannot read
+    # the checkout (a home directory), so nothing may be imported after the switch
+    import moobfs
+    from moobfs import query as moobfs_query
+except ImportError:          # offline, where the library or Linux is missing
+    moobfs = moobfs_query = None
+
 O_DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 
 
@@ -123,9 +131,9 @@ class MoobFS:
     name = "moobfs"
 
     def __init__(self, root):
-        import moobfs                              # python/src on PYTHONPATH
-        from moobfs import query as mq
-        self.root, self.m, self.mq = root, moobfs, mq
+        if moobfs is None:
+            raise SystemExit("moobfs: the project's Python library (python/src) is needed")
+        self.root, self.m, self.mq = root, moobfs, moobfs_query
         self._domains = {}
 
     def _terms(self, terms):
