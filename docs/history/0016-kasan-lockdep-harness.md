@@ -3,6 +3,10 @@
 Date: 2026-10-10, America/Sao_Paulo. Status: **in progress**; closed when the first workflow
 run completes.
 
+*Note, 2026-12-28:* closed. The condition above was met on 2026-10-10: the workflow runs recorded
+below completed, and run 38074631812 on the rewritten `main` passed (`MOOBFS_KASAN_PASS`, no kernel
+diagnostic; note of 2026-10-10 at the end). Status left stale until journal 0381.
+
 ## Request
 
 "Seguir" ("Continue") after phase 2e closed. Items chosen: the small site pending item (data

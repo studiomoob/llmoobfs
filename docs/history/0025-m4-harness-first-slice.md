@@ -2,6 +2,10 @@
 
 Date: 2026-10-10. Branch: `m4/bench-harness`. Status: in progress (harness; no numbers).
 
+*Note, 2026-12-28:* done. The harness was merged into `main` on 2026-10-10 (`455f1c22`, the commit
+tagged `v0.1.0-experimental` in journal 0026); its pilots are recorded below and its numbers in the
+M4 report of journal 0088. Status left stale until journal 0381.
+
 ## Goal
 
 Start M4 with the harness in correctness mode, according to `docs/benchmark-harness.md`, before

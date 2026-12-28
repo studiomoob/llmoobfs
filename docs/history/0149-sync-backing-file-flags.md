@@ -3,6 +3,9 @@
 Date: 2026-10-20. Status: correction integrated locally; complete VM suite and
 local batch KASAN/UBSAN/lockdep passed; publication pending.
 
+*Note, 2026-12-28:* done. Published in pull request 107, merged on 2026-10-20 (`7cc6da8a`) with all
+its checks passing. Status left stale until journal 0381; no journal recorded the merge.
+
 Work started on 2026-10-20 (the start minute was not captured). The first
 full-VM attempt log ended at 06:42 BRT, the correction commit was made at
 06:53, and the integrated suite log ended at 07:07. These are calendar markers,

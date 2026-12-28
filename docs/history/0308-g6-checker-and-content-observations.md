@@ -5,6 +5,10 @@ are in progress. Estimated effort for the complete G6 implementation and
 dedicated-host campaign: L (a week or more). No actual effort total or end
 date is claimed yet; calendar time is separate from engineering effort.
 
+*Note, 2026-12-28:* closed. G6 passed in journal 0314 (gate runs gate1c, gate2c and gate3d), merged
+with PR 225 on 2026-12-01 (`6c8f24fe`); the gate repetitions listed as unrun at the end of this
+journal ran there. Status left stale until journal 0381.
+
 Numbering note, 2026-10-31: the parallel corporate pilot committed journal
 0254 while this documentation worktree also had a local journal 0254. Before
 integration, the local G6 journals were renumbered from 0254/0255 to

@@ -5,6 +5,11 @@ Work started in the preceding session before 12:31 Brasília time (UTC-3); coord
 resumed at about 12:41 Brasília time. End pending. These are calendar times, not measured
 engineering effort. Estimated effort: M (journal 0242).
 
+*Note, 2026-12-28:* done. The step entered `main` with batch 11 (PR 181, `e59a244f`, 2026-11-02,
+journal 0253) and its follow-ups (PR 182, `a1f313b2`, 2026-11-03, journal 0264); journal 0270
+declared S15 done on 2026-11-07, on the long permission profile run in each of the seven S18
+campaigns of journal 0248. Status left stale until journal 0381.
+
 ## Goal and decisions
 
 Extend `permmatrix` with seeded chmod, chown, access-ACL changes, rename, link and unlink

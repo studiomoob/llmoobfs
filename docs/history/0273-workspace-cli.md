@@ -6,6 +6,10 @@ host clock. Status: **in progress**: implemented, unit-tested and accepted in a 
 2026-11-09; the pull request is pending. Estimated effort M (one to three days), from ADR-0035;
 labor time is recorded when the work closes.
 
+*Note, 2026-12-28:* done. PR 189 was merged on 2026-11-09 (`fc50fe38`, journal 0277) with 17 of 17
+checks; the commands count among the stage 2 deliverables of journal 0297. Status left stale until
+journal 0381.
+
 ## Goal
 
 Stage 2 of `docs/distribution-strategy.md` (§8) lists a minimal `moobfs` CLI (§3) among its

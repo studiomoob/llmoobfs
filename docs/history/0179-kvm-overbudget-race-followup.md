@@ -2,6 +2,9 @@
 
 Date: 2026-10-22. Status: **locally validated; PR 127 open, remote CI pending**.
 
+*Note, 2026-12-28:* done. Pull request 127 was merged on 2026-10-22 (`0d378360`) with all its
+checks passing, as the section below records. Status left stale until journal 0381.
+
 ## Goal and evidence
 
 Investigate a repeatable failure of the issue 111 `overbudget-race` regression

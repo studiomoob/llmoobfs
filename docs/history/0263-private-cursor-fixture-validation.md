@@ -6,6 +6,10 @@ Started after 15:13 Brasília; timestamps of controls are retained in local rece
 time, not measured engineering effort. Estimated effort: S. Continues the authorized batch 11
 follow-up and journal 0261; no feature, UAPI or kernel correction is added.
 
+*Note, 2026-12-28:* done. The full native and KASAN suites of the final unit passed (`cb471786`,
+the sections below), and pull request 182 was merged on 2026-11-03 (`a1f313b2`, journal 0264).
+Status left stale until journal 0381.
+
 ## Finding during VM preparation
 
 The new 0600 cursor output of 4611940 exposes a suite-fixture dependency: root copies the

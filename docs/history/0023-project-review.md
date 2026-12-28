@@ -3,6 +3,15 @@
 Date: 2026-10-10. Status: completed as analysis; fixes and reproductions pending.
 Base: `36eb64b`, branch `m3/3b-query-authz`.
 
+*Note, 2026-12-28:* closed. The KASAN run 38079499011 passed (journal 0020). The findings were
+taken up later: R1, R2 and R4 were fixed in journal 0083 (a raw value over a typed one, cut paths,
+nested btrfs subvolumes refused with `EXDEV`), R5 in journal 0117 (F12: an idmapped lower is
+refused), R6 by the seek and early stop of journal 0027, and R7 by the escaped JSON of journal 0213
+and the descriptor walk of journal 0232, which exits 1 when the tree cannot be walked. R3 is met
+only as far as `docs/spec-m3.md` defines operational failures: an `ENOMEM` from a check fails the
+call, while other lookup errors in `caller_may_read()` still omit the result. Status left stale
+until journal 0381.
+
 ## Goal and result
 
 Review maturity, architectural direction, code and evidence before widening the

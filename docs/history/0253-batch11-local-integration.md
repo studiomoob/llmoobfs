@@ -4,6 +4,10 @@ Date: 2026-10-31–2026-11-02. Status: **PR 181 merged with maintainer approval;
 Work started about 13:17 Brasília time (UTC-3); this validation unit ended about 15:29. Calendar time, not measured engineering effort. Estimated effort: S
 for integration, plus machine time for the complete suites and long S2 runs.
 
+*Note, 2026-12-28:* the remaining nightly work closed: its follow-ups were merged in PR 182
+(`a1f313b2`, 2026-11-03, journal 0264), and S18 was done in journal 0248 and merged with PR 186
+(`26d18a8f`, 2026-11-07, journal 0270). Status left stale until journal 0381.
+
 ## Goal and decisions
 
 Consolidate the three batch-11 branches locally and validate the combined head before

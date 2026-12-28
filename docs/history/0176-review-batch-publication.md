@@ -2,6 +2,9 @@
 
 Date: 2026-10-21. Status: **published for review; exact-head CI pending**.
 
+*Note, 2026-12-28:* done. Pull request 126 was merged on 2026-10-21 (`ca52fa7e`) with all its
+checks passing. Status left stale until journal 0381.
+
 ## Goal and decision
 
 The maintainer authorized a push and pull request for the locally validated

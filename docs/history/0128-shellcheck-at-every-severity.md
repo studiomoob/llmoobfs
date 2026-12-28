@@ -3,6 +3,10 @@
 Date: 2026-10-18. Status: in progress. The change is committed locally; `make vm-test` and the
 KASAN workflow on the pull request are still to be run. Estimated effort: S.
 
+*Note, 2026-12-28:* done. The VM run and the KASAN workflow passed and pull request 85 was merged
+on 2026-10-18 (`c3c73e4a`), as the note at the end records; issue #5 was closed the same day.
+Status left stale until journal 0381.
+
 ## Why
 
 Issue #5: the `Lint` job ran shellcheck at `--severity=warning`, and the info-level findings

@@ -5,6 +5,10 @@ Date: 2026-10-31 onward. Status: **in progress**, updated per round, on branch
 not engineering effort. Estimated effort: S for the replay tool and the nightly job (S18's own
 estimate), plus machine time: seven nights of fuzzing and about 25 guest-hours of fstests.
 
+*Note, 2026-12-28:* done. S2's exclusion-list reruns were validated on 2026-11-01 and S18 on
+2026-11-07 (seven campaigns, last section); PR 186 carried the work and was merged on 2026-11-07
+(`26d18a8f`, journal 0270). Status left stale until journal 0381.
+
 ## Goal
 
 1. Commit the per-call KCOV replay that journal 0239 and ADR-0032 used to count the S3
