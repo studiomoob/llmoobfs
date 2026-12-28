@@ -74,3 +74,8 @@ directory).
   tree. `--gate stop` (the default with the contract overlay, ADR-0061 §7) runs no load for a
   system that differs; `--gate report` (the default with the realistic overlay) records the
   differences and continues.
+- For `sql-root` and `sql-user` the windows measure the follower's delay from a change's return
+  to its commit in the index (the agents of `sql-user` read their index directly; those of
+  `sql-root` go through the broker, which applies the rule to the copied permissions as they
+  are in the index at that moment). `backend.json` holds the followers' event, batch,
+  overflow and rescan counts.
