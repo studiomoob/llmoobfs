@@ -103,8 +103,10 @@
 #   pylib               the Python library's kernel and scan backends give equal answers (C5),
 #                       and its query forms equal a brute-force oracle (E11, journal 0341;
 #                       its reduced mode under the sanitizer harness, MOOBFS_FORMS_MODE=full
-#                       for the whole run); needs python3 in the guest, so it runs under KASAN
-#                       and not in vm-test
+#                       for the whole run), and publish(replace=True) through the layer keeps
+#                       a narrower mode, owner and ACL (journal 0387; its MoobStore case only
+#                       when MOOB_PYTHON names an interpreter with langgraph); needs python3 in
+#                       the guest, so it runs under KASAN and not in vm-test
 #   e5repro             only when named: the reproducers of the E5 pilot's candidates (journal
 #                       0332), control on the lower and the same operation through the layer,
 #                       one E5_<ID>_(NOT_)REPRODUCED line each (vm/suite-e5repro.sh);
@@ -4473,6 +4475,13 @@ if [ -z "$forms_mode" ] && [ -n "${SAN:-}" ]; then forms_mode=reduced; fi
 MOOBFS_FORMS_MODE=$forms_mode python3 -B "${REPO:-.}/python/tests/forms_equal.py" "$LAYER" "$LOWER/py" > /tmp/pyforms.txt 2>&1; rc=$?
 cat /tmp/pyforms.txt
 grep -q '^MOOBFS_FORMS_PASS:' /tmp/pyforms.txt && [ $rc -eq 0 ] || fail "pylib (python/tests/forms_equal.py)"
+# Journal 0387: publish(replace=True) through the layer keeps a narrower mode, owner and access
+# ACL, and the user they exclude neither opens the file nor gets it from QUERY2. The MoobStore
+# case needs langgraph: MOOB_PYTHON may name an interpreter that has it (else it is reported as
+# not run).
+"${MOOB_PYTHON:-python3}" -B "${REPO:-.}/python/tests/replace_mounted.py" "$LAYER" > /tmp/pyreplace.txt 2>&1; rc=$?
+cat /tmp/pyreplace.txt
+grep -q '^MOOBFS_REPLACE_PASS:' /tmp/pyreplace.txt && [ $rc -eq 0 ] || fail "pylib (python/tests/replace_mounted.py)"
 umount "$LAYER" && rm -rf "$LOWER/py" "$LOWER/py-refusal" && umount "$LOWER" || fail "py-cleanup"
 rmdir "$LAYER-refusal" 2>/dev/null || true
 fi
