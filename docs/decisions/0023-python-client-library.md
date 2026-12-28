@@ -58,6 +58,10 @@ into the client's process, so its licence decides who can use it.
    regular file heterogeneous until its next change (spec-query-v2 section 3, Q2a), so it would
    drop out of `QUERY2`. The file gets the domain's owner and group when the publisher may set
    them, which condition 2 of the rule needs even when the domain grants its group nothing.
+   *Note, 2026-12-28 (journal 0387):* with `replace=True` and an existing regular file, the
+   replacement keeps that file's owner, group and access ACL and its mode is limited to that
+   file's permission bits, so a file made more private stays so; `widen=True` gives back the
+   behavior above. The rest of this item stands.
 6. **The UAPI is mirrored by hand** with ctypes, and a test compiles a C program against
    `include/moobfs_ioctl.h` to compare every size, field offset and ioctl number.
 7. **The LangGraph store moves onto the library in a second phase**, which carries G1's gate

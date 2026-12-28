@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Python library 0.1.1: replacing an item keeps a narrower mode, owner and ACL** (journal
+  0387): `publish(..., replace=True)`, and with it `MoobStore.put` and the MCP `write` tool with
+  `replace`, gives the new file the replaced file's owner, group and access ACL, and a mode no
+  wider than that file's; it raises `PermissionError` when it cannot keep that owner and group.
+  `widen=True` keeps the earlier behavior. Tests: `python/tests/test_replace.py`.
+
 - **apt: the index for 0.8.0** (journal 0380, maintainer's approval of 2026-12-28): the seven
   packages of `v0.8.0-experimental` (`moobfs-dkms`, `moobfs-tools` and, for the first time,
   `python3-moobfs`, `moobfs-file-manager`, `nautilus-moobfs`, `nemo-moobfs`, `dolphin-moobfs`)

@@ -398,3 +398,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0385 — Heterogeneous files in query answers: ADR-0063 (proposed), prior art, four options, a "not evaluated" signal first and partitions by permission signature next](0385-heterogeneous-files-adr.md)
 - [0382 — The Python library with the module 0.8.0: the evidence already in the tag's KASAN run](0382-python-library-with-module-0-8-0.md)
 - [0379 — ADR-0061 accepted; phase 1 of the comparison harness: `bench/compare-mcp/` with the floor and MoobFS, offline tests and a smoke at S1 in a guest](0379-compare-harness-phase-1.md)
+- [0387 — Replacing a memory keeps a narrower mode, owner and ACL: `publish(..., replace=True)`, Python library 0.1.1 (embargoed until the advisory is published)](0387-moobstore-put-keeps-narrower-permissions.md)

@@ -54,7 +54,11 @@ the journals and ADRs named below are in the repository's `docs/`.
   what this library writes is what `QUERY2` indexes.
 - **Publishing**: `publish(directory, name, data, attrs)` follows the write sequence of the
   [client contract](https://github.com/studiomoob/llmoobfs/blob/main/docs/client-contract.md) section 6 and the homogeneity rule, and refuses
-  an existing name unless `replace=True`.
+  an existing name unless `replace=True`. A replacement never makes the file more accessible
+  than the one it replaces (since 0.1.1): it keeps that file's owner, group and access ACL, and
+  its mode is the computed one (or `mode`) limited to the old file's permission bits;
+  `PermissionError` when the process cannot keep that owner and group. `widen=True` gives the
+  replacement the computed mode and the domain's identity instead.
 - **Queries**: `Domain(path).query(Term("kind", "==", "note"), order=Order("t", "time", True))`
   asks the kernel (`QUERY2`, every page followed) when the directory is on a mounted layer, and
   otherwise walks the directory with the kernel's matching and homogeneity rules. Both give the

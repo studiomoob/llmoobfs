@@ -3069,3 +3069,30 @@ of `bench/agent-trials/` (virtme-ng with the kernel of `kernel-build.sh`, §90).
   (isolated mode ignores `PYTHON*` variables and does not add the script's directory to
   `sys.path`), <https://docs.python.org/3/using/cmdline.html#cmdoption-I>: the shared clock, and
   why the harness inserts its own directory and `python/src` itself.
+
+## 118. Keeping permissions when a file is replaced by rename (journal 0387)
+
+Sections 112 to 117 may be taken by branches open on 2026-12-28; this one was numbered 118 so
+as not to collide with them.
+
+- GNU sed, `-i` (in-place editing writes a temporary file and renames it): its `NEWS` records
+  "-i option tries to set the owner and group to the same as the input file", "preserve
+  permissions of in-place edited files" and "will correctly replace ACLs when using -i"; sed 4.9
+  links the libacl calls `acl_get_fd` and `acl_set_fd` (read on Debian 13's `sed` 4.9,
+  `/usr/share/doc/sed/NEWS.gz`, 2026-12-28). The library goes further: where sed only tries,
+  `publish` refuses when the owner cannot be kept.
+- Python `shutil.copystat` (CPython 3.13 `Lib/shutil.py`): copies the extended attributes,
+  `system.posix_acl_access` among them, through `_copyxattr` before `chmod`, the same order as
+  `publish` (ACL, then mode), read on 2026-12-28.
+- rsync, `--perms`, `--acls`, `--owner`, `--group` (rsync(1)): permissions, ACL, owner and group
+  of the destination taken from the source, owner only when the receiver is the superuser.
+- Vim, `'backupcopy'` (`:help 'backupcopy'`): with `auto`, Vim renames only when it sees no side
+  effect (attributes can be passed on, the file is not a link) and writes in place otherwise.
+- Linux 6.12, `fs/posix_acl.c`, `__posix_acl_chmod()`: `chmod` on a file with an access ACL
+  rewrites the owner, mask (or owning group when there is no mask) and other entries from the
+  mode, leaving named entries and the owning group under the mask; `posix_acl_xattr` layout in
+  `include/uapi/linux/posix_acl_xattr.h` (version 2, entries of tag, permission and id), used by
+  `python/tests/test_replace.py` to set ACLs without `setfacl`.
+- Linux, `Documentation/filesystems/proc.rst`, `/proc/<pid>/fd`: each entry resolves to the
+  open file itself, which lets `getxattr` read the ACL of the inode held by an `O_PATH`
+  descriptor; `fgetxattr` on that descriptor returned `EBADF` on the test host's 6.12.111.
