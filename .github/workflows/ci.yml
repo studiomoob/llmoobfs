@@ -315,8 +315,8 @@ jobs:
             release: 7.3.9-300.fc45.x86_64
             name: Fedora 45 7.3.9-300
           - distro: tumbleweed
-            release: 7.3.8-1-default
-            name: Tumbleweed 7.3.8-1
+            release: 7.3.10-1-default
+            name: Tumbleweed 7.3.10-1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

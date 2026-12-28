@@ -89,18 +89,20 @@ kernel-debug-modules-core-7.3.10-300.fc45.x86_64.rpm=e6e1c5904cfa584f8aaf3f93e13
 kernel-debug-devel-7.3.10-300.fc45.x86_64.rpm=8e45385a0f692f1ab67a8ac97ce2acde6c453676e396872cbcd78474368be51f"
 	;;
 tumbleweed)
-	KVER=   # the image's own kernel, read in phase p
-	SNAP=20261216   # the image's snapshot (openSUSE-Tumbleweed-Minimal-VM ... Snapshot20261216)
-	# The kernel upgrade (journal 0360): kernel-default 7.3.9-1.1 of snapshot 20261218, and the
-	# kvmsmall flavour of the same build, which the list does not name
-	KVER2=7.3.9-1-default
-	KBASE2=https://download.opensuse.org/history/20261218/tumbleweed/repo/oss
-	KPKGS2="x86_64/kernel-default-7.3.9-1.1.x86_64.rpm=058f11dbb32e372dd60991a27f0a975214a980b99271fddb3367c7facf6b0a6c
-x86_64/kernel-default-devel-7.3.9-1.1.x86_64.rpm=dfbdf53fb009d23bd43bfe6aeaba36cd869a22107f2e613dd444a1220d5cfd88
-noarch/kernel-devel-7.3.9-1.1.noarch.rpm=963bba4abfacdde6aa4dffe023a13ece2d0d0792cc11e7aece86948bfc97cb6c"
-	KUNL=7.3.9-1-kvmsmall
-	KUNLPKGS="x86_64/kernel-kvmsmall-7.3.9-1.1.x86_64.rpm=626dbc4ddff183740c90fed931f2b67740398eec832ae514132f3440d2851be2
-x86_64/kernel-kvmsmall-devel-7.3.9-1.1.x86_64.rpm=7feb0e394d2b0298fa415af78a021fc23ad11a5bb79971b1cde5ef71533046e4"
+	KVER=   # the image's own kernel, read in phase p (7.3.9-1-default in Snapshot20261221)
+	SNAP=20261221   # the image's snapshot (openSUSE-Tumbleweed-Minimal-VM ... Snapshot20261221)
+	# The kernel upgrade (journal 0360): kernel-default 7.3.10-1.1, Tumbleweed's kernel after the
+	# image's 7.3.9 (first in snapshot 20261222), from snapshot 20261226, the snapshot of
+	# vm/distro-kernel.sh, with the same SHA-256 for the three files both pin (journal 0383); and
+	# the kvmsmall flavour of the same build, which the list does not name
+	KVER2=7.3.10-1-default
+	KBASE2=https://download.opensuse.org/history/20261226/tumbleweed/repo/oss
+	KPKGS2="x86_64/kernel-default-7.3.10-1.1.x86_64.rpm=20fd50d551b4dc5be8bf9f78b2fa2e8a7f979c1c92fcffb8196c01f7751a20c0
+x86_64/kernel-default-devel-7.3.10-1.1.x86_64.rpm=28d7e3b00c689f379d0b64992802cc80e3c86c0892a47db2c7eca104aa1eb4c6
+noarch/kernel-devel-7.3.10-1.1.noarch.rpm=a8ad12ff68c753ce7b7eacfd86cfdd6d5e7d9cfb1ebfff5100d766906cb776fc"
+	KUNL=7.3.10-1-kvmsmall
+	KUNLPKGS="x86_64/kernel-kvmsmall-7.3.10-1.1.x86_64.rpm=701f6ae5a0731d66e7248bedadadc5d9173ce2705ec7e764e0ea2b01ae1c34cd
+x86_64/kernel-kvmsmall-devel-7.3.10-1.1.x86_64.rpm=ab37ec9c48d739f5b34dc33eaf77ca62d993d90944e72be2d5f63470324e741f"
 	;;
 *) echo "$FAILTAG: MOOB_DISTRO=$DISTRO"; exit 1 ;;
 esac
