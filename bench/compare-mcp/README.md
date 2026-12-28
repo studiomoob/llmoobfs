@@ -1,0 +1,66 @@
+# Use-driven comparison harness (ADR-0061), phase 1
+
+The harness of [ADR-0061](../../docs/decisions/0061-use-driven-comparison-harness.md): agents
+reaching one tree as several Unix users while a mutator changes permissions and attributes,
+judged against the lower kernel's own decision. Phase 1 (journal
+[0379](../../docs/history/0379-compare-harness-phase-1.md)) has the skeleton and two systems,
+`floor` and `moobfs`, at the engine level. Every result of phase 1 is exploratory: one
+repetition, no claimed difference. Standard library only, plus the project's Python library
+(`python/src`) for `moobfs`.
+
+| File | What it does |
+| --- | --- |
+| `harness.py` | `run` (one repetition of one system, or `--dry-run`, which prints the whole plan and writes nothing) and `judge` |
+| `overlay.py` | bench/gen's manifest, the `tags` attribute, the seeded permission overlay of ADR-0061 §2.1, and its application on the lower |
+| `workload.py` | the query mix (§2.2) on a seeded Poisson schedule per agent (§2.3); the mutation plan (§3), simulated on the overlay so every operation is resolved before the run |
+| `backends.py` | `floor` (a walk with `getxattr` as the caller) and `moobfs` (`QUERY2` through the library, kernel only; Q4 scoped) |
+| `agents.py` | the agents (one process per user, open loop, latency from the scheduled start) and the probers (one per user, the narrowest query naming a changed file, every period) |
+| `mutator.py` | the oracle (one helper per user asking the lower kernel) and the mutator (root, logs start and return of every call, samples readability before and after) |
+| `collector.py` | CPU, RSS and PSS per process, slab totals, and the module's `GET_INFO` index counters, every second |
+| `judge.py` | the readability timeline; leaks, misses, revocation, grant and freshness windows; latency per operation; the export to `bench/compare.py` |
+| `test_harness.py` | offline tests: overlay, schedules, mutation plan, encodings, the judge on a synthetic run, the export, `--dry-run` |
+| `host-smoke.sh`, `guest-smoke.sh` | a smoke run at S1 in a virtme-ng guest on the test host |
+
+## Running
+
+Offline, anywhere:
+
+```sh
+python3 -I bench/compare-mcp/test_harness.py
+cc -O2 -o /tmp/gen bench/gen.c -lm
+python3 -I bench/compare-mcp/harness.py run --system moobfs --scale S1 --gen /tmp/gen \
+    --agents 8 --duration 30 --dry-run
+```
+
+A smoke in a guest, on a Linux host with KVM, virtme-ng and the guest kernel of
+`bench/agent-trials/kernel-build.sh` (Linux 7.3.4), from the repository root:
+
+```sh
+CMCP_ARGS="--agents 4 --rate 20 --duration 20 --probe-window-s 3" \
+    sh bench/compare-mcp/host-smoke.sh ~/e13/kcache/linux-7.3.4 ~/cmcp/out floor moobfs
+```
+
+Each run directory holds `manifest.txt`, `overlay.tsv`, `attrs.json`, `initial.json`,
+`gate.json`, `run.json`, `agents/`, `probes/`, `mutations.jsonl`, `resources.jsonl`,
+`judgement.json`, `leaks.jsonl`, `misses.jsonl`, `windows.jsonl` and `rec/<system>/`, which
+`bench/compare.py --a floor RUN... --b moobfs RUN...` reads (with `rec/` as the repetition
+directory).
+
+## Reading the results
+
+- Latency is counted from the scheduled start of each request (open loop), and the service
+  time from its actual start is reported beside it.
+- A leak is a name returned to a user who could not reach and read it at any instant of the
+  query's interval; a miss, a file readable and matching during the whole interval and not
+  returned, judged only for complete answers (Q2, Q4, and Q1 or Q3 shorter than their limit).
+  Q6 is not judged for leaks (readdir names what the caller may not read, on every system).
+- Windows are measured from the return of the mutator's call; `first_probe_delay_us` bounds
+  their resolution, since probers are told after the oracle's sample.
+- Two series (ADR-0061 §2.1 and §7 as amended on 2026-12-28): `--overlay contract`, the
+  default and the measured series, gives every domain one owner and group and files the
+  homogeneity rule admits; `--overlay realistic` is the separate series with mixed owners,
+  modes and ACLs, where the files that rule leaves out count as MoobFS's misses.
+- The correctness gate compares every user's Q1–Q5 answers with the floor's on the unchanged
+  tree. `--gate stop` (the default with the contract overlay, ADR-0061 §7) runs no load for a
+  system that differs; `--gate report` (the default with the realistic overlay) records the
+  differences and continues.

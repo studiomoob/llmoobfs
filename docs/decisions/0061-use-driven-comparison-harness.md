@@ -1,7 +1,10 @@
 # ADR-0061 — A use-driven comparison harness: agents through MCP file servers, several Unix users on one tree
 
-Date: 2026-12-25. Status: **proposed**. Nothing here is implemented or measured; the harness,
-its workloads and its decision rules are a design for the maintainer to accept, amend or reject.
+Date: 2026-12-25. Status: **accepted** (note of 2026-12-28: accepted by the maintainer on
+2026-12-28; phase 1 starts, journal 0379; §2.1, §7 and §12.4 amended the same day, before any
+measured number, by the maintainer's decisions recorded there). Proposed on 2026-12-25; the text below is the
+proposal as accepted, with the answers of §12. Nothing in it is measured; what phase 1
+implemented and ran is recorded in journal 0379, not here.
 Estimated effort: L (a week or more) for the whole track, split by phase in §9. Estimate, not
 labor time. No `layer/`, UAPI or on-disk change; a change the results ask for follows §10.
 
@@ -74,6 +77,20 @@ non-promise of ADR-0011 (changes made directly on the lower) is a loss, not an e
     (ADR-0025) and one 0700 subdirectory;
   - `ns7`: a public domain with homogeneous 0644 files, the case MoobFS answers from its
     partition without per-result checks.
+
+  *Amendment of 2026-12-28 (maintainer's decision, journal 0379; made before any measured
+  number):* the overlay above, run in phase 1's smoke, fails §7's gate for MoobFS: the
+  homogeneity rule (client contract §3) leaves out of every answer the files of `ns4` and `ns5`
+  owned by members rather than by the domain's owner, and in `ns6` the 0640, 0600 and ACL files
+  and those below the 0711 and 0700 subdirectories. The campaign therefore has **two series**.
+  The **main, measured series** uses a *contract overlay*: the same users, groups and domains,
+  each domain with one owner and group for every directory and file (`ns0`–`ns3` private as
+  above; `ns4` and `ns5` `root:team` and `root:ops`, 2770, files 0660; `ns6` owned by `u7`,
+  0755, files 0644; `ns7` `root:root`, 0755, files 0644), no ACL, so that the rule admits every
+  file before the mutator runs. The overlay above stays as the **realistic series**, run and
+  published separately: there, the files the rule leaves out count as MoobFS's misses and are
+  reported, losses first (§1). The mutation schedule of §3 is the same in both series; the
+  files it makes heterogeneous during the load count in both.
 
 ### 2.2 Query mix
 
@@ -260,6 +277,10 @@ directory, not through the mount.
   the same way. Fewer than 30 repetitions is labelled exploratory and claims no difference.
 - **Correctness gate**: before timing, every system's answers to Q1–Q5 on the unchanged tree
   equal the floor's for every user, or the run stops for that system.
+  *Amendment of 2026-12-28 (journal 0379):* the gate applies, and stops the run, in the main
+  series on the contract overlay (§2.1). In the realistic series it is run and its differences
+  are recorded and published, but it does not stop the run: those differences are the misses
+  that series exists to report.
 - **Host**: the dedicated x86-64 test host (journal 0042: 4 cores, 8 threads), one KVM guest per
   run with pinned vCPUs (4), fixed memory (6 GB), a dedicated virtual disk, CPU frequency held
   (`bench/cpu-freq.sh` on the host). Guest kernel: E10's pinned 7.3.y. Nothing else on the host
@@ -339,11 +360,15 @@ its own accepted ADR, one at a time (ADR-0042).
    first three.
 4. End to end: one common MCP server (`moobfs.mcp`) with pluggable back ends for every system,
    so that the difference measured is the query engine's.
+   *Decision of 2026-12-28 (journal 0379):* that common server lives inside the harness
+   (`bench/compare-mcp/`) and offers the same tools as `moobfs.mcp` (info, query, read, and
+   write and delete when not read-only, with the same arguments and errors), each back end
+   behind it; the published library and its `moobfs.mcp` do not change.
 
-The ADR stays proposed until the maintainer accepts it.
+The maintainer accepted the ADR on 2026-12-28 (journal 0379).
 
 ## Consequences
 
-- If accepted: roadmap item E15 moves from proposed to planned; phase 1 starts.
+- Accepted on 2026-12-28: roadmap item E15 moved from proposed to planned; phase 1 started (journal 0379).
 - No public claim of a comparison with these competitors is made before the phase 5 report, and
   none beyond what it measured.

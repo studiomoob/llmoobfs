@@ -862,3 +862,8 @@ The one exception is the SLSA generator
 with one exception (the SLSA generator
 it was tested with the module `0.7.0` and works
 foi testada com o módulo `0.7.0` e funciona
+
+# 2026-12-28 (journal 0379): the maintainer accepted ADR-0061; roadmap item E15 is planned
+ADR-0061 (proposed; pull request pending)
+ADR-0061 (proposta; pull request pendente)
+the use-driven comparison harness (proposed)
