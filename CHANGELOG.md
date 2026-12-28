@@ -3,7 +3,8 @@
 ## Unreleased
 
 - **Python library 0.1.1: replacing an item keeps a narrower mode, owner and ACL** (journal
-  0387): `publish(..., replace=True)`, and with it `MoobStore.put` and the MCP `write` tool with
+  0387, security advisory
+  [GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj)): `publish(..., replace=True)`, and with it `MoobStore.put` and the MCP `write` tool with
   `replace`, gives the new file the replaced file's owner, group and access ACL, and a mode no
   wider than that file's; it raises `PermissionError` when it cannot keep that owner and group.
   `widen=True` keeps the earlier behavior. Tests: `python/tests/test_replace.py`, and on a

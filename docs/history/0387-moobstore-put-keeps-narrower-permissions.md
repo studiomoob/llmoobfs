@@ -1,8 +1,8 @@
 # 0387 — Replacing a memory keeps a narrower mode, owner and ACL: `publish(..., replace=True)`, Python library 0.1.1
 
-**Embargoed** until the repository's security advisory for this defect is published; this
-journal stays on the branch `sec/ghsa-2vqw` until then and is not to be pushed or quoted before
-disclosure. When the advisory is published, a dated note here records its identifier and link.
+**Disclosed on 2026-12-28** with the repository's security advisory
+[GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj)
+(medium, no CVE). Until then this journal stayed on a branch of the advisory's private fork.
 
 Started: 2026-12-28, 12:02 Brasília time. Ended: 2026-12-28, 12:14 Brasília time (read from
 `TZ=America/Sao_Paulo date`). Status: **fixed, tested on Linux without the module and on a
@@ -15,8 +15,8 @@ minutes of calendar time, most of it waiting on the VM runs (about 11 to 18 minu
 
 ## Defect
 
-Found on 2026-12-28 by the project's own memory-frameworks smoke test (journal 0386, embargoed
-as well): a scenario made an item private and then updated it, and the update made the item
+Found on 2026-12-28 by the project's own memory-frameworks smoke test (journal 0386, held back
+with this one until the advisory): a scenario made an item private and then updated it, and the update made the item
 readable again by the users the scenario's permission policy excluded.
 
 Cause: `moobfs.publish.publish(..., replace=True)` wrote every replacement with
@@ -197,3 +197,11 @@ which `pylib` runs, with one step).
   `py-v0.1.1`, update the PyPI surfaces (`docs/status.md` and `status.pt-BR.md`,
   `docs/security-operations.md`, `docs/public-surfaces.md`) and complete the `CHANGELOG.md`
   entry with the advisory link; a dated note here with the advisory's identifier.
+
+## Disclosure (2026-12-28, added the same day)
+
+The maintainer chose to disclose the same day (no outside reporter to agree a date with): the
+fix merges to `main`, the advisory GHSA-2vqw-7crr-7mqj is published without a CVE, as the
+earlier advisories were (SECURITY.md), and the tag `py-v0.1.1` publishes the library to PyPI
+through Trusted Publishing. The pages that name the library's version are updated once 0.1.1 is
+on PyPI, in a separate pull request.
