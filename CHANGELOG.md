@@ -10,6 +10,11 @@
   once the pull request merges. `scripts/apt-index.sh` now indexes every package of its
   directory, not only `moobfs-*`, which would have left four of them out and failed the deploy.
   `docs/faq.md` question 9 no longer lists published packages as not implemented.
+
+- **Old journals left "in progress"** (journal 0381, audit item B13): dated notes close
+  journals 0016, 0020, 0025, 0128, 0129, 0147 (superseded by journal 0313), 0248, 0250, 0253,
+  0259, 0273 and 0308, with the merge or journal that ended each; the history index follows.
+  No other text of those journals changed.
 - **Public surfaces brought in step after `v0.8.0-experimental`** (journal 0377, from an audit of
   2026-12-25). The landing page no longer says the tags come without packaging or support and
   names UAPI v3, the supported tag, the apt repository and PyPI, with E14 and stage-3 cards; the

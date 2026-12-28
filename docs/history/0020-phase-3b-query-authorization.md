@@ -3,6 +3,10 @@
 Date: 2026-10-10, America/Sao_Paulo. Status: **in progress**. Code on the branch
 `m3/3b-query-authz`; this journal exists so the next session can resume without loss.
 
+*Note, 2026-12-28:* done. Phase 3b closed on code and tests on 2026-10-10 (run 38079499011, last
+section), and `m3/3b-query-authz` was merged into `main` the same day (`d8d69ca4`). Status left
+stale until journal 0381.
+
 ## Decisions (second round of the external review, accepted)
 
 - Per-candidate authorization with the VFS mechanisms, without a cache of our own: resolve the

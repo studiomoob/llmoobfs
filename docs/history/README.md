@@ -48,7 +48,7 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0017 — Use on macOS and security posture compared to the market](0017-macos-and-security-posture.md)
 - [0018 — Rewrite of the Git history: removal of questions and personal data](0018-history-rewrite.md)
 - [0019 — Decisions arising from an external review of the architecture](0019-external-review-decisions.md)
-- [0020 — Phase 3b: POSIX authorization in `QUERY` (in progress)](0020-phase-3b-query-authorization.md)
+- [0020 — Phase 3b: POSIX authorization in `QUERY` (in progress then; closed, merged on 2026-10-10, journal 0381)](0020-phase-3b-query-authorization.md)
 - [0021 — Prior-art audit and distribution strategy](0021-originality-and-distribution.md)
 - [0022 — Usefulness assessment, value proposition and maturity as an adoption criterion](0022-value-assessment.md)
 - [0023 — Review of implementation, plans and next experiment](0023-project-review.md)
@@ -266,11 +266,11 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0244 — Roadmap: an applicability track for corporate directory identities](0244-directory-identities-roadmap.md)
 - [0245 — S3's coverage threshold counts KCOV call sites (ADR-0032); S3 done](0245-s3-threshold-call-sites.md)
 - [0247 — CI mutation and coverage passed; artifacts validated](0247-s14-s17-ci-mutation-and-coverage.md)
-- [0248 — Nightly fuzzing, the replay tool and fstests auto (in progress)](0248-nightly-fuzzing-replay-tool-fstests-auto.md)
-- [0250 — Randomized permission sequences against the lower kernel (S15, in progress)](0250-randomized-permission-sequences.md)
+- [0248 — Nightly fuzzing, the replay tool and fstests auto (in progress then; closed, S18 done and merged in journal 0270)](0248-nightly-fuzzing-replay-tool-fstests-auto.md)
+- [0250 — Randomized permission sequences against the lower kernel (S15, in progress then; closed, S15 done in journal 0270)](0250-randomized-permission-sequences.md)
 - [0253 — Batch 11 PR merged; local/CI and post-merge checks verified; nightly work open](0253-batch11-local-integration.md)
 
-- [0259 — Unbuilt-partition accounting warning](0259-unbuilt-partition-accounting-warning.md): in progress; campaign findings, source hypothesis and pending regression validation.
+- [0259 — Unbuilt-partition accounting warning](0259-unbuilt-partition-accounting-warning.md): in progress then; campaign findings, source hypothesis and regression validation; closed, the fix merged in PR 182 (journal 0264).
 
 - [0260 — Repository-wide pending-item audit; actual gaps and stale checkpoints](0260-repository-pending-item-audit.md)
 
@@ -288,7 +288,7 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0270 — S15 done; a freeze exception for S16; a weekly S18 schedule](0270-s15-done-s16-exception.md)
 - [0271 — S16: the index compared with the lower after every change](0271-s16-selfcheck.md)
 - [0272 — Widening the kernel matrix](0272-kernel-matrix.md)
-- [0273 — The workspace commands of the moobfs CLI (ADR-0035; in progress)](0273-workspace-cli.md)
+- [0273 — The workspace commands of the moobfs CLI (ADR-0035; in progress then; closed, merged in PR 189, journal 0277)](0273-workspace-cli.md)
 - [0274 — KCSAN on the code corrected in November](0274-kcsan-corrected-code.md)
 - [0275 — The port to Linux 7.3](0275-port-7-3.md)
 - [0276 — Regression tests for review findings R2-1, R2-2, R2-12, V4/M5 and M8.7](0276-review-gap-tests.md)
@@ -392,3 +392,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0376 — The Arch recipe at 0.8.0: PKGBUILD and .SRCINFO on the tag v0.8.0-experimental, built and installed in the Arch VM](0376-arch-recipe-0-8-0.md)
 - [0377 — The public surfaces after v0.8.0-experimental: 20 of an audit's 29 items applied; a directory rename rebuilds its domain at the next query, not false negatives until remount; the stage-3 replay's call-site coverage](0377-public-surfaces-after-v0-8-0.md)
 - [0380 — The apt repository's index for 0.8.0: seven packages from v0.8.0-experimental, two equal builds; `apt-index.sh` indexes every package](0380-apt-0-8-0.md)
+- [0381 — Old journals left "in progress": twelve dated closing notes, none still open](0381-old-in-progress-journals.md)

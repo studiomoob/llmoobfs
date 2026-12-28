@@ -3,6 +3,14 @@
 Date: 2026-10-20. Status: investigation in progress; existing evidence reanalysed, no new module
 benchmark or code fix.
 
+*Note, 2026-12-28:* closed as superseded, not completed. The controlled experiment of the next step
+was never run and the cause of the 1–3 % residual was not determined. Journal 0313 (batch 45, PR
+218 merged as `8faeab7` on 2026-11-21) measured the module against 0.3.0, found a larger
+regression, fixed it with two changes and retired the 1–3 % figure from the public surfaces; after
+it, the median `QUERY2` latency is below 0.3.0 on four of five shapes (v2-recent Q1 +0.9 %), while
+the p99 of three shapes stays above, as here. The question of this journal no longer describes the
+current code. Status left stale until journal 0381.
+
 ## Goal and scope
 
 Investigate the unexplained +1–3% median latency difference between module 0102 and the #101

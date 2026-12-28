@@ -3,6 +3,11 @@
 Date: 2026-10-18. Status: in progress. The change is committed locally; the KASAN workflow on
 the pull request and `make vm-test` are still to be run. Estimated effort: S.
 
+*Note, 2026-12-28:* done. Pull request 86 was merged on 2026-10-18 (`8694f344`) with all its checks
+passing, the layer suite under KASAN/lockdep included; issue #72 was closed the same day. The KASAN
+workflow's wider path filter (`a0b6f2b5`) went in with it (journal 0131). Status left stale until
+journal 0381.
+
 ## Why
 
 The test programs that run inside the VMs were compiled from five hand-written lists:

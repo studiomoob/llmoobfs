@@ -4,6 +4,11 @@ Date: 2026-11-03. Status: **in progress**. Estimated effort: S (hours), revised 
 investigation expands. Investigation started 2026-11-03; exact engineering effort was not
 measured. Calendar start/end and individual machine runs are recorded below.
 
+*Note, 2026-12-28:* done. The fix (`4f17fb45`: records moved by chmod into a cold domain are
+invalidated) and its regression test were merged in PR 182 on 2026-11-03 (`a1f313b2`, journal
+0264); the seven S18 campaigns on the corrected code (journal 0248, c01–c07) passed every phase
+with zero crashes. Status left stale until journal 0381.
+
 ## Goal and observed evidence
 
 Investigate the MoobFS `part_rec`/`part_sub` warnings found by the complete November 2
