@@ -95,6 +95,11 @@ class Oracle:
             if pid == 0:
                 os.close(to_w)
                 os.close(from_r)
+                # the earlier helpers' pipes: kept open here, a helper would never see the end
+                # of its input and close() would wait for it forever
+                for _, w, r in self.helpers.values():
+                    w.close()
+                    r.close()
                 try:
                     become(uid)
                     self._serve(to_r, from_w)

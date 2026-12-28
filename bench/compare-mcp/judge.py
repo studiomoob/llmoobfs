@@ -195,6 +195,7 @@ def judge(run_dir):
         "misses_static": sum(1 for m in misses if not m["after_change"] and not m["refused"]),
         "windows": _window_summary(windows), "latency": latency,
         "resources": _resources(run_dir, calls),
+        "gate_differences": _gate(run_dir),
         "exploratory": True,
     }
     for name, rows in (("leaks", leaks), ("misses", misses), ("windows", windows)):
@@ -270,6 +271,14 @@ def _window_summary(rows):
     return out
 
 
+def _gate(run_dir):
+    path = os.path.join(run_dir, "gate.json")
+    if not os.path.exists(path):
+        return None
+    with open(path) as f:
+        return len(json.load(f)["differences"])
+
+
 def _resources(run_dir, calls):
     path = os.path.join(run_dir, "resources.jsonl")
     if not os.path.exists(path):
@@ -278,12 +287,13 @@ def _resources(run_dir, calls):
     if len(samples) < 2:
         return {"samples": len(samples)}
     first, last = samples[0], samples[-1]
-    tck = 100
-    cpu = {}
-    for role, s in last["procs"].items():
-        f = first["procs"].get(role)
-        if f:
-            cpu[role] = (s["utime"] + s["stime"] - f["utime"] - f["stime"]) / tck
+    tck = 100                     # USER_HZ, as /proc reports on Linux
+    cpu, seen = {}, {}
+    for s in samples:             # each role's first and last sample: agents end before others
+        for role, p in s["procs"].items():
+            seen.setdefault(role, [p, p])[1] = p
+    for role, (f, s) in seen.items():
+        cpu[role] = (s["utime"] + s["stime"] - f["utime"] - f["stime"]) / tck
     answered = sum(1 for c in calls if not c.get("err") and c["op"] != "Q5")
     agent_cpu = sum(v for k, v in cpu.items() if k.startswith("agent"))
     peak = defaultdict(int)
