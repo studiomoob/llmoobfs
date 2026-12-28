@@ -13,7 +13,7 @@ from .query import (KernelUnavailable, Match, Order, QueryRefused, ScopeRemoved,
                     Term, Valued)
 from .scope import Scope, scope_supported
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = ["Domain", "In", "KernelUnavailable", "Match", "Not", "Or", "Order", "Page", "QueryRefused",
            "Scope", "ScopeRemoved", "ScopeUnsupported", "Term", "Value", "Valued",

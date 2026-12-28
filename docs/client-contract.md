@@ -137,7 +137,11 @@ is published in this order: write a temporary file in the same directory, set ev
 it, `fsync` it, `rename` it to the final name, `fsync` the directory. A file under its final name
 then has all its content and attributes, and the name survives a power loss. *Convention; the
 power-loss replay of `vm/suite.sh` tests it.* Changing several attributes of a published file is
-not atomic as a group; rewrite the file when that matters.
+not atomic as a group; rewrite the file when that matters. Rewriting a file this way makes a new
+inode, so before the rename the temporary file takes the old file's owner, group and access ACL
+and no wider permission bits; otherwise the rename gives back access that someone took away from
+the old file. *Convention; the Python library's `publish(..., replace=True)` does it since 0.1.1,
+tested in `python/tests/test_replace.py` (journal 0387).*
 
 **Query** (spec-query-v2 §4). One request holds up to four terms, all of which must hold:
 
