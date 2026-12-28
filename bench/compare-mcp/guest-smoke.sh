@@ -1,0 +1,27 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Inside the virtme-ng guest of bench/compare-mcp/host-smoke.sh, as root (journal 0379). The
+# host's root is the guest's; OUT is writable. Usage: sh guest-smoke.sh SRC OUT SYSTEM...
+# Each system gets a fresh directory on one ext4 disk, the harness's run and its judgement.
+set -u
+SRC=$1 OUT=$2; shift 2
+export PATH=/usr/sbin:/sbin:/usr/bin:/bin
+[ -n "${GLOG:-}" ] && exec > "$GLOG" 2>&1
+echo "COMPARE_MCP_GUEST: kernel $(uname -r), $(nproc) CPUs, $(awk '/MemTotal/ {print $2}' /proc/meminfo) kB"
+DISK=$(for d in /sys/block/vd*; do [ "$(cat "$d/serial" 2>/dev/null)" = moob-cmcp ] && echo "/dev/${d##*/}"; done)
+[ -b "$DISK" ] || { echo "COMPARE_MCP_FAIL: no disk"; exit 1; }
+mkfs.ext4 -q -F "$DISK" || exit 1
+mkdir -p /tmp/c/disk && mount -t ext4 "$DISK" /tmp/c/disk && chmod 755 /tmp/c /tmp/c/disk || exit 1
+insmod "$OUT/moobfs_layer.ko" || { echo "COMPARE_MCP_FAIL: insmod"; exit 1; }
+export PYTHONPATH="$SRC/python/src"
+for sys in "$@"; do
+    L=/tmp/c/disk/$sys-lower M=/tmp/c/m-$sys
+    mkdir -p "$L" "$M"
+    echo "COMPARE_MCP_STEP $sys start $(date -u +%T)"
+    # shellcheck disable=SC2086
+    python3 -I "$SRC/bench/compare-mcp/harness.py" run --system "$sys" --scale S1 \
+        --gen "$OUT/gen" --lower "$L" --mount "$M" --out "$OUT/run-$sys" ${CMCP_ARGS:-}
+    echo "COMPARE_MCP_STEP $sys rc=$? end $(date -u +%T)"
+done
+dmesg | grep -E 'BUG:|WARNING:|Oops|moobfs' | head -20
+echo "COMPARE_MCP_GUEST_DONE"

@@ -1,0 +1,189 @@
+# SPDX-License-Identifier: GPL-2.0-only
+"""The systems under test at the engine level (ADR-0061 section 5), behind one interface, used
+in a process that already runs as the agent's uid.
+
+    query(domain, terms, order=None, limit=None, cursor=None, scope=None) -> (names, cursor)
+
+names are paths relative to the tree's root ("ns6/a03/m12.md"); cursor is None when nothing
+follows. A refusal raises OSError (EACCES for a domain the caller may not enter).
+Terms are [name, op, type letter, value] with op "==", "prefix" or "exists"; order is
+[name, "time", descending].
+
+- floor: a walk of the directory as the caller, reading each file's attributes with getxattr
+  by path, as `find` + `getfattr` would, in this process instead of two programs (decided in
+  journal 0379: the same system calls and the same kernel checks without the cost of starting
+  find and getfattr per query, which favours the floor). Unlistable directories and files
+  whose attributes the caller cannot read are skipped, as find and getfattr report and skip
+  them. Its cursor is an offset: each page walks again.
+- moobfs: QUERY2 through the Python library (python/src/moobfs), the kernel only, never its
+  scan fallback; Q4 is a scoped query (moobfs.Scope, E14).
+
+Q6 (list one directory with attributes) and R (read one file) are the filesystem's own calls,
+the same code for every system that keeps a tree (the mount for moobfs, the tree for floor).
+"""
+import errno
+import os
+import stat
+
+from common import GEN_TYPES, XATTR_PREFIX, decode, encode
+
+O_DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+
+
+def _term_bytes(term):
+    name, op, t, v = term
+    if op == "exists":
+        return name, op, None
+    return name, op, encode(GEN_TYPES[t], v)
+
+
+def matches(terms, values):
+    """Typed matching as the kernel does it: == compares type and payload, prefix needs a
+    string, exists needs the attribute. values: {name: raw bytes or None}."""
+    for name, op, want in (_term_bytes(t) for t in terms):
+        raw = values.get(name)
+        if raw is None:
+            return False
+        if op == "exists":
+            continue
+        if raw[0] != want[0]:
+            return False
+        if op == "==" and raw != want:
+            return False
+        if op == "prefix" and (raw[0] != 1 or not raw[1:].startswith(want[1:])):
+            return False
+    return True
+
+
+class Floor:
+    name = "floor"
+
+    def __init__(self, root):
+        self.root = root
+
+    def _walk(self, rel, wanted):
+        """[(name, ino, {attr: raw})] of every regular file below rel whose attributes the
+        caller can read; directories the caller cannot list are skipped."""
+        out = []
+        stack = [rel]
+        while stack:
+            d = stack.pop()
+            try:
+                it = os.scandir(os.path.join(self.root, d))
+            except OSError:
+                continue
+            with it:
+                for ent in it:
+                    p = f"{d}/{ent.name}"
+                    try:
+                        if ent.is_dir(follow_symlinks=False):
+                            stack.append(p)
+                            continue
+                        if not ent.is_file(follow_symlinks=False):
+                            continue
+                        vals = {}
+                        for n in wanted:
+                            try:
+                                vals[n] = os.getxattr(ent.path, XATTR_PREFIX + n,
+                                                      follow_symlinks=False)
+                            except OSError as err:
+                                if err.errno != errno.ENODATA:
+                                    raise
+                                vals[n] = None
+                        out.append((p, ent.inode(), vals))
+                    except OSError:
+                        continue          # getfattr's "Permission denied", skipped
+        return out
+
+    def query(self, domain, terms, order=None, limit=None, cursor=None, scope=None):
+        rel = f"{domain}/{scope}" if scope else domain
+        # the caller must be able to enter the domain, as QUERY2 requires
+        os.close(os.open(os.path.join(self.root, domain), O_DIR))
+        wanted = sorted({t[0] for t in terms} | ({order[0]} if order else set()))
+        hits = [(p, ino, v) for p, ino, v in self._walk(rel, wanted) if matches(terms, v)]
+        if order:
+            desc = bool(order[2])
+
+            def key(h):
+                d = decode(h[2].get(order[0]) or b"")
+                return (d[1] if d else 0, h[1])
+            hits = [h for h in hits if h[2].get(order[0])]
+            hits.sort(key=key, reverse=desc)
+        else:
+            hits.sort(key=lambda h: h[1])
+        start = int(cursor or 0)
+        if limit is None:
+            return [h[0] for h in hits[start:]], None
+        page = hits[start:start + limit]
+        nxt = start + limit if start + limit < len(hits) else None
+        return [h[0] for h in page], nxt
+
+
+class MoobFS:
+    name = "moobfs"
+
+    def __init__(self, root):
+        import moobfs                              # python/src on PYTHONPATH
+        from moobfs import query as mq
+        self.root, self.m, self.mq = root, moobfs, mq
+        self._domains = {}
+
+    def _terms(self, terms):
+        out = []
+        for name, op, t, v in terms:
+            if op == "exists":
+                out.append(self.m.Term(name, "exists"))
+            elif t == "s":
+                out.append(self.m.Term(name, op, v))
+            else:
+                raise ValueError(f"term type {t} not used by the mix")
+        return out
+
+    def query(self, domain, terms, order=None, limit=None, cursor=None, scope=None):
+        ts = self._terms(terms)
+        o = self.m.Order(order[0], order[1], bool(order[2])) if order else None
+        if scope:
+            with self.m.Scope(os.path.join(self.root, domain, scope)) as s:
+                found = s.query(*ts, order=o)
+            return [f"{domain}/{scope}/{x.path}" for x in found], None
+        fd = os.open(os.path.join(self.root, domain), O_DIR)
+        try:
+            if limit is None:
+                found = self.mq.kernel_query(fd, ts, o)
+                nxt = None
+            else:
+                found, nxt = self.mq.kernel_page(fd, ts, o, cursor, limit)
+        finally:
+            os.close(fd)
+        return [f"{domain}/{x.path}" for x in found], nxt
+
+
+SYSTEMS = {"floor": Floor, "moobfs": MoobFS}
+
+
+def list_dir(root, rel):
+    """Q6: the entries of one directory, each with its typed attributes (readdir + getxattr);
+    an attribute the caller cannot read is left out. Returns the names listed."""
+    out = []
+    with os.scandir(os.path.join(root, rel)) as it:
+        for ent in it:
+            try:
+                st = ent.stat(follow_symlinks=False)
+                if stat.S_ISREG(st.st_mode):
+                    for n in os.listxattr(ent.path, follow_symlinks=False):
+                        if n.startswith(XATTR_PREFIX):
+                            os.getxattr(ent.path, n, follow_symlinks=False)
+            except OSError:
+                pass
+            out.append(f"{rel}/{ent.name}")
+    return out
+
+
+def read_file(root, rel, max_bytes=65536):
+    """R: open and read one file, as moobfs.mcp's read does (no symbolic link, non-blocking)."""
+    fd = os.open(os.path.join(root, rel), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK |
+                 os.O_CLOEXEC)
+    try:
+        return len(os.read(fd, max_bytes))
+    finally:
+        os.close(fd)

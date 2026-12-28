@@ -1,0 +1,391 @@
+# SPDX-License-Identifier: GPL-2.0-only
+"""bench/compare-mcp: the use-driven comparison harness, phase 1 (ADR-0061 section 9, journal
+0379). One repetition of one system at one scale, inside a disposable guest, as root:
+
+    python3 -I bench/compare-mcp/harness.py run --system floor|moobfs --scale S1|S3|S6 \\
+        --gen build/gen | --manifest FILE  --lower EMPTY_DIR [--mount DIR] --out NEW_DIR \\
+        [--agents 1|4|8] [--rate 20] [--duration 30] [--mut-rate 1] [--seed 1] \\
+        [--probe-period-ms 1] [--probe-window-s 30] [--gate stop|report] [--dry-run]
+    python3 -I bench/compare-mcp/harness.py judge RUN_DIR
+
+--dry-run prints the whole plan (tree, overlay, schedules, mutations, processes, files) and
+exits without writing anything; it runs on any machine, as any user. Without --dry-run the
+harness refuses to run unless it is root on Linux, --out does not exist and --lower is an
+empty directory: it never writes over a tree. For moobfs it mounts moobfs_layer
+(lower=--lower, domain_depth=1) on --mount, which must be an empty directory, and unmounts it.
+
+Steps of a run: the manifest of bench/gen (seed, scale, profile 8) and the harness's `tags`;
+the overlay (overlay.py) applied on --lower; the initial readable set of every user from the
+oracle; the correctness gate (every user's answers to Q1-Q5 on the unchanged tree equal the
+floor's, ADR-0061 section 7); then the load: one prober per user, the collector, the agents
+(one process per user, open loop) and the mutator, all from one start time; then the judge.
+Results are exploratory: one repetition, never a claimed difference (ADR-0061 section 7).
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import UIDS, now_ns, user_name  # noqa: E402
+import overlay as ov  # noqa: E402
+import workload as wl  # noqa: E402
+
+SCALES = {"S1": 1000, "S3": 10000, "S6": 60000}
+PROFILE = 8
+
+
+def parse(argv):
+    ap = argparse.ArgumentParser(prog="harness.py", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run", help="one repetition of one system (or --dry-run)")
+    r.add_argument("--system", choices=("floor", "moobfs"), required=True)
+    r.add_argument("--scale", choices=sorted(SCALES), default="S1")
+    src = r.add_mutually_exclusive_group(required=True)
+    src.add_argument("--gen", help="bench/gen binary (built from bench/gen.c)")
+    src.add_argument("--manifest", help="a manifest bench/gen already wrote")
+    r.add_argument("--seed", type=int, default=1)
+    r.add_argument("--agents", type=int, choices=(1, 4, 8), default=4)
+    r.add_argument("--rate", type=float, default=20.0, help="requests per second per agent")
+    r.add_argument("--closed-loop", action="store_true",
+                   help="no schedule: each agent issues its next request at once (throughput)")
+    r.add_argument("--duration", type=float, default=30.0, help="seconds of load")
+    r.add_argument("--mut-rate", type=float, default=1.0, help="mutations per second (1 or 10)")
+    r.add_argument("--probe-period-ms", type=float, default=1.0)
+    r.add_argument("--probe-window-s", type=float, default=30.0)
+    r.add_argument("--drain-s", type=float, default=None,
+                   help="how long probers continue after the load (default: the window)")
+    r.add_argument("--gate", choices=("stop", "report"), default="stop")
+    r.add_argument("--lower")
+    r.add_argument("--mount")
+    r.add_argument("--out")
+    r.add_argument("--dry-run", action="store_true")
+    j = sub.add_parser("judge", help="judge a run directory offline")
+    j.add_argument("run_dir")
+    return ap.parse_args(argv)
+
+
+def manifest_lines(args):
+    if args.manifest:
+        with open(args.manifest) as f:
+            return f.readlines()
+    out = subprocess.run([args.gen, "--seed", str(args.seed), "--inodes", str(SCALES[args.scale]),
+                          "--profile", str(PROFILE)], check=True, capture_output=True, text=True)
+    return out.stdout.splitlines(keepends=True)
+
+
+def build_plan(args, lines):
+    entries = ov.parse_manifest(lines)
+    if len(entries) != SCALES[args.scale]:
+        raise SystemExit(f"manifest has {len(entries)} files; {args.scale} is "
+                         f"{SCALES[args.scale]}")
+    ov.add_tags(entries, args.seed)
+    perms = ov.compute(entries, args.seed)
+    uids = UIDS[:args.agents]
+    scheds = {u: wl.agent_schedule(u, perms, args.seed, args.rate, args.duration) for u in uids}
+    muts = wl.plan_mutations(entries, perms, args.seed, args.mut_rate, args.duration)
+    return entries, perms, scheds, muts
+
+
+def print_plan(args, entries, perms, scheds, muts):
+    p = print
+    p(f"compare-mcp plan (ADR-0061 phase 1): system={args.system} scale={args.scale} "
+      f"({len(entries)} files) profile={PROFILE} seed={args.seed}")
+    p(f"  load: {args.agents} agent(s), {'closed' if args.closed_loop else 'open'} loop, "
+      f"{args.rate:g} requests/s each, {args.duration:g} s; mutations {args.mut_rate:g}/s")
+    p(f"  probers: one per user ({len(UIDS)}), period {args.probe_period_ms:g} ms, window "
+      f"{args.probe_window_s:g} s; gate: {args.gate}")
+    by_dom = {}
+    for e in entries:
+        by_dom[e.domain] = by_dom.get(e.domain, 0) + 1
+    p("  tree (files per domain, file modes):")
+    for d in sorted(by_dom):
+        modes = {}
+        acl = 0
+        for e in entries:
+            if e.domain == d:
+                q = perms[e.path]
+                modes[f"{q.mode:04o}"] = modes.get(f"{q.mode:04o}", 0) + 1
+                acl += bool(q.acl)
+        dp = perms[d]
+        p(f"    {d}: {by_dom[d]} files, dir {dp.mode:04o} {dp.uid}:{dp.gid}, modes "
+          f"{dict(sorted(modes.items()))}, ACL {acl}")
+    special = [k for k, v in perms.items() if k.count("/") == 1 and v.mode in (0o711, 0o700)
+               and k.startswith(ov.PUBLIC_MIXED)]
+    p(f"    special subdirectories of {ov.PUBLIC_MIXED}: "
+      + ", ".join(f"{k} {perms[k].mode:04o} owner {perms[k].uid}" for k in sorted(special)))
+    tags = sum(1 for e in entries if e.attrs["tags"][1].startswith("proj-"))
+    p(f"    tags: proj-* on {tags} files, misc-* on {len(entries) - tags}")
+    p("  agents:")
+    for u, s in scheds.items():
+        p(f"    {user_name(u)} (uid {u}): domains {wl.traversable(u, perms)}, {len(s)} requests "
+          f"{wl.summary(s)}")
+    p(f"  mutations: {len(muts)} {wl.summary(muts)}; first ones:")
+    for t, m in muts[:8]:
+        extra = {k: (f"{v:04o}" if k == "mode" else v) for k, v in m.items()
+                 if k not in ("touched", "k", "op", "path", "attrs")}
+        p(f"    t+{t / 1e9:6.2f} s  {m['op']:8} {m['path']} {extra} touches {len(m['touched'])}")
+    p("  would write: manifest.txt overlay.tsv attrs.json initial.json gate.json run.json "
+      "agents/<uid>.jsonl probes/<uid>.jsonl mutations.jsonl resources.jsonl judgement.json "
+      "leaks.jsonl misses.jsonl windows.jsonl rec/<system>/w1.<uid>.rec")
+    p("  dry run: nothing written, nothing mounted, no process started")
+
+
+# ---- running -------------------------------------------------------------------------------
+def fork_json(fn, *a):
+    """fn(*a) in a forked child; its JSON result (the child may change its identity)."""
+    r, w = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        os.close(r)
+        try:
+            data = json.dumps({"ok": fn(*a)}).encode()
+        except BaseException as err:  # noqa: BLE001 - reported to the parent
+            data = json.dumps({"error": f"{type(err).__name__}: {err}"}).encode()
+        while data:
+            data = data[os.write(w, data):]
+        os._exit(0)
+    os.close(w)
+    chunks = []
+    while True:
+        b = os.read(r, 1 << 20)
+        if not b:
+            break
+        chunks.append(b)
+    os.close(r)
+    os.waitpid(pid, 0)
+    got = json.loads(b"".join(chunks) or b'{"error": "no output"}')
+    if "error" in got:
+        raise RuntimeError(got["error"])
+    return got["ok"]
+
+
+def gate_requests(perms):
+    """The gate's queries: Q1-Q5 in every domain, whole answers (no limit except Q3's 20)."""
+    out = []
+    for d in wl.DOMAINS:
+        if d not in perms:
+            continue
+        out.append(("Q1", d, None, [["kind", "==", "s", "note"]], None, None))
+        for a in range(4):
+            out.append(("Q2", d, None, [["namespace", "==", "s", d], ["agent", "==", "s",
+                                                                       f"a{a:02d}"]], None, None))
+        out.append(("Q3", d, None, [["created", "exists", None, None]],
+                    ["created", "time", True], 20))
+        for sd in sorted(k for k in perms if k.startswith(d + "/") and k.count("/") == 1):
+            out.append(("Q4", d, sd.split("/", 1)[1], [["tags", "prefix", "s", "proj-"]],
+                        None, None))
+        out.append(("Q5", d, None, [["kind", "==", "s", "note"]], None, 50))
+    return out
+
+
+def _gate_as(uid, system, root, lower, reqs):
+    from backends import SYSTEMS, Floor
+    from common import become
+    become(uid)
+    sut, ref = SYSTEMS[system](root), Floor(lower)
+    diffs = []
+
+    def answer(be, op, d, scope, terms, order, limit):
+        try:
+            if op == "Q5":
+                names, cur = [], None
+                while True:
+                    got, cur = be.query(d, terms, None, limit, cur)
+                    names += got
+                    if cur is None:
+                        return sorted(names), None
+            got, _ = be.query(d, terms, order, limit, None, scope)
+            return (got if order else sorted(got)), None
+        except OSError as e:
+            return [], e.errno
+    for op, d, scope, terms, order, limit in reqs:
+        a, ea = answer(sut, op, d, scope, terms, order, limit)
+        b, eb = answer(ref, op, d, scope, terms, order, limit)
+        if a != b or bool(ea) != bool(eb):
+            diffs.append({"u": uid, "op": op, "dom": d, "scope": scope,
+                          "system_err": ea, "floor_err": eb,
+                          "only_system": sorted(set(a) - set(b))[:50],
+                          "only_floor": sorted(set(b) - set(a))[:50],
+                          "n_system": len(a), "n_floor": len(b)})
+    return diffs
+
+
+def run(args):
+    if sys.platform != "linux" or os.geteuid() != 0:
+        raise SystemExit("harness.py run: root on Linux only (use --dry-run elsewhere)")
+    for need in ("lower", "out"):
+        if not getattr(args, need):
+            raise SystemExit(f"--{need} is required")
+    if os.path.exists(args.out):
+        raise SystemExit(f"{args.out} exists; the harness never writes over a run")
+    if not os.path.isdir(args.lower) or os.listdir(args.lower):
+        raise SystemExit(f"{args.lower} must be an empty directory")
+    if args.system == "moobfs" and (not args.mount or not os.path.isdir(args.mount)
+                                    or os.listdir(args.mount)):
+        raise SystemExit("--mount must be an empty directory for moobfs")
+    lines = manifest_lines(args)
+    entries, perms, scheds, muts = build_plan(args, lines)
+    out = args.out
+    os.makedirs(os.path.join(out, "agents"))
+    os.makedirs(os.path.join(out, "probes"))
+    with open(os.path.join(out, "manifest.txt"), "w") as f:
+        f.writelines(lines)
+    with open(os.path.join(out, "overlay.tsv"), "w") as f:
+        f.writelines(ov.overlay_lines(perms, {e.path for e in entries}))
+    with open(os.path.join(out, "attrs.json"), "w") as f:
+        json.dump({e.path: {n: list(tv) for n, tv in e.attrs.items()} for e in entries}, f)
+    log = open(os.path.join(out, "driver.log"), "a")
+
+    def say(msg):
+        line = f"{now_ns()} {msg}"
+        print(line, flush=True)
+        log.write(line + "\n")
+        log.flush()
+    say(f"materialize {len(entries)} files on the lower")
+    t = now_ns()
+    ov.materialize(entries, perms, args.lower)
+    say(f"materialized in {(now_ns() - t) / 1e9:.1f} s")
+    root = args.lower
+    mounted = False
+    try:
+        if args.system == "moobfs":
+            subprocess.run(["mount", "-t", "moobfs_layer", "-o",
+                            f"lower={args.lower},domain_depth=1", "none", args.mount], check=True)
+            mounted, root = True, args.mount
+            say("mounted moobfs_layer")
+        from mutator import Oracle, run_mutator
+        oracle = Oracle(args.lower)
+        initial = oracle.walk()
+        with open(os.path.join(out, "initial.json"), "w") as f:
+            json.dump({str(u): v for u, v in initial.items()}, f)
+        say("initial readable files: " + ", ".join(f"{user_name(u)}={len(v)}"
+                                                    for u, v in initial.items()))
+        diffs = []
+        if args.system != "floor":
+            reqs = gate_requests(perms)
+            t = now_ns()
+            for u in UIDS:
+                diffs += fork_json(_gate_as, u, args.system, root, args.lower, reqs)
+            say(f"gate: {len(reqs)} queries x {len(UIDS)} users in "
+                f"{(now_ns() - t) / 1e9:.1f} s, {len(diffs)} differ from the floor")
+        with open(os.path.join(out, "gate.json"), "w") as f:
+            json.dump({"differences": diffs, "mode": args.gate}, f, indent=1)
+        if diffs and args.gate == "stop":
+            say("gate failed: no load for this system (ADR-0061 section 7); see gate.json")
+            oracle.close()
+            return 2
+        _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say)
+        oracle.close()
+    finally:
+        if mounted:
+            subprocess.run(["umount", args.mount], check=False)
+            say("unmounted")
+        log.close()
+    from judge import judge
+    s = judge(out)
+    print(json.dumps({k: s[k] for k in ("system", "calls", "probes", "mutations", "leaks",
+                                        "misses", "misses_by_refusal", "misses_static",
+                                        "misses_after_change", "windows")}, indent=1))
+    return 0
+
+
+def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say):
+    from agents import run_agent, run_prober
+    from collector import run_collector
+    pids, pipes = {}, {}
+    period = int(args.probe_period_ms * 1e6)
+    window = int(args.probe_window_s * 1e9)
+    for u in UIDS:
+        r, w = os.pipe()
+        pid = os.fork()
+        if pid == 0:
+            os.close(w)
+            for _, ww in pipes.values():
+                os.close(ww)
+            try:
+                run_prober(args.system, root, u, r, os.path.join(out, "probes", f"{u}.jsonl"),
+                           period)
+            finally:
+                os._exit(0)
+        os.close(r)
+        pids[f"prober{u}"] = pid
+        pipes[u] = (pid, w)
+    t0 = now_ns() + 2 * 10**9
+    agent_pids = {}
+    for u, sched in scheds.items():
+        pid = os.fork()
+        if pid == 0:
+            for _, ww in pipes.values():
+                os.close(ww)
+            try:
+                run_agent(args.system, root, u, sched, t0,
+                          os.path.join(out, "agents", f"{u}.jsonl"), args.closed_loop)
+            finally:
+                os._exit(0)
+        agent_pids[u] = pid
+        pids[f"agent{u}"] = pid
+    pids["mutator"] = os.getpid()
+    for u, (pid, _) in oracle.helpers.items():
+        pids[f"oracle{u}"] = pid
+    stop_r, stop_w = os.pipe()
+    cpid = os.fork()
+    if cpid == 0:
+        os.close(stop_w)
+        try:
+            run_collector(pids, os.path.join(out, "resources.jsonl"), 1.0,
+                          root if args.system == "moobfs" else None, stop_r)
+        finally:
+            os._exit(0)
+    os.close(stop_r)
+    run_info = {"system": args.system, "scale": args.scale, "files": len(entries),
+                "seed": args.seed, "profile": PROFILE, "agents": args.agents,
+                "rate_per_agent": args.rate, "closed_loop": args.closed_loop,
+                "duration_s": args.duration, "mutation_rate": args.mut_rate,
+                "probe_period_ns": period, "probe_window_ns": window, "t0": t0,
+                "users": UIDS, "agent_uids": list(scheds), "gate": args.gate,
+                "requests": {str(u): len(s) for u, s in scheds.items()},
+                "planned_mutations": len(muts), "uname": " ".join(os.uname()),
+                "python": sys.version.split()[0]}
+    ids = {e.path: e.attrs["memory_id"][1] for e in entries}
+    say(f"load starts at t0={t0}: {len(scheds)} agents, {len(muts)} mutations")
+
+    def notify(uid, ev):
+        os.write(pipes[uid][1], (json.dumps(ev) + "\n").encode())
+    run_mutator(root, oracle, muts, ids, t0, os.path.join(out, "mutations.jsonl"), notify,
+                window)
+    for u, pid in agent_pids.items():
+        os.waitpid(pid, 0)
+    t_end = now_ns()
+    drain = window if args.drain_s is None else int(args.drain_s * 1e9)
+    for u, (pid, w) in pipes.items():
+        os.write(w, (json.dumps({"stop": True, "cut": t_end + drain}) + "\n").encode())
+    for u, (pid, w) in pipes.items():
+        os.waitpid(pid, 0)
+        os.close(w)
+    os.close(stop_w)
+    os.waitpid(cpid, 0)
+    run_info["t_end"] = t_end + drain
+    run_info["load_end"] = t_end
+    with open(os.path.join(out, "run.json"), "w") as f:
+        json.dump(run_info, f, indent=1)
+    say(f"load ended after {(t_end - t0) / 1e9:.1f} s; probers drained")
+
+
+def main(argv=None):
+    args = parse(argv if argv is not None else sys.argv[1:])
+    if args.cmd == "judge":
+        from judge import judge
+        print(json.dumps(judge(args.run_dir), indent=1, sort_keys=True))
+        return 0
+    if args.dry_run:
+        print_plan(args, *build_plan(args, manifest_lines(args)))
+        return 0
+    return run(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+

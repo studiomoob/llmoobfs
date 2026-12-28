@@ -1,0 +1,23 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Host side of the comparison harness's smoke (journal 0379). From the repository root, on a
+# Linux host with KVM, virtme-ng and a guest kernel tree (bench/agent-trials/kernel-build.sh):
+#   sh bench/compare-mcp/host-smoke.sh KDIR OUT [SYSTEM...]       (default: floor moobfs)
+# Builds the layer for KDIR and bench/gen, boots one guest (4 vCPUs, 6 GB, a fresh 2 GB ext4
+# disk) and runs guest-smoke.sh. CMCP_ARGS passes extra options to harness.py run.
+set -eu
+K=$1 OUT=$2; shift 2
+[ $# -gt 0 ] || set -- floor moobfs
+[ ! -e "$OUT" ] || { echo "host-smoke.sh: $OUT exists" >&2; exit 1; }
+SRC=$(pwd)
+mkdir -p "$OUT"
+make layer KDIR="$K" > "$OUT/build.log" 2>&1
+cp layer/moobfs_layer.ko "$OUT/"
+gcc -O2 -Wall -o "$OUT/gen" bench/gen.c -lm
+truncate -s 2G "$OUT/disk.img"
+ln -sfn "$OUT/disk.img" "$OUT/moob-cmcp"
+cd "$OUT" && vng --run "$K/arch/x86/boot/bzImage" --user root --cpus 4 --memory 6G --verbose --rwdir "$OUT" --disk moob-cmcp \
+    --exec "GLOG=$OUT/guest.log CMCP_ARGS='${CMCP_ARGS:-}' sh $SRC/bench/compare-mcp/guest-smoke.sh $SRC $OUT $*" \
+    > "$OUT/console.log" 2>&1 || true
+rm -f "$OUT/disk.img" "$OUT/moob-cmcp"
+grep -a -E '^(COMPARE_MCP|[0-9]+ )' "$OUT/guest.log" | tail -60
