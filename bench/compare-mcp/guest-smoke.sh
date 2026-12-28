@@ -18,7 +18,8 @@ for sys in "$@"; do
     mkdir -p "$L" "$M"
     echo "COMPARE_MCP_STEP $sys start $(date -u +%T)"
     # shellcheck disable=SC2086
-    python3 -I "$SRC/bench/compare-mcp/harness.py" run --system "$sys" --scale S1 \
+    # a hung run must not keep the guest, and the host's shared VM lock, forever
+    timeout "${CMCP_TIMEOUT:-1800}" python3 -I "$SRC/bench/compare-mcp/harness.py" run --system "$sys" --scale S1 \
         --gen "$OUT/gen" --lower "$L" --mount "$M" --out "$OUT/run-$sys" ${CMCP_ARGS:-}
     echo "COMPARE_MCP_STEP $sys rc=$? end $(date -u +%T)"
 done
