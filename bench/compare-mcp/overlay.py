@@ -148,8 +148,8 @@ def compute_overlay(kind, entries, seed):
 
 
 def compute(entries, seed):
-    """{path: Perm} of the realistic overlay for every directory (paths without a trailing slash, "" is the root) and
-    every file, from the seed (module docstring)."""
+    """{path: Perm} of the realistic overlay for every directory (paths without a trailing
+    slash, "" is the root) and every file, from the seed (module docstring)."""
     rng = random.Random(f"overlay:{seed}")
     perms = {"": Perm(0, 0, 0o755)}
     subdirs = {}
