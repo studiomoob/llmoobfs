@@ -1,13 +1,15 @@
 # 0379 — ADR-0061 accepted; phase 1 of the comparison harness: `bench/compare-mcp/` with the floor and MoobFS
 
-Started: 2026-12-28, 09:51 Brasília time. Ended: 2026-12-28, 10:45 Brasília time (both read from
+Started: 2026-12-28, 09:51 Brasília time. Ended: 2026-12-28, 11:16 Brasília time (both read from
 `TZ=America/Sao_Paulo date`). Status: **phase 1's skeleton done on a branch, not pushed**, with open
 items listed below; the smoke at S1 ran in a guest on the test host; nothing is a measured
-comparison. Branch `claudiofp/compare-harness-phase1`, from `origin/main` at `0e9edc1b`. Written by
-Claude Code (an AI assistant, a subagent of the maintainer's session); no human reviewed the code or
-this record yet. Estimated effort of phase 1 (ADR-0061 §9): M (one to three days). Recorded:
-calendar time of one session, about 54 minutes (09:51 to 10:45); that is calendar time, not effort,
-and it covers a smaller phase 1 than the ADR's (the open items below).
+comparison. Branch `claudiofp/compare-harness-phase1`, from `origin/main` at `0e9edc1b`, rebased on
+`aab0b19a` on 2026-12-28. Written by Claude Code (an AI assistant, a subagent of the maintainer's
+session); no human reviewed the code or this record yet. Estimated effort of phase 1 (ADR-0061 §9):
+M (one to three days). Recorded: calendar time of one session, about 85 minutes (09:51 to 11:16):
+the skeleton and the first smoke by 10:45, then the maintainer's decisions, the rebase and the
+contract smoke, partly waiting for the host's lock; that is calendar time, not effort, and it covers
+a smaller phase 1 than the ADR's (the open items below).
 
 ## Goal and decision
 
@@ -207,8 +209,17 @@ differences at S1): its homogeneity rule leaves out the group-domain files owned
    the realistic overlay `ns6` and `ns7` belong to root, as before). The mutation plan's
    candidate directories now follow the domain's owner rather than root, the same set in the
    realistic overlay. Tested offline (a new test checks that every file of the contract overlay
-   has its domain's owner and group, no ACL, and read for every class that can enter); its smoke
-   is below.
+   has its domain's owner and group, no ACL, and read for every class that can enter).
+   **Smoke of the contract series** (seventh guest run, 11:13–11:15 Brasília time, on the branch
+   rebased on `origin/main` `aab0b19a`, the same guest and options as above without
+   `--gate report`, so the gate's default, stop): the gate found **0 differences** for MoobFS
+   and the load ran. floor: 1 831 calls, 0 leaks, 0 misses, 89 revocation events (longest
+   window 0 µs), 34 grants and 32 freshness events, none censored. moobfs: 1 831 calls, 0
+   leaks, 0 revocation window, no censored grant or freshness event, **39 misses, all in `ns6`
+   after a change** (files the mutator made heterogeneous during the load: a `chown` or a
+   `chmod` 0600 leaves a file its owner can read and the homogeneity rule leaves out), none
+   static; Q1 latency from schedule p50 / p95 1 223 / 4 650 µs (floor 4 589 / 28 011).
+   Exploratory, one repetition; no `BUG:`, `WARNING:` or `Oops` in the guest log.
 2. **The common MCP server of §12.4 lives inside the harness**, with the same tools as
    `moobfs.mcp`; the published library does not change. ADR-0061 §12.4 amended with a dated
    note. Not implemented yet (the MCP level is an open item of phase 1).
