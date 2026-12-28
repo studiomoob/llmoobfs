@@ -491,6 +491,15 @@ class SqlQueries(unittest.TestCase):
                 self.assertEqual(names, [e.path for e in ref])
                 self.assertEqual(pages, max(1, -(-len(ref) // 7)))
 
+    def test_rule_has_teeth(self):
+        """Without the broker's rule the same query names files the caller cannot read, so the
+        reference comparison above would fail: the realistic overlay's ns6 for u5."""
+        note = [["kind", "==", "s", "note"]]
+        everything, _ = sx.run_query(self.conn, "ns6", note)
+        allowed = self.ask(2005, {"dom": "ns6", "terms": note})["names"]
+        self.assertLess(len(allowed), len(everything))
+        self.assertEqual(allowed, [e.path for e in self.reference(2005, "ns6", note)])
+
     def test_typed_and_prefix_bounds(self):
         self.assertEqual(sx._upper(b"\x01proj-"), b"\x01proj.")
         self.assertEqual(sx._upper(b"\x01\xff"), b"\x02")

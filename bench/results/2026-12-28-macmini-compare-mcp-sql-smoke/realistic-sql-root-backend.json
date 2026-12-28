@@ -1,0 +1,29 @@
+{
+ "daemons": [
+  {
+   "batches": 21,
+   "events": 24,
+   "outside_tree": 0,
+   "overflows": 0,
+   "paths_refreshed": 23,
+   "rescans": 0,
+   "role": "follower",
+   "scan_s": 0.123980782,
+   "scanned": 1261,
+   "unresolved_handles": 0
+  },
+  {
+   "connections": 20,
+   "role": "broker"
+  }
+ ],
+ "fs_of_state": true,
+ "inotify": {
+  "max_queued_events": 16384,
+  "max_user_instances": 128,
+  "max_user_watches": 53248
+ },
+ "start_s": 0.170353638,
+ "state": "/tmp/c/state-sql-root",
+ "system": "sql-root"
+}
