@@ -179,6 +179,13 @@ The negative rounds show what the regression test catches: case 1 (an entitled c
 `EIO`) fails without the correction on 6.12.111 and 7.3.4; cases 2 to 4 pass without it, as they
 should, since they test that nothing is revealed, which the old code also did by omitting.
 
+## Maintainer's decisions (2026-12-29)
+
+- The tracepoint keeps the fifth field, `reported`, beside ADR-0065's four.
+- `EINTR` refuses the call, as `ENOMEM` does, instead of leaving the result out.
+- The maintainer approved the sign-off, the push and the pull request. Whether a person read the
+  code line by line is not recorded here.
+
 ## Limitations
 
 - btrfs: on 6.12 cases 1 to 4 are not tested, its metadata stays cached (above); on 7.3.4
