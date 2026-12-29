@@ -4877,6 +4877,11 @@ if [ -z "$forms_mode" ] && [ -n "${SAN:-}" ]; then forms_mode=reduced; fi
 MOOBFS_FORMS_MODE=$forms_mode python3 -B "${REPO:-.}/python/tests/forms_equal.py" "$LAYER" "$LOWER/py" > /tmp/pyforms.txt 2>&1; rc=$?
 cat /tmp/pyforms.txt
 grep -q '^MOOBFS_FORMS_PASS:' /tmp/pyforms.txt && [ $rc -eq 0 ] || fail "pylib (python/tests/forms_equal.py)"
+# ADR-0063 feature 1 (journal 0393): MOOB_QUERY2_F_REPORT through Domain, Scope and the MCP
+# server, and the completion walk as the caller.
+python3 -B "${REPO:-.}/python/tests/report_mounted.py" "$LAYER" > /tmp/pyreport.txt 2>&1; rc=$?
+cat /tmp/pyreport.txt
+grep -q '^MOOBFS_REPORT_PYLIB_PASS:' /tmp/pyreport.txt && [ $rc -eq 0 ] || fail "pylib (python/tests/report_mounted.py)"
 # Journal 0387: publish(replace=True) through the layer keeps a narrower mode, owner and access
 # ACL, and the user they exclude neither opens the file nor gets it from QUERY2. The MoobStore
 # case needs langgraph: MOOB_PYTHON may name an interpreter that has it (else it is reported as
