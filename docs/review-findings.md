@@ -254,7 +254,7 @@ the outcomes below come from later journals that fixed the same defects.
 | --- | --- | --- | --- | --- | --- |
 | R1 | Typed value changed to RAW keeps its index entry | fixed | journal 0083 (item D); PR 60 (git) | tag `insp-raw-over-typed-stale-$fs` [suite] | Negative round in journal 0083 |
 | R2 | Path truncated before authorization drops readable results | fixed | journal 0083 (item C) | tag `insp-deep-truncated-$fs` [suite] | Negative round in journal 0083 |
-| R3 | `caller_may_read()` turns operational errors into absence | fixed, partial | journal 0178 (`ENOMEM` only) | `UNPRIV_FAULT_PASS` [KASAN] | Other lookup errors still omit the result (`layer/index.c`, `caller_may_read()`); see Gaps |
+| R3 | `caller_may_read()` turns operational errors into absence | fixed | journal 0178 (`ENOMEM`); journal 0392 (ADR-0065 option E: other operational errors refuse the call where the caller is entitled, are left out with a root-only tracepoint elsewhere) | `UNPRIV_FAULT_PASS` [KASAN]; step `checkerror`, `CHECKERROR_PASS` [suite] | Until 2026-12-29 the row read "fixed, partial" and "Other lookup errors still omit the result"; where the caller's right is not established they still do, by decision (fail closed, ADR-0065). Negative round in journal 0392 |
 | R4 | Inode identity across btrfs subvolumes | fixed (subvolume refused) | journals 0083 (item F), 0100 | `NESTED_SUBVOLUME_REFUSED`, tag `subvol-entered` [suite]; `LAYER_SUBVOLUME_PASS` | Reproduced in journal 0083 |
 | R5 | Idmapped lower accepted | fixed | journal 0117 (F12) | see A2 V-b | Journal 0114 notes R5 was never fixed before F12 |
 | R6 | The batch limits results, not the scan work | not established | — | — | See Gaps |
@@ -463,6 +463,8 @@ Part B (outside the criterion as worded, listed for the maintainer):
     errors other than `-ENOMEM`; no test and no recorded decision for those errors.
     *Note, 2026-11-11 (journal 0283):* still no test: what the test should expect depends on a
     decision about those errors, which is not taken.
+    *Note, 2026-12-29 (journal 0392):* decided by ADR-0065 (option E) and implemented; step
+    `checkerror` tests it on ext4 and XFS, and on btrfs on 7.3.4, with a negative round.
 16. **0211-1** (workflow `steps` filter) and **0211-3** (`nosymfollow` in
     `vm/syzkaller/image-setup.sh`): checked by hand, no test in the tree.
     *Note, 2026-11-11 (journal 0283):* both have a test now: `scripts/test-steps-filter.sh` and
