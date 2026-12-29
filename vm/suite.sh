@@ -4464,8 +4464,8 @@ if want checkerror; then
 # lowers, behind the same dm-linear) the whole device errors, and the control files and the
 # domain directories are held open so that only uncached lookups fail. The lower is mounted
 # again after the tree is written, caches are dropped and the lower is probed: the fault must
-# reach it, except on btrfs, whose metadata drop_caches does not free (journal 0392), where the
-# step says so and runs case 5 only. Lowers mounted noatime: a read must not dirty
+# reach it, except on btrfs where drop_caches does not free its metadata (6.12, journal 0392):
+# there the step says so and runs case 5 only. Lowers mounted noatime: a read must not dirty
 # an inode a failing device would have to write. Uid 1001 queries, through tests/scoped.c:
 # (1) a scoped query on the homogeneous domain domh: QUERY2 (one page and paged one result at a
 #     time), QUERY2_BATCH and QUERY3 fail with EIO, the tracepoint moobfs_query_check_error
@@ -4580,6 +4580,11 @@ for fs in ext4 btrfs xfs; do
     # before the fault: the whole answers (and every inode and ACL the pins keep, read once)
     ceq h0 1001 "$LAYER/domh" kind note codename
     ceok h0 'bad/t0 ok/c0 '
+    # the control's scope opened once by uid 1001 before the fault: on 7.3.4 its first open on
+    # btrfs failed under the fault (most likely the directory's ACL or last index, read once and
+    # then kept with the inode, which the pins hold)
+    ceq hc0 1001 "$LAYER/domh/ok" kind note codename
+    ceok hc0 'c0 '
     ceq f0 1001 -n "$LAYER/domf" kind note codename
     ceok f0 'bad/t0 ok/c0 '
     ceq x0 1001 -n "$LAYER/domf" secret xyz codename
@@ -4625,9 +4630,9 @@ for fs in ext4 btrfs xfs; do
     done
     ce_reached=1
     if [ -e "$ce_l/domh/bad/t0" ] || [ -e "$ce_l/domf/bad/t0" ]; then
-        # btrfs keeps its metadata in extent buffers that hold their folios, which drop_caches
-        # does not free (on 6.12.111 the btrfs_extent_buffer slab kept its count): the lookups
-        # never reach the failing device. Elsewhere this is a failure of the step.
+        # btrfs on 6.12 keeps its metadata in extent buffers that drop_caches does not free (on
+        # 6.12.111 the btrfs_extent_buffer slab kept its count; on 7.3.4 they are freed): the
+        # lookups never reach the failing device. Elsewhere this is a failure of the step.
         [ $fs = btrfs ] || fail "ce-$fs-fault-not-effective (the lower still reads the directories)"
         ce_reached=0
         ce_btrfs=" btrfs: the fault did not reach the lookups (metadata cached), cases 1 to 4 not run there;"
