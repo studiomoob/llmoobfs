@@ -28,6 +28,11 @@
 #     (MOOB_DISTRO=fedora45|tumbleweed) under Secure Boot and SELinux enforcing; the MOK is enrolled
 #     between phases 0 and 1 as for the package test, and phase 2 runs on the upgraded kernel
 #     (journal 0360)
+#   MOOB_TEST=rpm-live           vm/rpm-test/guest.sh with MOOB_RPM_SOURCE=channel, phases p 0 1
+#     (journal 0368): the packages from the published channel, COPR on Fedora 45 or OBS on
+#     Tumbleweed, with the key fingerprint run.sh checked (build/rpm-live-test/key-fpr) and the
+#     optional expected digests of moobfs-dkms; Secure Boot, MOK and SELinux as for rpm, without
+#     the kernel upgrade
 # MOOB_VM_CPUS and MOOB_VM_MEM (MiB) size the guest, 4 and 4096 by default, for a host shared with
 # other runs; MOOB_SMP and MOOB_MEM are the same knobs under their earlier names (journal 0357).
 # With /dev/kvm writable the guest runs under KVM, otherwise under TCG emulation. MOOB_WORK is the
@@ -49,6 +54,7 @@ bench) OUT=build/bench-test GUEST=vm/bench-test/guest.sh PHASES=0 NAME=BENCH ;;
 workspace) OUT=build/workspace-test GUEST=vm/workspace-test/guest.sh PHASES=0 NAME=WORKSPACE ;;
 fm) OUT=build/fm-test GUEST=vm/fm-test/guest.sh PHASES=0 NAME=FM ;;
 rpm) OUT=build/rpm-test GUEST=vm/rpm-test/guest.sh PHASES="0 1 2" NAME=RPM ;;
+rpm-live) OUT=build/rpm-live-test GUEST=vm/rpm-test/guest.sh PHASES="0 1" NAME=RPMLIVE ;;
 *) echo "unknown MOOB_TEST ${MOOB_TEST}" >&2; exit 64 ;;
 esac
 CACHE=build/install-test	# the base image is shared by both tests
@@ -110,11 +116,12 @@ tumbleweed)
 esac
 case $DISTRO in
 fedora45 | tumbleweed)
-	[ "$NAME" = RPM ] || { echo "MOOB_DISTRO=$DISTRO: only MOOB_TEST=rpm" >&2; exit 64; }
+	[ "$NAME" = RPM ] || [ "$NAME" = RPMLIVE ] || { echo "MOOB_DISTRO=$DISTRO: only MOOB_TEST=rpm or rpm-live" >&2; exit 64; }
 	PHASES="p $PHASES"
 	;;
 *)
 	[ "$NAME" != RPM ] || { echo "MOOB_TEST=rpm: MOOB_DISTRO=fedora45 or tumbleweed" >&2; exit 64; }
+	[ "$NAME" != RPMLIVE ] || { echo "MOOB_TEST=rpm-live: MOOB_DISTRO=fedora45 or tumbleweed" >&2; exit 64; }
 	if [ "$DISTRO" != debian13 ]; then
 		[ "$NAME" = PACKAGE ] || { echo "MOOB_DISTRO=$DISTRO: only MOOB_TEST=package" >&2; exit 64; }
 		PHASES="p $PHASES"
@@ -166,7 +173,23 @@ if [ "$NAME" = RPM ]; then
 	cp vm/selinux/moobfs_layer.cil "$OUT/stage/"
 	tar -C "$OUT/stage" -cf "$OUT/rpms.tar" rpms moobfs_layer.cil
 fi
-if [ "$NAME" = PACKAGE ] || [ "$NAME" = RPM ]; then
+if [ "$NAME" = RPMLIVE ]; then
+	# The packages come from the channel; the guest gets the rule of journal 0104 and, when run.sh
+	# copied one, the expected file digests of moobfs-dkms. run.sh checked the fingerprint.
+	FPR=$(cat "$OUT/key-fpr" 2>/dev/null || true)
+	echo "$FPR" | grep -Eqx '[0-9A-F]{40}' || { log "MOOBFS_RPMLIVE_FAIL: no key fingerprint in $OUT/key-fpr (run through make rpm-live-test)"; exit 1; }
+	GUEST_ENV="$GUEST_ENV MOOB_RPM_SOURCE=channel MOOB_RPM_KEY_FPR=$FPR"
+	rm -rf "$OUT/stage"
+	mkdir -p "$OUT/stage"
+	cp vm/selinux/moobfs_layer.cil "$OUT/stage/"
+	set -- moobfs_layer.cil
+	if [ -f "$OUT/expected-digests.txt" ]; then
+		cp "$OUT/expected-digests.txt" "$OUT/stage/"
+		set -- "$@" expected-digests.txt
+	fi
+	tar -C "$OUT/stage" -cf "$OUT/rpms.tar" "$@"
+fi
+if [ "$NAME" = PACKAGE ] || [ "$NAME" = RPM ] || [ "$NAME" = RPMLIVE ]; then
 	# Secure Boot: the firmware's own code with the Microsoft keys enrolled, which accept the
 	# image's signed shim; a fresh copy of the variable store every run.
 	cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd "$OUT/vars.fd"
@@ -314,12 +337,13 @@ cp "$GUEST" "$SEED/guest.sh"
 FILES="$OUT/src.tar"
 [ "$NAME" != PACKAGE ] || FILES="$OUT/debs.tar"
 [ "$NAME" != RPM ] || FILES="$OUT/rpms.tar"
+[ "$NAME" != RPMLIVE ] || FILES="$OUT/rpms.tar"
 # shellcheck disable=SC2086   # $FILES is one or two paths without spaces
 scp -q -i "$KEY" -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
 	$FILES "$SEED/guest.sh" tester@127.0.0.1:
 n=1
 for p in $PHASES; do
-	if [ "$p" = 1 ] && { [ "$NAME" = PACKAGE ] || [ "$NAME" = RPM ]; }; then
+	if [ "$p" = 1 ] && { [ "$NAME" = PACKAGE ] || [ "$NAME" = RPM ] || [ "$NAME" = RPMLIVE ]; }; then
 		enrol_mok "$n"
 	elif [ "$n" -gt 1 ]; then
 		reboot_guest "$n"
@@ -343,5 +367,6 @@ BENCH) log "MOOBFS_BENCH_PASS: bench/ondemand.sh on a $BENCH_FS lower, Debian 13
 WORKSPACE) log "MOOBFS_WORKSPACE_PASS: moobfs mount, workspace and status on Debian 13, kernel 6.12.113, after make install; an open lower, an unlisted kernel, a layer as lower and a depth-1 mount refused; create with --create-users made the ADR-0035 layout and default ACL; agents isolated, shared files written through the group; ro and rw grants given and revoked; list counted per area as the caller; status matched /sys/module" ;;
 FM) log "MOOBFS_FM_PASS: file-manager integrations on Debian 13, kernel 6.12.113: make fm-install refused to overwrite; the core, moobfs-fm and the extension under the real Nautilus 4.0 and Nemo 3.0 typelibs showed alice's typed and xdg attributes, searched her domain through the kernel (below the domain, five terms, missing_ok), refused bob's domain, edited through the layer (an untyped value refused with EINVAL); a plain directory and the module unloaded gave plain attributes and no search" ;;
 RPM) log "MOOBFS_RPM_PASS: moobfs-dkms and moobfs-tools RPM packages on $DISTRO_NAME, kernel $(sed -n 's/^KERNEL_START: \([^;]*\);.*/\1/p' "$LOG" | head -n 1), under Secure Boot and SELinux enforcing; installed; the kernel is listed (ADR-0060), so the package's own install had DKMS build and sign the module, with nothing overridden; it was refused before its key was enrolled and loaded after; a layer over ext4 mounted with the rule of vm/selinux/moobfs_layer.cil and passed a typed attribute to the lower (the outcome under the shipped policy and the AVC records are in the log); after a kernel upgrade by the package manager to $(sed -n 's/^KERNEL_UPGRADE_INSTALLED: \([^,]*\),.*/\1/p' "$LOG" | head -n 1), DKMS had built and signed the module for it (KERNEL_UPGRADE_BUILT; on Tumbleweed by dkms.service at the first boot, after the documented administrator step ADMIN_STEP), built nothing for an unlisted kernel installed with its headers (KERNEL_UNLISTED_SKIPPED), and the layer loaded on the new kernel under Secure Boot and passed a typed attribute (KERNEL_UPGRADED); removed with the lower readable" ;;
+RPMLIVE) log "MOOBFS_RPMLIVE_PASS: moobfs-dkms and moobfs-tools from the published channel on $DISTRO_NAME ($(sed -n 's/^CHANNEL_INSTALL: //p' "$LOG" | head -n 1)), kernel $(sed -n 's/^KERNEL_START: \([^;]*\);.*/\1/p' "$LOG" | head -n 1), under Secure Boot and SELinux enforcing; the key was imported only after its fingerprint matched, nothing installed unsigned, both packages came from the channel signed by that key (CHANNEL_ORIGIN, CHANNEL_SIGNATURE, CHANNEL_SIGNED); $(sed -n 's/^CHANNEL_DIGESTS: //p' "$LOG" | head -n 1); the package's install had DKMS build and sign the module for the listed kernel; refused before its key was enrolled and loaded after; a layer over ext4 passed a typed attribute with vm/selinux/moobfs_layer.cil; on Tumbleweed after the administrator step ADMIN_STEP; removed with the repository" ;;
 CONTAINER) log "MOOBFS_CONTAINER_PASS: docs/container-integration.md followed on Debian 13 with Docker and Podman" ;;
 esac

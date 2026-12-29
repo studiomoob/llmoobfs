@@ -383,6 +383,7 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0365 — v0.8.0-experimental: the release commit, prepared before the campaign; the tag and the release](0365-v0-8-0-release-preparation.md)
 - [0366 — Debian's 6.12.111, 6.12.113 and 6.12.115 from trixie-security's snapshot of 2026-12-15, after Debian's mirrors dropped them](0366-debian-6-12-kernels-from-snapshot.md)
 - [0367 — The distribution package tests' pins against permanent archives: Fedora's start kernel of `make rpm-test` from Koji; Tumbleweed's pins expire](0367-distro-package-pins-from-archives.md)
+- [0368 — `make rpm-live-test`: the RPM packages from the COPR and OBS channels in a VM (in progress, waits for the channels)](0368-rpm-live-test.md)
 - [0369 — Debian's 6.12.122 prepared for the matrix, to merge after the tag; M1 left out from 6.12.117 (issue #254), vm-test, fstests and KASAN passed](0369-debian-6-12-122-prepared.md)
 - [0371 — M1: a hole past the object's end in `moob_iomap_begin()`, so FIEMAP works on 6.12.117 and later (issue 254)](0371-m1-fiemap-hole-past-end.md)
 - [0372 — The use-driven phase: ADR-0061 (proposed), a comparison harness for agents through MCP with several users on one tree](0372-use-driven-comparison-adr.md)
