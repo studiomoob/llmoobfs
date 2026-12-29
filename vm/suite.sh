@@ -4462,8 +4462,10 @@ if want checkerror; then
 # reloaded live with an error segment over the directory blocks of domh/bad and domf/bad and
 # over the external ACL block of acl/a/t1, found with debugfs; on btrfs and XFS (the prepared
 # lowers, behind the same dm-linear) the whole device errors, and the control files and the
-# domain directories are held open so that only uncached lookups fail. Caches are dropped and
-# the lower is probed (the fault must reach it). Lowers mounted noatime: a read must not dirty
+# domain directories are held open so that only uncached lookups fail. The lower is mounted
+# again after the tree is written, caches are dropped and the lower is probed: the fault must
+# reach it, except on btrfs, whose metadata drop_caches does not free (journal 0392), where the
+# step says so and runs case 5 only. Lowers mounted noatime: a read must not dirty
 # an inode a failing device would have to write. Uid 1001 queries, through tests/scoped.c:
 # (1) a scoped query on the homogeneous domain domh: QUERY2 (one page and paged one result at a
 #     time), QUERY2_BATCH and QUERY3 fail with EIO, the tracepoint moobfs_query_check_error
@@ -4532,6 +4534,8 @@ cetable() {
     if [ "$pos" -lt "$tot" ]; then echo "$pos $((tot - pos)) linear $d $pos"; fi
 }
 ce_l=$LOWER/ce
+ce_btrfs=
+ce_where='ext4 (an error segment over two directory blocks and an ACL block), XFS (the whole device erroring)'
 for fs in ext4 btrfs xfs; do
     case $fs in
     ext4) dev=$DEV_SCRATCH; ce_opts=noatime,errors=continue
@@ -4559,6 +4563,9 @@ for fs in ext4 btrfs xfs; do
         mkdir "$ce_l/fill" && for i in $(seq 1 600); do : > "$ce_l/fill/f$i" || break; done || fail ce-btrfs-fill
     fi
     find "$ce_l" -type d -exec chmod 755 {} + || fail "ce-$fs-modes"
+    # mounted again: blocks written through the journal stay attached to it (jbd2's checkpoint
+    # list, XFS's AIL) and drop_caches cannot free them; read back after a mount, they can go
+    umount "$LOWER" && mount -t "$fs" -o "$ce_opts" /dev/mapper/ce "$LOWER" || fail "ce-$fs-lower-remount"
     # index_idle: no domain is released by the shrinker that drop_caches runs
     mount -t moobfs_layer -o lower="$ce_l",domain_depth=1,index_idle=86400 none "$LAYER" || fail "ce-$fs-mount"
     "$BIN/query" "$LAYER" info | grep -q 'fallback_domains=0' || fail "ce-$fs-not-homogeneous"
@@ -4609,41 +4616,62 @@ for fs in ext4 btrfs xfs; do
     fi
     "$TOOLS/dmsetup" suspend --nolockfs ce && echo "$ce_tbl" | "$TOOLS/dmsetup" reload ce && "$TOOLS/dmsetup" resume ce ||
         { echo "$ce_tbl"; fail "ce-$fs-reload-error"; }
-    echo 3 > /proc/sys/vm/drop_caches
-    ! [ -e "$ce_l/domh/bad/t0" ] && ! [ -e "$ce_l/domf/bad/t0" ] || fail "ce-$fs-fault-not-effective (the lower still reads the directories)"
-    # (1) entitled: refused with EIO
-    cetr
-    ceq h1 1001 "$LAYER/domh" kind note codename
-    ceeio h1
-    ceq h1p 1001 -l 1 "$LAYER/domh" kind note codename
-    ceeio h1p
-    [ "$ce_tr" = 1 ] || fail "ce-$fs-no-tracepoint (moobfs_query_check_error)"
-    [ "$(cetc 'stage=lookup reported=1')" -gt 0 ] || { cat "$TR/trace"; fail "ce-$fs-h1-trace"; }
-    cerel h1
-    ceq hc 1001 "$LAYER/domh/ok" kind note codename
-    ceok hc 'c0 '
-    # (2) not entitled: left out, the administrator told
-    cetr
-    ceq f1 1001 -n "$LAYER/domf" kind note codename
-    ceok f1 'ok/c0 '
-    ceq f1s 1001 "$LAYER/domf" kind note codename
-    ceok f1s 'ok/c0 '
-    [ "$(cetc 'stage=lookup reported=0')" -gt 0 ] && [ "$(cetc 'reported=1')" -eq 0 ] || { cat "$TR/trace"; fail "ce-$fs-f1-trace"; }
-    # (4) no disclosure
-    ceq x1 1001 -n "$LAYER/domf" secret xyz codename
-    ceq n1 1001 -n "$LAYER/domf" secret none codename
-    cmp -s /tmp/ce-x1.txt /tmp/ce-n1.txt ||
-        { cat /tmp/ce-x1.txt; echo; cat /tmp/ce-n1.txt; fail "ce-$fs-disclosure (the reply depends on the value of a file the caller may not read)"; }
-    cerel f1
-    # (3) the mount-wide QUERY, as root
-    cetr
-    "$BIN/query" "$LAYER" kind eq string note > /tmp/ce-v1.txt || fail "ce-$fs-v1"
-    [ "$(cut -f2 /tmp/ce-v1.txt | sed 's|^/||' | LC_ALL=C sort | tr '\n' ' ')" = "$ce_v1ok" ] ||
-        { cat /tmp/ce-v1.txt "$TR/trace"; fail "ce-$fs-v1-answer"; }
-    if [ $fs = ext4 ]; then
-        [ "$(cetc 'stage=permission reported=0')" -gt 0 ] || { cat "$TR/trace"; fail ce-ext4-acl-trace; }
+    # XFS frees its buffers and reclaimable inodes over several passes: drop and probe again,
+    # up to ten times, until neither faulted directory can be read on the lower
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        echo 3 > /proc/sys/vm/drop_caches
+        if ! [ -e "$ce_l/domh/bad/t0" ] && ! [ -e "$ce_l/domf/bad/t0" ]; then echo "checkerror $fs: fault reached after $i drop(s)"; break; fi
+        sleep 1
+    done
+    ce_reached=1
+    if [ -e "$ce_l/domh/bad/t0" ] || [ -e "$ce_l/domf/bad/t0" ]; then
+        # btrfs keeps its metadata in extent buffers that hold their folios, which drop_caches
+        # does not free (on 6.12.111 the btrfs_extent_buffer slab kept its count): the lookups
+        # never reach the failing device. Elsewhere this is a failure of the step.
+        [ $fs = btrfs ] || fail "ce-$fs-fault-not-effective (the lower still reads the directories)"
+        ce_reached=0
+        ce_btrfs=" btrfs: the fault did not reach the lookups (metadata cached), cases 1 to 4 not run there;"
+    elif [ $fs = btrfs ]; then
+        ce_where="$ce_where, btrfs (the whole device erroring)"
     fi
-    [ "$(cetc 'reported=1')" -eq 0 ] || { cat "$TR/trace"; fail "ce-$fs-v1-trace"; }
+    if [ "$ce_reached" = 1 ]; then
+        # (1) entitled: refused with EIO
+        cetr
+        ceq h1 1001 "$LAYER/domh" kind note codename
+        ceeio h1
+        ceq h1p 1001 -l 1 "$LAYER/domh" kind note codename
+        ceeio h1p
+        [ "$ce_tr" = 1 ] || fail "ce-$fs-no-tracepoint (moobfs_query_check_error)"
+        [ "$(cetc 'stage=lookup reported=1')" -gt 0 ] || { cat "$TR/trace"; fail "ce-$fs-h1-trace"; }
+        cerel h1
+        echo "checkerror $fs: case 1 refused with EIO, tracepoint: $(cetc 'stage=lookup reported=1') lookup errors reported"
+        ceq hc 1001 "$LAYER/domh/ok" kind note codename
+        ceok hc 'c0 '
+        # (2) not entitled: left out, the administrator told
+        cetr
+        ceq f1 1001 -n "$LAYER/domf" kind note codename
+        ceok f1 'ok/c0 '
+        ceq f1s 1001 "$LAYER/domf" kind note codename
+        ceok f1s 'ok/c0 '
+        [ "$(cetc 'stage=lookup reported=0')" -gt 0 ] && [ "$(cetc 'reported=1')" -eq 0 ] || { cat "$TR/trace"; fail "ce-$fs-f1-trace"; }
+        # (4) no disclosure
+        ceq x1 1001 -n "$LAYER/domf" secret xyz codename
+        ceq n1 1001 -n "$LAYER/domf" secret none codename
+        cmp -s /tmp/ce-x1.txt /tmp/ce-n1.txt ||
+            { cat /tmp/ce-x1.txt; echo; cat /tmp/ce-n1.txt; fail "ce-$fs-disclosure (the reply depends on the value of a file the caller may not read)"; }
+        cerel f1
+        echo "checkerror $fs: cases 2 and 4 answered ok/c0, tracepoint: $(cetc 'stage=lookup reported=0') lookup errors left out, $(cetc 'reported=1') reported"
+        # (3) the mount-wide QUERY, as root
+        cetr
+        "$BIN/query" "$LAYER" kind eq string note > /tmp/ce-v1.txt || fail "ce-$fs-v1"
+        [ "$(cut -f2 /tmp/ce-v1.txt | sed 's|^/||' | LC_ALL=C sort | tr '\n' ' ')" = "$ce_v1ok" ] ||
+            { cat /tmp/ce-v1.txt "$TR/trace"; fail "ce-$fs-v1-answer"; }
+        if [ $fs = ext4 ]; then
+            [ "$(cetc 'stage=permission reported=0')" -gt 0 ] || { cat "$TR/trace"; fail ce-ext4-acl-trace; }
+        fi
+        [ "$(cetc 'reported=1')" -eq 0 ] || { cat "$TR/trace"; fail "ce-$fs-v1-trace"; }
+        echo "checkerror $fs: case 3 (QUERY as root) answered $ce_v1ok tracepoint: $(cetc 'stage=lookup reported=0') lookup, $(cetc 'stage=permission reported=0') permission errors left out"
+    fi
     tr_off moobfs_query_check_error
     "$TOOLS/dmsetup" suspend --nolockfs ce && "$TOOLS/dmsetup" reload ce --table "0 $sz linear $dev 0" && "$TOOLS/dmsetup" resume ce ||
         fail "ce-$fs-reload-linear"
@@ -4654,7 +4682,7 @@ for fs in ext4 btrfs xfs; do
     fi
 done
 rm -rf "$ce_bin" /tmp/ce-*.txt
-echo "CHECKERROR_PASS: on ext4 (an error segment over two directory blocks and an ACL block), btrfs and XFS (the whole device erroring), with caches dropped: a scoped query on a homogeneous domain failed with EIO (QUERY2 paged and not, QUERY2_BATCH, QUERY3) and its control answered; in fallback the call succeeded without the files it could not check, unflagged and scoped, and the mount-wide QUERY as root left them out (on ext4 also a file whose ACL could not be read, stage permission); the tracepoint moobfs_query_check_error said which; a query naming another uid's value in a closed directory and one naming no value replied the same, with and without the fault; ELOOP, EXDEV and ENOENT stayed silent omissions (ADR-0065 cases 1 to 5)"
+echo "CHECKERROR_PASS:$ce_btrfs on $ce_where, with caches dropped: a scoped query on a homogeneous domain failed with EIO (QUERY2 paged and not, QUERY2_BATCH, QUERY3) and its control answered; in fallback the call succeeded without the files it could not check, unflagged and scoped, and the mount-wide QUERY as root left them out (on ext4 also a file whose ACL could not be read, stage permission); the tracepoint moobfs_query_check_error said which; a query naming another uid's value in a closed directory and one naming no value replied the same, with and without the fault; on ext4, btrfs and XFS, ELOOP, EXDEV and ENOENT stayed silent omissions (ADR-0065 cases 1 to 5)"
 fi
 if want pylib && ! command -v python3 > /dev/null 2>&1; then
     echo "PYLIB_SKIPPED: no python3 in this guest (the KASAN harness boots the host's root)"
