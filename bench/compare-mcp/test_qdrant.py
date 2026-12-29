@@ -73,8 +73,8 @@ class FakeQdrant:
 
         class H(http.server.BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
-            # one segment per response: headers and body written apart would meet delayed
-            # acknowledgement on Linux's loopback (Nagle), 40 ms per request
+            # one segment per response: headers and body written apart stalled the tests on
+            # Linux's loopback (Nagle's algorithm meeting delayed acknowledgement)
             wbufsize = 1 << 16
             disable_nagle_algorithm = True
 
