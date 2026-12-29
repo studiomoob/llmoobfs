@@ -215,6 +215,7 @@ static int cmd_errors(char **argv)
 	struct moob_query2_batch b;
 	struct moob_query3 q3;
 	__u8 cur[MOOB_QUERY2_CURSOR];
+	const char *e;
 
 	if (root < 0 || fd < 0)
 		return 66;
@@ -241,7 +242,8 @@ static int cmd_errors(char **argv)
 	printf("q2-report-root %s\n", q2e(root, &q));
 	/* without the flag the reply's out_flags stays 0 */
 	base(&q, 0, LIMIT, attr, NULL, res[0]);
-	printf("q2-plain %s out=%llu\n", q2e(fd, &q), (unsigned long long)q.out_flags);
+	e = q2e(fd, &q);	/* before the fields are read: argument order is unspecified */
+	printf("q2-plain %s out=%llu\n", e, (unsigned long long)q.out_flags);
 
 	/* QUERY3: base.out_flags on input */
 	memset(&q3, 0, sizeof(q3));
@@ -276,13 +278,15 @@ static int cmd_errors(char **argv)
 
 	/* the cursor does not cover the flag: a page of either continues with the other */
 	base(&q, MOOB_QUERY2_F_REPORT, 1, attr, NULL, res[0]);
-	printf("cursor-report-page1 %s truncated=%u\n", q2e(fd, &q), q.truncated);
+	e = q2e(fd, &q);
+	printf("cursor-report-page1 %s truncated=%u\n", e, q.truncated);
 	memcpy(cur, q.cursor, sizeof(cur));
 	base(&q, 0, 1, attr, NULL, res[0]);
 	memcpy(q.cursor, cur, sizeof(cur));
 	printf("cursor-report-to-plain %s\n", q2e(fd, &q));
 	base(&q, 0, 1, attr, NULL, res[0]);
-	printf("cursor-plain-page1 %s truncated=%u\n", q2e(fd, &q), q.truncated);
+	e = q2e(fd, &q);
+	printf("cursor-plain-page1 %s truncated=%u\n", e, q.truncated);
 	memcpy(cur, q.cursor, sizeof(cur));
 	base(&q, MOOB_QUERY2_F_REPORT, 1, attr, NULL, res[0]);
 	memcpy(q.cursor, cur, sizeof(cur));
