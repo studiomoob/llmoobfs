@@ -199,6 +199,7 @@ class SqlRoot:
     def __init__(self, root):
         if STATE is None:
             raise SystemExit("sql-root: no state directory (backends.configure)")
+        self.tree = root            # Q6 and R: the lower, as the floor
         self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.s.connect(os.path.join(STATE, "sock", "broker.sock"))
         self.f = self.s.makefile("rwb")
@@ -223,6 +224,7 @@ class SqlUser:
     def __init__(self, root):
         if STATE is None:
             raise SystemExit("sql-user: no state directory (backends.configure)")
+        self.tree = root
         self.db = sqlindex.open_db(os.path.join(STATE, f"u{os.getuid()}", "index.db"))
 
     def query(self, domain, terms, order=None, limit=None, cursor=None, scope=None):

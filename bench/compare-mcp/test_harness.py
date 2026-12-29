@@ -426,6 +426,30 @@ class FuseClient(unittest.TestCase):
             self.assertEqual(cm.exception.errno, errno.E2BIG)
 
 
+class BackendTree(unittest.TestCase):
+    """Every back end names the tree its agent lists and reads (agents.run_agent uses be.tree;
+    the SQL back ends lacked it when phase 3 was rebased on phase 2, journal 0389)."""
+
+    def test_sql_backends_keep_the_lower(self):
+        import socket
+        import backends
+        with tempfile.TemporaryDirectory(dir="/tmp") as d:
+            os.makedirs(os.path.join(d, "sock"))
+            os.makedirs(os.path.join(d, f"u{os.getuid()}"))
+            sx.open_db(os.path.join(d, f"u{os.getuid()}", "index.db"), write=True).close()
+            srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            srv.bind(os.path.join(d, "sock", "broker.sock"))
+            srv.listen(1)
+            old = backends.STATE
+            backends.configure(d)
+            try:
+                for cls in (backends.SqlRoot, backends.SqlUser, backends.Floor):
+                    self.assertEqual(cls("/lower").tree, "/lower", cls.name)
+            finally:
+                backends.configure(old)
+                srv.close()
+
+
 class DryRun(unittest.TestCase):
     def test_prints_plan(self):
         import harness
