@@ -3664,3 +3664,32 @@ three rounds of journal 0402 rest on, read on the test host in the KASAN pins' t
   `moobl_permission()` that is the lower directory's answer, which is the first of the two
   guards the isolating creation round removes.
 - Journals 0332, 0334, 0335 and 0358 for E5's count and cost; no new source.
+
+## 124. Reporting files a query did not evaluate (ADR-0063 feature 1, journal 0393)
+
+Read on 2026-12-29 in the sources of the kernels the suite builds for (Linux 6.12.116 and
+7.3.4, the same lines in both), for how a kernel interface tells user space that an answer is
+incomplete without saying what is missing, and how it adds a request flag without breaking older
+callers. ADR-0063 §3 (section 116 here) gives the prior art of the decision itself.
+
+- Linux 6.12.116, `fs/notify/notification.c`, `fsnotify_insert_event()`: when a group's queue
+  is full, one preallocated `overflow_event` (`FS_Q_OVERFLOW`, exported as `FAN_Q_OVERFLOW` in
+  `include/uapi/linux/fanotify.h` and `IN_Q_OVERFLOW` in `include/uapi/linux/inotify.h`) is
+  queued once and not again while it is pending: one fixed-cost signal that events were lost,
+  saying nothing about which. `MOOB_QUERY2_OUT_UNEVALUATED` is the same kind of signal: one bit,
+  O(1), and the client decides how to recover (fanotify users rescan; here, a walk as the
+  caller).
+  [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/fs/notify/notification.c?h=v6.12.116)
+- Linux 6.12.116, `include/uapi/linux/stat.h`, `struct statx`: `stx_mask` says which fields
+  were filled and `stx_attributes_mask` which attribute bits the filesystem supports, so that
+  "not set" and "not known" differ. The same split here: `GET_INFO`'s
+  `MOOB_FLAG_QUERY_REPORT` says the module can report, and only then does a clear
+  `MOOB_QUERY2_OUT_UNEVALUATED` mean "nothing left out"; the library's `last_unevaluated` is
+  `None` when the module did not say.
+  [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/uapi/linux/stat.h?h=v6.12.116)
+- Linux 6.12.116, `fs/xfs/xfs_ioctl.c`, `xfs_bulk_ireq_setup()`: a bulkstat request with a flag
+  outside `XFS_BULK_IREQ_FLAGS_ALL`, or a nonzero reserved field, is `EINVAL`; a flag added
+  later (`XFS_BULK_IREQ_NREXT64`) is thus refused by older kernels, and callers retry without
+  it. `MOOB_QUERY2_F_REPORT` follows that pattern (the library sends the request again without
+  the flag after `EINVAL`, once, and remembers).
+  [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/fs/xfs/xfs_ioctl.c?h=v6.12.116)

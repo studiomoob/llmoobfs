@@ -72,6 +72,11 @@ of the index. A change of mode, owner, group or ACL of `D` itself marks the part
 re-evaluate"; the next query to that partition re-evaluates all entries before answering
 (cost linear in the size of the domain, paid once per change).
 
+*Note, 2026-12-29 (ADR-0063 feature 1, journal 0393; implemented on a branch and tested in the
+VM suite, step `queryreport`):* a heterogeneous file still appears in no v2 answer, but a
+request with `MOOB_QUERY2_F_REPORT` is told, by `MOOB_QUERY2_OUT_UNEVALUATED`, that its domain
+holds such files (§4.8). Without the flag the absence stays silent, as above.
+
 **Q2a implementation (2026-10-11, journal 0035), differences from the text above.** The
 proposal remains recorded as above; the implemented behavior is this:
 
@@ -368,7 +373,8 @@ when the feature was implemented (2026-12-18, journal 0354). Accepted on 2026-12
 tested, and where, is recorded in journal 0354.
 
 `QUERY2`, `QUERY2_BATCH` and `QUERY3` requests may set `MOOB_QUERY2_F_SCOPED` (bit 0 of `flags`;
-`base.flags` in `QUERY3`). Other bits of `flags` stay zero (`EINVAL`).
+`base.flags` in `QUERY3`). Other bits of `flags` stay zero (`EINVAL`). (*Note, 2026-12-29,
+journal 0393:* bit 1, `MOOB_QUERY2_F_REPORT`, is defined since, §4.8; it may go with this flag.)
 
 - With the flag, the descriptor may be the domain directory `D` or a directory `S` below it, in
   the same domain. A descriptor that is neither, or a directory above the domain depth, gets
@@ -437,6 +443,64 @@ tested, and where, is recorded in journal 0354.
   not its name.
 - *Candidates the pre-filter refuses* take no room in a chunk when they hold no inode or dentry
   reference to drop; they do not count toward `limit` or `truncated`.
+
+### 4.8 Reporting files no answer evaluated (ADR-0063 feature 1)
+
+Accepted by the maintainer on 2026-12-29 (ADR-0063 option B first, as feature 1; option C,
+partitions by permission signature, only after this feature's evidence). Written with the
+code, the same day, on the branch `claudiofp/adr0063-feature1` (journal 0393), not yet on
+`main`; what was tested, and where, is recorded in journal 0393.
+
+`QUERY2`, `QUERY2_BATCH` and `QUERY3` requests may set `MOOB_QUERY2_F_REPORT` (bit 1 of
+`flags`; `base.flags` in `QUERY3`), alone or with `MOOB_QUERY2_F_SCOPED`. Other bits of `flags`
+stay zero (`EINVAL`).
+
+- The field `reserved[0]` of `struct moob_query2` is renamed `out_flags`; `reserved` keeps
+  `reserved[1..3]` as `reserved[0..2]`. Size, offsets and command numbers are unchanged.
+  `out_flags` must be zero in every request (`EINVAL`), as `reserved[0]` was, flagged or not.
+- With the flag, a successful reply sets `MOOB_QUERY2_OUT_UNEVALUATED` (bit 0 of `out_flags`)
+  when the domain held, as the call began or as it ended, at least one indexed file in its
+  heterogeneous partition (§3): a file that fails the homogeneity rule, has more than one name,
+  or holds a record left there until its next change (§3, Q2a notes). Such files are in no
+  answer, homogeneous or in fallback, and no query evaluated them for the caller. The bit means
+  "the answer may lack files the caller could read"; it is not set because of files the caller
+  cannot read that the rule admits (fallback's per-result checks), and it does not say whether
+  the caller could read the files it covers.
+- The bit depends only on the domain: not on the terms, the order, the cursor, the projection,
+  the scope or the caller's credentials. A scoped request may get it when no such file lies
+  below its scope. Its cost is one counter read, O(1): no file is walked or checked for it.
+- Without the flag `out_flags` stays 0 and nothing else changes. In a batch the flag is per
+  request (a batch may flag some requests and not others; the scoped flag stays all or none,
+  §4.7); each request's reply carries its own bit.
+- The cursor digest does not cover the flag: a cursor from a flagged request continues an
+  unflagged one and the reverse, since the results are the same.
+- A file outside every domain's partition (one that could not be placed, kept moving, or lies
+  above every domain; §3) is counted in no domain and does not set the bit.
+- `GET_INFO` sets `MOOB_FLAG_QUERY_REPORT` (0x100) wherever it sets `MOOB_FLAG_QUERY_SCOPED`.
+- Compatibility: an addition. A module older than this feature refuses the flag with `EINVAL`
+  (an unknown bit of `flags`), on the domain directory and, with the scoped flag, below it; a
+  client tells that apart from an invalid request by `GET_INFO` or by sending the same request
+  without the flag. Older clients never set the flag, so they get the same answers, cost,
+  cursors and an `out_flags` of 0. Source code that named `reserved[3]` of `struct moob_query2`
+  no longer compiles (the array has three elements); binary layout is unchanged.
+- The disclosure accepted by ADR-0063 (option B): a caller that may open the domain directory
+  can poll the bit and learn when the first file of the domain that fails the rule appears or
+  the last goes, one bit per call, the kind of write-activity channel recorded as ADR-0011 F1
+  and stage-3 exception R2, narrower than both. It says nothing about any file's values.
+- Clients complete or flag the answer; the kernel only reports (ADR-0063 §8). The Python
+  library's `Domain(unevaluated=...)` reports the bit (`last_unevaluated`) or, with `"walk"`,
+  answers instead from a walk of the directory as the caller (`moobfs.scan` with
+  `rule=False`); `Scope` reports only; the MCP server says `"unevaluated"` in `query`'s reply,
+  with a note, and with `--complete` answers from the walk. `find()` does not set the flag.
+
+**Implementation (2026-12-29, journal 0393), within the text above.** `struct moobl_domain`
+counts the records of its heterogeneous partition (`hetero`), kept under the index lock where a
+record's partition changes (`rec_set_partition()`) or a record is freed
+(`inode_rec_put_if_empty()`), beside the mount-wide `hetero_count`; the outside part's record
+counts what is placed in no domain. `query2_exec()` reads the count with the domain pinned
+(`query_sem` held for reading) before `query_run()` and after it, since `query_run()` may yield
+`query_sem` between chunks, and sets the bit if either read was nonzero. No lock is added or
+held longer.
 
 ## 5. Rename across domains
 
