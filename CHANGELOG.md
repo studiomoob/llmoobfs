@@ -14,6 +14,18 @@
   the whole device on XFS and, on 7.3.4, btrfs; on 6.12 btrfs's metadata stays cached),
   with a negative round; `docs/spec-query-v2.md` §4.2 and `docs/spec-m3.md` carry dated notes.
 
+- **ADR-0063, ADR-0064 and ADR-0065 accepted** by the maintainer on 2026-12-29 (journal 0394).
+  ADR-0063 (E16, planned): path "B then C", feature 1 a one-bit "files not evaluated for you"
+  signal in the reply, completed or reported by the Python library and the MCP server, in
+  progress on a branch; feature 2, partitions by permission signature, only after feature 1's
+  evidence. ADR-0064 (E17, planned): ai-memory and other one-user servers by option C (writes
+  through their own server, a sidecar mirroring grants into groups and ACLs, reads through
+  `moobfs.mcp` as each uid), option A once as a transparency check; LangGraph in process only,
+  no `langgraph-api`; Graphiti kept, its LLM-bound writes noted as a cost. ADR-0065 (E18):
+  option E as a correction, tracepoint only, whole-call failure; implemented in pull request
+  283 (journal 0392), merged on 2026-12-29; E18 done. Status lines, dated decision sections, ROADMAP, comparisons,
+  references and retired claims updated. Documentation only.
+
 - **Python library 0.1.1: replacing an item keeps a narrower mode, owner and ACL** (journal
   0387, security advisory
   [GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj)): `publish(..., replace=True)`, and with it `MoobStore.put` and the MCP `write` tool with

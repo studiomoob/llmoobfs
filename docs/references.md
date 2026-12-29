@@ -3022,7 +3022,7 @@ as not to collide with them.
   GitHub CLI 2.106.0 (read on 2026-12-28 from
   <https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md>), so the
   release workflow installs neither.
-## 116. Heterogeneous files in query answers (ADR-0063, journal 0385, proposed)
+## 116. Heterogeneous files in query answers (ADR-0063, journal 0385, accepted 2026-12-29)
 
 Numbered 116 because §112 to §115 may be taken on branches not yet merged on 2026-12-28. Read on
 2026-12-28 for ADR-0063; nothing here was measured. Already cited and reused: §2 "The
@@ -3149,7 +3149,7 @@ services are the same.
   Snapshot20261221 image (7.3.9) is no longer listed; its SHA-256
   `79fcb851cb84e67f644559b48cede7806fa35de3ca29bda75f800080d3a51d5c` was read from its `.sha256`
   file on 2026-12-23 (journal 0367's note).
-## 121. Errors while checking query results (ADR-0065, journal 0390, proposed)
+## 121. Errors while checking query results (ADR-0065, journal 0390, accepted 2026-12-29)
 
 Numbered 121 because §112 to §120 may be taken on branches not yet merged on 2026-12-28. Read on
 2026-12-28 for ADR-0065 (issue #269); nothing here was measured. Kernel sources: Linux 7.3.4, the
@@ -3244,7 +3244,7 @@ table with composite indexes of journal 0047.
   for explicit transactions; the per-connection statement cache, `cached_statements`) and
   [`ctypes`](https://docs.python.org/3/library/ctypes.html) (`CDLL(None, use_errno=True)`,
   `get_errno()`), for the system calls without a binding.
-## 117. Agent memory frameworks on two back ends (ADR-0064, journal 0386, proposed)
+## 117. Agent memory frameworks on two back ends (ADR-0064, journal 0386, accepted 2026-12-29)
 
 Numbers 112 to 116 are taken by other open branches (among them journal 0379's harness, §113,
 ADR-0062's attestations, §115, and ADR-0063, §116); this section is 117 so that they do not
