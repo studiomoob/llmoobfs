@@ -1,9 +1,11 @@
 # ADR-0065 — Errors while checking query results
 
-Date: 2026-12-28. Status: **proposed** (journal
-[0390](../history/0390-errors-while-checking-query-results.md)); the maintainer decides. Nothing
-is changed by this ADR: `layer/`, `kernel/`, the UAPI and the tools are as they were. Issue
-[#269](https://github.com/studiomoob/llmoobfs/issues/269).
+Date: 2026-12-28. Status: **accepted (2026-12-29); implementation in pull request 283 (journal
+0392)**, option E as a correction (§10, journal
+[0394](../history/0394-adr-0063-0064-0065-accepted.md)). Proposed on 2026-12-28 (journal
+[0390](../history/0390-errors-while-checking-query-results.md)); the text below is the proposal
+as accepted, with the decisions of §10. This ADR itself changes nothing: `layer/`, `kernel/`, the
+UAPI and the tools are as they were. Issue [#269](https://github.com/studiomoob/llmoobfs/issues/269).
 
 Estimated effort (estimates of work, not calendar time): this ADR S. If the recommendation is
 accepted, its implementation M: the kernel change S, the specification text S, the fault-injection
@@ -320,3 +322,21 @@ block, and it was not assessed. Recorded for the security roadmap; E does not ch
   `fserror_report()` on 7.x) would not disclose values, and could join ADR-0063's bit later;
   it is not proposed here.
 - Any change to the homogeneity rule or to ADR-0063's proposals.
+
+## 10. Decision (2026-12-29)
+
+The maintainer accepted this ADR on 2026-12-29 (journal 0394), answering §6:
+
+1. **Option E**, decide by entitlement: an operational error refuses the call where the caller is
+   entitled to the file without the failing step; elsewhere the candidate is left out (fail
+   closed) and the event goes to the administrator.
+2. **A correction, not a kernel feature:** the code is brought in line with `docs/spec-m3.md`
+   under `AGENTS.md`'s process for kernel corrections, outside ADR-0042 decision 3's queue of
+   kernel features.
+3. **A tracepoint only,** no `GET_INFO` counter.
+4. **Pagination:** the whole call fails, as for `ENOMEM`; no partial prefix.
+
+Two more decisions were taken with the implementation and are recorded in its journal,
+0392, on that pull request's branch: the tracepoint has a fifth field,
+`reported`, beside the four of §4 E; and `EINTR` refuses the call, as `ENOMEM` does (§4 E, case
+2). The implementation is pull request 283, open on 2026-12-29.

@@ -1,7 +1,10 @@
 # ADR-0063 — Heterogeneous files in query answers
 
-Date: 2026-12-28. Status: **proposed** (journal [0385](../history/0385-heterogeneous-files-adr.md));
-the maintainer decides. Nothing is changed by this ADR: `layer/`, `kernel/`, the UAPI and the
+Date: 2026-12-28. Status: **accepted** (note of 2026-12-29: accepted by the maintainer on
+2026-12-29, path "B then C", §10, journal [0394](../history/0394-adr-0063-0064-0065-accepted.md));
+feature 1 in progress, not implemented. Proposed on 2026-12-28 (journal
+[0385](../history/0385-heterogeneous-files-adr.md)); the text below is the proposal as accepted,
+with the decision of §10. This ADR itself changes nothing: `layer/`, `kernel/`, the UAPI and the
 tools are as they were. Issue [#272](https://github.com/studiomoob/llmoobfs/issues/272).
 
 Estimated effort (estimates of work, not calendar time): this ADR M. If the recommendation is
@@ -328,3 +331,19 @@ channel ADR-0009 was accepted to close.
 - The harness's realistic series reports misses as signalled or silent from feature 1 on.
 - Issue #269 is independent: if decided as "return the error", option C's representative check
   inherits it.
+
+## 10. Decision (2026-12-29)
+
+The maintainer accepted the recommendation of §6, path "B then C" (journal 0394):
+
+1. **Feature 1 is option B.** A one-bit signal in the reply, "files not evaluated for you", read
+   from a per-domain counter, O(1) per call. The Python library and the MCP server complete a
+   signalled answer with a walk as the caller or say that the answer is incomplete; the kernel
+   only reports. Option D's documentation goes in the same batch. It is the next kernel feature
+   under ADR-0042 decision 3, with its specification in `docs/spec-query-v2.md` first.
+2. **Feature 2 is option C,** partitions by permission signature, and starts only after
+   feature 1's evidence (the harness's misses classified as signalled or silent). It keeps its
+   own batch, with KASAN and lockdep at once.
+3. Options A and E are not taken.
+
+Feature 1 started on 2026-12-29 on its own branch; nothing of it is implemented on `main` yet.

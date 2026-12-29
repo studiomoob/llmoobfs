@@ -1,6 +1,9 @@
 # ADR-0064 — Agent memory frameworks on two back ends: permission as an application filter vs. permission from the filesystem
 
-Date: 2026-12-28. Status: **proposed**. Estimated effort: L (a week or more) for the whole
+Date: 2026-12-28. Status: **accepted** (note of 2026-12-29: accepted by the maintainer on
+2026-12-29, with the answers to §10 recorded in "Decision (2026-12-29)" below, journal
+[0394](../history/0394-adr-0063-0064-0065-accepted.md); proposed on 2026-12-28, the text below
+is the proposal as accepted). Estimated effort: L (a week or more) for the whole
 track, split by phase in §8. This is an estimate, not labor time. No `layer/`, UAPI or on-disk
 change. A change that the results call for goes through §9. Nothing in this ADR is measured.
 Journal 0386 records the offline prototype and the smoke runs, under the same proposal.
@@ -299,17 +302,33 @@ These are ADR-0061 §10's rules. In addition:
 
 ## 10. Questions for the maintainer
 
-1. Option C for ai-memory (§4), with A as a transparency check?
+1. Option C for ai-memory (§4), with A as a transparency check? *Answered on 2026-12-29:* yes.
 2. Run the LangGraph handler inside `langgraph-api` (Elastic-2.0) in phase 4, or keep the
-   in-process handler only?
+   in-process handler only? *Answered on 2026-12-29:* in-process only.
 3. Keep Graphiti in phase 4, given Zep's deprecation and its LLM-bound write path, or drop it
-   after mem0?
+   after mem0? *Answered on 2026-12-29:* kept, its LLM-bound writes noted as a cost.
 4. Should `MoobStore.put` keep a narrower existing mode on replace (§2 note)? That is a
    library change with its own journal, independent of this track. *Answered on 2026-12-28:*
    yes, in 0.1.1 (journal 0387, [GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj)).
 
+## Decision (2026-12-29)
+
+The maintainer accepted this ADR on 2026-12-29 (journal 0394), with these choices:
+
+1. **Frameworks that run as one server for one user** (ai-memory, and any other of §4's kind):
+   option C. Writes go through the framework's own server, run as documented and unchanged; a
+   sidecar mirrors its grants into groups and ACLs; agents read and query through `moobfs.mcp`
+   as their own uids. The sidecar's lag is charged to MoobFS as a grant and revocation window.
+   Option A (one server on the mount) runs once only, as a transparency check, not as a series.
+   Option B is not taken.
+2. **LangGraph:** the authorization handler runs in process only, with the MIT library. The
+   `langgraph-api` server (Elastic-2.0 licence) is not run; phase 4's optional item is dropped.
+3. **Graphiti** stays in phase 4, after mem0. Its write path that depends on an LLM is noted as
+   a cost of that framework; the series writes through `add_triplet`, with no LLM, as §3 says.
+
 ## Consequences
 
-- Roadmap item E17 is proposed. No public claim is made from it before phase 5's report.
-- `docs/comparisons.md` points to this proposal and keeps the "clients, not competitors"
+- Accepted on 2026-12-29: roadmap item E17 moves from proposed to planned; phase 1 is next
+  (§8). No public claim is made from it before phase 5's report.
+- `docs/comparisons.md` points to this ADR and keeps the "clients, not competitors"
   framing.
