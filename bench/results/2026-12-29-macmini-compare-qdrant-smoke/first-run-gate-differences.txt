@@ -1,0 +1,41 @@
+# The correctness gate's differences of the first guest run (harness at a9d529bf), before the fix of
+# commit 'qdrant's Q3 ties fetched by match, not range' (journal 0391). Rerun after it: 0 in both series.
+# series user shape domain system_answers floor_answers only_floor
+contract	2001	Q3	ns0	19	20	ns0/a09/m856.md
+contract	2001	Q3	ns4	19	20	ns4/a09/m846.md
+contract	2001	Q3	ns7	19	20	ns7/a28/m822.md
+contract	2002	Q3	ns1	19	20	ns1/a03/m879.md
+contract	2002	Q3	ns4	19	20	ns4/a09/m846.md
+contract	2002	Q3	ns7	19	20	ns7/a28/m822.md
+contract	2003	Q3	ns2	19	20	ns2/a10/m878.md
+contract	2003	Q3	ns4	19	20	ns4/a09/m846.md
+contract	2003	Q3	ns7	19	20	ns7/a28/m822.md
+contract	2004	Q3	ns4	19	20	ns4/a09/m846.md
+contract	2004	Q3	ns7	19	20	ns7/a28/m822.md
+contract	2005	Q3	ns5	19	20	ns5/a11/m832.md
+contract	2005	Q3	ns7	19	20	ns7/a28/m822.md
+contract	2006	Q3	ns5	19	20	ns5/a11/m832.md
+contract	2006	Q3	ns7	19	20	ns7/a28/m822.md
+contract	2007	Q3	ns7	19	20	ns7/a28/m822.md
+contract	2008	Q3	ns7	19	20	ns7/a28/m822.md
+realistic	2001	Q3	ns0	19	20	ns0/a09/m856.md
+realistic	2001	Q3	ns4	19	20	ns4/a09/m846.md
+realistic	2001	Q3	ns6	19	20	ns6/a24/m820.md
+realistic	2001	Q3	ns7	19	20	ns7/a28/m822.md
+realistic	2002	Q3	ns1	19	20	ns1/a03/m879.md
+realistic	2002	Q3	ns4	19	20	ns4/a09/m846.md
+realistic	2002	Q3	ns7	19	20	ns7/a28/m822.md
+realistic	2003	Q3	ns2	19	20	ns2/a10/m878.md
+realistic	2003	Q3	ns4	19	20	ns4/a09/m846.md
+realistic	2003	Q3	ns7	19	20	ns7/a28/m822.md
+realistic	2004	Q3	ns4	19	20	ns4/a09/m846.md
+realistic	2004	Q3	ns7	19	20	ns7/a28/m822.md
+realistic	2005	Q3	ns5	19	20	ns5/a11/m832.md
+realistic	2005	Q3	ns6	19	20	ns6/a04/m821.md
+realistic	2005	Q3	ns7	19	20	ns7/a28/m822.md
+realistic	2006	Q3	ns5	19	20	ns5/a11/m832.md
+realistic	2006	Q3	ns6	19	20	ns6/a24/m820.md
+realistic	2006	Q3	ns7	19	20	ns7/a28/m822.md
+realistic	2007	Q3	ns7	19	20	ns7/a28/m822.md
+realistic	2008	Q3	ns6	19	20	ns6/a24/m820.md
+realistic	2008	Q3	ns7	19	20	ns7/a28/m822.md
