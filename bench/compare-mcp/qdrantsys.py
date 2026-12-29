@@ -330,8 +330,9 @@ def _ordered(rest, flt, desc, limit):
     else:
         c = pts[-1]["payload"]["created"]
         head = [p for p in pts if p["payload"]["created"] != c]
-        # match, not range: Qdrant reads a range's bounds as 64-bit floats, which round the
-        # nanosecond times of the tree (above 2^53); match on an integer index is exact
+        # match, not range: with Qdrant 1.21.0 a range of gte = lte = c missed points whose
+        # nanosecond time c is above 2^53, as if its bounds were 64-bit floats (journal 0391);
+        # match on an integer index compares integers
         tied = {"must": flt["must"] + [kw("created", c)]}
         tail, off = [], None
         while True:
