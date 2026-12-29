@@ -1,0 +1,104 @@
+{
+ "agents": 8,
+ "calls": 819,
+ "exploratory": true,
+ "gate_differences": null,
+ "latency": {
+  "Q1": {
+   "errors": {
+    "EACCES": 32
+   },
+   "latency_from_schedule": {
+    "max_us": 1764577.259,
+    "n": 328,
+    "p50_us": 11911.5115,
+    "p95_us": 784675.1816499964,
+    "p99_us": 1396749.8969400034
+   },
+   "service": {
+    "max_us": 1612845.148,
+    "n": 328,
+    "p50_us": 11534.209,
+    "p95_us": 168228.6612999999,
+    "p99_us": 901654.5320400064
+   }
+  },
+  "Q2": {
+   "errors": {
+    "EACCES": 18
+   },
+   "latency_from_schedule": {
+    "max_us": 1581438.642,
+    "n": 193,
+    "p50_us": 10939.423,
+    "p95_us": 184379.12260000012,
+    "p99_us": 1203237.8515600043
+   },
+   "service": {
+    "max_us": 1515901.182,
+    "n": 193,
+    "p50_us": 10292.51,
+    "p95_us": 135053.2748,
+    "p99_us": 661589.2156000027
+   }
+  },
+  "R": {
+   "errors": {
+    "EACCES": 1,
+    "no-target": 5
+   },
+   "latency_from_schedule": {
+    "max_us": 1562617.828,
+    "n": 242,
+    "p50_us": 10821.2955,
+    "p95_us": 569119.8114499999,
+    "p99_us": 1401939.8683100005
+   },
+   "service": {
+    "max_us": 587596.106,
+    "n": 242,
+    "p50_us": 10309.3565,
+    "p95_us": 124470.83329999985,
+    "p99_us": 368683.82640000054
+   }
+  }
+ },
+ "leaks": 0,
+ "misses": 0,
+ "misses_after_change": 0,
+ "misses_by_refusal": 0,
+ "misses_static": 0,
+ "mutation_errors": 0,
+ "mutation_lateness_max_ms": 173.967928,
+ "mutations": 36,
+ "probes": 8394,
+ "resources": null,
+ "scale": "S1",
+ "system": "langgraph-app",
+ "windows": {
+  "fresh": {
+   "censored": 0,
+   "events": 29,
+   "first_probe_delay_median_us": 25708.141,
+   "max_us": 669971.639,
+   "median_us": 25708.141,
+   "unprobed": 0
+  },
+  "grant": {
+   "censored": 0,
+   "events": 55,
+   "first_probe_delay_median_us": 46388.567,
+   "max_us": 1121794.722,
+   "median_us": 46388.567,
+   "unprobed": 0
+  },
+  "revoke": {
+   "censored": 9,
+   "events": 37,
+   "first_probe_delay_median_us": 14722.856,
+   "max_us": 1498940.735,
+   "median_us": 0.0,
+   "unprobed": 1
+  }
+ }
+}

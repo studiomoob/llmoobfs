@@ -163,8 +163,9 @@ Stated so that no comparison is read into silence.
   as an application parameter or from the filesystem, not MoobFS against the framework
   ([ADR-0064](decisions/0064-memory-frameworks-on-two-back-ends.md), accepted on 2026-12-29,
   roadmap E17).
-  Nothing is measured yet; phase 0's smoke runs are exploratory
-  ([journal 0386](history/0386-memory-frameworks-two-back-ends.md)).
+  Nothing is measured yet; phase 0's smoke runs and phase 1's open-loop smoke of LangGraph's
+  stores are exploratory ([journal 0386](history/0386-memory-frameworks-two-back-ends.md),
+  [journal 0395](history/0395-memory-frameworks-phase1-langgraph.md)).
 - **Permission changes under load.** No series has measured how long a `chmod` or an ACL change
   takes to reach the answers, on MoobFS or on any alternative.
 
