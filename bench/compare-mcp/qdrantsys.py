@@ -330,7 +330,9 @@ def _ordered(rest, flt, desc, limit):
     else:
         c = pts[-1]["payload"]["created"]
         head = [p for p in pts if p["payload"]["created"] != c]
-        tied = {"must": flt["must"] + [{"key": "created", "range": {"gte": c, "lte": c}}]}
+        # match, not range: Qdrant reads a range's bounds as 64-bit floats, which round the
+        # nanosecond times of the tree (above 2^53); match on an integer index is exact
+        tied = {"must": flt["must"] + [kw("created", c)]}
         tail, off = [], None
         while True:
             got, off = scroll(rest, tied, PAGE, off, payload=pl)

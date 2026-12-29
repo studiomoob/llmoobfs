@@ -42,7 +42,9 @@ def _cond(c, pid, pl):
     if "match" in c:
         return c["match"]["value"] in vals
     if "range" in c:
-        r = c["range"]
+        # Qdrant reads a range's bounds as 64-bit floats, so an integer above 2^53 is rounded
+        # (as Qdrant 1.21.0 did in the guest, journal 0391); match on an integer is exact
+        r = {k: float(v) for k, v in c["range"].items()}
         return any(isinstance(x, (int, float)) and r.get("gte", x) <= x <= r.get("lte", x)
                    and ("gt" not in r or x > r["gt"]) and ("lt" not in r or x < r["lt"])
                    for x in vals)
