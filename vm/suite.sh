@@ -4559,8 +4559,10 @@ for fs in ext4 btrfs xfs; do
         "$TOOLS/setfacl" -m "${ce_acl%,}" "$ce_l/acl/a/t1" || fail ce-ext4-setfacl
     fi
     if [ $fs = btrfs ]; then
-        # a tree of more than one leaf: its root node stays in memory, the leaves do not
-        mkdir "$ce_l/fill" && for i in $(seq 1 600); do : > "$ce_l/fill/f$i" || break; done || fail ce-btrfs-fill
+        # a tree of more than one leaf: its root node stays in memory, the leaves do not; outside
+        # the layer's lower directory, so that no domain of the mount needs it
+        rm -rf "$LOWER/ce-fill" && mkdir "$LOWER/ce-fill" &&
+            for i in $(seq 1 600); do : > "$LOWER/ce-fill/f$i" || break; done || fail ce-btrfs-fill
     fi
     find "$ce_l" -type d -exec chmod 755 {} + || fail "ce-$fs-modes"
     # mounted again: blocks written through the journal stay attached to it (jbd2's checkpoint
@@ -4605,7 +4607,10 @@ for fs in ext4 btrfs xfs; do
     [ "$(cetc .)" -eq 0 ] || { cat "$TR/trace"; fail "ce-$fs-stale-traced (a stale path taken for an operational error)"; }
     umount "$LAYER/domf/mx" || fail "ce-$fs-stale-umount"
     # the fault
-    exec 5< "$LAYER/domh" 6< "$LAYER/domf" 3< "$LAYER/domh/ok/c0" 4< "$LAYER/domf/ok/c0" || fail "ce-$fs-pin"
+    # the control directories too: on 7.3.4 btrfs, a scoped query's open of domh/ok failed
+    # under the fault while only c0 was held
+    exec 5< "$LAYER/domh" 6< "$LAYER/domf" 3< "$LAYER/domh/ok/c0" 4< "$LAYER/domf/ok/c0" \
+        8< "$LAYER/domh/ok" 9< "$LAYER/domf/ok" || fail "ce-$fs-pin"
     if [ $fs = ext4 ]; then exec 7< "$LAYER/acl/ok/c1" || fail ce-ext4-pin; fi
     sync
     if [ $fs = ext4 ]; then
@@ -4637,7 +4642,7 @@ for fs in ext4 btrfs xfs; do
         ce_reached=0
         ce_btrfs=" btrfs: the fault did not reach the lookups (metadata cached), cases 1 to 4 not run there;"
     elif [ $fs = btrfs ]; then
-        ce_where="$ce_where, btrfs (the whole device erroring)"
+        ce_where="$ce_where, btrfs (the whole device erroring; case 3 not run, the listing of the lower root fails first)"
     fi
     if [ "$ce_reached" = 1 ]; then
         # (1) entitled: refused with EIO
@@ -4666,24 +4671,29 @@ for fs in ext4 btrfs xfs; do
             { cat /tmp/ce-x1.txt; echo; cat /tmp/ce-n1.txt; fail "ce-$fs-disclosure (the reply depends on the value of a file the caller may not read)"; }
         cerel f1
         echo "checkerror $fs: cases 2 and 4 answered ok/c0, tracepoint: $(cetc 'stage=lookup reported=0') lookup errors left out, $(cetc 'reported=1') reported"
-        # (3) the mount-wide QUERY, as root
-        cetr
-        "$BIN/query" "$LAYER" kind eq string note > /tmp/ce-v1.txt || fail "ce-$fs-v1"
-        [ "$(cut -f2 /tmp/ce-v1.txt | sed 's|^/||' | LC_ALL=C sort | tr '\n' ' ')" = "$ce_v1ok" ] ||
-            { cat /tmp/ce-v1.txt "$TR/trace"; fail "ce-$fs-v1-answer"; }
-        if [ $fs = ext4 ]; then
-            [ "$(cetc 'stage=permission reported=0')" -gt 0 ] || { cat "$TR/trace"; fail ce-ext4-acl-trace; }
+        # (3) the mount-wide QUERY, as root. It lists the lower root on every call to find the
+        # domains (domain_ensure_all): under a whole-device fault on btrfs that listing fails
+        # before any result is checked (XFS keeps the small root directory in its inode), so
+        # case 3 is not run on btrfs
+        if [ $fs != btrfs ]; then
+            cetr
+            "$BIN/query" "$LAYER" kind eq string note > /tmp/ce-v1.txt || fail "ce-$fs-v1"
+            [ "$(cut -f2 /tmp/ce-v1.txt | sed 's|^/||' | LC_ALL=C sort | tr '\n' ' ')" = "$ce_v1ok" ] ||
+                { cat /tmp/ce-v1.txt "$TR/trace"; fail "ce-$fs-v1-answer"; }
+            if [ $fs = ext4 ]; then
+                [ "$(cetc 'stage=permission reported=0')" -gt 0 ] || { cat "$TR/trace"; fail ce-ext4-acl-trace; }
+            fi
+            [ "$(cetc 'reported=1')" -eq 0 ] || { cat "$TR/trace"; fail "ce-$fs-v1-trace"; }
+            echo "checkerror $fs: case 3 (QUERY as root) answered $ce_v1ok tracepoint: $(cetc 'stage=lookup reported=0') lookup, $(cetc 'stage=permission reported=0') permission errors left out"
         fi
-        [ "$(cetc 'reported=1')" -eq 0 ] || { cat "$TR/trace"; fail "ce-$fs-v1-trace"; }
-        echo "checkerror $fs: case 3 (QUERY as root) answered $ce_v1ok tracepoint: $(cetc 'stage=lookup reported=0') lookup, $(cetc 'stage=permission reported=0') permission errors left out"
     fi
     tr_off moobfs_query_check_error
     "$TOOLS/dmsetup" suspend --nolockfs ce && "$TOOLS/dmsetup" reload ce --table "0 $sz linear $dev 0" && "$TOOLS/dmsetup" resume ce ||
         fail "ce-$fs-reload-linear"
-    exec 3<&- 4<&- 5<&- 6<&- 7<&-
+    exec 3<&- 4<&- 5<&- 6<&- 7<&- 8<&- 9<&-
     umount "$LAYER" && umount "$LOWER" && "$TOOLS/dmsetup" remove --retry ce || fail "ce-$fs-umount"
     if [ $fs != ext4 ]; then
-        mount -t "$fs" "$dev" "$LOWER" && rm -rf "$ce_l" && umount "$LOWER" || fail "ce-$fs-cleanup"
+        mount -t "$fs" "$dev" "$LOWER" && rm -rf "$ce_l" "$LOWER/ce-fill" && umount "$LOWER" || fail "ce-$fs-cleanup"
     fi
 done
 rm -rf "$ce_bin" /tmp/ce-*.txt
