@@ -122,6 +122,53 @@ TRACE_EVENT(moobfs_query_chunk,
 		  __entry->cap, __entry->ncand, __entry->results, __entry->yielded)
 );
 
+#ifndef _MOOBL_TRACE_STAGES
+#define _MOOBL_TRACE_STAGES
+/* The step of a query's per-result check that failed (caller_may_read, ADR-0065). */
+enum moobl_check_stage {
+	MOOBL_CHECK_LOOKUP,	/* the walk of the recorded path from the descriptor */
+	MOOBL_CHECK_PERMISSION,	/* MAY_READ on the file */
+	MOOBL_CHECK_LIST,	/* MAY_READ on a directory between (caller_may_list_above) */
+	MOOBL_CHECK_GETXATTR,	/* getxattr of a term, the order or a projected name */
+};
+#endif
+
+TRACE_DEFINE_ENUM(MOOBL_CHECK_LOOKUP);
+TRACE_DEFINE_ENUM(MOOBL_CHECK_PERMISSION);
+TRACE_DEFINE_ENUM(MOOBL_CHECK_LIST);
+TRACE_DEFINE_ENUM(MOOBL_CHECK_GETXATTR);
+
+/*
+ * An operational error (not a denial, not a vanished path, not ENOMEM or EINTR) while checking
+ * one candidate of a query (ADR-0065). reported: the call was refused with err, the caller
+ * being entitled to the file; otherwise the candidate was left out, as a denied one is.
+ */
+TRACE_EVENT(moobfs_query_check_error,
+	TP_PROTO(dev_t dev, u64 domain, int err, int stage, bool reported),
+	TP_ARGS(dev, domain, err, stage, reported),
+	TP_STRUCT__entry(
+		__field(dev_t, dev)
+		__field(u64, domain)
+		__field(int, err)
+		__field(int, stage)
+		__field(bool, reported)
+	),
+	TP_fast_assign(
+		__entry->dev = dev;
+		__entry->domain = domain;
+		__entry->err = err;
+		__entry->stage = stage;
+		__entry->reported = reported;
+	),
+	TP_printk("dev=%u:%u domain=%llu err=%d stage=%s reported=%d",
+		  MAJOR(__entry->dev), MINOR(__entry->dev), __entry->domain, __entry->err,
+		  __print_symbolic(__entry->stage, { MOOBL_CHECK_LOOKUP, "lookup" },
+				   { MOOBL_CHECK_PERMISSION, "permission" },
+				   { MOOBL_CHECK_LIST, "list" },
+				   { MOOBL_CHECK_GETXATTR, "getxattr" }),
+		  __entry->reported)
+);
+
 #endif /* _MOOBL_TRACE_H */
 
 #undef TRACE_INCLUDE_PATH
