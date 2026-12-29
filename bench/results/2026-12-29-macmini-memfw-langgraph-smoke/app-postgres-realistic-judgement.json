@@ -1,0 +1,103 @@
+{
+ "agents": 8,
+ "calls": 819,
+ "exploratory": true,
+ "gate_differences": null,
+ "latency": {
+  "Q1": {
+   "errors": {
+    "EACCES": 29
+   },
+   "latency_from_schedule": {
+    "max_us": 155372.202,
+    "n": 331,
+    "p50_us": 31254.629,
+    "p95_us": 68345.8895,
+    "p99_us": 145090.07129999984
+   },
+   "service": {
+    "max_us": 134261.793,
+    "n": 331,
+    "p50_us": 30222.148,
+    "p95_us": 43112.1055,
+    "p99_us": 104650.73389999992
+   }
+  },
+  "Q2": {
+   "errors": {
+    "EACCES": 18
+   },
+   "latency_from_schedule": {
+    "max_us": 156919.571,
+    "n": 193,
+    "p50_us": 29061.546,
+    "p95_us": 70622.2452000001,
+    "p99_us": 135078.41476000016
+   },
+   "service": {
+    "max_us": 156787.243,
+    "n": 193,
+    "p50_us": 28466.038,
+    "p95_us": 40011.1542,
+    "p99_us": 108561.5997600005
+   }
+  },
+  "R": {
+   "errors": {
+    "no-target": 6
+   },
+   "latency_from_schedule": {
+    "max_us": 132545.571,
+    "n": 242,
+    "p50_us": 28211.034,
+    "p95_us": 48067.2057,
+    "p99_us": 118314.54782000007
+   },
+   "service": {
+    "max_us": 125519.553,
+    "n": 242,
+    "p50_us": 27553.4215,
+    "p95_us": 38533.35984999999,
+    "p99_us": 67761.94787000012
+   }
+  }
+ },
+ "leaks": 0,
+ "misses": 0,
+ "misses_after_change": 0,
+ "misses_by_refusal": 0,
+ "misses_static": 0,
+ "mutation_errors": 0,
+ "mutation_lateness_max_ms": 1.11379,
+ "mutations": 40,
+ "probes": 5090,
+ "resources": null,
+ "scale": "S1",
+ "system": "langgraph-app",
+ "windows": {
+  "fresh": {
+   "censored": 0,
+   "events": 28,
+   "first_probe_delay_median_us": 13394.179,
+   "max_us": 148974.673,
+   "median_us": 13394.179,
+   "unprobed": 0
+  },
+  "grant": {
+   "censored": 1,
+   "events": 44,
+   "first_probe_delay_median_us": 37388.8725,
+   "max_us": 178621.609,
+   "median_us": 39872.788,
+   "unprobed": 0
+  },
+  "revoke": {
+   "censored": 0,
+   "events": 89,
+   "first_probe_delay_median_us": 101123.39,
+   "max_us": 0,
+   "median_us": 0.0,
+   "unprobed": 12
+  }
+ }
+}

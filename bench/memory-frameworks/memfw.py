@@ -7,6 +7,7 @@ the same multi-user scenario (scenario.py).
     memfw.py run  --framework langgraph --backend app --store dict|inmemory|sqlite OUT
     memfw.py run  --framework langgraph --backend moobfs --root MNT --lower LOWER OUT  (guest)
     memfw.py repolicy RUN OUT      a copy of RUN judged against the scenario's policy
+    memfw.py revoke-windows RUN... revocation windows, counting probes that ended in time
     memfw.py letta-plan [--dry-run]
 
 `run` is sequential in phase 0: one process interleaves the agents' requests and the
@@ -64,6 +65,31 @@ def plan(args):
     return mems, muts, agents
 
 
+def serve_request(backend, u, req, sched, seen):
+    """One agent request as u; returns (record in the harness's format, the updated list of
+    memories seen, from which R picks its target)."""
+    now = time.clock_gettime_ns
+    mono = time.CLOCK_MONOTONIC
+    rec = {"u": u, "op": req["op"], "sched": sched}
+    if req["op"] == "R":
+        if not seen:
+            rec.update(start=sched, end=sched, n=0, err="no-target")
+        else:
+            path = seen[len(seen) // 2]
+            s = now(mono)
+            err = backend.get(u, path)
+            e = now(mono)
+            rec.update(start=s, end=e, path=path, dom=path.split("/")[0], n=0 if err else 1,
+                       err=err)
+        return rec, seen
+    s = now(mono)
+    names, err = backend.query(u, req)
+    e = now(mono)
+    rec.update(start=s, end=e, dom=req["space"], terms=sc.terms_of(req["filter"]),
+               limit=req["limit"], n=len(names), names=names, err=err)
+    return rec, (names or seen)[-20:]
+
+
 def print_plan(args, mems, muts, agents):
     p = print
     p(f"memory-framework series (ADR-0064): framework={args.framework} series={args.series} "
@@ -100,20 +126,43 @@ def make_backend(args, mems):
         b = be.MoobBackend(args.root, args.lower, args.series)
         b.setup(mems)
         return b
+    return be.AppBackend(make_store(args), mems)
+
+
+def make_store(args):
+    """The app back end's LangGraph store. Context managers are kept on args: the connection
+    closes when its context manager is collected (journal 0386)."""
+    import lg_backends as be
     if args.store == "dict":
         store = be.DictStore()
     elif args.store == "inmemory":
         from langgraph.store.memory import InMemoryStore
         store = InMemoryStore()
+        if getattr(args, "open_loop", False):
+            store = be.Serialized(store)
     elif args.store == "sqlite":
         from langgraph.store.sqlite import SqliteStore
         cm = SqliteStore.from_conn_string(os.path.join(args.out, "store.sqlite"))
         store = cm.__enter__()
-        args.store_context = cm          # kept: the connection closes when it is collected
+        args.store_context = cm
         store.setup()
+    elif args.store == "postgres":
+        # the documented production store; a connection pool, as its reference documents for
+        # concurrent requests, sized for the agents, the probers and the mutator
+        from langgraph.store.postgres import PoolConfig, PostgresStore
+        conn = os.environ.get("MEMFW_PG")
+        if not conn:
+            raise SystemExit("--store postgres needs MEMFW_PG, a libpq connection string "
+                             "to an empty database")
+        size = 2 * args.agents + 2
+        cm = PostgresStore.from_conn_string(conn, pool_config=PoolConfig(min_size=2,
+                                                                         max_size=size))
+        store = cm.__enter__()
+        args.store_context = cm
+        store.setup()                    # MEMFW_PG names an empty database, one per run
     else:
         raise SystemExit(f"unknown store {args.store}")
-    return be.AppBackend(store, mems)
+    return store
 
 
 def run(args):
@@ -169,25 +218,7 @@ def run(args):
                                    "post": {str(x): v for x, v in post.items()},
                                    "events": evs}, sort_keys=True) + "\n")
             continue
-        req = item
-        rec = {"u": u, "op": req["op"], "sched": sched}
-        if req["op"] == "R":
-            if not seen[u]:
-                rec.update(start=sched, end=sched, n=0, err="no-target")
-            else:
-                path = seen[u][len(seen[u]) // 2]
-                s = time.clock_gettime_ns(time.CLOCK_MONOTONIC)
-                err = backend.get(u, path)
-                e = time.clock_gettime_ns(time.CLOCK_MONOTONIC)
-                rec.update(start=s, end=e, path=path, dom=path.split("/")[0], n=0 if err else 1,
-                           err=err)
-        else:
-            s = time.clock_gettime_ns(time.CLOCK_MONOTONIC)
-            names, err = backend.query(u, req)
-            e = time.clock_gettime_ns(time.CLOCK_MONOTONIC)
-            seen[u] = (names or seen[u])[-20:]
-            rec.update(start=s, end=e, dom=req["space"], terms=sc.terms_of(req["filter"]),
-                       limit=req["limit"], n=len(names), names=names, err=err)
+        rec, seen[u] = serve_request(backend, u, item, sched, seen[u])
         logs[u].write(json.dumps(rec, sort_keys=True) + "\n")
     t_end = time.clock_gettime_ns(time.CLOCK_MONOTONIC)
     for f in list(logs.values()) + [mlog]:
@@ -262,12 +293,21 @@ def main(argv=None):
             s.add_argument("--show", type=int, default=8)
         else:
             s.add_argument("--backend", default="app", choices=["app", "moobfs"])
-            s.add_argument("--store", default="dict", choices=["dict", "inmemory", "sqlite"])
+            s.add_argument("--store", default="dict",
+                           choices=["dict", "inmemory", "sqlite", "postgres"])
+            s.add_argument("--open-loop", action="store_true",
+                           help="phase 1: agents, probers and the mutator in parallel "
+                                "(openloop.py)")
+            s.add_argument("--probe-period-ms", type=float, default=10.0)
+            s.add_argument("--probe-window-s", type=float, default=2.0)
             s.add_argument("--root")
             s.add_argument("--lower")
             s.add_argument("--fast", action="store_true",
                            help="do not wait for scheduled times (offline tests)")
             s.add_argument("out")
+    rw = sub.add_parser("revoke-windows", help="revocation windows counting only probes that "
+                                               "ended before the next change (journal 0395)")
+    rw.add_argument("runs", nargs="+")
     rp = sub.add_parser("repolicy")
     rp.add_argument("run")
     rp.add_argument("out")
@@ -280,7 +320,17 @@ def main(argv=None):
     elif args.cmd == "run":
         if args.backend == "moobfs" and not (args.root and args.lower):
             ap.error("--backend moobfs needs --root and --lower")
-        run(args)
+        if args.open_loop:
+            import openloop
+            openloop.run(args)
+        else:
+            run(args)
+    elif args.cmd == "revoke-windows":
+        import openloop
+        for r in args.runs:
+            w = [x for _, x in openloop.revoke_windows(r)]
+            print(json.dumps({"run": r, "revoke_events": len(w),
+                              "nonzero": sum(1 for x in w if x), "max_us": max(w or [0])}))
     elif args.cmd == "repolicy":
         repolicy(args.run, args.out)
     else:

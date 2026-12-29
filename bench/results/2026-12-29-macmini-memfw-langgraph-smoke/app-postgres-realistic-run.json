@@ -1,0 +1,43 @@
+{
+ "agent_uids": [
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008
+ ],
+ "agents": 8,
+ "duration_s": 20.0,
+ "mutation_rate": 2.0,
+ "open_loop": true,
+ "oracle": "policy",
+ "oracle_policy_disagreements": 0,
+ "probe_events": 161,
+ "probe_period_ns": 10000000,
+ "probe_window_ns": 2000000000,
+ "python": "3.13.5",
+ "rate_per_agent": 5.0,
+ "scale": "S1",
+ "seed": 1,
+ "sequential": false,
+ "series": "realistic",
+ "store": "postgres",
+ "system": "langgraph-app",
+ "t0": 735437285970966,
+ "t_end": 735457314918284,
+ "thread_errors": {},
+ "uname": "Linux debian 6.12.111+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.111-1 (2026-09-28) x86_64",
+ "users": [
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008
+ ]
+}

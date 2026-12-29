@@ -26,6 +26,19 @@
   283 (journal 0392), merged on 2026-12-29; E18 done. Status lines, dated decision sections, ROADMAP, comparisons,
   references and retired claims updated. Documentation only.
 
+- **Memory frameworks, phase 1: LangGraph in an open-loop run** (ADR-0064, roadmap E17, journal
+  0395; exploratory). `bench/memory-frameworks/memfw.py run --open-loop` runs the agents, one
+  prober per user and the mutator in parallel, so ADR-0061's judge also measures revocation,
+  grant and freshness windows; `--store postgres` adds `PostgresStore` (PostgreSQL 17 in a
+  container); LangGraph and its stores are pinned by hash in
+  `bench/memory-frameworks/requirements-langgraph.txt`, for the test host only; `memfw.py
+  revoke-windows` counts only probes that ended before the memory's next change. Smoke on the
+  test host, S1, one repetition per store and series: no leak on any back end, by either
+  oracle (phase 0's leak on update did not recur with the library 0.1.1); revocation windows
+  zero; MoobFS's misses are phase 0's (the homogeneity rule, ADR-0063).
+  Results in `bench/results/2026-12-29-macmini-memfw-langgraph-smoke/`; latencies and windows
+  are not a comparison.
+
 - **Python library 0.1.1: replacing an item keeps a narrower mode, owner and ACL** (journal
   0387, security advisory
   [GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj)): `publish(..., replace=True)`, and with it `MoobStore.put` and the MCP `write` tool with

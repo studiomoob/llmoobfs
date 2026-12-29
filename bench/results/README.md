@@ -29,6 +29,8 @@ above was not extended for them.
 | [`2026-12-06-macmini-index-lock`](2026-12-06-macmini-index-lock/README.md) | W8 (M4-C) before and after a query yields the index lock (ADR-0048), ext4 | 0321 |
 | [`2026-12-28-macmini-compare-mcp-smoke`](2026-12-28-macmini-compare-mcp-smoke/README.md) | Smoke of the comparison harness (ADR-0061 phase 1), floor and MoobFS, S1, one repetition each, exploratory | 0379 |
 | [`2026-12-28-macmini-compare-mcp-sql-smoke`](2026-12-28-macmini-compare-mcp-sql-smoke/README.md) | Smoke of the SQL back ends (ADR-0061 phase 2), floor, sql-root and sql-user, both series, S1, one repetition each, exploratory | 0388 |
+| [`2026-12-28-macmini-memory-frameworks-smoke`](2026-12-28-macmini-memory-frameworks-smoke/README.md) | Smoke of the LangGraph store on two back ends (ADR-0064 phase 0), sequential, both series, S1, one repetition each, exploratory | 0386 |
+| [`2026-12-29-macmini-memfw-langgraph-smoke`](2026-12-29-macmini-memfw-langgraph-smoke/README.md) | Smoke of the LangGraph store's default stores (in-memory, SQLite, Postgres) and MoobStore in an open-loop run with probers (ADR-0064 phase 1), both series, S1, one repetition each, exploratory | 0395 |
 
 The weekly benchmark workflow (`.github/workflows/bench.yml`, journal 0238) does not add
 campaigns here: its results stay Actions artifacts (`bench-ondemand-<fs>`, 90 days), since they
