@@ -887,3 +887,9 @@ Tumbleweed's **7.3.8-1-default**
 e o 7.3.8-1 do
 # Journal 0392, 2026-12-29: ADR-0065 implemented; an operational error of the per-result check is no longer always omitted.
 Other lookup errors still omit the result
+# 2026-12-29 (journal 0394): the maintainer accepted ADR-0063 (E16 planned, feature 1 in progress), ADR-0064 (E17 planned) and ADR-0065 (E18 accepted, implementation in pull request 283)
+**proposed** ([ADR-0063]
+**proposed** ([ADR-0064]
+**proposed** ([ADR-0065]
+Proposed on 2026-12-28 ([ADR-0063]
+proposed, roadmap E17

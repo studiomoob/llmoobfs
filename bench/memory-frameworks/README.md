@@ -1,4 +1,4 @@
-# Agent memory frameworks on two back ends (ADR-0064, proposed): phase 0
+# Agent memory frameworks on two back ends (ADR-0064, accepted 2026-12-29): phase 0
 
 This is the prototype series of [ADR-0064](../../docs/decisions/0064-memory-frameworks-on-two-back-ends.md),
 recorded in journal [0386](../../docs/history/0386-memory-frameworks-two-back-ends.md). It runs

@@ -157,11 +157,12 @@ Stated so that no comparison is read into silence.
   which is an integration, not a comparison.
 - **Memory frameworks** (LangGraph's store, Letta, ai-memory, mem0, Graphiti): they decide what
   to remember; MoobFS stores files and answers attribute predicates. They are clients, not
-  competitors ([when-not-to-use.md](when-not-to-use.md)). What is proposed is to run each
+  competitors ([when-not-to-use.md](when-not-to-use.md)). What is planned is to run each
   framework twice, on its default store (isolation as an application filter) and on MoobFS
   (permission from the kernel), in one multi-user scenario: the same framework with permission
   as an application parameter or from the filesystem, not MoobFS against the framework
-  ([ADR-0064](decisions/0064-memory-frameworks-on-two-back-ends.md), proposed, roadmap E17).
+  ([ADR-0064](decisions/0064-memory-frameworks-on-two-back-ends.md), accepted on 2026-12-29,
+  roadmap E17).
   Nothing is measured yet; phase 0's smoke runs are exploratory
   ([journal 0386](history/0386-memory-frameworks-two-back-ends.md)).
 - **Permission changes under load.** No series has measured how long a `chmod` or an ACL change
