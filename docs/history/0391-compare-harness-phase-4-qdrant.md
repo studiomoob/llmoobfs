@@ -235,14 +235,20 @@ All on 2026-12-29.
 - Surfaces left as they are on purpose: `docs/comparisons.md` and the site's comparisons page
   (both languages) say that phase 1 started and nothing has been measured, which stays true;
   they change when a phase merges or the campaign runs, at the coordinating session's choice,
-  as journal 0388 left them. ADR-0061 needs a note only if the maintainer accepts decisions 3
-  and 6, which read §6 (c) differently from its letter.
+  as journal 0388 left them. ADR-0061 needed a note for decisions 3 and 6, which read §6 (c)
+  differently from its letter; the maintainer accepted them and the note was added (below).
+
+## Maintainer's decisions (2026-12-29)
+
+The maintainer accepted decisions 1 (the official image's server binary, run in the guest outside
+its container), 3 (one point per directory besides one per file), 6 (Q5 pages by `offset`),
+9 (Python daemons, to be named in the competitors' review) and 11 (the fanotify and permission
+code moves to one shared module once phases 2 and 4 are on `main`) as they stand. ADR-0061
+§6 (c) gained a dated note for decisions 3 and 6.
 
 ## Next step
 
-For the maintainer: decisions 1 (the image's binary outside its container), 3 (directory
-points), 6 (Q5 pages by offset), 9 (Python daemons) and 11 (one shared module for the fanotify
-and permission code after phases 2 and 4 merge). Then, after this branch is reviewed: rebase on
+Rebase on
 `main` (and on phase 2, if it merges first: `backends.py`, `harness.py`, `guest-smoke.sh`,
 `README.md`, `ROADMAP.md`, `CHANGELOG.md` and the indexes will conflict in small, additive
 hunks), rerun the offline tests and one guest smoke, open its pull request; then S3 and S6 in
