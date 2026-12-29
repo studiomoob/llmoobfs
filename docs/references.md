@@ -3306,3 +3306,48 @@ Context7 or the page itself.
   (`file_mode_for`, used on replace); spec-query-v2 §3 (the homogeneity rule);
   `bench/compare-mcp/judge.py` of pull request 274 at `9a37d271`, the judge the series writes
   for.
+
+## 123. Reporting errors of a query's per-result check (ADR-0065 implemented, journal 0392)
+
+Numbered 123 because §117 to §122 may be taken on branches not yet merged on 2026-12-29. The
+prior art of the decision is in ADR-0065 §3 and in §121 (on the ADR's branch): POSIX `nftw()`,
+XFS bulkstat, `getdents()`, `plocate` (§16). Read on 2026-12-29 for the implementation and its
+test, in Linux 6.12.116 (the tree the KASAN pin `KERNEL_VERSION` builds, on the test host); the
+default test kernel's headers (Debian 6.12.111) carry no sources.
+
+- Linux 6.12.116, `fs/namei.c`, `acl_permission_check()` and `generic_permission()`: an error of
+  `check_acl()` other than `-EAGAIN` (an access ACL that cannot be read) is returned before the
+  capability overrides, so `inode_permission()` gives `EIO` even to root; why the permission
+  stage of the check is not an entitlement and why case 3 of the step expects the file left out
+  of the mount-wide `QUERY` run as root.
+  [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/fs/namei.c?h=v6.12.116)
+- Linux 6.12.116, `fs/xattr.c`, `vfs_getxattr()`: `xattr_permission()` and
+  `security_inode_getxattr()` run before the handler reads anything; basis of "an error from
+  `getxattr` comes after authorization" (ADR-0065 option E, case 3).
+  [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/fs/xattr.c?h=v6.12.116)
+- Linux 6.12.116, `fs/ext4/namei.c`, `ext4_lookup()`: an error reading the directory block
+  (`ext4_lookup_entry()`) is returned as the lookup's error (`ERR_CAST(bh)`), which is what the
+  step's error segment over a directory block produces.
+  [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/fs/ext4/namei.c?h=v6.12.116)
+- Linux 6.12.116, `drivers/md/dm-target.c`, the `error` target (`io_err_ctr()`, `io_err_map()`):
+  every I/O to its segment fails; the step reloads a live table with `dmsetup suspend --nolockfs`,
+  `reload` and `resume`, as step `ioerror` does with `dm-flakey`.
+  [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/md/dm-target.c?h=v6.12.116)
+- Linux 6.12.116, `Documentation/admin-guide/sysctl/vm.rst`, `drop_caches`: only clean caches
+  and reclaimable objects are dropped. Found in the step's first runs on 6.12.111: on ext4 a
+  directory block written in the same mount was still read from memory after `drop_caches`
+  while a direct read of it failed (most likely held by jbd2's checkpoint list until written
+  back; not traced), so the step mounts every lower again before the fault; on btrfs the
+  extent buffers were not freed at all (the `btrfs_extent_buffer` slab kept its count across
+  `drop_caches`), so there the fault does not reach a lookup (on 7.3.4 it does).
+  [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/Documentation/admin-guide/sysctl/vm.rst?h=v6.12.116)
+- Linux 7.3.4, `fs/btrfs/inode.c`, `btrfs_opendir()` → `btrfs_get_dir_last_index()`: the first
+  open of a directory whose index count is not known reads it from the tree, so under a fault
+  that open fails; the step holds the control directories open before the fault.
+  [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/fs/btrfs/inode.c?h=v7.3.4)
+- Linux 6.12.116, `samples/trace_events/trace-events-sample.h`: `TRACE_DEFINE_ENUM()` exports
+  the enum values `__print_symbolic()` prints, so that user-space tools parse the stage of
+  `moobfs_query_check_error`.
+  [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/samples/trace_events/trace-events-sample.h?h=v6.12.116)
+- debugfs(8), e2fsprogs 1.47.2 (the guest's), `blocks` and `stat` ("File ACL:"): the blocks of a
+  directory and the external attribute block of a file, used to place the error segments.

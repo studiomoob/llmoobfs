@@ -396,16 +396,18 @@ requirements:
 
   - id: REQ-PERM-005
     title: A failed per-result check refuses the call instead of omitting a readable result
-    statement: When fallback or an inode-labelling LSM requires a per-result path and permission check, an ENOMEM from that check refuses the call rather than silently omitting a readable result; an ordinary access denial or stale path still excludes that candidate. For an unprivileged caller, a plain, ordered or batched QUERY2 under injected allocation faults sees only the readable file or returns an explained allocation error.
-    rationale: A silently short answer would be wrong without the client knowing (journal 0178).
+    statement: When fallback or an inode-labelling LSM requires a per-result path and permission check, an ENOMEM from that check refuses the call rather than silently omitting a readable result; an ordinary access denial or stale path still excludes that candidate. For an unprivileged caller, a plain, ordered or batched QUERY2 under injected allocation faults sees only the readable file or returns an explained allocation error. Any other error of the check (an EIO from the lower) refuses the call where the caller is entitled to the file (a scoped query on a homogeneous domain, or a getxattr error after the read and listing checks passed) and excludes the candidate elsewhere, with the same reply as when the file does not match (ADR-0065, journal 0392).
+    rationale: A silently short answer would be wrong without the client knowing (journal 0178); where the caller's right to the file is not established, an error would tell it that a file holding its value exists (ADR-0065).
     source:
       - docs/spec-query-v2.md section 4.2
     stability: testing
     verified_by:
       - UNPRIV_FAULT_PASS
+      - CHECKERROR_PASS
     not_covered:
-      - every allocation site; I/O faults of the lower
+      - every allocation site
       - runs in the KASAN harness only (needs fail-nth)
+      - I/O faults on btrfs on 6.12 (its metadata stays cached; journal 0392), errors other than EIO, an error after a labelling LSM's getxattr hook
 
   - id: REQ-PERM-006
     title: Counters about every user's activity are for administrators only

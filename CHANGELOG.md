@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Kernel correction: errors while a query checks its results** (ADR-0065 option E, issue
+  [#269](https://github.com/studiomoob/llmoobfs/issues/269), journal 0392): the per-result check
+  of `QUERY`, `QUERY2`, `QUERY2_BATCH` and `QUERY3` no longer turns every error but `ENOMEM` into
+  a silent omission. Denials and vanished paths are still left out; `ENOMEM` and `EINTR` refuse
+  the call; any other error (an `EIO` from the lower, for example) refuses the whole call where
+  the caller is entitled to the file (a scoped query on a homogeneous domain, or a `getxattr`
+  error after the read checks passed) and is left out elsewhere, so that no reply depends on a
+  file the caller may not read; the root-only tracepoint `moobfs_query_check_error` records
+  each. No UAPI change. Test: VM suite step `checkerror` (device-mapper error segments on ext4,
+  the whole device on XFS and, on 7.3.4, btrfs; on 6.12 btrfs's metadata stays cached),
+  with a negative round; `docs/spec-query-v2.md` §4.2 and `docs/spec-m3.md` carry dated notes.
+
 - **Python library 0.1.1: replacing an item keeps a narrower mode, owner and ACL** (journal
   0387, security advisory
   [GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj)): `publish(..., replace=True)`, and with it `MoobStore.put` and the MCP `write` tool with

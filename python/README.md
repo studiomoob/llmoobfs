@@ -226,6 +226,9 @@ with Scope("/srv/memory/alice/notes") as notes:     # or Scope(fd), a descriptor
 - **Errors**, as spec-query-v2 §4.7 lists them: `ENOTTY`, `ENODEV` and `EOPNOTSUPP` raise
   `ScopeUnsupported`, `ENOENT` `ScopeRemoved`, `EACCES` `PermissionError`, `ESTALE` an
   `OSError`; `ENOMEM` and the other resource limits `QueryRefused`, never answered by the walk.
+  An error of the lower that the kernel reports while checking a result (an `EIO` on a scoped
+  query in a homogeneous domain, ADR-0065, since the module after 0.8.0) is an `OSError` with
+  that errno.
   `EAGAIN` (directories renamed between the call's chunks, more likely for a scoped call) is
   sent again, fresh, up to four times, then is a `QueryRefused`. The library flags every
   request of a batch, so the `EINVAL` of a mixed batch cannot come from it.

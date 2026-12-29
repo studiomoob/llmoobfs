@@ -885,3 +885,5 @@ Fedora 45 7.3.9-300.fc45 and Tumbleweed 7.3.8-1-default
 Tumbleweed's **7.3.8-1-default**
 7.3.8-1-default do
 e o 7.3.8-1 do
+# Journal 0392, 2026-12-29: ADR-0065 implemented; an operational error of the per-result check is no longer always omitted.
+Other lookup errors still omit the result

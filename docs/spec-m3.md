@@ -97,6 +97,17 @@ authorization policy; zero leakage between users on all lower filesystems.
   the channel requires that the query not traverse entries of other permission domains (ADR-0009).
 - Authorization failures omit the result silently. Operational failures (`ENOMEM`,
   `EFAULT`) return an error.
+  *Note, 2026-12-29 (journal 0392, ADR-0065, issue #269):* until this date the per-result
+  check returned only `ENOMEM`; every other error of the lookup or of a permission check (an
+  `EIO` from the lower among them) omitted the result as a denial does. Since then a denial or
+  a vanished path (`EACCES`, `EPERM`, `ENOENT`, `ENOTDIR`, `ESTALE`, `ELOOP`, `EXDEV`,
+  `ENAMETOOLONG`) still omits it; `ENOMEM` and `EINTR` refuse the call; any other error refuses
+  the call only where the caller's right to the file is already established (a scoped `QUERY2`
+  on a homogeneous domain, or an error from `getxattr` after the read and listing checks
+  passed); elsewhere the result is left out, fail closed, so that no error tells the caller a
+  file it may not read matches its terms, and the root-only tracepoint
+  `moobfs_query_check_error` records it. `EFAULT` is unchanged. Details: `docs/spec-query-v2.md`
+  §4.2.
 - Entries whose recorded path became stale (renamed directory) are resolved through the
   dentry alias when it exists; without a verifiable path, they are omitted. This may produce
   false negatives until the next mount; it is a documented limitation, not a leak.

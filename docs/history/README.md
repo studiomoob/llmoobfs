@@ -405,3 +405,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0390 — Errors while checking query results: ADR-0065 (proposed), prior art, five options, report by entitlement and fail closed elsewhere](0390-errors-while-checking-query-results.md)
 - [0388 — Phase 2 of the comparison harness: the `sql-root` and `sql-user` back ends, the correctness gate passed in both series](0388-compare-harness-phase2-sql.md)
 - [0386 — Agent memory frameworks on two back ends: ADR-0064 (proposed), the scenario prototype, LangGraph's app back end on the test host, a MoobFS guest smoke that shows the homogeneity rule's misses and a restriction lost on update](0386-memory-frameworks-two-back-ends.md)
+- [0392 — Errors while checking query results: ADR-0065 option E as a kernel correction (an `EIO` refuses the call where the caller is entitled, fail closed with a root-only tracepoint elsewhere), the suite step `checkerror`](0392-query-check-errors-correction.md)

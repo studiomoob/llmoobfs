@@ -3522,6 +3522,30 @@ struct moobl_resume {
 };
 
 /*
+ * Errors met while checking a candidate (ADR-0065 §2): a denial, or a sign that the recorded
+ * path no longer reaches the file as it did (renamed, unlinked, replaced by a symbolic link
+ * under LOOKUP_NO_SYMLINKS, covered by a mount under LOOKUP_NO_XDEV, longer than a walk takes),
+ * leaves the candidate out, as POSIX nftw() and XFS bulkstat skip a denied or vanished entry.
+ * Every other error is operational and goes back to caller_may_read()'s caller, which decides
+ * whether it may be reported (query_check_error()).
+ */
+static bool check_err_omits(int err)
+{
+	switch (err) {
+	case -EACCES:
+	case -EPERM:
+	case -ENOENT:
+	case -ENOTDIR:
+	case -ESTALE:
+	case -ELOOP:
+	case -EXDEV:
+	case -ENAMETOOLONG:
+		return true;
+	}
+	return false;
+}
+
+/*
  * The walk runs in the caller's mount namespace and can wait for as long as something the
  * caller controls decides: a FUSE filesystem mounted over a directory of the domain whose
  * daemon never answers (request_wait_answer, fs/fuse/dev.c, cannot be interrupted once the
@@ -3533,7 +3557,7 @@ struct moobl_resume {
  * Whether the caller may list every directory strictly between the queried directory top and
  * the result d: the lookup below asks search of each, and a search-only directory (0711) keeps
  * its names from those who cannot read it (journal 0215, ADR-0025). A result moved out from
- * under top meanwhile is refused. 1 = yes, 0 = no, -ENOMEM as below.
+ * under top meanwhile is refused. 1 = yes, 0 = no, or an operational error (check_err_omits).
  */
 static int caller_may_list_above(struct dentry *top, struct dentry *d)
 {
@@ -3548,7 +3572,7 @@ static int caller_may_list_above(struct dentry *top, struct dentry *d)
 		}
 		err = inode_permission(&nop_mnt_idmap, d_inode(p), MAY_READ);
 		if (err) {
-			ok = err == -ENOMEM ? err : 0;
+			ok = check_err_omits(err) ? 0 : err;
 			break;
 		}
 		q = dget_parent(p);
@@ -3560,18 +3584,21 @@ static int caller_may_list_above(struct dentry *top, struct dentry *d)
 }
 
 /*
- * 1 = readable, 0 = inaccessible/stale, -ENOMEM = unable to decide under memory pressure.
- * The directories checked must be the ones the recorded path went through: a rename between
- * the lookup and the walk above would check another chain. A positive answer therefore holds
- * only if no rename happened meanwhile (rename_lock, as where_is() and path lookup use it);
- * otherwise it is decided again, and left out after a few tries, as a stale result is.
+ * 1 = readable, 0 = inaccessible/stale, < 0 = an operational error (ENOMEM, EIO, ...) met at
+ * *stage, for query_check_error() to decide. The directories checked must be the ones the
+ * recorded path went through: a rename between the lookup and the walk above would check
+ * another chain. A positive answer therefore holds only if no rename happened meanwhile
+ * (rename_lock, as where_is() and path lookup use it); otherwise it is decided again, and left
+ * out after a few tries, as a stale result is.
  */
 /*
  * Whether the caller may read the attribute name of the file at d, as getxattr(2) would decide:
  * an inode-labelling LSM may allow reading a file's contents and refuse its attributes (SELinux
  * "getattr"), so the read check above does not answer it (stage-3 review #2 C1, journal 0312).
  * vfs_getxattr() runs the same checks as the system call, on the layer and, through the
- * layer's handler, on the lower. 1 yes, 0 no, -ENOMEM.
+ * layer's handler, on the lower; it authorizes (xattr_permission(), the LSM hook) before it
+ * reads anything, so an error after a denial cannot reach here. 1 yes, 0 no, or an operational
+ * error.
  */
 static int caller_may_getxattr(struct dentry *d, const char *name)
 {
@@ -3583,7 +3610,7 @@ static int caller_may_getxattr(struct dentry *d, const char *name)
 	n = vfs_getxattr(&nop_mnt_idmap, d, full, NULL, 0);
 	if (n >= 0 || n == -ENODATA)
 		return 1;
-	return n == -ENOMEM ? -ENOMEM : 0;
+	return check_err_omits(n) ? 0 : n;
 }
 
 /* Every attribute the query reads of the file at d: its terms and the order (may be NULL). */
@@ -3631,7 +3658,7 @@ static int caller_may_get_proj(struct dentry *d, const char (*proj)[MOOB_QUERY_N
 static int caller_may_read(struct file *file, struct super_block *sb, const char *path, u64 ino,
 			   u32 gen, bool perms, const struct moob_query_term *terms, u32 nterms,
 			   const char *order, const char (*proj)[MOOB_QUERY_NAME_MAX + 1], u32 nproj,
-			   u8 *denied)
+			   u8 *denied, enum moobl_check_stage *stage)
 {
 	struct path p;
 	unsigned int seq, tries;
@@ -3642,28 +3669,41 @@ static int caller_may_read(struct file *file, struct super_block *sb, const char
 		return false;
 	for (tries = 0; tries < 4; tries++) {
 		seq = read_seqbegin(&rename_lock);
+		*stage = MOOBL_CHECK_LOOKUP;
 		err = vfs_path_lookup(file->f_path.dentry, file->f_path.mnt, path,
 				      LOOKUP_NO_XDEV | LOOKUP_NO_SYMLINKS, &p);
-		if (err)
-			return err == -ENOMEM ? err : 0;
+		if (err) {
+			ok = check_err_omits(err) ? 0 : err;
+			goto decided;
+		}
 		ok = 0;
 		if (p.mnt == file->f_path.mnt && p.dentry->d_sb == sb && d_inode(p.dentry) &&
 		    d_inode(p.dentry)->i_ino == ino &&
 		    READ_ONCE(moobl_lower_inode(d_inode(p.dentry))->i_generation) == gen) {
 			ok = 1;
 			if (perms) {
+				*stage = MOOBL_CHECK_PERMISSION;
 				err = inode_permission(&nop_mnt_idmap, d_inode(p.dentry), MAY_READ);
-				ok = err == -ENOMEM ? err : !err;
+				ok = !err ? 1 : check_err_omits(err) ? 0 : err;
 			}
-			if (ok == 1 && perms)
+			if (ok == 1 && perms) {
+				*stage = MOOBL_CHECK_LIST;
 				ok = caller_may_list_above(file->f_path.dentry, p.dentry);
-			if (ok == 1 && terms)
+			}
+			if (ok == 1 && terms) {
+				*stage = MOOBL_CHECK_GETXATTR;
 				ok = caller_may_get_terms(p.dentry, terms, nterms, order);
+			}
 			if (ok == 1 && terms)
 				ok = caller_may_get_proj(p.dentry, proj, nproj, denied);
 		}
 		path_put(&p);
-		if (ok != 1 || !read_seqretry(&rename_lock, seq))
+decided:
+		/*
+		 * A positive answer, and an error that may be reported, hold only for the chain the
+		 * lookup went through; ENOMEM and EINTR refuse the call whatever the chain.
+		 */
+		if (!ok || ok == -ENOMEM || ok == -EINTR || !read_seqretry(&rename_lock, seq))
 			return ok;
 		cond_resched();
 	}
@@ -3805,6 +3845,30 @@ struct moobl_qscope {
 	u32 nproj;		/* QUERY3: names whose values go with each result; 0 otherwise */
 	const char (*proj)[MOOB_QUERY_NAME_MAX + 1];
 };
+
+/*
+ * An operational error met while checking a candidate (ADR-0065, option E). ENOMEM and EINTR
+ * refuse the call, as they always have (journal 0178; spec-query-v2, "First query"). Any other
+ * error refuses the call only where the caller is already entitled to the file without the
+ * failing step: a scoped query on a homogeneous domain (no per-result permissions: whoever
+ * traverses the domain directory may read the file and list the way to it, spec-query-v2
+ * §4.7), or an error from getxattr, which runs after the read and listing checks passed and
+ * after its own authorization. Elsewhere the right is not known, and refusing would tell the
+ * caller that a file matching its terms exists: the candidate is left out, as a denied one is
+ * (fail closed, as plocate hides a path on any failing access()). The tracepoint, readable by
+ * root only, makes either visible to the administrator; nothing is printed, since a log line
+ * timed with the query would be the same signal where dmesg is readable by all.
+ */
+static int query_check_error(struct super_block *sb, const struct moobl_qscope *sc, int err,
+			     enum moobl_check_stage stage)
+{
+	bool entitled = !sc->check || stage == MOOBL_CHECK_GETXATTR;
+
+	if (err == -ENOMEM || err == -EINTR)
+		return err;
+	trace_moobfs_query_check_error(sb->s_dev, sc->all ? 0 : sc->domain, err, stage, entitled);
+	return entitled ? err : 0;
+}
 
 /* Path relative to the scope: the mount-relative path without its first `strip` names. */
 static const char *scope_path(const char *path, unsigned int strip)
@@ -4364,13 +4428,16 @@ chunk_done:
 
 			up_read(&ix->query_sem);
 			for (i = 0; i < ncand && !err; i++) {
+				enum moobl_check_stage stage = MOOBL_CHECK_LOOKUP;
 				int readable = caller_may_read(file, sb, cand[i].path, cand[i].ino,
 							       cand[i].gen, sc->check,
 							       sc->xattrs ? terms : NULL, nterms,
 							       sc->ordered ? sc->scan : NULL,
 							       sc->proj, sc->nproj,
-							       &cand[i].vdenied);
+							       &cand[i].vdenied, &stage);
 
+				if (readable < 0)
+					readable = query_check_error(sb, sc, readable, stage);
 				if (readable < 0)
 					err = readable;
 				else

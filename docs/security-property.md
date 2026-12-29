@@ -90,6 +90,14 @@ Three parts, each with its own grounds:
   candidate that fails is left out; an `ENOMEM` from the check refuses the call rather than
   leaving out a readable result (spec §4.2, journal 0178). `count` and `truncated` refer only
   to results returned ([FAQ](faq.md) §6).
+  *Note, 2026-12-29 (journal 0392, ADR-0065):* "a candidate that fails is left out" and, in P1,
+  "what the proof does not reach is left out" now hold for denials, vanished paths and, under
+  P2, for every other error of the check, which is left out with the same reply as a file that
+  does not match (fail closed; a root-only tracepoint records it). Where C is entitled to the
+  file without the step that failed (a flagged request on a homogeneous domain, or an error
+  from `getxattr` after the read and listing checks passed) an operational error such as `EIO`
+  refuses the call instead of shortening the answer; `EINTR` refuses it as `ENOMEM` does. No
+  reply depends on a file C may not read, so the statement above is unchanged.
 - **P3 (projection).** `QUERY3` returns the same results as `QUERY2` under the same
   authorization, never drops or adds a result because of its projection, and returns values only
   for those results (spec §4.6, ADR-0047). A value is the one the index holds, which is current
@@ -158,6 +166,7 @@ code without the fix it guards and failed, as recorded in the journal cited.
 | P1: a build racing with a chmod stores no stale classification | TLA+ model `formal/IndexLoad.tla`, invariant `NoStaleHomogeneity`, every interleaving of one domain with one file (and once, outside CI, two files); negative controls find the defects of journals 0152 and 0266 again (journals 0266, 0267) | Model-checked, bounded |
 | P1: specific shapes | Suite steps `QUERY2_PASS` (stricter mode, extended ACL, second link exclude a file), `HOMOGENEITY_GAPS_PASS`, `MINACL_PASS` (minimal ACLs written outside the VFS), `DEMO_PASS` (the README's demonstration); the fixes of F9, F13, F14, F15 and F17, each with a regression test, negative rounds as their journals record (ADR-0011) | Tested |
 | P2: an allocation failure does not drop a check | `FALLBACK_FAULT_PASS` (journal 0283); `ENOMEM` refuses the call (journal 0178) | Tested (ext4) |
+| P1, P2: an I/O error of the check discloses nothing and is not silent where C is entitled | `CHECKERROR_PASS` (journal 0392, ADR-0065): with a failing lower, a flagged request on a homogeneous domain fails with `EIO`; in fallback the call succeeds without the unchecked files, and a query naming another uid's value in a closed directory replies as one naming no value | Tested on ext4 and XFS, and on btrfs on 7.3.4 (on 6.12 its metadata stays cached), with a negative round |
 | P2 under a labelling LSM | SELinux enforcing (journals 0104, 0298, and C1 of journal 0312: a client allowed a file's contents but not its attributes gets no answer from them); Smack (journals 0294, 0298) | Tested, one run per policy, with negative rounds where recorded |
 | P3: values equal `getxattr` | `QUERY3_PROJ_PASS` (`tests/proj.c`): every projected value equals `getxattr` as uid 1001, homogeneous and in fallback, on the three lowers; results equal `QUERY2`'s (journal 0318) | Tested |
 | P3 under SELinux | `SELINUX_QUERY3_PASS`: a confined client gets the values of the two files it may read and nothing of the two the policy hides (journal 0324) | Tested, with a negative round |
