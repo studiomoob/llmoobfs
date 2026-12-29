@@ -3190,3 +3190,57 @@ per-directory check) and §116 (the restrict-before-computing rule behind ADR-00
   The split ADR-0065 recommends where the caller is entitled.
 - fts(3), Linux man-pages, <https://manpages.debian.org/unstable/manpages-dev/fts.3.en.html>:
   `FTS_NS`, `FTS_DNR`, `FTS_ERR` with `fts_errno` in the entry.
+## 119. The comparison harness, phase 2: the SQL back ends (ADR-0061, journal 0388)
+
+Numbered 119 because other open branches take §112 to §118, §120 and §121 on 2026-12-28. The
+design's sources are in §108 and §113; this section adds what the implementation of `sql-root`
+and `sql-user` read. Reused from the repository: the design of `bench/userspace/udx-watch.c`
+(journal 0092: events are hints that name a path to look at again; a watch is added before its
+directory is read; an overflow means a full pass; its inotify mask), not its code; the wide
+table with composite indexes of journal 0047.
+
+- Linux 7.3.4 (the guest kernel's tree on the test host, read on 2026-12-28):
+  `include/uapi/linux/fanotify.h` (event and mark flags, `FAN_REPORT_DFID_NAME`, the info
+  records `FAN_EVENT_INFO_TYPE_FID`, `_DFID_NAME` and `_DFID`, `struct
+  fanotify_event_metadata`, `struct fanotify_event_info_fid` with its `struct file_handle` and,
+  for `_DFID_NAME`, a null-terminated name); `fs/notify/fanotify/fanotify.c`,
+  `fanotify_alloc_event()` (an event on a directory itself that is not a directory-entry event
+  is reported with the directory's own handle and no name, which the follower takes as "look at
+  that directory"); `fs/notify/inotify/inotify_user.c` (`inotify_add_watch()` needs read
+  permission on the directory, so a user's follower cannot watch what it cannot list);
+  `fs/namei.c`, `acl_permission_check()`, and `fs/posix_acl.c`, `posix_acl_permission()` (the
+  owner gets the owner bits whatever the ACL; the ACL is consulted only when the mode has group
+  bits; named users and group entries are masked; a matching group entry that does not grant
+  denies), which `sqlindex.may()` follows line by line for a caller without capabilities. The
+  guest config of `bench/agent-trials/` has `# CONFIG_FANOTIFY is not set`.
+- Manual pages, read on 2026-12-28 in the test host's Debian 13 `manpages-dev` 6.9.1:
+  [fanotify(7)](https://man7.org/linux/man-pages/man7/fanotify.7.html),
+  [fanotify_init(2)](https://man7.org/linux/man-pages/man2/fanotify_init.2.html) and
+  [fanotify_mark(2)](https://man7.org/linux/man-pages/man2/fanotify_mark.2.html)
+  (`FAN_MARK_FILESYSTEM` needs `CAP_SYS_ADMIN`; since Linux 5.13 a group without it has
+  limited functionality: file handles only, no unlimited queue, and inode marks only);
+  [open_by_handle_at(2)](https://man7.org/linux/man-pages/man2/open_by_handle_at.2.html)
+  (`CAP_DAC_READ_SEARCH`; how the follower turns a directory handle into a path, through
+  `/proc/self/fd`); [inotify(7)](https://man7.org/linux/man-pages/man7/inotify.7.html) ("not
+  recursive"; `IN_ATTRIB` for a directory and for the entries in it; `IN_Q_OVERFLOW`;
+  `max_user_watches`, `max_queued_events`); [unix(7)](https://man7.org/linux/man-pages/man7/unix.7.html)
+  (`SO_PEERCRED`: the peer's pid, uid and gid at connect time) and
+  [proc_pid_status(5)](https://man7.org/linux/man-pages/man5/proc_pid_status.5.html) (the
+  `Groups:` line); [proc_pid_stat(5)](https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html)
+  (`ppid`, `cutime` and `cstime`, fields 4, 16 and 17: the collector's process trees).
+- SQLite (3.46.1 on the test host), read on 2026-12-28 through Context7
+  (`/websites/sqlite_docs`): [Datatypes, §4.1 sort
+  order](https://www.sqlite.org/datatype3.html) (two BLOBs compare by `memcmp()`, which makes
+  the typed values' equality and a string prefix a range on raw bytes) and the [file
+  format's record sort order](https://www.sqlite.org/fileformat.html) (BLOBs sort last, by
+  `memcmp()`, in an index). Cited for the features used, not read again in this session (their
+  use is checked by the offline tests on SQLite 3.46.1 and the system's SQLite of the
+  development machine): [Write-Ahead Logging](https://www.sqlite.org/wal.html) (readers and one
+  writer concurrently), [row values](https://www.sqlite.org/rowvalue.html) (the
+  `(created, ino) < (?, ?)` keyset cursor), [PRAGMA](https://www.sqlite.org/pragma.html)
+  (`journal_mode=WAL`, `synchronous=NORMAL`, `query_only`) and
+  [ANALYZE](https://www.sqlite.org/lang_analyze.html).
+- Python 3.13, cited for the interfaces used, not read again: [`sqlite3`](https://docs.python.org/3/library/sqlite3.html) (`isolation_level=None`
+  for explicit transactions; the per-connection statement cache, `cached_statements`) and
+  [`ctypes`](https://docs.python.org/3/library/ctypes.html) (`CDLL(None, use_errno=True)`,
+  `get_errno()`), for the system calls without a binding.

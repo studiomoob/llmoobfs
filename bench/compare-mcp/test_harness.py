@@ -1,15 +1,18 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""Offline tests of the comparison harness (journal 0379): overlay, schedules, mutation plan,
-encodings, the judge on a synthetic run, the export to bench/compare.py and --dry-run. No root,
-no Linux, no module:
+"""Offline tests of the comparison harness (journals 0379 and 0388): overlay, schedules, mutation
+plan, encodings, the judge on a synthetic run, the export to bench/compare.py, --dry-run, and the
+SQL back ends' permission rule, queries and broker (phase 2). No root, no module; the per-user
+follower's test runs only on Linux (inotify, user.* attributes), unprivileged:
 
     python3 -I bench/compare-mcp/test_harness.py
 """
 import contextlib
+import errno
 import io
 import json
 import os
 import random
+import stat
 import struct
 import sys
 import tempfile
@@ -21,6 +24,8 @@ sys.path.insert(1, os.path.join(HERE, ".."))
 import common  # noqa: E402
 import judge  # noqa: E402
 import overlay as ov  # noqa: E402
+import sqlfollow  # noqa: E402
+import sqlindex as sx  # noqa: E402
 import workload as wl  # noqa: E402
 from backends import matches  # noqa: E402
 
@@ -327,6 +332,256 @@ class DryRun(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     harness.main(["run", "--system", "floor", "--manifest", m, "--lower", d,
                                   "--out", os.path.join(d, "o")])
+
+
+# ---- the SQL back ends (phase 2, journal 0388) ---------------------------------------------
+def eff_mode(perm):
+    """The mode the kernel keeps once the ACL is set: its group bits become the mask, which
+    acl_xattr computes as setfacl does (the group class and every named user)."""
+    if not perm.acl:
+        return perm.mode
+    mask = (perm.mode >> 3) & 7
+    for p in perm.acl.values():
+        mask |= p
+    return (perm.mode & ~0o070) | (mask << 3)
+
+
+def model_may(uid, perm, want):
+    """An independent model of the kernel's rule on the overlay's Perm objects (not the raw
+    ACL), for the cases the overlays produce."""
+    groups = set(common.groups_of(uid))
+    mode = eff_mode(perm)
+    if uid == perm.uid:
+        bits = mode >> 6
+    elif perm.acl and uid in perm.acl:
+        bits = perm.acl[uid] & (mode >> 3)
+    elif perm.gid in groups:
+        bits = mode >> 3
+    else:
+        bits = mode
+    return (bits & want) == want
+
+
+def model_reach(uid, perms, path):
+    parts = path.split("/")
+    if not model_may(uid, perms[""], 1):
+        return False
+    for i in range(1, len(parts)):
+        if not model_may(uid, perms["/".join(parts[:i])], 5):
+            return False
+    return model_may(uid, perms[path], 4)
+
+
+def sql_db(entries, perms):
+    conn = sx.open_db(":memory:", write=True)
+    conn.execute("BEGIN")
+    files = {e.path for e in entries}
+    for path, p in perms.items():
+        acl = ov.acl_xattr(p.mode, p.acl) if p.acl else None
+        if path in files:
+            continue
+        sx.put_dir(conn, path, p.uid, p.gid, p.mode, acl)
+    for e in entries:
+        p = perms[e.path]
+        raw = {n: common.encode(t, v) for n, (t, v) in e.attrs.items()}
+        sx.put_file(conn, sx.file_row(e.index + 1, e.path, raw, p.uid, p.gid, eff_mode(p),
+                                      ov.acl_xattr(p.mode, p.acl) if p.acl else None))
+    conn.execute("COMMIT")
+    return conn
+
+
+class SqlRule(unittest.TestCase):
+    def test_mode_bits(self):
+        u1 = (2001, set(common.groups_of(2001)))
+        u5 = (2005, set(common.groups_of(2005)))
+        self.assertTrue(sx.may(u1, 2001, 2001, 0o600, None, 4))
+        self.assertFalse(sx.may(u5, 2001, 2001, 0o600, None, 4))
+        self.assertTrue(sx.may(u1, 0, 2100, 0o2770, None, 5))      # team member
+        self.assertFalse(sx.may(u5, 0, 2100, 0o2770, None, 5))
+        self.assertFalse(sx.may(u1, 0, 2100, 0o604, None, 4))      # a member gets group bits
+        self.assertTrue(sx.may(u5, 0, 2100, 0o604, None, 4))
+        self.assertFalse(sx.may(u1, 2001, 2001, 0o044, None, 4))   # the owner gets owner bits
+        self.assertTrue(sx.may(u5, 0, 0, 0o711, None, 1))
+        self.assertFalse(sx.may(u5, 0, 0, 0o711, None, 5))
+
+    def test_acl(self):
+        u3 = (2003, set(common.groups_of(2003)))
+        deny = ov.acl_xattr(0o644, {2003: 0})
+        self.assertFalse(sx.may(u3, 2007, 2007, 0o644, deny, 4))
+        self.assertTrue(sx.may((2004, {2004}), 2007, 2007, 0o644, deny, 4))
+        grant = ov.acl_xattr(0o600, {2003: 4})                 # mask r--: mode 0640
+        self.assertTrue(sx.may(u3, 2007, 2007, 0o640, grant, 4))
+        self.assertFalse(sx.may((2004, {2004}), 2007, 2007, 0o640, grant, 4))
+        masked = ov.acl_xattr(0o600, {2003: 4})                # mask cut to ---
+        self.assertFalse(sx.may(u3, 2007, 2007, 0o600, masked, 4))
+        # mode group bits 0: the kernel skips the ACL and uses the other bits
+        self.assertTrue(sx.may(u3, 2007, 2007, 0o604, deny, 4))
+        self.assertEqual(sx.parse_acl(deny)[1], (sx.ACL_USER, 0, 2003))
+
+    def test_rule_matches_model_on_realistic_overlay(self):
+        entries, perms = tree(600)
+        dirs = {p: (v.uid, v.gid, v.mode, ov.acl_xattr(v.mode, v.acl) if v.acl else None)
+                for p, v in perms.items() if p not in {e.path for e in entries}}
+        for uid in common.UIDS:
+            acc = sx.Access((uid, set(common.groups_of(uid))), dirs)
+            for e in entries:
+                p = perms[e.path]
+                row = (e.path, 0, sx.dir_of(e.path), p.uid, p.gid, eff_mode(p),
+                       ov.acl_xattr(p.mode, p.acl) if p.acl else None, 0)
+                self.assertEqual(acc.file_ok(row), model_reach(uid, perms, e.path),
+                                 (uid, e.path, p.mode, p.acl))
+
+
+class SqlQueries(unittest.TestCase):
+    def setUp(self):
+        self.entries, self.perms = tree(800)
+        self.conn = sql_db(self.entries, self.perms)
+
+    def tearDown(self):
+        self.conn.close()
+
+    def reference(self, uid, dom, terms, scope=None):
+        prefix = f"{dom}/{scope}/" if scope else f"{dom}/"
+        out = []
+        for e in self.entries:
+            raw = {n: common.encode(t, v) for n, (t, v) in e.attrs.items()}
+            if e.path.startswith(prefix) and matches(terms, raw) and \
+                    model_reach(uid, self.perms, e.path):
+                out.append(e)
+        return out
+
+    def ask(self, uid, req):
+        return sqlfollow.answer(self.conn, (uid, set(common.groups_of(uid))), req, {})
+
+    def test_shapes_against_reference(self):
+        for uid in (2001, 2003, 2005, 2008):
+            for dom in wl.DOMAINS:
+                note = [["kind", "==", "s", "note"]]
+                got = self.ask(uid, {"dom": dom, "terms": note})
+                if not model_may(uid, self.perms[dom], 4):
+                    self.assertEqual(got, {"err": errno.EACCES})
+                    continue
+                ref = self.reference(uid, dom, note)
+                self.assertEqual(got["names"], [e.path for e in ref])       # by inode
+                q2 = [["namespace", "==", "s", dom], ["agent", "==", "s", "a03"]]
+                self.assertEqual(sorted(self.ask(uid, {"dom": dom, "terms": q2})["names"]),
+                                 sorted(e.path for e in self.reference(uid, dom, q2)))
+                q3 = [["created", "exists", None, None]]
+                ref3 = sorted(self.reference(uid, dom, q3),
+                              key=lambda e: (e.attrs["created"][1], e.index + 1), reverse=True)
+                got3 = self.ask(uid, {"dom": dom, "terms": q3, "order": ["created", "time", 1],
+                                      "limit": 20})
+                self.assertEqual(got3["names"], [e.path for e in ref3[:20]])
+                for sd in sorted(k for k in self.perms if k.startswith(dom + "/")
+                                 and k.count("/") == 1)[:3]:
+                    sc = sd.split("/", 1)[1]
+                    q4 = [["tags", "prefix", "s", "proj-"]]
+                    self.assertEqual(
+                        sorted(self.ask(uid, {"dom": dom, "terms": q4, "scope": sc})["names"]),
+                        sorted(e.path for e in self.reference(uid, dom, q4, sc)))
+                names, cur, pages = [], None, 0
+                while True:
+                    r = self.ask(uid, {"dom": dom, "terms": note, "limit": 7, "cursor": cur})
+                    names += r["names"]
+                    cur = r["cursor"]
+                    pages += 1
+                    self.assertLessEqual(len(r["names"]), 7)
+                    if cur is None:
+                        break
+                self.assertEqual(names, [e.path for e in ref])
+                self.assertEqual(pages, max(1, -(-len(ref) // 7)))
+
+    def test_rule_has_teeth(self):
+        """Without the broker's rule the same query names files the caller cannot read, so the
+        reference comparison above would fail: the realistic overlay's ns6 for u5."""
+        note = [["kind", "==", "s", "note"]]
+        everything, _ = sx.run_query(self.conn, "ns6", note)
+        allowed = self.ask(2005, {"dom": "ns6", "terms": note})["names"]
+        self.assertLess(len(allowed), len(everything))
+        self.assertEqual(allowed, [e.path for e in self.reference(2005, "ns6", note)])
+
+    def test_typed_and_prefix_bounds(self):
+        self.assertEqual(sx._upper(b"\x01proj-"), b"\x01proj.")
+        self.assertEqual(sx._upper(b"\x01\xff"), b"\x02")
+        self.assertIsNone(sx._upper(b"\xff"))
+        self.assertEqual(sx._subtree("ns6/a03"), ("ns6/a03/", "ns6/a030"))
+        with self.assertRaises(ValueError):
+            sx.build("ns7", [["score", "==", "i", 1]])
+
+    def test_gen_moves_with_directories_only(self):
+        gen = self.conn.execute("SELECT v FROM meta").fetchone()[0]
+        self.assertFalse(sx.put_dir(self.conn, "ns7", 0, 0, 0o755, None))
+        self.assertTrue(sx.put_dir(self.conn, "ns7", 0, 0, 0o700, None))
+        sx.drop(self.conn, "ns7/a01")
+        self.assertEqual(self.conn.execute("SELECT v FROM meta").fetchone()[0], gen + 2)
+        self.assertEqual(self.conn.execute(
+            "SELECT count(*) FROM files WHERE path LIKE 'ns7/a01/%'").fetchone()[0], 0)
+
+    def test_fanotify_parse(self):
+        fh = struct.pack("=Ii", 8, 1) + b"\x01" * 8
+        name = b"m1.md\0\0\0"
+        info = struct.pack("=BBH", 2, 0, 4 + 8 + len(fh) + len(name)) + b"\0" * 8 + fh + name
+        ev = sqlfollow.FAN_META.pack(24 + len(info), 3, 0, 24, sqlfollow.FAN_ATTRIB, -1, 7)
+        dfid = struct.pack("=BBH", 3, 0, 4 + 8 + len(fh)) + b"\0" * 8 + fh
+        ev2 = sqlfollow.FAN_META.pack(24 + len(dfid), 3, 0, 24,
+                                      sqlfollow.FAN_ATTRIB | sqlfollow.FAN_ONDIR, -1, 7)
+        got = sqlfollow.parse_fanotify(ev + info + ev2 + dfid)
+        self.assertEqual(got, [(sqlfollow.FAN_ATTRIB, [(2, fh, b"m1.md")]),
+                               (sqlfollow.FAN_ATTRIB | sqlfollow.FAN_ONDIR, [(3, fh, None)])])
+        ino = struct.pack("=iIII", 3, sqlfollow.IN_ATTRIB, 0, 8) + b"a.md\0\0\0\0"
+        self.assertEqual(sqlfollow.parse_inotify(ino), [(3, sqlfollow.IN_ATTRIB, "a.md")])
+
+
+@unittest.skipUnless(sys.platform == "linux", "inotify and user.* attributes: Linux only")
+class SqlUserFollower(unittest.TestCase):
+    """The per-user follower's logic as the calling user, on a scratch tree: walk, then events
+    for a file made unreadable, a directory made unlistable and listable again, a create."""
+
+    def test_follow(self):
+        with tempfile.TemporaryDirectory(dir=os.path.expanduser("~")) as d:
+            lower = os.path.join(d, "t")
+            for p in ("ns7/a01/m1.md", "ns7/a01/m2.md", "ns7/a02/m3.md"):
+                full = os.path.join(lower, p)
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                with open(full, "w") as f:
+                    f.write("x")
+                try:
+                    os.setxattr(full, "user.moob.kind", common.encode(1, "note"))
+                except OSError as e:
+                    self.skipTest(f"user.* attributes: {e}")
+            conn = sx.open_db(os.path.join(d, "i.db"), write=True)
+            fd = sqlfollow._check(sqlfollow.libc().inotify_init1(sqlfollow.IN_CLOEXEC |
+                                                                  sqlfollow.IN_NONBLOCK), "init")
+            ui = sqlfollow.UserIndex(lower, conn, fd)
+            ui.walk("")
+            note = [["kind", "==", "s", "note"]]
+
+            def names():
+                import select
+                select.select([fd], [], [], 0.5)
+                dirty = set()
+                for wd, mask, name in sqlfollow.parse_inotify(sqlfollow._drain(fd)):
+                    base = ui.wd.get(wd)
+                    if base is not None and not mask & sqlfollow.IN_IGNORED:
+                        dirty.add(f"{base}/{name}" if base and name else (name or base))
+                for p in sorted(dirty, key=lambda p: (p.count("/"), p)):
+                    ui.refresh(p)
+                return sorted(sx.run_query(conn, "ns7", note)[0])
+            self.assertEqual(names(), ["ns7/a01/m1.md", "ns7/a01/m2.md", "ns7/a02/m3.md"])
+            if os.geteuid() == 0:
+                self.skipTest("root reads everything: the rest needs an unprivileged user")
+            os.chmod(os.path.join(lower, "ns7/a01/m1.md"), 0)
+            self.assertEqual(names(), ["ns7/a01/m2.md", "ns7/a02/m3.md"])
+            os.chmod(os.path.join(lower, "ns7/a02"), stat.S_IXUSR)
+            self.assertEqual(names(), ["ns7/a01/m2.md"])
+            os.chmod(os.path.join(lower, "ns7/a02"), 0o755)
+            new = os.path.join(lower, "ns7/a01/c1.md")
+            with open(new, "w") as f:
+                f.write("y")
+            os.setxattr(new, "user.moob.kind", common.encode(1, "note"))
+            self.assertEqual(names(), ["ns7/a01/c1.md", "ns7/a01/m2.md", "ns7/a02/m3.md"])
+            os.chmod(os.path.join(lower, "ns7/a01/m1.md"), 0o644)
+            os.close(fd)
 
 
 if __name__ == "__main__":

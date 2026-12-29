@@ -1,0 +1,110 @@
+{
+ "daemons": [
+  {
+   "batches": 22,
+   "events": 25,
+   "overflows": 0,
+   "rescans": 0,
+   "role": "follower2001",
+   "scan_s": 0.085635315,
+   "scanned": 625,
+   "watches": 131,
+   "watches_end": 131,
+   "watches_failed": 0
+  },
+  {
+   "batches": 22,
+   "events": 26,
+   "overflows": 0,
+   "rescans": 0,
+   "role": "follower2002",
+   "scan_s": 0.054815586,
+   "scanned": 648,
+   "watches": 131,
+   "watches_end": 131,
+   "watches_failed": 0
+  },
+  {
+   "batches": 23,
+   "events": 26,
+   "overflows": 0,
+   "rescans": 0,
+   "role": "follower2003",
+   "scan_s": 0.052047847,
+   "scanned": 639,
+   "watches": 131,
+   "watches_end": 131,
+   "watches_failed": 0
+  },
+  {
+   "batches": 22,
+   "events": 25,
+   "overflows": 0,
+   "rescans": 0,
+   "role": "follower2004",
+   "scan_s": 0.078588005,
+   "scanned": 619,
+   "watches": 130,
+   "watches_end": 130,
+   "watches_failed": 0
+  },
+  {
+   "batches": 21,
+   "events": 24,
+   "overflows": 0,
+   "rescans": 0,
+   "role": "follower2005",
+   "scan_s": 0.063094226,
+   "scanned": 459,
+   "watches": 98,
+   "watches_end": 98,
+   "watches_failed": 0
+  },
+  {
+   "batches": 23,
+   "events": 26,
+   "overflows": 0,
+   "rescans": 0,
+   "role": "follower2006",
+   "scan_s": 0.032164754,
+   "scanned": 459,
+   "watches": 98,
+   "watches_end": 98,
+   "watches_failed": 0
+  },
+  {
+   "batches": 24,
+   "events": 28,
+   "overflows": 0,
+   "rescans": 0,
+   "role": "follower2007",
+   "scan_s": 0.050746148,
+   "scanned": 313,
+   "watches": 66,
+   "watches_end": 66,
+   "watches_failed": 0
+  },
+  {
+   "batches": 22,
+   "events": 25,
+   "overflows": 0,
+   "rescans": 0,
+   "role": "follower2008",
+   "scan_s": 0.046427235,
+   "scanned": 313,
+   "watches": 66,
+   "watches_end": 66,
+   "watches_failed": 0
+  }
+ ],
+ "directories": 261,
+ "fs_of_state": true,
+ "inotify": {
+  "max_queued_events": 16384,
+  "max_user_instances": 128,
+  "max_user_watches": 53248
+ },
+ "start_s": 0.543801327,
+ "state": "/tmp/c/state-sql-user",
+ "system": "sql-user"
+}

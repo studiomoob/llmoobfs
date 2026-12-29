@@ -1,24 +1,28 @@
-# Use-driven comparison harness (ADR-0061), phase 1
+# Use-driven comparison harness (ADR-0061), phases 1 and 2
 
 The harness of [ADR-0061](../../docs/decisions/0061-use-driven-comparison-harness.md): agents
 reaching one tree as several Unix users while a mutator changes permissions and attributes,
 judged against the lower kernel's own decision. Phase 1 (journal
 [0379](../../docs/history/0379-compare-harness-phase-1.md)) has the skeleton and two systems,
-`floor` and `moobfs`, at the engine level. Every result of phase 1 is exploratory: one
-repetition, no claimed difference. Standard library only, plus the project's Python library
-(`python/src`) for `moobfs`.
+`floor` and `moobfs`, at the engine level; phase 2 (journal
+[0388](../../docs/history/0388-compare-harness-phase2-sql.md)) adds `sql-root` and `sql-user`,
+SQLite with a follower (ADR-0061 §6 (a)). Every result so far is exploratory: one repetition,
+no claimed difference. Standard library only (with `sqlite3` and `ctypes`), plus the project's
+Python library (`python/src`) for `moobfs`.
 
 | File | What it does |
 | --- | --- |
 | `harness.py` | `run` (one repetition of one system, or `--dry-run`, which prints the whole plan and writes nothing) and `judge` |
 | `overlay.py` | bench/gen's manifest, the `tags` attribute, the seeded permission overlay of ADR-0061 §2.1, and its application on the lower |
 | `workload.py` | the query mix (§2.2) on a seeded Poisson schedule per agent (§2.3); the mutation plan (§3), simulated on the overlay so every operation is resolved before the run |
-| `backends.py` | `floor` (a walk with `getxattr` as the caller) and `moobfs` (`QUERY2` through the library, kernel only; Q4 scoped) |
+| `backends.py` | `floor` (a walk with `getxattr` as the caller), `moobfs` (`QUERY2` through the library, kernel only; Q4 scoped), and the clients of `sql-root` (the broker's socket) and `sql-user` (the caller's own index) |
+| `sqlindex.py` | the SQL back ends' index: the wide-table schema with composite indexes for Q1–Q5, the refresh of one path, the translation of the mix's queries, the kernel's POSIX rule (`acl_permission_check`, `posix_acl_permission`) |
+| `sqlfollow.py` | their daemons: `sql-root`'s fanotify follower (filesystem mark) and broker (`SO_PEERCRED`, groups from `/proc`, one process per connection); `sql-user`'s inotify follower per user; start and stop |
 | `agents.py` | the agents (one process per user, open loop, latency from the scheduled start) and the probers (one per user, the narrowest query naming a changed file, every period) |
 | `mutator.py` | the oracle (one helper per user asking the lower kernel) and the mutator (root, logs start and return of every call, samples readability before and after) |
-| `collector.py` | CPU, RSS and PSS per process, slab totals, and the module's `GET_INFO` index counters, every second |
+| `collector.py` | CPU, RSS and PSS per process (a daemon with its descendants), slab totals, and the module's `GET_INFO` index counters, every second |
 | `judge.py` | the readability timeline; leaks, misses, revocation, grant and freshness windows; latency per operation; the export to `bench/compare.py` |
-| `test_harness.py` | offline tests: overlay, schedules, mutation plan, encodings, the judge on a synthetic run, the export, `--dry-run` |
+| `test_harness.py` | offline tests: overlay, schedules, mutation plan, encodings, the judge on a synthetic run, the export, `--dry-run`; the POSIX rule against a model, the SQL queries against a reference, the broker's refusal, event parsing; on Linux, the per-user follower on a scratch tree |
 | `host-smoke.sh`, `guest-smoke.sh` | a smoke run at S1 in a virtme-ng guest on the test host |
 
 ## Running
@@ -39,6 +43,12 @@ A smoke in a guest, on a Linux host with KVM, virtme-ng and the guest kernel of
 CMCP_ARGS="--agents 4 --rate 20 --duration 20 --probe-window-s 3" \
     sh bench/compare-mcp/host-smoke.sh ~/e13/kcache/linux-7.3.4 ~/cmcp/out floor moobfs
 ```
+
+`sql-root` needs `CONFIG_FANOTIFY=y` in the guest kernel, which the config of
+`bench/agent-trials/` leaves out: enable it in a copy of that tree (`scripts/config --enable
+FANOTIFY`, `make olddefconfig`, `make`) and pass the copy as KDIR. The SQL back ends take
+`--state NEW_DIR` for their indexes, on another filesystem than `--lower` (`guest-smoke.sh` uses
+the guest's `/tmp`); their daemons' counters go to `backend.json`.
 
 Each run directory holds `manifest.txt`, `overlay.tsv`, `attrs.json`, `initial.json`,
 `gate.json`, `run.json`, `agents/`, `probes/`, `mutations.jsonl`, `resources.jsonl`,
@@ -64,3 +74,8 @@ directory).
   tree. `--gate stop` (the default with the contract overlay, ADR-0061 §7) runs no load for a
   system that differs; `--gate report` (the default with the realistic overlay) records the
   differences and continues.
+- For `sql-root` and `sql-user` the windows measure the follower's delay from a change's return
+  to its commit in the index (the agents of `sql-user` read their index directly; those of
+  `sql-root` go through the broker, which applies the rule to the copied permissions as they
+  are in the index at that moment). `backend.json` holds the followers' event, batch,
+  overflow and rescan counts.

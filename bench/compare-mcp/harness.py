@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""bench/compare-mcp: the use-driven comparison harness, phase 1 (ADR-0061 section 9, journal
-0379). One repetition of one system at one scale, inside a disposable guest, as root:
+"""bench/compare-mcp: the use-driven comparison harness, phases 1 and 2 (ADR-0061 section 9,
+journals 0379 and 0388). One repetition of one system at one scale, inside a disposable guest,
+as root:
 
-    python3 -I bench/compare-mcp/harness.py run --system floor|moobfs --scale S1|S3|S6 \\
-        --gen build/gen | --manifest FILE  --lower EMPTY_DIR [--mount DIR] --out NEW_DIR \\
+    python3 -I bench/compare-mcp/harness.py run --system floor|moobfs|sql-root|sql-user \\
+        --scale S1|S3|S6 --gen build/gen | --manifest FILE  --lower EMPTY_DIR [--mount DIR] \\
+        [--state NEW_DIR] --out NEW_DIR \\
         [--agents 1|4|8] [--rate 20] [--duration 30] [--mut-rate 1] [--seed 1] \\
         [--probe-period-ms 1] [--probe-window-s 30] [--overlay contract|realistic] \\
         [--gate stop|report] [--dry-run]
@@ -14,6 +16,10 @@ exits without writing anything; it runs on any machine, as any user. Without --d
 harness refuses to run unless it is root on Linux, --out does not exist and --lower is an
 empty directory: it never writes over a tree. For moobfs it mounts moobfs_layer
 (lower=--lower, domain_depth=1) on --mount, which must be an empty directory, and unmounts it.
+For sql-root and sql-user it starts the back end's daemons (sqlfollow.py) with their indexes in
+--state, a new directory on another filesystem than the lower, after the tree is in place and
+before the gate (their initial scan is not part of the load), and stops them after the load;
+their counters (events, batches, overflows, rescans, scan time) go to backend.json.
 
 Steps of a run: the manifest of bench/gen (seed, scale, profile 8) and the harness's `tags`;
 the overlay (overlay.py) applied on --lower; the initial readable set of every user from the
@@ -33,6 +39,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 # the project's Python library, for moobfs (python -I ignores PYTHONPATH)
 sys.path.insert(1, os.path.join(HERE, "..", "..", "python", "src"))
+from backends import SQL_SYSTEMS  # noqa: E402
 from common import UIDS, now_ns, user_name  # noqa: E402
 import overlay as ov  # noqa: E402
 import workload as wl  # noqa: E402
@@ -46,7 +53,7 @@ def parse(argv):
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="one repetition of one system (or --dry-run)")
-    r.add_argument("--system", choices=("floor", "moobfs"), required=True)
+    r.add_argument("--system", choices=("floor", "moobfs") + SQL_SYSTEMS, required=True)
     r.add_argument("--scale", choices=sorted(SCALES), default="S1")
     src = r.add_mutually_exclusive_group(required=True)
     src.add_argument("--gen", help="bench/gen binary (built from bench/gen.c)")
@@ -69,6 +76,8 @@ def parse(argv):
                    help="default: stop for the contract overlay, report for the realistic one")
     r.add_argument("--lower")
     r.add_argument("--mount")
+    r.add_argument("--state", help="sql-root, sql-user: a new directory for the indexes, on "
+                   "another filesystem than --lower")
     r.add_argument("--out")
     r.add_argument("--dry-run", action="store_true")
     j = sub.add_parser("judge", help="judge a run directory offline")
@@ -100,7 +109,7 @@ def build_plan(args, lines):
 
 def print_plan(args, entries, perms, scheds, muts):
     p = print
-    p(f"compare-mcp plan (ADR-0061 phase 1): system={args.system} scale={args.scale} "
+    p(f"compare-mcp plan (ADR-0061 phases 1-2): system={args.system} scale={args.scale} "
       f"({len(entries)} files) profile={PROFILE} seed={args.seed} overlay={args.overlay}")
     p(f"  load: {args.agents} agent(s), {'closed' if args.closed_loop else 'open'} loop, "
       f"{args.rate:g} requests/s each, {args.duration:g} s; mutations {args.mut_rate:g}/s")
@@ -137,9 +146,16 @@ def print_plan(args, entries, perms, scheds, muts):
         extra = {k: (f"{v:04o}" if k == "mode" else v) for k, v in m.items()
                  if k not in ("touched", "k", "op", "path", "attrs")}
         p(f"    t+{t / 1e9:6.2f} s  {m['op']:8} {m['path']} {extra} touches {len(m['touched'])}")
+    if args.system == "sql-root":
+        p("  back end: one root follower (fanotify, filesystem mark) and SQLite index, one "
+          "broker (SO_PEERCRED; POSIX rule on the copied modes, owners and ACLs)")
+    elif args.system == "sql-user":
+        p(f"  back end: one inotify follower and SQLite index per user ({len(UIDS)}), each "
+          "indexing what its user can list and read")
     p("  would write: manifest.txt overlay.tsv attrs.json initial.json gate.json run.json "
       "agents/<uid>.jsonl probes/<uid>.jsonl mutations.jsonl resources.jsonl judgement.json "
-      "leaks.jsonl misses.jsonl windows.jsonl rec/<system>/w1.<uid>.rec")
+      "leaks.jsonl misses.jsonl windows.jsonl rec/<system>/w1.<uid>.rec"
+      + (" backend.json" if args.system in SQL_SYSTEMS else ""))
     p("  dry run: nothing written, nothing mounted, no process started")
 
 
@@ -233,11 +249,15 @@ def run(args):
         raise SystemExit(f"{args.out} exists; the harness never writes over a run")
     if not os.path.isdir(args.lower) or os.listdir(args.lower):
         raise SystemExit(f"{args.lower} must be an empty directory")
+    if args.system in SQL_SYSTEMS and (not args.state or os.path.exists(args.state)):
+        raise SystemExit("--state must name a new directory for sql-root and sql-user")
     if args.system == "moobfs" and (not args.mount or not os.path.isdir(args.mount)
                                     or os.listdir(args.mount)):
         raise SystemExit("--mount must be an empty directory for moobfs")
     # every module now, as root: the test users cannot read the checkout after the switch
     import agents, backends, collector, judge, mutator  # noqa: F401,E401
+    if args.system in SQL_SYSTEMS:
+        import sqlfollow  # noqa: F401
     lines = manifest_lines(args)
     entries, perms, scheds, muts = build_plan(args, lines)
     out = args.out
@@ -262,7 +282,14 @@ def run(args):
     say(f"materialized in {(now_ns() - t) / 1e9:.1f} s")
     root = args.lower
     mounted = False
+    daemon = None
     try:
+        if args.system in SQL_SYSTEMS:
+            backends.configure(args.state)
+            t = now_ns()
+            daemon = sqlfollow.start(args.system, args.lower, args.state, say)
+            say(f"{args.system} daemons ready in {(now_ns() - t) / 1e9:.2f} s: "
+                + ", ".join(f"{k}={v}" for k, v in daemon.pids.items()))
         if args.system == "moobfs":
             subprocess.run(["mount", "-t", "moobfs_layer", "-o",
                             f"lower={args.lower},domain_depth=1", "none", args.mount], check=True)
@@ -289,9 +316,15 @@ def run(args):
             say("gate failed: no load for this system (ADR-0061 section 7); see gate.json")
             oracle.close()
             return 2
-        _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say)
+        _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say,
+              daemon.pids if daemon else None)
         oracle.close()
     finally:
+        if daemon:
+            info = daemon.stop()
+            with open(os.path.join(out, "backend.json"), "w") as f:
+                json.dump(info, f, indent=1, sort_keys=True)
+            say("daemons stopped: " + json.dumps(info["daemons"], sort_keys=True))
         if mounted:
             subprocess.run(["umount", args.mount], check=False)
             say("unmounted")
@@ -317,7 +350,7 @@ def _child(fn, *a):
     os._exit(code)
 
 
-def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say):
+def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say, extra_pids=None):
     from agents import run_agent, run_prober
     from collector import run_collector
     pids, pipes = {}, {}
@@ -347,6 +380,7 @@ def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say):
         agent_pids[u] = pid
         pids[f"agent{u}"] = pid
     pids["mutator"] = os.getpid()
+    pids.update(extra_pids or {})
     for u, helper in oracle.helpers.items():
         pids[f"oracle{u}"] = helper[0]
     stop_r, stop_w = os.pipe()

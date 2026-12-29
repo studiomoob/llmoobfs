@@ -28,6 +28,7 @@ above was not extended for them.
 | [`2026-12-05-macmini-fallback-chunk`](2026-12-05-macmini-fallback-chunk/README.md) | M4-A before and after the fallback chunk correction, ext4 | 0319 |
 | [`2026-12-06-macmini-index-lock`](2026-12-06-macmini-index-lock/README.md) | W8 (M4-C) before and after a query yields the index lock (ADR-0048), ext4 | 0321 |
 | [`2026-12-28-macmini-compare-mcp-smoke`](2026-12-28-macmini-compare-mcp-smoke/README.md) | Smoke of the comparison harness (ADR-0061 phase 1), floor and MoobFS, S1, one repetition each, exploratory | 0379 |
+| [`2026-12-28-macmini-compare-mcp-sql-smoke`](2026-12-28-macmini-compare-mcp-sql-smoke/README.md) | Smoke of the SQL back ends (ADR-0061 phase 2), floor, sql-root and sql-user, both series, S1, one repetition each, exploratory | 0388 |
 
 The weekly benchmark workflow (`.github/workflows/bench.yml`, journal 0238) does not add
 campaigns here: its results stay Actions artifacts (`bench-ondemand-<fs>`, 90 days), since they

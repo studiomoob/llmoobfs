@@ -115,6 +115,18 @@
   listed there as not checked, was checked on 2026-12-22 in a clean container, with the
   attestations verified (journal 0359). The tagged section is left as released.
 
+- **Phase 2 of the comparison harness: `sql-root` and `sql-user`** (ADR-0061 §6 (a), roadmap
+  E15, journal 0388). `bench/compare-mcp/sqlindex.py` and `sqlfollow.py`: a SQLite wide-table
+  index with composite indexes for Q1–Q5; `sql-root`, a root fanotify follower
+  (`FAN_MARK_FILESYSTEM`, `FAN_REPORT_DFID_NAME`) keeping modes, owners and ACLs, and a broker
+  that learns the caller from `SO_PEERCRED` and `/proc` and filters answers with the kernel's
+  own permission rule; `sql-user`, one inotify follower and index per user, indexing what that
+  user can list and read. The harness's `--state`, `backend.json` and daemon process trees in
+  the collector; the judge is unchanged; 23 offline tests (9 new). A smoke at S1 in a guest
+  (one repetition, exploratory, not a comparison; the guest kernel needs `CONFIG_FANOTIFY=y`):
+  both back ends passed the correctness gate with 0 differences in the contract and the
+  realistic series, with no leak and no miss under load.
+
 - **ADR-0061 accepted (2026-12-28); phase 1 of the comparison harness** (roadmap E15, now
   planned; journal 0379). `bench/compare-mcp/`: the seeded permission overlay, the query mix on
   an open-loop schedule per agent, the mutator with the lower kernel as oracle, probers,
