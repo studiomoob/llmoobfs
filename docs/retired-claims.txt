@@ -936,3 +936,8 @@ left: the count of reproduced findings and the cost of reproduction recorded
 # 2026-12-30 (journal 0402): stackcverm joins stackcve
 still only when named)
 `stackcverm` still runs only when named
+
+# 2026-12-29 (journal 0393): feature 1 of ADR-0063 implemented
+feature 1 in progress, not implemented
+feature 1 (option B) in progress on a branch
+feature 1, the signal, in progress on a branch

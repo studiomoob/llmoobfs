@@ -2,7 +2,7 @@
 
 Date: 2026-12-28. Status: **accepted** (note of 2026-12-29: accepted by the maintainer on
 2026-12-29, path "B then C", §10, journal [0394](../history/0394-adr-0063-0064-0065-accepted.md));
-feature 1 in progress, not implemented. Proposed on 2026-12-28 (journal
+feature 1 implemented (journal [0393](../history/0393-adr0063-feature1-unevaluated-signal.md)); feature 2 not started. Proposed on 2026-12-28 (journal
 [0385](../history/0385-heterogeneous-files-adr.md)); the text below is the proposal as accepted,
 with the decision of §10. This ADR itself changes nothing: `layer/`, `kernel/`, the UAPI and the
 tools are as they were. Issue [#272](https://github.com/studiomoob/llmoobfs/issues/272).
