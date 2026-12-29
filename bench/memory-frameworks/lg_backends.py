@@ -25,6 +25,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 
 import scenario as sc
 
@@ -59,6 +60,23 @@ class DictStore:
         return hits[offset:offset + limit]
 
 
+class Serialized:
+    """A store whose calls take one lock: InMemoryStore iterates its dictionaries in Python
+    while another thread may insert into them, and has no lock of its own (SqliteStore has one,
+    PostgresStore uses a connection pool). Used for InMemoryStore in an open-loop run only."""
+
+    def __init__(self, store):
+        self.store, self.lock = store, threading.Lock()
+
+    def __getattr__(self, name):
+        fn = getattr(self.store, name)
+
+        def call(*a, **k):
+            with self.lock:
+                return fn(*a, **k)
+        return call
+
+
 class _Item:
     def __init__(self, namespace, key, value):
         self.namespace, self.key, self.value = tuple(namespace), key, value
@@ -78,16 +96,21 @@ class AppBackend:
         # True only in a negative test: the "isolation as a parameter" pattern that ADR-0061
         # section 6 names and does not measure as a contender
         self.trust_caller_id = trust_caller_id
+        # the application's own tables are read by every request and changed by the mutator;
+        # in an open-loop run (openloop.py) requests and mutations run in threads, so both take
+        # this lock. The store's own calls do not.
+        self.lock = threading.RLock()
         for p, m in sorted(mems.items()):
             self._put(p, m["owner"], m["value"])
 
     # -- the authorization handler, called on every store request ---------------------------
     def authorize(self, identity, namespace, path=None):
         space = namespace[0]
-        if path is not None:
-            return identity in self.readers.get(path, ())
-        return identity in self.members[space] or any(
-            identity in r for p, r in self.readers.items() if p.startswith(space + "/"))
+        with self.lock:
+            if path is not None:
+                return identity in self.readers.get(path, ())
+            return identity in self.members[space] or any(
+                identity in r for p, r in self.readers.items() if p.startswith(space + "/"))
 
     def _space_readers(self, path):
         return {self.owner[path]} | self.members[path.split("/", 1)[0]]
@@ -100,6 +123,10 @@ class AppBackend:
 
     # -- mutations ------------------------------------------------------------------------
     def apply(self, ev, pol_before):
+        with self.lock:
+            return self._apply(ev)
+
+    def _apply(self, ev):
         for call, target, args, who in sc.app_calls(ev):
             ns, key = ns_key(target) if target.endswith(".json") else ((target,), None)
             if call == "store.put" and ev["ev"] == "create":
@@ -154,22 +181,27 @@ class AppBackend:
     def readable(self, uid, paths, policy):
         return [policy.readable(uid, p) for p in paths]
 
+    def readable_all(self, paths, policy):
+        return {u: self.readable(u, paths, policy) for u in sc.UIDS}
+
     def close(self):
         pass
 
 
 class MoobBackend:
-    """MoobStore on the mount; one helper per uid (and one for root), JSON lines over pipes."""
+    """MoobStore on the mount; one helper per uid (and one for root), JSON lines over pipes.
+    An open-loop run makes one instance per role (agents, probers, mutator), so that no two
+    threads share a helper; uids names the helpers an instance starts."""
 
     name = "moobfs"
 
-    def __init__(self, root, lower, series):
+    def __init__(self, root, lower, series, uids=None):
         self.series = series
         here = os.path.dirname(os.path.abspath(__file__))
         self.helpers = {u: subprocess.Popen(
             [sys.executable, os.path.join(here, "helper.py"), str(u), root, lower, series],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-            for u in sc.UIDS + [0]}
+            for u in (sc.UIDS + [0] if uids is None else uids)}
 
     def _ask(self, uid, msg):
         h = self.helpers[uid]
@@ -200,6 +232,15 @@ class MoobBackend:
 
     def readable(self, uid, paths, policy):
         return self._ask(uid, {"do": "oracle", "paths": paths})["readable"]
+
+    def readable_all(self, paths, policy):
+        """{uid: [bool]} for every test user, the helpers asked at once (the harness's
+        Oracle.ask)."""
+        line = json.dumps({"do": "oracle", "paths": list(paths)}) + "\n"
+        for u in sc.UIDS:
+            self.helpers[u].stdin.write(line)
+            self.helpers[u].stdin.flush()
+        return {u: json.loads(self.helpers[u].stdout.readline())["readable"] for u in sc.UIDS}
 
     def close(self):
         for h in self.helpers.values():

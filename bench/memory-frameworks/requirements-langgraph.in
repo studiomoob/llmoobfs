@@ -1,0 +1,7 @@
+# ADR-0064 phase 1 (journal 0395): the LangGraph store's back ends, in process (the maintainer
+# decided on 2026-12-29 not to run langgraph-api). Compiled to requirements-langgraph.txt.
+langgraph
+langgraph-checkpoint-sqlite
+langgraph-checkpoint-postgres
+psycopg[binary]
+psycopg-pool

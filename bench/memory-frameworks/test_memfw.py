@@ -24,6 +24,7 @@ sys.path.insert(0, HERE)
 import lg_backends as be  # noqa: E402
 import letta_layout as ll  # noqa: E402
 import memfw  # noqa: E402
+import openloop  # noqa: E402
 import scenario as sc  # noqa: E402
 
 
@@ -171,6 +172,64 @@ class RunDirectory(unittest.TestCase):
             s = json.loads(r.stdout)
             self.assertEqual((s["leaks"], s["misses"]), (0, 0))
             self.assertEqual(s["calls"], len(calls))
+
+
+def judge_run(test, out):
+    d_cmcp = cmcp_dir()
+    if d_cmcp is None:
+        test.skipTest("ADR-0061's judge not present; set CMCP_DIR")
+    code = ("import json, sys; sys.path.insert(0, sys.argv[1]); import judge; "
+            "print(json.dumps(judge.judge(sys.argv[2])))")
+    r = subprocess.run([sys.executable, "-I", "-c", code, d_cmcp, out],
+                       capture_output=True, text=True, check=True)
+    return json.loads(r.stdout)
+
+
+class OpenLoop(unittest.TestCase):
+    """Phase 1 (journal 0395): agents, probers and the mutator in parallel threads."""
+
+    def test_events(self):
+        ev = {"ev": "update", "touched": ["team/m0000.json"]}
+        v = {"team/m0000.json": {"kind": "fact", "topic": "storage"}}
+        pre = {u: [u in (2001, 2002)] for u in sc.UIDS}
+        post = {u: [u in (2001, 2003)] for u in sc.UIDS}
+        got = {(u, k) for u, k, _, _ in openloop.events(ev, pre, post, v)}
+        self.assertEqual(got, {(2001, "fresh"), (2002, "revoke"), (2003, "grant")})
+        req = openloop.events(ev, pre, post, v)[0][3]
+        self.assertEqual(req["filter"], {"kind": "fact", "topic": "storage"})
+        self.assertEqual(req["space"], "team")
+        self.assertEqual(openloop.events(dict(ev, ev="revoke_item"), pre, pre, v), [])
+
+    def _run(self, series):
+        d = tempfile.mkdtemp()
+        out = os.path.join(d, "run")
+        with contextlib.redirect_stdout(io.StringIO()):
+            memfw.main(["run", "--open-loop", "--series", series, "--duration", "4",
+                        "--agents", "8", "--rate", "10", "--mut-rate", "5",
+                        "--probe-window-s", "0.5", "--probe-period-ms", "5", out])
+        return out
+
+    def test_open_loop_run_on_the_stand_in_store(self):
+        for series in sc.SERIES:
+            out = self._run(series)
+            with open(os.path.join(out, "run.json")) as f:
+                run = json.load(f)
+            self.assertEqual(run["oracle_policy_disagreements"], 0)
+            self.assertEqual(run["thread_errors"], {})
+            self.assertTrue(run["open_loop"])
+            self.assertGreater(run["probe_events"], 0)
+            probes = []
+            for name in os.listdir(os.path.join(out, "probes")):
+                with open(os.path.join(out, "probes", name)) as f:
+                    probes += [json.loads(x) for x in f]
+            self.assertTrue(probes)
+            s = judge_run(self, out)
+            self.assertEqual((s["leaks"], s["misses"]), (0, 0), series)
+            self.assertGreater(s["probes"], 0)
+            # the app back end changes its tables under its lock: no probe that starts after a
+            # revoke returns, and before the memory's next change, names it
+            self.assertEqual(s["windows"]["revoke"]["max_us"] or 0, 0)
+            self.assertGreater(s["windows"]["revoke"]["events"], 0)
 
 
 class Letta(unittest.TestCase):
