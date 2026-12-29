@@ -19,6 +19,8 @@ from . import scan
 from .attrs import Value
 
 BACKENDS = ("auto", "kernel", "scan")
+# what to do with files the kernel did not evaluate for the caller (ADR-0063 feature 1)
+UNEVALUATED = ("report", "walk", "ignore")
 
 
 def _statfs_f_type(raw, machine=None, byteorder=sys.byteorder):
@@ -77,21 +79,40 @@ class Domain:
     scan) or "scan" (never ask the kernel). With on_refusal="scan", a QueryRefused from the
     kernel is answered by the scan instead of raised. last_backend says which one answered;
     stats counts the QUERY2 and QUERY2_BATCH calls ("query2_calls"), the QUERY3 calls
-    ("query3_calls") and the walks ("scans").
+    ("query3_calls") and the walks ("scans", the completion walks included).
+
+    Files that fail the homogeneity rule are in no kernel answer (spec-query-v2 section 3). For
+    query() and batch(), unevaluated says what to do about them (ADR-0063 feature 1, spec
+    section 4.8):
+      "report" (default): ask the kernel with MOOB_QUERY2_F_REPORT and keep its answer;
+          last_unevaluated is True when the kernel said the domain holds such files (the answer
+          may lack files the caller could read), False when it said none.
+      "walk": as "report", and when the kernel says so, answer instead from a walk of the
+          directory as the caller (moobfs.scan with rule=False): every file the caller can
+          read, at the cost of a walk; last_backend is then "walk".
+      "ignore": do not ask (the requests of a module older than the flag).
+    last_unevaluated is None when the kernel did not say: the scan answered, unevaluated is
+    "ignore", the module predates the flag (it refused it with EINVAL once; report is then
+    False and the flag is not sent again), or the call was find(), which does not ask. The
+    rule-applying scan leaves the same files out and does not report them.
 
     For a query confined to a directory below the domain directory, see moobfs.Scope."""
 
     scoped = False          # MOOB_QUERY2_F_SCOPED on every request (moobfs.Scope)
     _cursor_scope = b""     # what binds a find() cursor to the directory, besides the query
 
-    def __init__(self, path, backend="auto", on_refusal="raise"):
+    def __init__(self, path, backend="auto", on_refusal="raise", unevaluated="report"):
         if backend not in BACKENDS:
             raise ValueError(f"backend is one of {', '.join(BACKENDS)}")
         if on_refusal not in ("raise", "scan"):
             raise ValueError('on_refusal is "raise" or "scan"')
+        if unevaluated not in UNEVALUATED:
+            raise ValueError(f"unevaluated is one of {', '.join(UNEVALUATED)}")
         self.path = os.path.abspath(path)
-        self.backend, self.on_refusal = backend, on_refusal
+        self.backend, self.on_refusal, self.unevaluated = backend, on_refusal, unevaluated
         self.last_backend = None
+        self.last_unevaluated = None
+        self.report = None  # unknown until asked; False after the module refused the flag
         self.stats = {"query2_calls": 0, "query3_calls": 0, "scans": 0}
         self.query3 = None  # unknown until asked; False after the module refused it
         self.mounted = layer_mounted(self.path) if backend != "scan" else False
@@ -108,11 +129,38 @@ class Domain:
         self.stats["scans"] += 1
         return scan_call()
 
-    def _answer(self, kernel_call, scan_call):
+    def _reported(self, fd, call):
+        """call(fd, report, seen) with MOOB_QUERY2_F_REPORT when unevaluated asks for it and the
+        module has not refused it, setting last_unevaluated; once without it when the module
+        refuses the flag (a module older than ADR-0063 feature 1)."""
+        if self.unevaluated != "ignore" and self.report is not False:
+            seen = {"unevaluated": False}
+            try:
+                out = call(fd, True, seen)
+            except q.ReportUnsupported:
+                pass
+            else:
+                self.report = True
+                self.last_unevaluated = seen["unevaluated"]
+                return out
+            # EINVAL with the flag: the same request without it tells an older module from an
+            # invalid request (which raises again)
+            out = call(fd, False, None)
+            self.report = False
+            return out
+        return call(fd, False, None)
+
+    def _answer(self, kernel_call, scan_call, walk_call=None):
+        """kernel_call(fd) answers from the kernel; with walk_call, kernel_call takes (fd,
+        report, seen) instead, and walk_call() completes a reported answer (unevaluated)."""
+        self.last_unevaluated = None
         if self.backend == "scan" or (self.backend == "auto" and not self.mounted):
             return self._scan(scan_call)
         try:
-            out = self._kernel(kernel_call)
+            if walk_call is None:
+                out = self._kernel(kernel_call)
+            else:
+                out = self._kernel(lambda fd: self._reported(fd, kernel_call))
         except q.KernelUnavailable:
             if self.backend == "kernel":
                 raise
@@ -122,6 +170,10 @@ class Domain:
                 raise
             return self._scan(scan_call)
         self.last_backend = "kernel"
+        if walk_call is not None and self.last_unevaluated and self.unevaluated == "walk":
+            self.stats["scans"] += 1
+            out = walk_call()
+            self.last_backend = "walk"
         return out
 
     def query(self, *terms, order=None, values=None):
@@ -134,26 +186,37 @@ class Domain:
         (MOOB_RES_VALUES_INCOMPLETE), every value on a module without QUERY3, and every value
         of a scan are read from the file with getxattr, as the caller."""
         if values is None:
-            return self._answer(lambda fd: q.kernel_query(fd, terms, order, stats=self.stats,
-                                                          scoped=self.scoped),
-                                lambda: scan.scan_query(self.path, terms, order))
+            return self._answer(
+                lambda fd, report, seen: q.kernel_query(fd, terms, order, stats=self.stats,
+                                                        scoped=self.scoped, report=report,
+                                                        seen=seen),
+                lambda: scan.scan_query(self.path, terms, order),
+                lambda: self._walk_query(terms, order))
         names = q.check_projection(values)
-        return self._answer(lambda fd: self._kernel_valued(fd, terms, order, names),
-                            lambda: [self._read_values(m.path, m.ino, names)
-                                     for m in scan.scan_query(self.path, terms, order)])
+        return self._answer(
+            lambda fd, report, seen: self._kernel_valued(fd, terms, order, names, report, seen),
+            lambda: [self._read_values(m.path, m.ino, names)
+                     for m in scan.scan_query(self.path, terms, order)],
+            lambda: [self._read_values(m.path, m.ino, names)
+                     for m in self._walk_query(terms, order)])
 
-    def _kernel_valued(self, fd, terms, order, names):
+    def _walk_query(self, terms, order):
+        """The completion of a reported answer: the caller's own walk (ADR-0063 feature 1)."""
+        return scan.scan_query(self.path, terms, order, rule=False)
+
+    def _kernel_valued(self, fd, terms, order, names, report=False, seen=None):
         if self.query3 is not False:
             try:
                 out = q.kernel_query3(fd, terms, names, order, stats=self.stats,
-                                      scoped=self.scoped)
+                                      scoped=self.scoped, report=report, seen=seen)
             except q.Query3Unsupported:
                 pass
             else:
                 self.query3 = True
                 return [self._read_values(r.path, r.ino, names, r.values) if r.incomplete
                         else r for r in out]
-        matches = q.kernel_query(fd, terms, order, stats=self.stats, scoped=self.scoped)
+        matches = q.kernel_query(fd, terms, order, stats=self.stats, scoped=self.scoped,
+                                 report=report, seen=seen)
         if self.query3 is None:
             self.query3 = False  # QUERY2 answered what QUERY3 refused: a module without it
         return [self._read_values(m.path, m.ino, names) for m in matches]
@@ -226,9 +289,15 @@ class Domain:
         """Answers of up to 8 (terms, order) requests, one list each: "in a set" is one request
         per value, and the union is the caller's (contract section 6)."""
         requests = [(tuple(t), o) for t, o in requests]
-        return self._answer(lambda fd: q.kernel_batch(fd, requests, stats=self.stats,
-                                                      scoped=self.scoped),
-                            lambda: scan.scan_batch(self.path, requests))
+        return self._answer(
+            lambda fd, report, seen: q.kernel_batch(fd, requests, stats=self.stats,
+                                                    scoped=self.scoped, report=report,
+                                                    seen=seen),
+            lambda: scan.scan_batch(self.path, requests),
+            lambda: self._walk_batch(requests))
+
+    def _walk_batch(self, requests):
+        return scan.scan_batch(self.path, requests, rule=False)
 
     def find(self, *where, order=None, limit=None, cursor=None, values=None):
         """The answers of an expression the kernel cannot take in one call, as a forms.Page

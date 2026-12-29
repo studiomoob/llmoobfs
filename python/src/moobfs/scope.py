@@ -148,9 +148,12 @@ class Scope(Domain):
 
     scoped = True
 
-    def __init__(self, directory, info=None):
+    def __init__(self, directory, info=None, unevaluated="report"):
         if isinstance(directory, bool):
             raise TypeError("directory is a path or a descriptor")
+        # a Scope never walks: "walk" would answer from something other than the kernel
+        if unevaluated not in ("report", "ignore"):
+            raise ValueError('a Scope takes unevaluated "report" or "ignore"')
         if isinstance(directory, int):
             self.path = None
             self.fd = os.dup(directory)
@@ -174,8 +177,10 @@ class Scope(Domain):
         # directory is caught by the kernel's cursor (ESTALE), and the restart answers for the
         # directory this Scope holds (journal 0361, review finding R6).
         self._cursor_scope = b"scope" + struct.pack("<Q", st.st_ino)
-        self.backend, self.on_refusal = "kernel", "raise"
+        self.backend, self.on_refusal, self.unevaluated = "kernel", "raise", unevaluated
         self.last_backend = None
+        self.last_unevaluated = None
+        self.report = None
         self.stats = {"query2_calls": 0, "query3_calls": 0, "scans": 0}
         self.query3 = None
         self.mounted = None
@@ -235,14 +240,18 @@ class Scope(Domain):
             raise
         self.detected = "probe"
 
-    def _answer(self, kernel_call, scan_call):
-        # scan_call is never used: a walk of this directory is not the kernel's scoped answer,
-        # and a walk or a query of the domain would widen the scope. The lock keeps close()
-        # from releasing the descriptor (whose number another open could then take) while the
-        # call uses it (journal 0361, review finding R7).
+    def _answer(self, kernel_call, scan_call, walk_call=None):
+        # scan_call and walk_call are never used: a walk of this directory is not the kernel's
+        # scoped answer, and a walk or a query of the domain would widen the scope. The lock
+        # keeps close() from releasing the descriptor (whose number another open could then
+        # take) while the call uses it (journal 0361, review finding R7). last_unevaluated is
+        # the domain's (spec-query-v2 section 4.8): it may be True when no such file lies below
+        # the scope.
         with self._lock:
             self._check()
-            out = kernel_call(self.fd)
+            self.last_unevaluated = None
+            out = (kernel_call(self.fd) if walk_call is None
+                   else self._reported(self.fd, kernel_call))
             self.last_backend = "kernel"
             return out
 

@@ -2,7 +2,8 @@
 """The structures and constants of include/moobfs_ioctl.h and include/moobfs_attr.h.
 
 Mirrored by hand with ctypes; tests/test_uapi.py checks the sizes against the header's
-layout. The UAPI is frozen (ADR-0022), so these change only with a new UAPI version.
+layout. The UAPI is frozen (ADR-0022), so these change only with a new UAPI version or an
+additive flag (MOOB_QUERY2_F_SCOPED, ADR-0054; MOOB_QUERY2_F_REPORT, ADR-0063).
 """
 import ctypes
 
@@ -19,6 +20,8 @@ RES_PATH_UNKNOWN, RES_PATH_TRUNCATED = 0x1, 0x2
 ORDER_ASC, ORDER_DESC = 1, 2
 QUERY2_VERSION = 2
 QUERY2_F_SCOPED = 0x1             # request flag of spec-query-v2 §4.7 (moobfs.Scope sets it)
+QUERY2_F_REPORT = 0x2             # request flag of spec-query-v2 §4.8 (ADR-0063 feature 1)
+QUERY2_OUT_UNEVALUATED = 0x1      # its reply bit in out_flags
 QUERY3_VERSION, PROJ_MAX, QUERY3_VALUES_MAX, VALUE_ABSENT = 3, 4, 1 << 20, 0
 PROJ_RESULT_MAX = PROJ_MAX * (4 + VALUE_MAX)
 RES_VALUES_INCOMPLETE = 0x4
@@ -27,6 +30,7 @@ CAP_REFLINK, CAP_DATA_CHECKSUMS, CAP_SNAPSHOTS, CAP_XATTR = 0x1, 0x2, 0x4, 0x8
 FLAG_NOLINKS, FLAG_INDEX_OFF, FLAG_PATHS_STALE, FLAG_INDEX_INCOMPLETE = 0x1, 0x2, 0x4, 0x8
 FLAG_DOMAINS, FLAG_COUNTERS, FLAG_ON_DEMAND = 0x10, 0x20, 0x40
 FLAG_QUERY_SCOPED = 0x80           # spec-query-v2 §4.7 (ADR-0054)
+FLAG_QUERY_REPORT = 0x100          # spec-query-v2 §4.8 (ADR-0063)
 
 
 class Term(ctypes.Structure):
@@ -47,7 +51,8 @@ class Query2(ctypes.Structure):
                 ("truncated", ctypes.c_uint32), ("order_by", ctypes.c_char * (NAME_MAX + 1)),
                 ("order", ctypes.c_uint8), ("order_type", ctypes.c_uint8),
                 ("pad", ctypes.c_uint8 * 5), ("cursor", ctypes.c_uint8 * CURSOR),
-                ("reserved", ctypes.c_uint64 * 4), ("terms", Term * MAX_TERMS)]
+                ("out_flags", ctypes.c_uint64), ("reserved", ctypes.c_uint64 * 3),
+                ("terms", Term * MAX_TERMS)]
 
 
 class Query2Batch(ctypes.Structure):

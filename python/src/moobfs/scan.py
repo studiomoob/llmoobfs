@@ -17,6 +17,14 @@ directory's descriptor without following a symbolic link, and is judged and read
 descriptor (journal 0231). Someone who shares the domain and swaps a directory or a file for a
 link while the walk runs cannot make it list, judge or read anything outside the domain.
 
+With rule=False (candidates(), scan_query(), scan_batch()) the walk is the caller's own instead,
+the completion of an answer that the kernel reported incomplete (MOOB_QUERY2_OUT_UNEVALUATED,
+spec-query-v2 section 4.8, ADR-0063 feature 1): every file and directory below the domain that
+the caller can open for reading, through directories it can open and search, on the domain's
+own filesystem, whatever the homogeneity rule says; a file with several names in the domain
+once, under the first of its names in byte order. It answers what getxattr by path as the
+caller would (the floor of ADR-0061), at the cost of a walk.
+
 Known differences from the kernel, all at the edges: a file whose attribute list exceeds 64 KiB
 is left out by the kernel and read here; the kernel stops at 64 levels below the mount root; a
 domain the kernel answers in fallback mode after a directory's permissions changed, until the
@@ -103,12 +111,13 @@ def _open_entry(name, dir_fd, flags):
         raise
 
 
-def _visit(dir_fd, rel, dom, dom_ext, out):
+def _visit(dir_fd, rel, dom, dom_ext, out, rule=True):
     """Add the candidates listed in dir_fd to out; return (name, (dev, ino)) of the
     directories under it the kernel would descend into. Each entry is opened without
     following a link and every decision is taken on what the descriptor holds (fstat, the
     ACL and the attributes read through it), so a name swapped between two steps cannot make
-    the walk judge one inode and report another."""
+    the walk judge one inode and report another. With rule=False an entry is judged only by
+    whether the caller could open it, and none on another filesystem is taken."""
     try:
         entries = list(os.scandir(dir_fd))
     except OSError as err:
@@ -131,13 +140,20 @@ def _visit(dir_fd, rel, dom, dom_ext, out):
             if not (is_dir or is_reg):
                 continue
             sub = os.path.join(rel, e.name) if rel else e.name
-            ext = _ext_acl(fd, st.st_mode)
-            if is_dir and _reach_ok(st, ext, dom, dom_ext, False):
-                subdirs.append((e.name, (st.st_dev, st.st_ino)))
-            if is_reg and st.st_nlink > 1:
-                continue
-            if not _reach_ok(st, ext, dom, dom_ext, True):
-                continue
+            if not rule:
+                # the caller's own walk: opened for reading is readable; no other mount
+                if st.st_dev != dom.st_dev:
+                    continue
+                if is_dir:
+                    subdirs.append((e.name, (st.st_dev, st.st_ino)))
+            else:
+                ext = _ext_acl(fd, st.st_mode)
+                if is_dir and _reach_ok(st, ext, dom, dom_ext, False):
+                    subdirs.append((e.name, (st.st_dev, st.st_ino)))
+                if is_reg and st.st_nlink > 1:
+                    continue
+                if not _reach_ok(st, ext, dom, dom_ext, True):
+                    continue
             try:
                 attrs = get_attrs(fd)
             except (FileNotFoundError, PermissionError):
@@ -153,9 +169,10 @@ def _visit(dir_fd, rel, dom, dom_ext, out):
     return subdirs
 
 
-def candidates(domain_dir):
+def candidates(domain_dir, rule=True):
     """(path relative to the domain, inode, {name: Value}) of every file and directory below
-    the domain that the kernel would index, with its indexed attributes.
+    the domain that the kernel would index, with its indexed attributes; with rule=False, of
+    every one the caller can read (the module docstring).
 
     The domain is opened once by its path (a link to it is followed: it is the caller's
     name for the directory QUERY2 would be issued on); everything below it is reached through
@@ -176,7 +193,7 @@ def candidates(domain_dir):
         if not ok:
             raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), domain_dir)
         out = []
-        frames.append((top, "", _visit(top, "", dom, dom_ext, out)))
+        frames.append((top, "", _visit(top, "", dom, dom_ext, out, rule)))
         while frames:
             fd, rel, pending = frames[-1]
             if not pending:
@@ -193,8 +210,15 @@ def candidates(domain_dir):
             cst = os.fstat(child)
             # still the inode that was judged, and still one to descend into
             if ((cst.st_dev, cst.st_ino) == ident
-                    and _reach_ok(cst, _ext_acl(child, cst.st_mode), dom, dom_ext, False)):
-                frames[-1] = (child, sub, _visit(child, sub, dom, dom_ext, out))
+                    and (not rule
+                         or _reach_ok(cst, _ext_acl(child, cst.st_mode), dom, dom_ext, False))):
+                frames[-1] = (child, sub, _visit(child, sub, dom, dom_ext, out, rule))
+        if not rule:
+            # a file with several names in the domain, once: under its first name in byte order
+            first = {}
+            for c in sorted(out, key=lambda c: os.fsencode(c[0])):
+                first.setdefault(c[1], c)
+            out = list(first.values())
         return out
     finally:
         for fd, _, _ in frames:
@@ -218,10 +242,10 @@ def run(cands, terms, order=None):
     return [Match(os.fsdecode(rel), ino) for rel, ino, _ in hits]
 
 
-def scan_query(domain_dir, terms, order=None):
-    return run(candidates(domain_dir), terms, order)
+def scan_query(domain_dir, terms, order=None, rule=True):
+    return run(candidates(domain_dir, rule), terms, order)
 
 
-def scan_batch(domain_dir, requests):
-    cands = candidates(domain_dir)
+def scan_batch(domain_dir, requests, rule=True):
+    cands = candidates(domain_dir, rule)
     return [run(cands, t, o) for t, o in requests]

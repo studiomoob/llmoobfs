@@ -14,6 +14,15 @@ the kernel lets it.
 Tools: info, query, read, write, delete (the last two absent with --read-only). Needs the
 optional dependency: pip install "./python[mcp]".
 
+Files that fail the homogeneity rule (docs/spec-query-v2.md section 3: a team domain, a 0600
+file, an extended ACL, a second hard link) are in no kernel answer. query asks the kernel
+whether the domain holds any (MOOB_QUERY2_F_REPORT, ADR-0063 feature 1) and says so in its
+reply: "unevaluated" is true, with a "note", when the answer may lack files this user could
+read, false when the kernel says none, null when it did not say (an older module, or no layer).
+With --complete, such an answer is replaced by a walk of the domain as this user (moobfs.Domain
+with unevaluated="walk"; "backend": "walk"); not with --scope, whose answers come from the
+kernel only.
+
 With --scope (roadmap E14, ADR-0054), the operator confines every tool to one directory: a
 domain, or a directory below one, named relative to --root. The tools then take no domain, and
 every path, given or returned, is relative to the scope. Queries are scoped queries
@@ -46,6 +55,9 @@ from .scope import Scope
 TYPES = {"string": u.T_STRING, "int64": u.T_INT64, "double": u.T_DOUBLE, "bool": u.T_BOOL,
          "time": u.T_TIME}
 READ_MAX = 1 << 20
+UNEVALUATED_NOTE = ("the domain holds files that fail the homogeneity rule, which the kernel's "
+                    "answer does not evaluate: files this user can read may be missing; "
+                    "read them by path, or ask the operator for --complete")
 
 
 class ToolError(Exception):
@@ -157,11 +169,14 @@ def _os_error(err):
 
 
 class Memory:
-    def __init__(self, root, read_only=False, scope=None):
+    def __init__(self, root, read_only=False, scope=None, complete=False):
         self.root = os.path.realpath(root)
         if not os.path.isdir(self.root):
             raise SystemExit(f"moobfs.mcp: {root} is not a directory")
-        self.read_only = read_only
+        if complete and scope is not None:
+            raise SystemExit("moobfs.mcp: --complete walks the domain; a --scope server answers "
+                             "from the kernel only")
+        self.read_only, self.complete = read_only, complete
         self.scope = self.scope_name = None
         self._domain_fd = -1
         if scope is not None:
@@ -343,7 +358,8 @@ class Memory:
                 raise ToolError(str(err)) from None
         if not isinstance(limit, int) or limit < 1:
             raise ToolError("limit is a positive integer")
-        d = target if target is not None else Domain(base)
+        d = target if target is not None else \
+            Domain(base, unevaluated="walk" if self.complete else "report")
         try:
             found = d.query(*built, order=ordering)
         except ValueError as err:
@@ -362,8 +378,12 @@ class Memory:
             raise ToolError(f"{label}: query failed: "
                             f"{errno.errorcode.get(err.errno, err.errno)} "
                             f"({os.strerror(err.errno) if err.errno else err})") from None
-        return {"backend": d.last_backend, "count": len(found), "truncated": len(found) > limit,
-                "matches": [{"path": m.path, "ino": m.ino} for m in found[:limit]]}
+        out = {"backend": d.last_backend, "count": len(found), "truncated": len(found) > limit,
+               "unevaluated": d.last_unevaluated,
+               "matches": [{"path": m.path, "ino": m.ino} for m in found[:limit]]}
+        if d.last_unevaluated and d.last_backend != "walk":
+            out["note"] = UNEVALUATED_NOTE
+        return out
 
     def _label(self, domain):
         """The name in messages and in write's returned path: with a scope, the scope's (the
@@ -481,7 +501,9 @@ def build_server(memory):
         {"name": ..., "op": "==|<|<=|>|>=|prefix|exists", "value": ..., "type":
         "string|int64|double|bool|time" (optional), "missing_ok": bool (optional)}; at most
         four. order is {"name", "type": "string|int64|double|time", "descending"}. Without
-        order the order is unspecified."""
+        order the order is unspecified. "unevaluated": true means the domain holds files the
+        kernel's answer did not evaluate, so files you can read may be missing (see "note");
+        false, none; null, not known."""
         return guard(memory.query, domain, terms, order, limit)
 
     @server.tool()
@@ -538,7 +560,9 @@ def _build_scoped(memory, MCPServer, SDKToolError):
         relative to the scope. A term is {"name": ..., "op": "==|<|<=|>|>=|prefix|exists",
         "value": ..., "type": "string|int64|double|bool|time" (optional), "missing_ok": bool
         (optional)}; at most four. order is {"name", "type": "string|int64|double|time",
-        "descending"}. Without order the order is unspecified."""
+        "descending"}. Without order the order is unspecified. "unevaluated": true means the
+        domain holds files the kernel's answer did not evaluate, so files you can read may be
+        missing (see "note"); false, none; null, not known."""
         return guard(memory.query, label, terms, order, limit)
 
     @server.tool()
@@ -574,9 +598,12 @@ def main(argv=None):
                     "link; queries are scoped queries, and the server refuses to start when the "
                     "module does not serve them")
     ap.add_argument("--read-only", action="store_true", help="leave out write and delete")
+    ap.add_argument("--complete", action="store_true",
+                    help="when the kernel reports files its answer did not evaluate (ADR-0063), "
+                    "answer from a walk of the domain as this user instead; not with --scope")
     args = ap.parse_args(argv)
     check_identity()
-    build_server(Memory(args.root, args.read_only, args.scope)).run("stdio")
+    build_server(Memory(args.root, args.read_only, args.scope, args.complete)).run("stdio")
 
 
 if __name__ == "__main__":

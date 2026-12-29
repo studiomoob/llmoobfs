@@ -107,6 +107,30 @@ class Plain(unittest.TestCase):
         self.assertEqual(got, ["shared", "sub/deep"])
         self.assertNotIn("bad", moobfs.get_attrs(self.dom + "/shared"))
 
+    def test_caller_walk(self):
+        # rule=False (ADR-0063 feature 1): the caller's own walk takes what the rule leaves
+        # out but the caller can read, and still nothing it cannot open or list
+        moobfs.publish(self.dom, "shared", b"", {"k": 1})
+        tight = moobfs.publish(self.dom, "tight", b"", {"k": 1})
+        os.chmod(tight, 0o600)                    # fails the rule in a 0755 domain
+        os.chmod(self.dom, 0o755)
+        linked = moobfs.publish(self.dom, "linked", b"", {"k": 1})
+        os.link(linked, os.path.join(self.dom, "a-second-name"))
+        closed = os.path.join(self.dom, "closed")
+        os.mkdir(closed, 0o700)
+        moobfs.publish(closed, "x", b"", {"k": 1}, domain=self.dom)
+        os.chmod(closed, 0o300)                   # searchable, not listable
+        got = sorted(m.path for m in scan.scan_query(self.dom, [Term("k", "==", 1)], rule=False))
+        root = ["closed/x"] if os.geteuid() == 0 else []   # root lists a 0300 directory
+        self.assertEqual(got, sorted(["a-second-name", "shared", "tight"] + root))
+        ruled = sorted(m.path for m in scan.scan_query(self.dom, [Term("k", "==", 1)]))
+        self.assertEqual(ruled, ["shared"])
+        if os.geteuid() != 0:
+            os.chmod(tight, 0o200)                # not even its owner reads it
+            got = sorted(m.path for m in scan.scan_query(self.dom, [Term("k", "==", 1)],
+                                                         rule=False))
+            self.assertEqual(got, ["a-second-name", "shared"])
+
     def test_scan_through_a_link_to_the_domain(self):
         # 0700 domain, 0600 file of the same owner: homogeneous for the directory itself, not
         # for the 0777 mode of a symbolic link to it

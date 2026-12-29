@@ -117,7 +117,9 @@ class Flag(Base):
         self.assertEqual(kinds, {"QUERY2", "BATCH", "QUERY3"})
         for call_fd, _, flags in fake.calls:
             self.assertEqual(call_fd, fd)
-            self.assertTrue(flags and all(f == u.QUERY2_F_SCOPED for f in flags), fake.calls)
+            # MOOB_QUERY2_F_REPORT too, except on find()'s requests (ADR-0063 feature 1)
+            self.assertTrue(flags and all(f & ~u.QUERY2_F_REPORT == u.QUERY2_F_SCOPED
+                                          for f in flags), fake.calls)
 
     def test_a_domain_does_not_flag(self):
         fake = FakeIoctl()
@@ -125,7 +127,8 @@ class Flag(Base):
             d = moobfs.Domain(self.s, backend="kernel")
         self.run_with(fake, lambda: d.query(Term("a", "exists")))
         self.run_with(fake, lambda: d.batch([([Term("a", "exists")], None)] * 2))
-        self.assertTrue(all(f == 0 for _, _, flags in fake.calls for f in flags))
+        self.assertTrue(all(f & ~u.QUERY2_F_REPORT == 0 for _, _, flags in fake.calls
+                            for f in flags))
 
     def test_values_read_below_the_descriptor(self):
         """A value QUERY3 left out is read from the file found below the Scope's descriptor,

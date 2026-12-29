@@ -63,6 +63,12 @@ class ScopeUnsupported(OSError):
     Domain or a scan must not catch this (journal 0361, review finding R1)."""
 
 
+class ReportUnsupported(Exception):
+    """The module refused MOOB_QUERY2_F_REPORT (EINVAL): a module older than ADR-0063 feature 1,
+    or a request invalid for another reason. Sending the same request without the flag tells
+    which (moobfs.Domain does)."""
+
+
 class ScopeRemoved(FileNotFoundError):
     """The scope directory was removed (ENOENT from a scoped query, spec-query-v2 section 4.7).
     The descriptor stays open but no longer names a directory of the domain."""
@@ -161,9 +167,9 @@ def check_projection(names):
     return names
 
 
-def _fill(q, terms, order, limit, results, scoped=False):
+def _fill(q, terms, order, limit, results, scoped=False, report=False):
     q.version, q.nterms, q.limit, q.results = u.QUERY2_VERSION, len(terms), limit, results
-    q.flags = u.QUERY2_F_SCOPED if scoped else 0
+    q.flags = (u.QUERY2_F_SCOPED if scoped else 0) | (u.QUERY2_F_REPORT if report else 0)
     for i, t in enumerate(terms):
         c = q.terms[i]
         c.name, c.op = t.name.encode(), OPS[t.op]
@@ -224,36 +230,58 @@ def _run(fd, request, build, scoped=False, what="QUERY2", on_error=None):
     raise AssertionError("unreachable")
 
 
-def kernel_page(fd, terms, order=None, cursor=None, limit=u.MAX_LIMIT, stats=None, scoped=False):
+def _report_error(report):
+    """on_error for a call that set MOOB_QUERY2_F_REPORT: EINVAL is ReportUnsupported."""
+    def check(err):
+        if report and err.errno == errno.EINVAL:
+            raise ReportUnsupported() from err
+    return check
+
+
+def _note(seen, q):
+    """Record the reply's MOOB_QUERY2_OUT_UNEVALUATED in seen["unevaluated"] (ORed over calls)."""
+    if seen is not None:
+        seen["unevaluated"] = bool(seen.get("unevaluated")) or \
+            bool(q.out_flags & u.QUERY2_OUT_UNEVALUATED)
+
+
+def kernel_page(fd, terms, order=None, cursor=None, limit=u.MAX_LIMIT, stats=None, scoped=False,
+                report=False, seen=None):
     """One QUERY2 call from cursor (None: the start): (list of Match, the cursor of the next
     page, or None when this was the last). Raises as kernel_query; a cursor the kernel no longer
     accepts raises OSError ESTALE. scoped sets MOOB_QUERY2_F_SCOPED (spec-query-v2 section
     4.7): fd may then be a directory below the domain directory, the paths are relative to it,
     and the cursor is bound to it (ESTALE on another scope or without the flag); a refusal
-    raises ScopeUnsupported (ENOTTY) or ScopeRemoved (ENOENT), EACCES a PermissionError."""
+    raises ScopeUnsupported (ENOTTY) or ScopeRemoved (ENOENT), EACCES a PermissionError.
+    report sets MOOB_QUERY2_F_REPORT (spec-query-v2 section 4.8): the reply's
+    MOOB_QUERY2_OUT_UNEVALUATED is ORed into seen["unevaluated"]; a module that refuses the flag
+    (EINVAL) raises ReportUnsupported."""
     terms = list(terms)
     check_request(terms, order)
 
     def build():
         q = u.Query2()
         buf = (u.Result * limit)()
-        _fill(q, terms, order, limit, ctypes.addressof(buf), scoped)
+        _fill(q, terms, order, limit, ctypes.addressof(buf), scoped, report)
         if cursor:
             ctypes.memmove(q.cursor, cursor, u.CURSOR)
         return q, buf
-    q, buf = _run(fd, u.IOC_QUERY2, build, scoped)
+    q, buf = _run(fd, u.IOC_QUERY2, build, scoped, on_error=_report_error(report))
+    _note(seen, q)
     if stats is not None:
         stats["query2_calls"] = stats.get("query2_calls", 0) + 1
     return _matches(buf, q.count), (bytes(q.cursor) if q.truncated else None)
 
 
-def kernel_query(fd, terms, order=None, page=u.MAX_LIMIT, stats=None, scoped=False):
+def kernel_query(fd, terms, order=None, page=u.MAX_LIMIT, stats=None, scoped=False, report=False,
+                 seen=None):
     """Every answer of one QUERY2 on an open domain directory (or, scoped, a directory below
     it), all pages followed. Raises QueryRefused or KernelUnavailable with no partial list.
-    stats, a dict, counts the ioctl calls in "query2_calls"."""
+    stats, a dict, counts the ioctl calls in "query2_calls". report and seen: as kernel_page,
+    over every page."""
     out, cursor = [], None
     while True:
-        got, cursor = kernel_page(fd, terms, order, cursor, page, stats, scoped)
+        got, cursor = kernel_page(fd, terms, order, cursor, page, stats, scoped, report, seen)
         out.extend(got)
         if cursor is None:
             return out
@@ -283,7 +311,7 @@ def _values(buf, r, names):
 
 
 def kernel_page3(fd, terms, names, order=None, cursor=None, limit=u.MAX_LIMIT, stats=None,
-                 scoped=False):
+                 scoped=False, report=False, seen=None):
     """One QUERY3 call from cursor (None: the start): (list of Valued, the cursor of the next
     page, or None when this was the last). Raises as kernel_query3."""
     terms, names = list(terms), check_projection(names)
@@ -294,7 +322,7 @@ def kernel_page3(fd, terms, names, order=None, cursor=None, limit=u.MAX_LIMIT, s
         q3 = u.Query3()
         buf = (u.Result3 * limit)()
         vals = (ctypes.c_uint8 * size)()
-        _fill(q3.base, terms, order, limit, ctypes.addressof(buf), scoped)
+        _fill(q3.base, terms, order, limit, ctypes.addressof(buf), scoped, report)
         q3.base.version = u.QUERY3_VERSION
         if cursor:
             ctypes.memmove(q3.base.cursor, cursor, u.CURSOR)
@@ -304,11 +332,14 @@ def kernel_page3(fd, terms, names, order=None, cursor=None, limit=u.MAX_LIMIT, s
         return q3, buf, vals
 
     def unsupported(err):
+        # every module that serves the report flag knows QUERY3: EINVAL is the flag's first
+        _report_error(report)(err)
         # scoped: a module that serves scoped queries knows QUERY3, so ENOTTY is the
         # descriptor's (ScopeUnsupported), not an older module's
         if err.errno == errno.EINVAL or (err.errno == errno.ENOTTY and not scoped):
             raise Query3Unsupported() from err
     q3, buf, vals = _run(fd, u.IOC_QUERY3, build, scoped, "QUERY3", unsupported)
+    _note(seen, q3.base)
     if stats is not None:
         stats["query3_calls"] = stats.get("query3_calls", 0) + 1
     if q3.base.count > q3.base.limit or q3.values_used > q3.values_size:
@@ -321,23 +352,27 @@ def kernel_page3(fd, terms, names, order=None, cursor=None, limit=u.MAX_LIMIT, s
     return out, (bytes(q3.base.cursor) if q3.base.truncated else None)
 
 
-def kernel_query3(fd, terms, names, order=None, page=u.MAX_LIMIT, stats=None, scoped=False):
+def kernel_query3(fd, terms, names, order=None, page=u.MAX_LIMIT, stats=None, scoped=False,
+                  report=False, seen=None):
     """Every answer of one QUERY3 on an open domain directory, as Valued, all pages followed.
     The values are the index's (spec-query-v2 section 4.6). Raises Query3Unsupported when the
     module does not know QUERY3, else as kernel_query. stats counts "query3_calls"."""
     out, cursor = [], None
     while True:
-        got, cursor = kernel_page3(fd, terms, names, order, cursor, page, stats, scoped)
+        got, cursor = kernel_page3(fd, terms, names, order, cursor, page, stats, scoped, report,
+                                   seen)
         out.extend(got)
         if cursor is None:
             return out
 
 
-def kernel_batch(fd, requests, page=u.MAX_LIMIT, stats=None, scoped=False):
+def kernel_batch(fd, requests, page=u.MAX_LIMIT, stats=None, scoped=False, report=False,
+                 seen=None):
     """Answers of up to 8 (terms, order) requests in QUERY2_BATCH calls, all pages followed.
     Only a zero return is used: on any error every output of that call is dropped, and the
     error is raised (spec-query-v2 section 4.3). scoped flags every request of the batch, never
-    some of them (a mixed batch is EINVAL, spec-query-v2 section 4.7)."""
+    some of them (a mixed batch is EINVAL, spec-query-v2 section 4.7). report sets
+    MOOB_QUERY2_F_REPORT on every request; seen["unevaluated"] ORs their replies."""
     requests = [(list(t), o) for t, o in requests]
     if not 0 < len(requests) <= u.BATCH_MAX:
         raise ValueError("a batch holds 1 to 8 requests")
@@ -352,16 +387,18 @@ def kernel_batch(fd, requests, page=u.MAX_LIMIT, stats=None, scoped=False):
             bufs = [(u.Result * page)() for _ in pending]
             for slot, i in enumerate(pending):
                 _fill(qs[slot], requests[i][0], requests[i][1], page,
-                      ctypes.addressof(bufs[slot]), scoped)
+                      ctypes.addressof(bufs[slot]), scoped, report)
                 ctypes.memmove(qs[slot].cursor, cursors[i], u.CURSOR)
             b = u.Query2Batch(version=u.QUERY2_VERSION, nqueries=len(pending),
                               queries=ctypes.addressof(qs))
             return b, qs, bufs
-        _, qs, bufs = _run(fd, u.IOC_QUERY2_BATCH, build, scoped)
+        _, qs, bufs = _run(fd, u.IOC_QUERY2_BATCH, build, scoped,
+                           on_error=_report_error(report))
         if stats is not None:
             stats["query2_calls"] = stats.get("query2_calls", 0) + 1
         nxt = []
         for slot, i in enumerate(pending):
+            _note(seen, qs[slot])
             answers[i].extend(_matches(bufs[slot], qs[slot].count))
             if qs[slot].truncated:
                 cursors[i] = bytes(qs[slot].cursor)
