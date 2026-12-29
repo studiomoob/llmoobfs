@@ -41,6 +41,21 @@
   (`bench/results/2026-12-30-macmini-compare-langgraph-smoke/`). The phase 1 smoke judged
   again gives the published numbers; the SQL, FUSE, Qdrant and journal 0395 smokes could not
   be judged again (their raw runs were deleted).
+- **Kernel feature: a query can be told that files were not evaluated** (ADR-0063 feature 1,
+  roadmap E16, issue [#272](https://github.com/studiomoob/llmoobfs/issues/272), journal 0393; on
+  a branch, not merged). A request flag `MOOB_QUERY2_F_REPORT` of `QUERY2`, `QUERY2_BATCH` and
+  `QUERY3` makes the reply set `MOOB_QUERY2_OUT_UNEVALUATED` in `out_flags` (formerly
+  `reserved[0]` of `struct moob_query2`) when the domain holds files that fail the homogeneity
+  rule, which no answer evaluates; O(1), from a per-domain count, independent of the terms, the
+  scope and the caller. `GET_INFO` sets `MOOB_FLAG_QUERY_REPORT`. An addition: sizes, offsets,
+  command numbers and versions are unchanged, unflagged requests answer as before, older
+  modules refuse the flag with `EINVAL`; source that named `reserved[3]` of `struct moob_query2`
+  must use `reserved[2]`. The Python library's `Domain` and `Scope` report it
+  (`last_unevaluated`), `Domain(unevaluated="walk")` answers a reported query from a walk as the
+  caller, and the MCP server says `"unevaluated"` in `query`'s reply (`--complete` walks).
+  `docs/spec-query-v2.md` §4.8. Tests: VM suite step `queryreport` (ext4, btrfs, XFS) with
+  negative rounds, `python/tests/test_report.py`, and `python/tests/report_mounted.py` in step
+  `pylib`.
 
 - **Roadmap E3 and E5 closed** (journal 0402). E3: the last negative rounds of step `stackcve`
   ran on Debian 6.12.111 and 7.3.4, each a throwaway change to the layer kept outside the tree:
