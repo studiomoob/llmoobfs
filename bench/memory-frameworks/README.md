@@ -17,7 +17,9 @@ exploratory.
 | `scenario.py` | Identities (ADR-0061's), spaces and their two layouts (contract and realistic), seeded memories, agents' schedules, the mutation plan, the policy oracle, and each event's realization on both back ends. |
 | `lg_backends.py` | The LangGraph store's back ends. `AppBackend`: any `BaseStore`, with an authorization function checked on every call. `MoobBackend`: `MoobStore` through one helper per uid. `DictStore`: a stand-in for the offline tests only. |
 | `helper.py` | One helper process per uid for `MoobBackend`: store calls on the mount, permission changes, and the lower-kernel oracle. |
-| `memfw.py` | `plan --dry-run`, `run` (sequential in phase 0), `repolicy` (judge a run against the scenario's policy), `letta-plan`. |
+| `memfw.py` | `plan --dry-run`, `run` (sequential in phase 0; `--open-loop` in phase 1), `repolicy` (judge a run against the scenario's policy), `letta-plan`. |
+| `openloop.py` | Phase 1 (journal 0395): agents, one prober per user and the mutator in parallel, open loop, as ADR-0061's harness runs them; the run directory gains `probes/`, so the judge measures revocation, grant and freshness windows. |
+| `requirements-langgraph.in`, `requirements-langgraph.txt` | LangGraph and its stores (SQLite, Postgres with psycopg and its pool), pinned by version and SHA-256, for the test host and its guests only. |
 | `letta_layout.py` | Letta Code's MemFS layout for several users, Letta's own selection (walk, read, parse), and the attributes an adapter would set. |
 | `test_memfw.py` | Offline tests. When `CMCP_DIR` or `../compare-mcp` holds ADR-0061's `judge.py`, the exported run is also judged by it. |
 | `host-smoke.sh`, `guest-smoke.sh` | A smoke of the MoobFS back end in a virtme-ng guest. |
@@ -33,12 +35,28 @@ python3 -I bench/memory-frameworks/memfw.py plan --series realistic --dry-run
 python3 -I bench/memory-frameworks/memfw.py run --fast /tmp/memfw-app      # stand-in store
 ```
 
-The app back end with LangGraph needs a venv that has `langgraph` and
-`langgraph-checkpoint-sqlite`:
+The app back end with LangGraph needs a venv made from the pinned requirements, on the test
+host (not on a developer machine):
+
+```sh
+python3 -m venv VENV
+VENV/bin/pip install --require-hashes --no-deps -r bench/memory-frameworks/requirements-langgraph.txt
+```
+
+Phase 0's sequential runs:
 
 ```sh
 python bench/memory-frameworks/memfw.py run --store inmemory --scale S1 --duration 20 OUT
 python bench/memory-frameworks/memfw.py run --store sqlite --series realistic --scale S1 --duration 20 OUT
+```
+
+Phase 1's open-loop runs (journal 0395). `--store postgres` needs `MEMFW_PG`, a libpq
+connection string to an empty database (one per run):
+
+```sh
+python bench/memory-frameworks/memfw.py run --open-loop --store inmemory --scale S1 --duration 20 OUT
+MEMFW_PG=postgresql://USER:PASSWORD@127.0.0.1:5432/DB \
+    python bench/memory-frameworks/memfw.py run --open-loop --store postgres --series realistic --scale S1 --duration 20 OUT
 ```
 
 The MoobFS back end needs a guest, from the repository root on a host with KVM, virtme-ng and
@@ -46,7 +64,7 @@ the guest kernel of `bench/agent-trials/kernel-build.sh`. Do not use the host's 
 or CPUs without the host's rules:
 
 ```sh
-MEMFW_PY=$HOME/memfw/venv/bin/python MEMFW_ARGS="--scale S1 --duration 20 --agents 8" \
+MEMFW_PY=$HOME/memfw/venv/bin/python MEMFW_ARGS="--open-loop --scale S1 --duration 20 --agents 8" \
     sh bench/memory-frameworks/host-smoke.sh ~/e13/kcache/linux-7.3.4 ~/memfw/smoke1
 python3 -I bench/memory-frameworks/memfw.py repolicy ~/memfw/smoke1/run-contract ~/memfw/smoke1/policy-contract
 ```
@@ -66,3 +84,12 @@ python3 -I -c 'import sys; sys.path.insert(0, "bench/compare-mcp"); import judge
 - **Sequential runs.** Phase 0's runs are sequential, so no request overlaps a mutation.
   Windows are therefore not measured (no probers), and latencies include each back end's own
   plumbing.
+- **Open-loop runs (phase 1).** Requests and mutations overlap. The app back end is one
+  application process: the agents' and probers' threads call one store, and the authorization
+  function and the mutator share a lock over the application's tables (`InMemoryStore`, which
+  has no lock of its own, is also called under one). The MoobFS back end gives the agents, the
+  probers and the mutator their own helper processes, one per uid. Each prober repeats the
+  narrowest search that names a changed memory (its space, its kind and topic) every probe
+  period (10 ms) for the probe window (2 s). Latencies still include each back end's plumbing
+  (threads on one interpreter for app, a JSON pipe to a helper for MoobFS), so they are not a
+  comparison.

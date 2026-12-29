@@ -7,6 +7,7 @@ the same multi-user scenario (scenario.py).
     memfw.py run  --framework langgraph --backend app --store dict|inmemory|sqlite OUT
     memfw.py run  --framework langgraph --backend moobfs --root MNT --lower LOWER OUT  (guest)
     memfw.py repolicy RUN OUT      a copy of RUN judged against the scenario's policy
+    memfw.py revoke-windows RUN... revocation windows, counting probes that ended in time
     memfw.py letta-plan [--dry-run]
 
 `run` is sequential in phase 0: one process interleaves the agents' requests and the
@@ -304,6 +305,9 @@ def main(argv=None):
             s.add_argument("--fast", action="store_true",
                            help="do not wait for scheduled times (offline tests)")
             s.add_argument("out")
+    rw = sub.add_parser("revoke-windows", help="revocation windows counting only probes that "
+                                               "ended before the next change (journal 0395)")
+    rw.add_argument("runs", nargs="+")
     rp = sub.add_parser("repolicy")
     rp.add_argument("run")
     rp.add_argument("out")
@@ -321,6 +325,12 @@ def main(argv=None):
             openloop.run(args)
         else:
             run(args)
+    elif args.cmd == "revoke-windows":
+        import openloop
+        for r in args.runs:
+            w = [x for _, x in openloop.revoke_windows(r)]
+            print(json.dumps({"run": r, "revoke_events": len(w),
+                              "nonzero": sum(1 for x in w if x), "max_us": max(w or [0])}))
     elif args.cmd == "repolicy":
         repolicy(args.run, args.out)
     else:

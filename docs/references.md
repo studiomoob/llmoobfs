@@ -3385,3 +3385,35 @@ harness. Everything was read on 2026-12-28.
   with one 64 KiB buffer, as `bench/e10/e10-query.c` does.
 - [mount(2)](https://man7.org/linux/man-pages/man2/mount.2.html) and
   [umount2(2)](https://man7.org/linux/man-pages/man2/umount.2.html).
+## 125. Agent memory frameworks, phase 1: LangGraph's stores in an open-loop run (ADR-0064, journal 0395)
+
+Numbers 122 and 123 are taken by other open branches (journal 0391's Qdrant back end, journal
+0392's correction), and 124 is left to a branch in progress; this section is 125 so that they
+do not collide. Read on 2026-12-29, through Context7, PyPI or the pinned sources installed on
+the test host.
+
+- `PostgresStore` and `PoolConfig`,
+  <https://reference.langchain.com/python/langgraph.store.postgres/base/PostgresStore> and
+  <https://reference.langchain.com/python/langgraph.store.postgres/base/PoolConfig>
+  (`from_conn_string(conn_string, pool_config=...)`, "a connection pool ... for concurrent
+  requests"; `setup()` runs the migrations). Read in the pinned sources
+  (`langgraph-checkpoint-postgres` 3.3.1, `langgraph/store/postgres/base.py`, `_cursor`): every
+  cursor of the synchronous store takes the store's one lock, with a single connection or a
+  pool, so its calls do not overlap within one process. `langgraph-checkpoint-sqlite` 3.2.0,
+  `langgraph/store/sqlite/base.py`: one connection opened with `check_same_thread=False` and a
+  lock. `langgraph-checkpoint` 4.4.2, `langgraph/store/memory/__init__.py`: `InMemoryStore`
+  keeps a `defaultdict` per namespace and iterates it in Python, with no lock.
+- psycopg 3, <https://www.psycopg.org/psycopg3/> (LGPL-3.0; `psycopg` 3.3.11, `psycopg-binary`
+  3.3.11) and psycopg-pool, <https://www.psycopg.org/psycopg3/docs/advanced/pool.html>
+  (LGPL-3.0; 3.3.4), the driver and pool `PostgresStore` uses.
+- PostgreSQL 17.12, the Docker official image `postgres:17`, <https://hub.docker.com/_/postgres>,
+  run by digest `sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57`
+  (PostgreSQL License).
+- pip-tools 7.7.0, <https://github.com/jazzband/pip-tools> (BSD-3-Clause), `pip-compile
+  --generate-hashes`, run in `python:3.13-slim` by digest
+  `sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f`; pip's hash-checking
+  mode, <https://pip.pypa.io/en/stable/topics/secure-installs/>.
+- Inside the project: ADR-0061's harness, `bench/compare-mcp/agents.py` (open-loop agents,
+  probers) and `mutator.py` (oracle before and after each call, events revoke, grant and fresh),
+  whose design `bench/memory-frameworks/openloop.py` follows without importing them, and
+  `judge.py`, used unchanged from `main` at `5c8187a1`.

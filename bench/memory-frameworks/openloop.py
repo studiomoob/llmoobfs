@@ -151,6 +151,47 @@ class Agent(threading.Thread):
             self.error = repr(e)
 
 
+def revoke_windows(run_dir):
+    """The revocation windows of a run, with one rule more than ADR-0061's judge.py: a probe or
+    an agent's search counts only when it ended before the horizon (the memory's next change or
+    the probe window's end). The judge keeps every probe that started before the horizon, so a
+    probe that overlaps the next change, a grant, can name the memory again and is counted as
+    a window that reaches the grant (journal 0395). Returns [(event, window in us)]."""
+    from collections import defaultdict
+
+    def lines(path):
+        with open(path) as f:
+            return [json.loads(x) for x in f]
+    with open(os.path.join(run_dir, "run.json")) as f:
+        run = json.load(f)
+    muts = lines(os.path.join(run_dir, "mutations.jsonl"))
+    probes, calls = defaultdict(list), defaultdict(list)
+    for name in sorted(os.listdir(os.path.join(run_dir, "probes"))):
+        for p in lines(os.path.join(run_dir, "probes", name)):
+            probes[p["ev"]].append(p)
+    for name in sorted(os.listdir(os.path.join(run_dir, "agents"))):
+        for c in lines(os.path.join(run_dir, "agents", name)):
+            if c["op"] in ("Q1", "Q2"):
+                for p in c.get("names") or []:
+                    calls[(c["u"], p)].append((c["start"], c["end"]))
+    starts = defaultdict(list)
+    for m in muts:
+        for p in m["op"]["touched"]:
+            starts[p].append(m["ts"])
+    out = []
+    for m in muts:
+        t0 = m["tr"]
+        for u, ev, kind, path in m["events"]:
+            if kind != "revoke":
+                continue
+            horizon = min([t0 + run["probe_window_ns"], run["t_end"]] +
+                          [t for t in starts[path] if t > t0])
+            named = [p["s"] for p in probes[ev] if p["named"] and p["e"] < horizon]
+            named += [s for s, e in calls[(u, path)] if t0 < s and e < horizon]
+            out.append((ev, max([0] + [(s - t0) / 1000.0 for s in named])))
+    return out
+
+
 def backends(args, mems):
     """(agents' back end, probers' back end, mutator's back end). On app the three are one
     application; on moobfs each has its own helpers."""
@@ -162,6 +203,8 @@ def backends(args, mems):
     mut.setup(mems)
     agents = be.MoobBackend(args.root, args.lower, args.series, uids=list(sc.UIDS))
     probers = be.MoobBackend(args.root, args.lower, args.series, uids=list(sc.UIDS))
+    agents.ready()
+    probers.ready()
     return agents, probers, mut
 
 

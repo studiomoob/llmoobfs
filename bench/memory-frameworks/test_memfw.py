@@ -230,6 +230,34 @@ class OpenLoop(unittest.TestCase):
             # revoke returns, and before the memory's next change, names it
             self.assertEqual(s["windows"]["revoke"]["max_us"] or 0, 0)
             self.assertGreater(s["windows"]["revoke"]["events"], 0)
+            self.assertEqual(max(w for _, w in openloop.revoke_windows(out)), 0)
+
+    def test_revoke_window_ignores_a_probe_that_overlaps_the_next_change(self):
+        """A probe that starts before a grant and returns after it names the memory again; the
+        judge counts it (it keeps probes that start before the horizon), revoke_windows does
+        not."""
+        with tempfile.TemporaryDirectory() as d:
+            for sub in ("agents", "probes"):
+                os.mkdir(os.path.join(d, sub))
+            p = "team/m0000.json"
+            with open(os.path.join(d, "run.json"), "w") as f:
+                json.dump({"probe_window_ns": 10**9, "t_end": 10**10}, f)
+            muts = [{"k": 0, "ts": 100, "tr": 200, "op": {"touched": [p]},
+                     "events": [[2002, "0:2002:0", "revoke", p]]},
+                    {"k": 1, "ts": 5000, "tr": 5100, "op": {"touched": [p]},
+                     "events": [[2002, "1:2002:0", "grant", p]]}]
+            with open(os.path.join(d, "mutations.jsonl"), "w") as f:
+                f.writelines(json.dumps(m) + "\n" for m in muts)
+            probes = [{"ev": "0:2002:0", "u": 2002, "p": p, "s": 300, "e": 400, "named": False},
+                      {"ev": "0:2002:0", "u": 2002, "p": p, "s": 4900, "e": 5200,
+                       "named": True}]
+            with open(os.path.join(d, "probes", "u2002.jsonl"), "w") as f:
+                f.writelines(json.dumps(x) + "\n" for x in probes)
+            self.assertEqual(openloop.revoke_windows(d), [("0:2002:0", 0)])
+            probes[1]["e"] = 4950           # it returned before the grant started: a window
+            with open(os.path.join(d, "probes", "u2002.jsonl"), "w") as f:
+                f.writelines(json.dumps(x) + "\n" for x in probes)
+            self.assertEqual(openloop.revoke_windows(d), [("0:2002:0", 4.7)])
 
 
 class Letta(unittest.TestCase):

@@ -233,6 +233,18 @@ class MoobBackend:
     def readable(self, uid, paths, policy):
         return self._ask(uid, {"do": "oracle", "paths": paths})["readable"]
 
+    def ready(self):
+        """Wait until every helper has imported its modules and answers (an empty oracle
+        request): an open-loop run starts its clock only then, or the first requests would
+        wait for the helpers' start and count it as latency."""
+        for h in self.helpers.values():
+            h.stdin.write(json.dumps({"do": "oracle", "paths": []}) + "\n")
+            h.stdin.flush()
+        for h in self.helpers.values():
+            r = json.loads(h.stdout.readline())
+            if "fatal" in r:
+                raise RuntimeError(r["fatal"])
+
     def readable_all(self, paths, policy):
         """{uid: [bool]} for every test user, the helpers asked at once (the harness's
         Oracle.ask)."""
