@@ -8,7 +8,9 @@
   `replace`, gives the new file the replaced file's owner, group and access ACL, and a mode no
   wider than that file's; it raises `PermissionError` when it cannot keep that owner and group.
   `widen=True` keeps the earlier behavior. Tests: `python/tests/test_replace.py`, and on a
-  mounted layer `python/tests/replace_mounted.py` in the suite's `pylib` step.
+  mounted layer `python/tests/replace_mounted.py` in the suite's `pylib` step. Published to PyPI from
+  the tag `py-v0.1.1` on 2026-12-28, the advisory the same day; status pages and security
+  operations carry dated notes.
 
 - **apt: the index for 0.8.0** (journal 0380, maintainer's approval of 2026-12-28): the seven
   packages of `v0.8.0-experimental` (`moobfs-dkms`, `moobfs-tools` and, for the first time,

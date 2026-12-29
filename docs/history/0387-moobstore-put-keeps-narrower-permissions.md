@@ -205,3 +205,16 @@ fix merges to `main`, the advisory GHSA-2vqw-7crr-7mqj is published without a CV
 earlier advisories were (SECURITY.md), and the tag `py-v0.1.1` publishes the library to PyPI
 through Trusted Publishing. The pages that name the library's version are updated once 0.1.1 is
 on PyPI, in a separate pull request.
+
+## Published (2026-12-28, added after the merge)
+
+Pull request 280 merged at `eaf702b1` with every check passing; the optional Tumbleweed job had
+failed once on `PT_READAHEAD`, the known flaky test of issue #262, which this change does not
+touch, and passed on a rerun. The advisory was published at 18:42 UTC with severity medium,
+affected `moobfs <= 0.1.0`, patched `0.1.1`. The annotated tag `py-v0.1.1` on `eaf702b1` ran
+`pypi.yml` (run 52360814734): both jobs passed and PyPI lists `moobfs-0.1.1-py3-none-any.whl`
+(sha256 `167b68c8…8ea03`) and `moobfs-0.1.1.tar.gz` (sha256 `1061ec26…43646`). In a clean
+`python:3.12-slim` container on the test host, `pip download moobfs==0.1.1` gave a wheel with the
+same hash, and the installed library reports `0.1.1` and has the `widen` parameter. The status
+pages (both languages) and `docs/security-operations.md` gained dated notes; the earlier notes on
+0.1.0 stay as they were.
