@@ -3417,3 +3417,50 @@ the test host.
   probers) and `mutator.py` (oracle before and after each call, events revoke, grant and fresh),
   whose design `bench/memory-frameworks/openloop.py` follows without importing them, and
   `judge.py`, used unchanged from `main` at `5c8187a1`.
+
+## 122. The comparison harness, phase 4: the Qdrant back end (ADR-0061, journal 0391)
+
+Numbered 122 because other open branches take §112 to §121 on 2026-12-29. The design's sources
+are in §108 and §113; this section adds what the implementation of `qdrant` read. Reused from
+the repository: the design of `sql-root`'s follower and broker (journal 0388, on an unmerged
+branch): fanotify with a filesystem mark and directory handles resolved by
+`open_by_handle_at`, events as hints that name a path to look at again (journal 0092), a broker
+that learns the caller from `SO_PEERCRED`, and its port of the kernel's permission check
+(`acl_permission_check()` in `fs/namei.c` and `posix_acl_permission()` in `fs/posix_acl.c` of
+Linux 7.3.4, which journal 0388 read line by line; ported here, not read again).
+
+- Qdrant documentation, read on 2026-12-29 through Context7 (`/websites/qdrant_tech`):
+  [Points](https://qdrant.tech/documentation/manage-data/points/) (scroll returns points sorted
+  by id, `offset` and `next_page_offset` page an unordered scroll; `order_by` needs a payload
+  index that supports range conditions, disables offset pagination and pages with `start_from`
+  and a `must_not` `has_id` filter instead; delete by filter);
+  [Payload](https://qdrant.tech/documentation/manage-data/payload/) and
+  [Indexing](https://qdrant.tech/documentation/manage-data/indexing/) (`PUT
+  /collections/{name}/index` with `field_schema` `keyword` or `integer`; indexes created before
+  the data is loaded); [filtering pitfalls](https://qdrant.tech/documentation/search-design/vector-search-filtering/)
+  (a field with several values matches when any value does; floats need `range`, not `match`;
+  ordering needs a range index). Cited for features used, not read again in this session:
+  [security](https://qdrant.tech/documentation/guides/security/) (the `api-key` header and
+  `QDRANT__SERVICE__API_KEY`), [configuration](https://qdrant.tech/documentation/guides/configuration/)
+  (`QDRANT__SECTION__KEY` environment variables: `service.host`, `http_port`, `grpc_port`,
+  `storage.storage_path`, `telemetry_disabled`) and
+  [multitenancy](https://qdrant.tech/documentation/guides/multiple-partitions/) (`is_tenant`, one
+  tenant value per point: why ADR-0061 records it as not applicable to a reader list).
+- Qdrant 1.21.0, <https://github.com/qdrant/qdrant/releases/tag/v1.21.0>, the newest release on
+  2026-12-29; its official image `qdrant/qdrant:v1.21.0`, digest
+  `sha256:2cbc4543e574deb7df55e41eea0acfe577765ed5c3eebd850e9b6000466aeb23` (`docker image
+  inspect` on the test host), whose `config/config.yaml` and `config/production.yaml` were read
+  for the defaults (HTTP 6333, gRPC 6334, `./storage`, telemetry on by default).
+- Behaviour observed, not read in Qdrant's source: a `range` condition `gte = lte = c` on an
+  integer index missed points whose value `c` (a nanosecond time, above 2^53) it should have
+  matched, as if its bounds were 64-bit floats; `match` on the same integer index matched them.
+- Python 3.13, cited for the interfaces used, not read again: [`http.client`](https://docs.python.org/3/library/http.client.html)
+  (one keep-alive connection; a request's headers and body are sent in one write) and
+  [`http.server`](https://docs.python.org/3/library/http.server.html) with
+  [`socketserver.StreamRequestHandler`](https://docs.python.org/3/library/socketserver.html)
+  (`wbufsize`, `disable_nagle_algorithm`), for the tests' stand-in server.
+- Nagle's algorithm, [RFC 896](https://www.rfc-editor.org/rfc/rfc896), and delayed
+  acknowledgement, [RFC 1122 §4.2.3.2](https://www.rfc-editor.org/rfc/rfc1122#section-4.2.3.2):
+  the likely reason why the first version of the tests' stand-in server, which wrote each
+  response as headers and then body in two small writes, made the tests stall on the test
+  host's loopback (Linux) and not on the development machine (macOS).
