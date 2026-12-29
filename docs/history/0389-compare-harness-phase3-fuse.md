@@ -177,3 +177,55 @@ part of what is reviewed (decisions 1, 4 and 5); the maintainer's choice on deci
 in both series, both channels, and an answer to the 4 096-result limit before S6 (a cursor in the
 opponent, after the review, or a client that splits the query). The phase-1 open items (the MCP
 level, the calibration step, a lower notification delay) apply to these systems too.
+
+## Dated note, 2026-12-29: rebased on phase 2
+
+Started 15:59, ended 16:14 Brasília time (calendar time of one subagent session of Claude Code,
+an AI assistant, about 5 minutes of it waiting for the guest; not effort). Phase 2 (journal 0388,
+pull request 278) entered `main` first, so this branch was rebased on `origin/main` at `29468757`
+(old head `7b94b3ab`, kept locally as `backup/p3-before-rebase`). Its six commits kept their
+messages; the conflicts were resolved by keeping both phases:
+
+- `backends.py`: the docstring lists `sql-root`, `sql-user`, `fuse-kernel` and `fuse-user`; both
+  class sections stay (`STATE`, `configure`, `SqlRoot`, `SqlUser`; `FUSE`, `FuseKernel`,
+  `FuseUser`); `SYSTEMS` has the six systems, and `SQL_SYSTEMS` and `FUSE_SYSTEMS` both remain.
+- `harness.py`: docstring for phases 1, 2 and 3 with every option; `--system` takes floor,
+  moobfs, `SQL_SYSTEMS` and `FUSE_SYSTEMS`; `--state` is required for the SQL systems, `--mount`
+  for moobfs and the FUSE systems (the SQL systems read the lower, as in phase 2), `--e10fs` for
+  the FUSE systems; `sqlfollow` is imported only for the SQL systems, `e10chan` always, as phase
+  3 did; the SQL `daemon` and the FUSE `daemons` live side by side, each started, described and
+  stopped as its phase did (`backend.json` for SQL); `_load()` takes `extra_pids`, `daemons` and
+  `fuse_info`.
+- `guest-smoke.sh`: `--state` for `sql-*` and `--e10fs` for `fuse-*`, both passed.
+- `README.md` (phases 1, 2 and 3, every file), `docs/history/README.md` and
+  `docs/references.md` (§119 then §120): both sides kept.
+
+A semantic conflict that no textual merge showed: phase 3's `agents.run_agent()` reads the back
+end's `tree` (where the user sees the tree), which phase 2's `SqlRoot` and `SqlUser` did not set.
+The first smoke after the rebase (16:02–16:06) ran the SQL systems' gate but every agent died
+with `AttributeError: 'SqlRoot' object has no attribute 'tree'` (likewise `SqlUser`), 0 calls.
+Fixed in a new commit: both set `tree` to the root they are given (the lower, as before), and a
+test, `BackendTree`, constructs `SqlRoot`, `SqlUser` and `Floor` against a scratch state
+directory; without the fix the test fails, with it it passes.
+
+Tests, at the fix commit `4fb5ad92`:
+
+- This Mac: `python3 -I bench/compare-mcp/test_harness.py`, 29 tests (phase 1, 2 and 3's plus
+  `BackendTree`), passed, 2 skipped (Linux only); `--dry-run` of the six systems printed each
+  plan; `make lint` passed; `sh scripts/check-retired-claims.sh` gave `RETIRED_CLAIMS_OK`;
+  `git diff --check origin/main HEAD` clean.
+- Test host (Linux 6.12.111, Debian 13): the 29 tests passed, none skipped.
+- Smoke in one guest (virtme-ng, Linux 7.3.4-virtme from phase 2's tree with `CONFIG_FANOTIFY=y`,
+  which also has `FUSE_FS`, `FUSE_PASSTHROUGH` and `FUSE_IO_URING`; 4 vCPUs, 6 GB; CPUs 0–3 under
+  the shared VM lock; phase 3's `e10fs` and libfuse 3.18.3 builds), S1, seed 1, contract
+  series, `--agents 4 --rate 20 --duration 20 --probe-window-s 3`, one repetition, all six
+  systems; guest 16:07–16:11 Brasília time, every step `rc=0`, `enable_uring=Y`, no traceback,
+  no `BUG:`, `WARNING:` or `Oops`. Every system's gate: 308 queries x 8 users, 0 differences
+  from the floor. Each system: 1 831 calls (1 692 answered, 138 `EACCES`, 1 with no target, the
+  same for all six), 20 mutations without error, 0 leaks. Misses (all after a change): floor 0,
+  moobfs 39, sql-root 0, sql-user 0, fuse-kernel 0, fuse-user 13. Exploratory, one repetition;
+  the judgements were not copied into `bench/results/` (phases 2 and 3 keep their own smokes
+  there).
+
+Not done here: the public surfaces this journal leaves to the coordinating session (above) are
+still as they were.
