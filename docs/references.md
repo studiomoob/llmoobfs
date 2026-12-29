@@ -3351,3 +3351,37 @@ default test kernel's headers (Debian 6.12.111) carry no sources.
   [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/samples/trace_events/trace-events-sample.h?h=v6.12.116)
 - debugfs(8), e2fsprogs 1.47.2 (the guest's), `blocks` and `stat` ("File ACL:"): the blocks of a
   directory and the external attribute block of a file, used to place the error segments.
+
+## 120. The comparison harness, phase 3: the FUSE back ends (ADR-0061, journal 0389)
+
+Numbered 120 because other open branches take §112 to §119 and §121 on 2026-12-28. The FUSE
+opponent's own sources (libfuse's examples, `fs/fuse/`, the passthrough and io_uring work) are
+in §81 and §89; this section adds what phase 3 read to wire that opponent, unchanged, into the
+harness. Everything was read on 2026-12-28.
+
+- libfuse 3.18.3, the release pinned by SHA-256 in `bench/e10/libfuse-build.sh`,
+  <https://github.com/libfuse/libfuse/releases/tag/fuse-3.18.3>, from its source tree:
+  `lib/fuse_lowlevel.c` (`fuse_session_mount()` takes a mount point of the form `/dev/fd/N` as
+  an already mounted channel, via `fuse_mnt_parse_fuse_fd()` of `lib/mount_util.c`), the reason
+  `fusesys.py` can start a per-user daemon on a mount made for it; `util/fusermount.c` (the
+  setuid helper mounts with `MS_NOSUID | MS_NODEV` and
+  `fd=%i,rootmode=%o,user_id=%u,group_id=%u`), what `fusesys.py` does in its place where the
+  guest has no `fusermount3`; and `meson.build` and `lib/meson.build` (io_uring is built only
+  when both liburing and libnuma are found, and `lib/fuse_uring.c` includes `numa.h`), why the
+  build needs libnuma's headers.
+- Debian 13's `libnuma-dev` 2.0.19-1, <https://packages.debian.org/trixie/libnuma-dev>: its
+  headers and `numa.pc`, extracted with `dpkg -x` into the build directory, not installed.
+- Linux 7.3.4 (the guest kernel's tree on the test host): `fs/fuse/inode.c` (the mount
+  parameters `fd`, `rootmode`, `user_id`, `group_id`, `default_permissions`),
+  `fs/fuse/dev_uring.c` (the `enable_uring` parameter of the `fuse` module, mode 0644, so root
+  turns it on at run time), and `Documentation/filesystems/fuse/fuse.rst`, `fuse-io-uring.rst`
+  and `fuse-passthrough.rst`.
+- Python 3 `subprocess.Popen` (`user`, `group`, `extra_groups` since 3.9; `pass_fds`),
+  <https://docs.python.org/3/library/subprocess.html#subprocess.Popen>, and `ctypes`,
+  <https://docs.python.org/3/library/ctypes.html>: the per-user daemons started as their users
+  with the `/dev/fuse` descriptor, and `mount(2)`, `umount2(2)` and `fgetxattr(2)` called
+  directly; CPython's `os.getxattr()` (`Modules/posixmodule.c`) tries a 128-byte buffer before
+  `XATTR_SIZE_MAX` and would send a one-trip query twice, so `e10chan.py` calls `fgetxattr`
+  with one 64 KiB buffer, as `bench/e10/e10-query.c` does.
+- [mount(2)](https://man7.org/linux/man-pages/man2/mount.2.html) and
+  [umount2(2)](https://man7.org/linux/man-pages/man2/umount.2.html).

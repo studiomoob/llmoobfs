@@ -59,6 +59,15 @@
       fixes ([GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj)).
   - **Unchanged:** `layer/`, the UAPI and the library.
 
+- **Comparison harness, phase 3: the FUSE back ends** (journal 0389, ADR-0061 §9; exploratory,
+  before E10's outside review of the opponent): `bench/compare-mcp` runs `fuse-kernel` (E10's
+  root daemon, `--authz kernel`, passthrough, io_uring, `allow_other`) and `fuse-user` (one
+  daemon per user, `--authz self`, io_uring) with `bench/e10/e10fs` unchanged, through its
+  control file on either query channel; 19 offline tests. A smoke at S1 in a guest passed the
+  correctness gate for both systems in the contract and the realistic series, with no leak;
+  `fuse-user` missed files changed behind its daemons, as E10's hypothesis H5 predicts. No
+  measured result and no public claim.
+
 - **apt: the index for 0.8.0** (journal 0380, maintainer's approval of 2026-12-28): the seven
   packages of `v0.8.0-experimental` (`moobfs-dkms`, `moobfs-tools` and, for the first time,
   `python3-moobfs`, `moobfs-file-manager`, `nautilus-moobfs`, `nemo-moobfs`, `dolphin-moobfs`)

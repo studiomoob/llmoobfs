@@ -33,6 +33,7 @@ def run_agent(system, root, uid, schedule, t0, out_path, closed_loop=False):
     log = JsonLines(out_path)
     become(uid)
     be = SYSTEMS[system](root)
+    root = be.tree              # where this user sees the tree (fuse-user: its own mount)
     seen = []
     try:
         for t_off, req in schedule:

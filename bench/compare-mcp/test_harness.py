@@ -296,6 +296,160 @@ class Judge(unittest.TestCase):
         self.assertFalse(tl.always_readable(1, "a", 0, 10))
 
 
+class E10Channel(unittest.TestCase):
+    """The FUSE opponent's query channel (e10chan.py) against bench/e10/e10.h."""
+    TERMS = [["kind", "==", "s", "note"], ["tags", "prefix", "s", "proj-"],
+             ["created", "exists", None, None]]
+
+    def test_request_layout(self):
+        import e10chan as ec
+        self.assertEqual(ec.REQ_SIZE, 4920)
+        tt = [ec.term_tuple(t) for t in self.TERMS]
+        raw = ec.pack_request("ns6", tt, ["created", "time", True], 20)
+        self.assertEqual(len(raw), ec.REQ_SIZE)
+        self.assertEqual(struct.unpack_from("<II", raw), (ec.REQ_MAGIC, ec.REQ_QUERY))
+        self.assertEqual(raw[8:11], b"ns6")
+        sys.path.insert(0, os.path.join(HERE, "..", "..", "python", "src"))
+        try:
+            from moobfs import _uapi as u
+        except Exception:           # noqa: BLE001 - ctypes or the library missing
+            self.skipTest("python/src/moobfs not importable")
+        import ctypes
+        self.assertEqual(ctypes.sizeof(u.Query2), ec.REQ_SIZE - 264)
+        q = u.Query2.from_buffer_copy(raw[264:])
+        self.assertEqual((q.version, q.nterms, q.limit, q.flags), (2, 3, 20, 0))
+        self.assertEqual((q.order_by, q.order, q.order_type), (b"created", 2, u.T_TIME))
+        self.assertEqual((q.terms[0].name, q.terms[0].op, q.terms[0].type, q.terms[0].len),
+                         (b"kind", u.OP_EQ, u.T_STRING, 4))
+        self.assertEqual(bytes(q.terms[0].value[:4]), b"note")
+        self.assertEqual((q.terms[1].op, bytes(q.terms[1].value[:5])), (u.OP_PREFIX, b"proj-"))
+        self.assertEqual((q.terms[2].op, q.terms[2].type, q.terms[2].len), (u.OP_EXISTS, 0, 0))
+        self.assertEqual(q.terms[3].name, b"")
+
+    def test_xattr_name(self):
+        import e10chan as ec
+        tt = [ec.term_tuple(["kind", "==", "s", "note"])]
+        self.assertEqual(ec.xattr_name("ns6", tt, None, 100),
+                         "user.e10q.q/100//0/0/ns6/1/kind/1/1/0/6e6f7465")
+        self.assertEqual(ec.xattr_name("ns6", [], ["created", "time", True], 20),
+                         "user.e10q.q/20/created/2/5/ns6/0")
+        self.assertEqual(ec.xattr_name("x", [], null=True), "user.e10q.n")
+        long_ = [ec.term_tuple(["tags", "==", "s", "v" * 120])]
+        self.assertIsNone(ec.xattr_name("ns6", long_, None, 100))
+
+    def test_reply(self):
+        import e10chan as ec
+        recs = b"".join(struct.pack("<QH", i, len(p)) + p
+                        for i, p in ((7, b"ns6/a01/m1.md"), (9, b"ns6/a02/m2.md")))
+        hdr = struct.pack("<IiIIQ", ec.REP_MAGIC, 0, 2, 1, 24 + len(recs))
+        self.assertEqual(ec.parse_reply(hdr + recs), (["ns6/a01/m1.md", "ns6/a02/m2.md"], True))
+        self.assertEqual(ec.reply_bytes(hdr), 24 + len(recs))
+        bad = struct.pack("<IiIIQ", ec.REP_MAGIC, -13, 0, 0, 24)
+        with self.assertRaises(OSError) as cm:
+            ec.parse_reply(bad)
+        self.assertEqual(cm.exception.errno, 13)
+
+    @unittest.skipUnless(sys.platform == "linux", "bench/e10/e10.h needs Linux headers")
+    def test_same_name_as_e10h(self):
+        """The Python encoder against e10_req_encode() compiled from the header itself."""
+        import shutil
+        import subprocess
+        import e10chan as ec
+        cc = shutil.which("cc")
+        if not cc:
+            self.skipTest("no C compiler")
+        top = os.path.join(HERE, "..", "..")
+        src = r"""
+#include "e10.h"
+int main(void) {
+	struct e10_req r = {0};
+	char out[256];
+	r.kind = E10_REQ_QUERY; r.q.limit = 100; strcpy(r.domain, "ns6"); r.q.nterms = 2;
+	strcpy(r.q.terms[0].name, "kind"); r.q.terms[0].op = 1; r.q.terms[0].type = 1;
+	r.q.terms[0].len = 4; memcpy(r.q.terms[0].value, "note", 4);
+	strcpy(r.q.terms[1].name, "tags"); r.q.terms[1].op = 6; r.q.terms[1].type = 1;
+	r.q.terms[1].len = 5; memcpy(r.q.terms[1].value, "proj-", 5);
+	if (!e10_req_encode(&r, out, sizeof out)) return 1;
+	printf("%zu %s\n", sizeof(struct e10_req), out);
+	return 0;
+}
+"""
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "t.c"), "w") as f:
+                f.write(src)
+            subprocess.run([cc, "-I", os.path.join(top, "include"), "-I",
+                            os.path.join(top, "bench", "e10"), "-o", os.path.join(d, "t"),
+                            os.path.join(d, "t.c")], check=True)
+            size, name = subprocess.run([os.path.join(d, "t")], check=True, capture_output=True,
+                                        text=True).stdout.split()
+        tt = [ec.term_tuple(["kind", "==", "s", "note"]),
+              ec.term_tuple(["tags", "prefix", "s", "proj-"])]
+        self.assertEqual(int(size), ec.REQ_SIZE)
+        self.assertEqual(name, ec.xattr_name("ns6", tt, None, 100))
+
+
+class FuseClient(unittest.TestCase):
+    """What the fuse back ends do around the opponent: offset pages, scope, the limit."""
+
+    class FakeChannel:
+        def __init__(self, names):
+            self.names, self.asked = names, []
+
+        def ask(self, domain, terms, order=None, limit=4096):
+            self.asked.append(limit)
+            return self.names[:limit], len(self.names) > limit
+
+    def backend(self, names):
+        from backends import FuseKernel
+        be = FuseKernel.__new__(FuseKernel)
+        be.ch = self.FakeChannel(names)
+        return be
+
+    def test_pages_scope_and_limit(self):
+        import errno
+        names = [f"ns6/{'s1' if i % 2 else 's2'}/m{i}.md" for i in range(120)]
+        be = self.backend(names)
+        got, cur, pages = [], None, 0
+        while True:
+            page, cur = be.query("ns6", [], None, 50, cur)
+            got += page
+            pages += 1
+            if cur is None:
+                break
+        self.assertEqual((got, pages, be.ch.asked), (names, 3, [50, 100, 150]))
+        self.assertEqual(be.query("ns6", [], scope="s1")[0], names[1::2])
+        self.assertEqual(be.query("ns6", [])[0], names)
+        big = self.backend([f"ns6/m{i}" for i in range(5000)])
+        for kw in ({}, {"scope": "s1"}, {"limit": 50, "cursor": 4090}):
+            with self.assertRaises(OSError) as cm:
+                big.query("ns6", [], **kw)
+            self.assertEqual(cm.exception.errno, errno.E2BIG)
+
+
+class BackendTree(unittest.TestCase):
+    """Every back end names the tree its agent lists and reads (agents.run_agent uses be.tree;
+    the SQL back ends lacked it when phase 3 was rebased on phase 2, journal 0389)."""
+
+    def test_sql_backends_keep_the_lower(self):
+        import socket
+        import backends
+        with tempfile.TemporaryDirectory(dir="/tmp") as d:
+            os.makedirs(os.path.join(d, "sock"))
+            os.makedirs(os.path.join(d, f"u{os.getuid()}"))
+            sx.open_db(os.path.join(d, f"u{os.getuid()}", "index.db"), write=True).close()
+            srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            srv.bind(os.path.join(d, "sock", "broker.sock"))
+            srv.listen(1)
+            old = backends.STATE
+            backends.configure(d)
+            try:
+                for cls in (backends.SqlRoot, backends.SqlUser, backends.Floor):
+                    self.assertEqual(cls("/lower").tree, "/lower", cls.name)
+            finally:
+                backends.configure(old)
+                srv.close()
+
+
 class DryRun(unittest.TestCase):
     def test_prints_plan(self):
         import harness
@@ -318,6 +472,14 @@ class DryRun(unittest.TestCase):
                               "realistic", "--duration", "5", "--dry-run"])
             self.assertIn("gate: report", buf.getvalue())
             self.assertIn("u8 (uid 2008)", out)
+            for system, want in (("fuse-kernel", "--authz kernel --passthrough"),
+                                 ("fuse-user", "one per user (8)")):
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    harness.main(["run", "--system", system, "--manifest", m, "--duration",
+                                  "5", "--dry-run"])
+                self.assertIn(want, buf.getvalue())
+                self.assertIn("exploratory until E10's outside review", buf.getvalue())
             self.assertEqual(os.listdir(d), ["m.txt"])
 
     def test_refuses_without_root_or_with_wrong_scale(self):
