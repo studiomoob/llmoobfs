@@ -162,6 +162,31 @@ omitting a readable result (correction, 2026-10-22, journal 0178). An ordinary
 access denial or stale path still excludes that candidate. The same rule
 applies to the per-result checks of v1 `QUERY`.
 
+*Note, 2026-12-29 (journal 0392, ADR-0065 option E, issue #269; implemented and tested in the
+VM suite, step `checkerror`):* the paragraph above names `ENOMEM` only, and until this date every
+other error of the check excluded the candidate as a denial does. The rule is now, for the
+per-result checks of `QUERY`, `QUERY2`, `QUERY2_BATCH` and `QUERY3`:
+
+- a denial or a path that no longer reaches the file as recorded (`EACCES`, `EPERM`, `ENOENT`,
+  `ENOTDIR`, `ESTALE`, `ELOOP` from a component replaced by a symbolic link, `EXDEV` from a
+  mount over a component, `ENAMETOOLONG`) excludes the candidate, as before;
+- `ENOMEM` and `EINTR` refuse the call;
+- any other error (`EIO`, `EUCLEAN`, `EBADMSG`, ...) refuses the call only where the caller is
+  entitled to the file without the step that failed: a scoped query (§4.7) on a homogeneous
+  domain, which checks no permission per result, or an error from `getxattr` of a term, the
+  order or a projected name, which comes after the read and listing checks passed and after
+  `getxattr`'s own authorization (only under an inode-labelling LSM);
+- elsewhere (fallback, the v1 `QUERY`, an error in the lookup or in a permission check) the
+  candidate is excluded, as a denied one is: the reply is the one the caller would get if the
+  file did not match, so an error cannot tell it that a file it may not read holds its value.
+  The tracepoint `moobfs_query_check_error` (tracefs, root only) gives the device, domain,
+  errno, the stage (`lookup`, `permission`, `list`, `getxattr`) and whether the call was
+  refused. Nothing is logged by the layer; the lower's own messages are unchanged.
+
+A refused call returns the error with no count, results or cursor, as for `ENOMEM` (§4.3 for
+batches); a paging client keeps the pages it has and resends from its last cursor, which meets
+the error again while the lower fails. `docs/spec-m3.md` carries the matching note.
+
 ### 4.3 `MOOB_IOC_QUERY2_BATCH`
 
 Up to 8 v2 queries over the same domain in one call, with concatenated results and one count
