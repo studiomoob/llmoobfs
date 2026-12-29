@@ -95,15 +95,15 @@ def checks(mnt, dom, hetero):
                                                [{"name": "kind", "op": "==", "value": "note"}])
     if sorted(x["path"] for x in out["matches"]) != walked or out["backend"] != backend:
         return f"mcp --complete: {out}"
-    return None
+    return "ok"
 
 
 def main(mnt):
     dom = os.path.join(mnt, "report")
     os.mkdir(dom, 0o755)
     os.mkdir(os.path.join(dom, "sub"), 0o755)
-    for p in ("a", "b", "sub/c"):
-        moobfs.publish(dom, p, b"", {"kind": "note"})
+    for d, p in ((dom, "a"), (dom, "b"), (os.path.join(dom, "sub"), "c")):
+        moobfs.publish(d, p, b"", {"kind": "note"})
     mine = moobfs.publish(dom, "mine", b"", {"kind": "note"})
     theirs = moobfs.publish(dom, "theirs", b"", {"kind": "note"})
     for p in (mine, theirs):
