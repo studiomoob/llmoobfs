@@ -22,8 +22,8 @@
   through their own server, a sidecar mirroring grants into groups and ACLs, reads through
   `moobfs.mcp` as each uid), option A once as a transparency check; LangGraph in process only,
   no `langgraph-api`; Graphiti kept, its LLM-bound writes noted as a cost. ADR-0065 (E18):
-  option E as a correction, tracepoint only, whole-call failure; implementation in pull request
-  283 (journal 0392), not merged. Status lines, dated decision sections, ROADMAP, comparisons,
+  option E as a correction, tracepoint only, whole-call failure; implemented in pull request
+  283 (journal 0392), merged on 2026-12-29; E18 done. Status lines, dated decision sections, ROADMAP, comparisons,
   references and retired claims updated. Documentation only.
 
 - **Python library 0.1.1: replacing an item keeps a narrower mode, owner and ACL** (journal

@@ -893,3 +893,5 @@ Other lookup errors still omit the result
 **proposed** ([ADR-0065]
 Proposed on 2026-12-28 ([ADR-0063]
 proposed, roadmap E17
+# 2026-12-29 (journal 0394 note): pull request 283 merged, ADR-0065 implemented and E18 done
+implementation in pull request 283 (journal 0392), open

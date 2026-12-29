@@ -1,7 +1,7 @@
 # ADR-0065 — Errors while checking query results
 
-Date: 2026-12-28. Status: **accepted (2026-12-29); implementation in pull request 283 (journal
-0392)**, option E as a correction (§10, journal
+Date: 2026-12-28. Status: **accepted (2026-12-29); implemented (journal
+[0392](../history/0392-query-check-errors-correction.md), pull request 283, merged 2026-12-29)**, option E as a correction (§10, journal
 [0394](../history/0394-adr-0063-0064-0065-accepted.md)). Proposed on 2026-12-28 (journal
 [0390](../history/0390-errors-while-checking-query-results.md)); the text below is the proposal
 as accepted, with the decisions of §10. This ADR itself changes nothing: `layer/`, `kernel/`, the
@@ -339,4 +339,5 @@ The maintainer accepted this ADR on 2026-12-29 (journal 0394), answering §6:
 Two more decisions were taken with the implementation and are recorded in its journal,
 0392, on that pull request's branch: the tracepoint has a fifth field,
 `reported`, beside the four of §4 E; and `EINTR` refuses the call, as `ENOMEM` does (§4 E, case
-2). The implementation is pull request 283, open on 2026-12-29.
+2). The implementation is pull request 283, merged on 2026-12-29 (journal
+[0392](../history/0392-query-check-errors-correction.md)).
