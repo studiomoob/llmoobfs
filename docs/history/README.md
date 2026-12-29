@@ -402,3 +402,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0387 — Replacing a memory keeps a narrower mode, owner and ACL: `publish(..., replace=True)`, Python library 0.1.1 (advisory GHSA-2vqw-7crr-7mqj)](0387-moobstore-put-keeps-narrower-permissions.md)
 - [0378 — The passthrough test's readahead check: retry the lower's DONTNEED (issue 262)](0378-readahead-test-race.md)
 - [0383 — Tumbleweed re-pinned to its 7.3.10 kernel: the native job, `make rpm-test` (7.3.9 to 7.3.10) and the RPM build](0383-tumbleweed-7-3-10.md)
+- [0390 — Errors while checking query results: ADR-0065 (proposed), prior art, five options, report by entitlement and fail closed elsewhere](0390-errors-while-checking-query-results.md)

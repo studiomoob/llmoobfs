@@ -17,6 +17,19 @@
   `moobfs-dkms` and `moobfs-tools` 0.8.0 from the published repository with the project's key.
   The surfaces say "published"; the README no longer says "one tested kernel".
 
+- **ADR-0065 (proposed): errors while checking query results** (issue #269, roadmap E18, journal
+  0390). `caller_may_read()` leaves a candidate out on any error other than `ENOMEM`, so an `EIO`
+  from the lower silently shortens a `QUERY`, `QUERY2` or `QUERY3` answer, against
+  `docs/spec-m3.md`. The ADR weighs failing the call on every operational error and reporting a
+  per-reply bit (both rejected: every checked candidate already matched the query, so either
+  would tell a caller that a file holding its value exists, even one it may not read), keeping
+  the omission and documenting it, and retrying; it recommends deciding by entitlement: refuse
+  the call where the caller's right to the file is already established (a scoped query in a
+  homogeneous domain, an error after the read and listing checks passed), fail closed with a
+  root-only tracepoint elsewhere. Prior art (`nftw()`, XFS bulkstat, `getdents`, fanotify,
+  `statx`, btrfs tree search, plocate) in `docs/references.md` §121; a fault-injection test plan
+  with `dm-error` and `dm-flakey`. No code changed.
+
 - **apt: the index for 0.8.0** (journal 0380, maintainer's approval of 2026-12-28): the seven
   packages of `v0.8.0-experimental` (`moobfs-dkms`, `moobfs-tools` and, for the first time,
   `python3-moobfs`, `moobfs-file-manager`, `nautilus-moobfs`, `nemo-moobfs`, `dolphin-moobfs`)
