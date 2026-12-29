@@ -3423,7 +3423,7 @@ the test host.
 Numbered 122 because other open branches take §112 to §121 on 2026-12-29. The design's sources
 are in §108 and §113; this section adds what the implementation of `qdrant` read. Reused from
 the repository: the design of `sql-root`'s follower and broker (journal 0388, on an unmerged
-branch): fanotify with a filesystem mark and directory handles resolved by
+branch when this section was written; on `main` since pull request 278): fanotify with a filesystem mark and directory handles resolved by
 `open_by_handle_at`, events as hints that name a path to look at again (journal 0092), a broker
 that learns the caller from `SO_PEERCRED`, and its port of the kernel's permission check
 (`acl_permission_check()` in `fs/namei.c` and `posix_acl_permission()` in `fs/posix_acl.c` of

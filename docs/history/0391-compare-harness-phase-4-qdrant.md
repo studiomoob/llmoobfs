@@ -253,3 +253,70 @@ Rebase on
 `README.md`, `ROADMAP.md`, `CHANGELOG.md` and the indexes will conflict in small, additive
 hunks), rerun the offline tests and one guest smoke, open its pull request; then S3 and S6 in
 both series with the other systems, after phase 1's calibration step.
+
+## Dated note, 2026-12-29: rebased on phases 2 and 3
+
+Started about 20:08, ended 20:35 Brasília time (calendar time of one subagent session of Claude
+Code, an AI assistant, about 13 minutes of it waiting for the shared VM lock and the guests; not
+effort). Phases 2 and 3 (journals 0388 and 0389, pull requests 278 and 279) entered `main` first,
+so this branch was rebased on `origin/main` at `2fae2862` (old head `20b43b15`, kept locally as
+`backup/p4-before-rebase`). Journal number 0391 and references §122 were still free on `main`
+and on the other open branches, so neither was renumbered. The eight commits kept their
+messages; the conflicts were resolved by keeping every phase:
+
+- `backends.py`: the docstring lists every system; `sqlindex` and `qdrantsys` both imported;
+  `SYSTEMS` has the seven systems (`qdrant` added after phases 2 and 3's table), with
+  `SQL_SYSTEMS`, `FUSE_SYSTEMS` and a new `QDRANT_SYSTEMS`.
+- `harness.py`: docstring for phases 1 to 4 with every option; `--system` takes floor, moobfs and
+  the three tuples; `--state` serves the SQL systems and `qdrant`, `--qdrant` stays; `qdrant`'s
+  checks sit next to the SQL ones; `qdrantsys` is imported only for `qdrant`, as `sqlfollow` for
+  the SQL systems; the back end starts in an `elif` after the SQL daemons and uses the same
+  `daemon` slot (stopped in the same `finally`, `backend.json`); `--dry-run` names
+  `backend.json` for `qdrant` too; `_load()` keeps phase 3's signature.
+- `guest-smoke.sh` and `host-smoke.sh`: `--state` for `sql-*`, `--state` and `--qdrant` for
+  `qdrant`, `--e10fs` for `fuse-*`; `CMCP_QDRANT` and `E10FS`/`LIBFUSE_LIB` both documented.
+- `bench/compare-mcp/README.md` (phases 1 to 4, every file and test), `bench/results/README.md`,
+  `docs/history/README.md`, `CHANGELOG.md`, `docs/references.md` (§122 after §120 and §123; its
+  mention of phase 2 "on an unmerged branch" now says it merged) and `ROADMAP.md` (E15 in both
+  tables, phase 4 after phase 2, as phase 2 was recorded): both sides kept.
+
+The semantic conflict journal 0389's note found for the SQL systems applied here too: phase 3's
+`agents.run_agent()` reads the back end's `tree`, which `qdrantsys.Client` did not set. Fixed
+before any guest run in a new commit (`ea61f201`): the client sets `tree` to the root it is given
+(the lower, as before), and a test, `ClientTree` in `test_qdrant.py`, builds it against a scratch
+state directory with a listening socket. Without the fix the test fails (`AttributeError`), with
+it it passes.
+
+Tests, at `ea61f201`:
+
+- This Mac: `python3 -I bench/compare-mcp/test_harness.py`, 29 tests, passed, 2 skipped (Linux
+  only); `python3 -I bench/compare-mcp/test_qdrant.py`, 11 tests, passed, 2 skipped. `--dry-run`
+  of the seven systems printed each plan (and `qdrant` with `--overlay realistic`); `make lint`
+  passed; `sh scripts/check-retired-claims.sh` gave `RETIRED_CLAIMS_OK`; `git diff --check
+  origin/main HEAD` clean.
+- Test host (Linux 6.12.111, Debian 13, Python 3.13.5): the same 29 and 11 tests passed, none
+  skipped.
+- Smoke in guests (virtme-ng, Linux 7.3.4-virtme from phase 2's tree with `CONFIG_FANOTIFY=y`; 4
+  vCPUs, 6 GB; CPUs 0–3 under the shared VM lock; Qdrant 1.21.0 of this phase's smoke, phase 3's
+  `e10fs` and libfuse 3.18.3, all used read-only), S1, seed 1, `--agents 4 --rate 20 --duration
+  20 --probe-window-s 3`, one repetition, all seven systems; contract series 20:20–20:24 and
+  realistic series 20:24–20:29 Brasília time, every step `rc=0`, `enable_uring=Y`, no traceback,
+  no `BUG:`, `WARNING:` or `Oops`. Each system: 1 831 calls and 20 mutations, 0 leaks, except
+  `moobfs` in the realistic series (1 791 calls).
+
+  | Series | gate differences (308 queries × 8 users) | misses (after a change; static) |
+  | --- | --- | --- |
+  | contract | 0 for every system | floor 0, moobfs 39, sql-root 0, sql-user 0, fuse-kernel 0, fuse-user 13, qdrant 0 |
+  | realistic | 0 for every system but moobfs, 320 (the homogeneity rule; the gate reports in this series) | floor 0, moobfs 116; 16 651, sql-root 0, sql-user 0, fuse-kernel 0, fuse-user 6, qdrant 0 |
+
+  The contract series repeats journal 0389's numbers for the six older systems. With phase 2's
+  collector on `main`, the broker of `qdrant` is now sampled with its per-connection children
+  (`daemon-broker` with 12 processes), which closes this journal's limitation on its 0.0 s.
+  Exploratory, one repetition; the judgements stay on the test host (`~/p4merge`) and were not
+  copied into `bench/results/`.
+
+Surfaces: `ROADMAP.md` E15 names phase 4 as it names phase 2. `docs/comparisons.md` and the site's
+comparisons page stay at phase 1, as phases 2 and 3 left them on `main`; phase 3 is not named in
+`ROADMAP.md` either. Both are left to the coordinating session. Decision 11's shared fanotify and
+permission module can now be written, since phases 2 and 4 are both on this base; it is not part
+of this rebase.

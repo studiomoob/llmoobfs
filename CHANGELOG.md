@@ -51,6 +51,9 @@
   after a fix found by its first run (Q3 one file short: a `range` on nanosecond times missed
   ties); an exploratory smoke at S1 found no leak and no miss
   (`bench/results/2026-12-29-macmini-compare-qdrant-smoke/`). No comparison is claimed.
+  Rebased on phases 2 and 3 on 2026-12-29 (journal 0391's dated note): the seven systems side
+  by side in `harness.py`, and `qdrant`'s client names its tree (`be.tree`), which phase 3's
+  agents read; one more offline test (11).
 
 - **Python library 0.1.1: replacing an item keeps a narrower mode, owner and ACL** (journal
   0387, security advisory
