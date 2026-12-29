@@ -668,7 +668,7 @@ sob KASAN (o arnês KASAN roda a suíte da camada), e não existe benchmark dele
   e idmapped são recusadas, assim como uma montagem idmapped como `lower=`. Um contêiner sem root não
   monta o layer; pode usar um que o host montou (Podman `--userns=keep-id`,
   [container-integration.md](docs/container-integration.md)).
-- As UAPIs v1, v2 e v3 (`QUERY3`) podem mudar, sem promessa de compatibilidade ([compatibility.md](docs/compatibility.md)). As tags `-experimental` são instantâneos do código-fonte; os pacotes do repositório apt assinado são gerados de `v0.7.0-experimental` para o Debian 13, com os de `v0.6.2-experimental` mantidos para voltar de versão, e os de `v0.8.0-experimental` (com, pela primeira vez, `python3-moobfs` e os pacotes dos gerenciadores de arquivos) estão gerados e são publicados quando o pull request do diário 0380 entrar (ADR-0041; assinados na publicação desde 18/12/2026, ADR-0055, e a chave de 17/11/2026 foi aposentada: [operations.md](docs/operations.md)), e têm suporte a tag mais recente da etapa 3, `v0.8.0-experimental`, e a `main`, sem backports ([SECURITY.md](SECURITY.md)).
+- As UAPIs v1, v2 e v3 (`QUERY3`) podem mudar, sem promessa de compatibilidade ([compatibility.md](docs/compatibility.md)). As tags `-experimental` são instantâneos do código-fonte; os pacotes do repositório apt assinado são gerados de `v0.8.0-experimental` para o Debian 13 (com, pela primeira vez, `python3-moobfs` e os pacotes dos gerenciadores de arquivos; publicados em 28/12/2026, diário 0380), com os de `v0.7.0-experimental` e `v0.6.2-experimental` mantidos para voltar de versão (ADR-0041; assinados na publicação desde 18/12/2026, ADR-0055, e a chave de 17/11/2026 foi aposentada: [operations.md](docs/operations.md)), e têm suporte a tag mais recente da etapa 3, `v0.8.0-experimental`, e a `main`, sem backports ([SECURITY.md](SECURITY.md)).
 - O relatório final do M4 (diário 0317) tem 30 repetições com intervalos, três sistemas de
   baixo e três perfis de dados, numa só máquina e com dados sintéticos; os números iniciais
   contra SQLite e com o cliente são pilotos (diários 0025 a 0088). Nenhuma afirmação de
@@ -783,7 +783,7 @@ prompt; o MoobFS guarda arquivos e responde a predicados de atributo. São clien
 cima da camada, não concorrentes; o plano M4 os usa como cargas de trabalho.
 
 **MoobFS.** Um só armazenamento, autorização por resultado feita pelo SO, sem daemon, dados
-legíveis sem o módulo; em troca, um módulo de kernel escrito quase todo por um autor, um kernel testado, um índice só
+legíveis sem o módulo; em troca, um módulo de kernel escrito quase todo por um autor, kernels testados em três séries, um índice só
 em RAM e uma vantagem de consulta medida numa só máquina, que some num domínio que passa à
 checagem resultado a resultado ([O que foi medido](#o-que-foi-medido)). Tabela de comparação completa e as condições em que pode
 valer a pena avaliar: [when-not-to-use.md](docs/when-not-to-use.md).
