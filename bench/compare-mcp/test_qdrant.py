@@ -429,6 +429,28 @@ class Fanotify(unittest.TestCase):
         self.assertEqual(got[0], (0x4, [(2, fh, b"x.md")]))
 
 
+class ClientTree(unittest.TestCase):
+    """The client names the tree its agent lists and reads (agents.run_agent uses be.tree since
+    phase 3; phase 4 lacked it when it was rebased on phases 2 and 3, journal 0391)."""
+
+    def test_client_keeps_the_lower(self):
+        import backends
+        with tempfile.TemporaryDirectory(dir="/tmp") as d:
+            os.makedirs(os.path.join(d, "sock"))
+            srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            srv.bind(os.path.join(d, "sock", "broker.sock"))
+            srv.listen(1)
+            old = qs.Client.state
+            qs.configure(d)
+            try:
+                be = backends.SYSTEMS["qdrant"]("/lower")
+                self.assertEqual(be.tree, "/lower")
+                be.s.close()
+            finally:
+                qs.configure(old)
+                srv.close()
+
+
 @unittest.skipUnless(sys.platform == "linux", "SO_PEERCRED and user xattrs: Linux only")
 class OnLinux(unittest.TestCase):
     def test_broker_takes_the_uid_from_the_socket(self):

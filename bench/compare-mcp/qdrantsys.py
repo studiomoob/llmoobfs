@@ -435,6 +435,7 @@ class Client:
     def __init__(self, root):
         if Client.state is None:
             raise SystemExit("qdrant: no state directory (qdrantsys.configure)")
+        self.tree = root            # Q6 and R: the lower, as the floor's (agents.run_agent)
         self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.s.connect(os.path.join(Client.state, "sock", "broker.sock"))
         self.f = self.s.makefile("rwb")
