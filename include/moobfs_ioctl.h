@@ -90,6 +90,8 @@ struct moob_query {
 #define MOOB_FLAG_ON_DEMAND 0x40U
 /* QUERY2, QUERY2_BATCH and QUERY3 accept MOOB_QUERY2_F_SCOPED (spec-query-v2 §4.7, ADR-0054) */
 #define MOOB_FLAG_QUERY_SCOPED 0x80U
+/* QUERY2, QUERY2_BATCH and QUERY3 accept MOOB_QUERY2_F_REPORT (spec-query-v2 §4.8, ADR-0063) */
+#define MOOB_FLAG_QUERY_REPORT 0x100U
 
 struct moob_info {
 	__u32 uapi_version;
@@ -148,6 +150,17 @@ struct moob_info {
  * one must. Older modules refuse it: ENOTTY below the domain, EINVAL on the domain directory.
  */
 #define MOOB_QUERY2_F_SCOPED 0x1U
+/*
+ * Request flag (docs/spec-query-v2.md §4.8, ADR-0063 feature 1): the reply's out_flags says
+ * whether the answer may lack files the caller could read. MOOB_QUERY2_OUT_UNEVALUATED is set
+ * when the domain held, as the call began or as it ended, an indexed file that fails the
+ * homogeneity rule: such files are in no answer and no query evaluated them for the caller. It
+ * does not depend on the terms, on the scope or on whether the caller could read those files;
+ * it costs O(1). Any combination with MOOB_QUERY2_F_SCOPED; per request in a QUERY2_BATCH; in
+ * base for QUERY3. Without the flag out_flags stays 0. Older modules refuse it with EINVAL.
+ */
+#define MOOB_QUERY2_F_REPORT 0x2U
+#define MOOB_QUERY2_OUT_UNEVALUATED 0x1U
 
 struct moob_query2 {
 	__u32 version;				/* MOOB_QUERY2_VERSION */
@@ -163,7 +176,9 @@ struct moob_query2 {
 	__u8 pad[5];				/* must be 0 */
 	__u8 cursor[MOOB_QUERY2_CURSOR];	/* in: zero or a cursor returned by the same query;
 						 * out: next position when truncated, else zero */
-	__u64 reserved[4];			/* must be 0 */
+	__u64 out_flags;			/* in: 0; out: MOOB_QUERY2_OUT_* with F_REPORT
+						 * (reserved[0] until ADR-0063) */
+	__u64 reserved[3];			/* must be 0 */
 	struct moob_query_term terms[MOOB_QUERY_MAX_TERMS];
 };
 

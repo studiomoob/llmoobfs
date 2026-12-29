@@ -60,6 +60,11 @@ struct moobl_domain {
 	u32 built_uid;			/* init-ns fsuid of the last successful build */
 	u8 has_builder;			/* built_uid is set while the domain is built */
 	u64 used;			/* bytes charged to its partition (ADR-0027; index lock) */
+	/*
+	 * Records in its heterogeneous partition, which no query evaluates (ADR-0063 feature 1):
+	 * written under the index lock, read by MOOB_QUERY2_F_REPORT under query_sem.
+	 */
+	u32 hetero;
 };
 
 struct moobl_index {

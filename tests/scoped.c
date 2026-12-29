@@ -410,10 +410,10 @@ static int cmd_errors(char **argv)
 	fo = open("/proc", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
 	printf("otherfs-scoped %s\n", q2f(fo, MOOB_QUERY2_F_SCOPED, attr, value));
 	close(fo);
-	printf("domain-unknown-bit %s\n", q2f(fd, 0x2, attr, value));
-	printf("domain-scoped-unknown-bit %s\n", q2f(fd, MOOB_QUERY2_F_SCOPED | 0x2, attr, value));
-	printf("scope-unknown-bit %s\n", q2f(fs, 0x2, attr, value));
-	printf("scope-scoped-unknown-bit %s\n", q2f(fs, MOOB_QUERY2_F_SCOPED | 0x2, attr, value));
+	printf("domain-unknown-bit %s\n", q2f(fd, 0x4, attr, value));
+	printf("domain-scoped-unknown-bit %s\n", q2f(fd, MOOB_QUERY2_F_SCOPED | 0x4, attr, value));
+	printf("scope-unknown-bit %s\n", q2f(fs, 0x4, attr, value));
+	printf("scope-scoped-unknown-bit %s\n", q2f(fs, MOOB_QUERY2_F_SCOPED | 0x4, attr, value));
 	printf("scope-unflagged-q2 %s\n", q2f(fs, 0, attr, value));
 	printf("scope-unflagged-q3 %s\n", q3f(fs, 0, attr, value));
 	printf("scope-unflagged-batch %s\n", batchf(fs, 0, 0, attr, value, NULL));
@@ -429,8 +429,8 @@ static int cmd_errors(char **argv)
 	printf("domain-scoped-q3 %s\n", q3f(fd, MOOB_QUERY2_F_SCOPED, attr, value));
 	printf("domain-scoped-batch %s\n",
 	       batchf(fd, MOOB_QUERY2_F_SCOPED, MOOB_QUERY2_F_SCOPED, attr, value, NULL));
-	printf("scope-unknown-bit-q3 %s\n", q3f(fs, 0x2, attr, value));
-	printf("scope-scoped-unknown-bit-q3 %s\n", q3f(fs, MOOB_QUERY2_F_SCOPED | 0x2, attr, value));
+	printf("scope-unknown-bit-q3 %s\n", q3f(fs, 0x4, attr, value));
+	printf("scope-scoped-unknown-bit-q3 %s\n", q3f(fs, MOOB_QUERY2_F_SCOPED | 0x4, attr, value));
 
 	/*
 	 * The order of errors (spec §4.7, decision of 2026-12-18): on D, authorization before the
@@ -564,7 +564,7 @@ static int cmd_hold(char **argv)
 			printf(" %.*s", (int)res[0][i].path_len, res[0][i].path);
 		printf("\n");
 	}
-	printf("hold-invalid %s\n", q2f(fd, MOOB_QUERY2_F_SCOPED | 0x2, "kind", "note"));
+	printf("hold-invalid %s\n", q2f(fd, MOOB_QUERY2_F_SCOPED | 0x4, "kind", "note"));
 	printf("hold-efault %s\n", ioctl(fd, MOOB_IOC_QUERY2, BADPTR) ? ename(errno) : "0");
 	return 0;
 }

@@ -315,6 +315,8 @@ static int invalid(int argc, char **argv, int k)
 	EXPECT("version 2 on QUERY3", EINVAL);
 	reset(); base3.base.reserved[0] = 1;
 	EXPECT("base reserved", EINVAL);
+	reset(); base3.base.out_flags = 1;
+	EXPECT("base out_flags set on input (ADR-0063)", EINVAL);
 	reset(); base3.values_size = 3;
 	EXPECT("buffer smaller than one head", ERANGE);
 	reset(); base3.values = 0; base3.values_size = 0;
