@@ -81,6 +81,7 @@ static const char *ename(int e)
 	case EPERM: return "EPERM";
 	case ENOENT: return "ENOENT";
 	case EBADF: return "EBADF";
+	case EIO: return "EIO";
 	case EACCES: return "EACCES";
 	case EFAULT: return "EFAULT";
 	case EINVAL: return "EINVAL";

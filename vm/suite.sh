@@ -136,6 +136,11 @@
 #   behindchange        a chmod and a value change made on the lower behind the layer do not reach
 #                       a built domain's answers until a remount or a directory rename builds it
 #                       again (H3 of the security property, ROADMAP E12, journal 0348)
+#   checkerror          ADR-0065 (journal 0392): an I/O error from the lower while a query checks a
+#                       candidate (dm error segments on ext4, the whole device on btrfs and XFS):
+#                       EIO where the caller is entitled (a scoped query on a homogeneous
+#                       domain), left out with a root-only tracepoint elsewhere, the same reply
+#                       for a value the caller may not see and for none; stale paths stay silent
 #   crossmachine        only when named: lower trees and an M1 image written on another machine
 #                       (vm/cross-machine.sh, MOOB_CROSS in vm/run.sh) read the same here
 #                       (journal 0280); never part of the full suite
@@ -160,7 +165,7 @@ want() {
     return 1
 }
 for step in ${MOOB_ONLY:-}; do
-    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|sandboxquery|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro|e5p1|e5p2|setflcopy|walkname|behindchange|pathlsm|hidingmount|scopedquery|longpath) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
+    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|sandboxquery|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro|e5p1|e5p2|setflcopy|walkname|behindchange|pathlsm|hidingmount|scopedquery|longpath|checkerror) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
 done
 LOWER=${LOWER:-/lower}
 LAYER=${LAYER:-/mnt/layer}
@@ -4450,6 +4455,206 @@ for fs in ext4 btrfs xfs; do
 done
 rm -rf "$sc_bin" /tmp/sc-*.txt
 echo "SCOPEDQUERY_PASS: on ext4, btrfs and XFS: GET_INFO sets the flag; 49 invalid-input, error-order and cursor cases give the errno of spec §4.7; a scope held without MAY_EXEC on the domain, MAY_READ on itself, or read and search on a directory between them is refused (EACCES before EINVAL, after EFAULT) and builds nothing, and search alone on the domain is enough; $sc_ll; a bind mount of the scope answers as the scope; mounts inside the scope hide their files from scoped answers (homogeneous and fallback) while the unflagged homogeneous answer keeps them (R1); $sc_eq scoped answers equal the filtered unflagged one, and $sc_cli of moobfs query --scoped (values of home included) equal moobfs query's on the domain filtered (journal 0362), and a scope below a search-only directory was refused ($sc_between times) while the unflagged answer named nothing below it; $sc_oracle scoped answers on random trees equal moobfs-index --domain's (seeds$sc_seeds); a file whose number another took behind the layer is not given in its place:$sc_gen the rename race gave no file of the other directory:$sc_race with caches dropped, no result without a name:$sc_drop above the domain depth ENOTTY, domains off EOPNOTSUPP (moobfs query --scoped: exit 69 for both, no mount-wide fallback; moobfs info shows scoped_queries)"
+fi
+if want checkerror; then
+# ADR-0065 (issue #269, journal 0392): an operational error while a query checks a candidate. On
+# ext4 (a scratch device, errors=continue) the lower sits on a dm-linear device whose table is
+# reloaded live with an error segment over the directory blocks of domh/bad and domf/bad and
+# over the external ACL block of acl/a/t1, found with debugfs; on btrfs and XFS (the prepared
+# lowers, behind the same dm-linear) the whole device errors, and the control files and the
+# domain directories are held open so that only uncached lookups fail. Caches are dropped and
+# the lower is probed (the fault must reach it). Lowers mounted noatime: a read must not dirty
+# an inode a failing device would have to write. Uid 1001 queries, through tests/scoped.c:
+# (1) a scoped query on the homogeneous domain domh: QUERY2 (one page and paged one result at a
+#     time), QUERY2_BATCH and QUERY3 fail with EIO, the tracepoint moobfs_query_check_error
+#     says stage=lookup reported=1; a scoped query on domh/ok (the control) answers c0;
+# (2) the fallback domain domf (domf/bad/sec closed through the layer), unflagged and scoped:
+#     the call succeeds with ok/c0 only, the tracepoint says stage=lookup reported=0;
+# (3) ext4: the mount-wide QUERY as root leaves out acl/a/t1, whose ACL cannot be read, with
+#     stage=permission reported=0, and the faulted files of both domains;
+# (4) no disclosure: on domf, uid 1001 asks secret=xyz, the value of the file another uid holds
+#     in the closed domf/bad/sec, and secret=none, a value nothing has: identical replies
+#     (results, truncation, errors) of the three ioctls, with the fault and without it;
+# (5) before the fault, the stale classes stay left out without error or tracepoint: a component
+#     replaced by a symbolic link on the lower (ELOOP), a tmpfs over a component (EXDEV), a
+#     rename on the lower (ENOENT).
+# Case 6 of the ADR (a labelling LSM, the error after its getxattr hook) is not run here: the
+# suite's kernels have no labelling LSM. ENOMEM (case 7) stays with the steps faults and
+# fallbackfault.
+ce_bin=/tmp/ce-bin
+rm -rf "$ce_bin" && mkdir -m 755 "$ce_bin" && cp "$BIN/scoped" "$ce_bin/" || fail ce-bin
+# ceq <tag> <uid> <scoped q args...>: the helper's output, sorted, on one line, in /tmp/ce-<tag>.txt
+ceq() {
+    t=$1; u=$2; shift 2
+    "$BIN/asuid" "$u" "$ce_bin/scoped" q "$@" > /tmp/ce-raw.txt 2> /tmp/ce-e.txt ||
+        { cat /tmp/ce-raw.txt /tmp/ce-e.txt; fail "ce-$fs-$t-run"; }
+    LC_ALL=C sort /tmp/ce-raw.txt | tr '\n' '|' > "/tmp/ce-$t.txt"
+}
+# cep <tag> <ioctl>: the paths one ioctl answered, sorted, on one line
+cep() { tr '|' '\n' < "/tmp/ce-$1.txt" | grep "^$2 " | cut -d' ' -f2 | LC_ALL=C sort | tr '\n' ' '; }
+# ceok <tag> <paths>: QUERY2, the first batch request and QUERY3 answered exactly <paths>
+ceok() {
+    for i in q2 batch0 q3; do
+        [ "$(cep "$1" $i)" = "$2" ] || { cat "/tmp/ce-$1.txt"; echo; cat "$TR/trace"; fail "ce-$fs-$1-$i (answer: $(cep "$1" $i))"; }
+    done
+    ! grep -q 'error' "/tmp/ce-$1.txt" || { cat "/tmp/ce-$1.txt"; fail "ce-$fs-$1-error"; }
+}
+# ceeio <tag>: the three ioctls failed with EIO
+ceeio() {
+    for i in q2 batch q3; do
+        tr '|' '\n' < "/tmp/ce-$1.txt" | grep -qx "$i error EIO" ||
+            { cat "/tmp/ce-$1.txt"; echo; cat "$TR/trace"; fail "ce-$fs-$1-$i (no EIO: the error was left out)"; }
+    done
+}
+# cetr: enable the tracepoint (and the domain releases: a domain the shrinker released would be
+# built again from the failing lower, which is not what is tested), clearing the buffer; a
+# module without it is noted, and the step fails on that only after case 1's reply (the
+# negative round must fail on the reply)
+cetr() { ce_tr=1; tr_on moobfs_query_check_error moobfs_domain_release 2>/dev/null || ce_tr=0; }
+# cerel: no domain was released since cetr
+cerel() { [ "$ce_tr" = 0 ] || [ "$(grep -c 'moobfs_domain_release:' "$TR/trace")" -eq 0 ] || { cat "$TR/trace"; fail "ce-$fs-$1-released"; }; }
+# cetc <pattern>: tracepoint lines matching <pattern> since cetr
+cetc() { if [ "$ce_tr" = 1 ]; then grep -c "moobfs_query_check_error: .*$1" "$TR/trace"; else echo 0; fi; }
+# cefile <path> <uid> <kind> [secret]: a file of the lower tree with its attributes
+cefile() {
+    echo "$1" > "$ce_l/$1" && chown "$2:$2" "$ce_l/$1" && chmod 644 "$ce_l/$1" &&
+        "$BIN/moobfs-attr" set "$ce_l/$1" kind string "$3" > /dev/null || return 1
+    if [ "$3" = note ]; then "$BIN/moobfs-attr" set "$ce_l/$1" codename string "code-${1##*/}" > /dev/null || return 1; fi
+    if [ -n "${4:-}" ]; then "$BIN/moobfs-attr" set "$ce_l/$1" secret string "$4" > /dev/null || return 1; fi
+}
+# cetable <device> <sectors> <8-sector runs to fail, sorted>...: a dm table, one segment a line
+cetable() {
+    d=$1; tot=$2; pos=0; shift 2
+    for s in "$@"; do
+        if [ "$s" -gt "$pos" ]; then echo "$pos $((s - pos)) linear $d $pos"; fi
+        echo "$s 8 error"; pos=$((s + 8))
+    done
+    if [ "$pos" -lt "$tot" ]; then echo "$pos $((tot - pos)) linear $d $pos"; fi
+}
+ce_l=$LOWER/ce
+for fs in ext4 btrfs xfs; do
+    case $fs in
+    ext4) dev=$DEV_SCRATCH; ce_opts=noatime,errors=continue
+          "$TOOLS/mke2fs" -q -F -t ext4 -b 4096 "$dev" || fail ce-ext4-mkfs ;;
+    btrfs) dev=$DEV_BTRFS; ce_opts=noatime ;;
+    xfs) dev=$DEV_XFS; ce_opts=noatime ;;
+    esac
+    sz=$(blockdev --getsz "$dev")
+    "$TOOLS/dmsetup" create ce --table "0 $sz linear $dev 0" || fail "ce-$fs-create"
+    mount -t "$fs" -o "$ce_opts" /dev/mapper/ce "$LOWER" || fail "ce-$fs-lower-mount"
+    rm -rf "$ce_l" && mkdir -p "$ce_l/domh/bad" "$ce_l/domh/ok" "$ce_l/domf/bad/sec" "$ce_l/domf/ok" \
+        "$ce_l/domf/sl" "$ce_l/domf/mx" "$ce_l/domf/rn" "$ce_l/domf/st" || fail "ce-$fs-mkdir"
+    cefile domh/bad/t0 1001 note && cefile domh/ok/c0 1001 note && cefile domf/bad/t0 1001 note &&
+        cefile domf/bad/sec/t9 1002 note xyz && cefile domf/ok/c0 1001 note ctl &&
+        cefile domf/sl/s0 1001 stale && cefile domf/mx/m0 1001 stale && cefile domf/rn/r0 1001 stale &&
+        cefile domf/st/k0 1001 stale || fail "ce-$fs-files"
+    if [ $fs = ext4 ]; then
+        # sixty named entries do not fit in the inode: the ACL goes to an external block
+        mkdir -p "$ce_l/acl/a" "$ce_l/acl/ok" && cefile acl/a/t1 1001 note && cefile acl/ok/c1 1001 note || fail ce-ext4-acl-files
+        ce_acl=; for i in $(seq 2001 2060); do ce_acl="${ce_acl}u:$i:r,"; done
+        "$TOOLS/setfacl" -m "${ce_acl%,}" "$ce_l/acl/a/t1" || fail ce-ext4-setfacl
+    fi
+    if [ $fs = btrfs ]; then
+        # a tree of more than one leaf: its root node stays in memory, the leaves do not
+        mkdir "$ce_l/fill" && for i in $(seq 1 600); do : > "$ce_l/fill/f$i" || break; done || fail ce-btrfs-fill
+    fi
+    find "$ce_l" -type d -exec chmod 755 {} + || fail "ce-$fs-modes"
+    # index_idle: no domain is released by the shrinker that drop_caches runs
+    mount -t moobfs_layer -o lower="$ce_l",domain_depth=1,index_idle=86400 none "$LAYER" || fail "ce-$fs-mount"
+    "$BIN/query" "$LAYER" info | grep -q 'fallback_domains=0' || fail "ce-$fs-not-homogeneous"
+    # domf is built before bad/sec is closed, so that t9 stays in its partition (spec §3)
+    ceq w0 1001 -n "$LAYER/domf" kind note codename
+    ceok w0 'bad/sec/t9 bad/t0 ok/c0 '
+    chmod 700 "$LAYER/domf/bad/sec" || fail "ce-$fs-chmod"
+    "$BIN/query" "$LAYER" info | grep -q 'fallback_domains=1' || fail "ce-$fs-no-fallback"
+    ce_v1all='domf/bad/sec/t9 domf/bad/t0 domf/ok/c0 domh/bad/t0 domh/ok/c0 '
+    ce_v1ok='domf/ok/c0 domh/ok/c0 '
+    if [ $fs = ext4 ]; then ce_v1all="acl/a/t1 acl/ok/c1 $ce_v1all"; ce_v1ok="acl/ok/c1 $ce_v1ok"; fi
+    # before the fault: the whole answers (and every inode and ACL the pins keep, read once)
+    ceq h0 1001 "$LAYER/domh" kind note codename
+    ceok h0 'bad/t0 ok/c0 '
+    ceq f0 1001 -n "$LAYER/domf" kind note codename
+    ceok f0 'bad/t0 ok/c0 '
+    ceq x0 1001 -n "$LAYER/domf" secret xyz codename
+    ceq n0 1001 -n "$LAYER/domf" secret none codename
+    cmp -s /tmp/ce-x0.txt /tmp/ce-n0.txt || { cat /tmp/ce-x0.txt; echo; cat /tmp/ce-n0.txt; fail "ce-$fs-disclosure-healthy"; }
+    "$BIN/query" "$LAYER" kind eq string note > /tmp/ce-v1.txt || fail "ce-$fs-v1-healthy"
+    [ "$(cut -f2 /tmp/ce-v1.txt | sed 's|^/||' | LC_ALL=C sort | tr '\n' ' ')" = "$ce_v1all" ] ||
+        { cat /tmp/ce-v1.txt; fail "ce-$fs-v1-healthy-answer"; }
+    # (5) stale classes, no fault: left out, no error, no tracepoint
+    ceq s0 1001 -n "$LAYER/domf" kind stale codename
+    ceok s0 'mx/m0 rn/r0 sl/s0 st/k0 '
+    mv "$ce_l/domf/sl" "$ce_l/domf/sl.r" && ln -s sl.r "$ce_l/domf/sl" &&
+        mv "$ce_l/domf/rn/r0" "$ce_l/domf/rn/r0.moved" && mount -t tmpfs none "$LAYER/domf/mx" || fail "ce-$fs-stale-setup"
+    echo 3 > /proc/sys/vm/drop_caches
+    cetr
+    ceq s1 1001 -n "$LAYER/domf" kind stale codename
+    ceok s1 'st/k0 '
+    [ "$(cetc .)" -eq 0 ] || { cat "$TR/trace"; fail "ce-$fs-stale-traced (a stale path taken for an operational error)"; }
+    umount "$LAYER/domf/mx" || fail "ce-$fs-stale-umount"
+    # the fault
+    exec 5< "$LAYER/domh" 6< "$LAYER/domf" 3< "$LAYER/domh/ok/c0" 4< "$LAYER/domf/ok/c0" || fail "ce-$fs-pin"
+    if [ $fs = ext4 ]; then exec 7< "$LAYER/acl/ok/c1" || fail ce-ext4-pin; fi
+    sync
+    if [ $fs = ext4 ]; then
+        ce_acl=$("$TOOLS/debugfs" -R "stat /ce/acl/a/t1" /dev/mapper/ce 2>/dev/null | sed -n 's/.*File ACL: \([0-9][0-9]*\).*/\1/p')
+        [ -n "$ce_acl" ] && [ "$ce_acl" -gt 0 ] || fail "ce-ext4-acl-inline (the ACL of acl/a/t1 is not in an external block)"
+        ce_secs=$({ "$TOOLS/debugfs" -R "blocks /ce/domh/bad" /dev/mapper/ce; "$TOOLS/debugfs" -R "blocks /ce/domf/bad" /dev/mapper/ce; echo "$ce_acl"; } 2>/dev/null |
+            tr ' ' '\n' | grep -E '^[0-9]+$' | awk '{ print $1 * 8 }' | sort -n -u)
+        [ "$(echo "$ce_secs" | wc -l)" -eq 3 ] || { echo "$ce_secs"; fail "ce-ext4-blocks (expected two directory blocks and one ACL block)"; }
+        # shellcheck disable=SC2086
+        ce_tbl=$(cetable "$dev" "$sz" $ce_secs)
+    else
+        ce_tbl="0 $sz error"
+    fi
+    "$TOOLS/dmsetup" suspend --nolockfs ce && echo "$ce_tbl" | "$TOOLS/dmsetup" reload ce && "$TOOLS/dmsetup" resume ce ||
+        { echo "$ce_tbl"; fail "ce-$fs-reload-error"; }
+    echo 3 > /proc/sys/vm/drop_caches
+    ! [ -e "$ce_l/domh/bad/t0" ] && ! [ -e "$ce_l/domf/bad/t0" ] || fail "ce-$fs-fault-not-effective (the lower still reads the directories)"
+    # (1) entitled: refused with EIO
+    cetr
+    ceq h1 1001 "$LAYER/domh" kind note codename
+    ceeio h1
+    ceq h1p 1001 -l 1 "$LAYER/domh" kind note codename
+    ceeio h1p
+    [ "$ce_tr" = 1 ] || fail "ce-$fs-no-tracepoint (moobfs_query_check_error)"
+    [ "$(cetc 'stage=lookup reported=1')" -gt 0 ] || { cat "$TR/trace"; fail "ce-$fs-h1-trace"; }
+    cerel h1
+    ceq hc 1001 "$LAYER/domh/ok" kind note codename
+    ceok hc 'c0 '
+    # (2) not entitled: left out, the administrator told
+    cetr
+    ceq f1 1001 -n "$LAYER/domf" kind note codename
+    ceok f1 'ok/c0 '
+    ceq f1s 1001 "$LAYER/domf" kind note codename
+    ceok f1s 'ok/c0 '
+    [ "$(cetc 'stage=lookup reported=0')" -gt 0 ] && [ "$(cetc 'reported=1')" -eq 0 ] || { cat "$TR/trace"; fail "ce-$fs-f1-trace"; }
+    # (4) no disclosure
+    ceq x1 1001 -n "$LAYER/domf" secret xyz codename
+    ceq n1 1001 -n "$LAYER/domf" secret none codename
+    cmp -s /tmp/ce-x1.txt /tmp/ce-n1.txt ||
+        { cat /tmp/ce-x1.txt; echo; cat /tmp/ce-n1.txt; fail "ce-$fs-disclosure (the reply depends on the value of a file the caller may not read)"; }
+    cerel f1
+    # (3) the mount-wide QUERY, as root
+    cetr
+    "$BIN/query" "$LAYER" kind eq string note > /tmp/ce-v1.txt || fail "ce-$fs-v1"
+    [ "$(cut -f2 /tmp/ce-v1.txt | sed 's|^/||' | LC_ALL=C sort | tr '\n' ' ')" = "$ce_v1ok" ] ||
+        { cat /tmp/ce-v1.txt "$TR/trace"; fail "ce-$fs-v1-answer"; }
+    if [ $fs = ext4 ]; then
+        [ "$(cetc 'stage=permission reported=0')" -gt 0 ] || { cat "$TR/trace"; fail ce-ext4-acl-trace; }
+    fi
+    [ "$(cetc 'reported=1')" -eq 0 ] || { cat "$TR/trace"; fail "ce-$fs-v1-trace"; }
+    tr_off moobfs_query_check_error
+    "$TOOLS/dmsetup" suspend --nolockfs ce && "$TOOLS/dmsetup" reload ce --table "0 $sz linear $dev 0" && "$TOOLS/dmsetup" resume ce ||
+        fail "ce-$fs-reload-linear"
+    exec 3<&- 4<&- 5<&- 6<&- 7<&-
+    umount "$LAYER" && umount "$LOWER" && "$TOOLS/dmsetup" remove --retry ce || fail "ce-$fs-umount"
+    if [ $fs != ext4 ]; then
+        mount -t "$fs" "$dev" "$LOWER" && rm -rf "$ce_l" && umount "$LOWER" || fail "ce-$fs-cleanup"
+    fi
+done
+rm -rf "$ce_bin" /tmp/ce-*.txt
+echo "CHECKERROR_PASS: on ext4 (an error segment over two directory blocks and an ACL block), btrfs and XFS (the whole device erroring), with caches dropped: a scoped query on a homogeneous domain failed with EIO (QUERY2 paged and not, QUERY2_BATCH, QUERY3) and its control answered; in fallback the call succeeded without the files it could not check, unflagged and scoped, and the mount-wide QUERY as root left them out (on ext4 also a file whose ACL could not be read, stage permission); the tracepoint moobfs_query_check_error said which; a query naming another uid's value in a closed directory and one naming no value replied the same, with and without the fault; ELOOP, EXDEV and ENOENT stayed silent omissions (ADR-0065 cases 1 to 5)"
 fi
 if want pylib && ! command -v python3 > /dev/null 2>&1; then
     echo "PYLIB_SKIPPED: no python3 in this guest (the KASAN harness boots the host's root)"
