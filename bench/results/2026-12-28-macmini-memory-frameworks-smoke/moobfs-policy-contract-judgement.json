@@ -1,0 +1,103 @@
+{
+ "agents": 8,
+ "calls": 819,
+ "exploratory": true,
+ "gate_differences": null,
+ "latency": {
+  "Q1": {
+   "errors": {
+    "EACCES": 32
+   },
+   "latency_from_schedule": {
+    "max_us": 501120.35,
+    "n": 328,
+    "p50_us": 7173.3835,
+    "p95_us": 191478.57159999997,
+    "p99_us": 340277.87024000083
+   },
+   "service": {
+    "max_us": 19058.556,
+    "n": 328,
+    "p50_us": 5750.136,
+    "p95_us": 7364.32,
+    "p99_us": 11713.73551000004
+   }
+  },
+  "Q2": {
+   "errors": {
+    "EACCES": 18
+   },
+   "latency_from_schedule": {
+    "max_us": 495490.252,
+    "n": 193,
+    "p50_us": 3028.277,
+    "p95_us": 185245.38340000002,
+    "p99_us": 422974.4255600003
+   },
+   "service": {
+    "max_us": 14428.345,
+    "n": 193,
+    "p50_us": 2351.546,
+    "p95_us": 3631.1740000000004,
+    "p99_us": 9430.38752000002
+   }
+  },
+  "R": {
+   "errors": {
+    "no-target": 5
+   },
+   "latency_from_schedule": {
+    "max_us": 430865.074,
+    "n": 243,
+    "p50_us": 1445.986,
+    "p95_us": 208969.35480000006,
+    "p99_us": 314405.0710000006
+   },
+   "service": {
+    "max_us": 1441.873,
+    "n": 243,
+    "p50_us": 1036.375,
+    "p95_us": 1368.3498000000002,
+    "p99_us": 1413.3623600000003
+   }
+  }
+ },
+ "leaks": 1,
+ "misses": 6,
+ "misses_after_change": 6,
+ "misses_by_refusal": 0,
+ "misses_static": 0,
+ "mutation_errors": 0,
+ "mutation_lateness_max_ms": 90.078768,
+ "mutations": 36,
+ "probes": 0,
+ "resources": null,
+ "scale": "S1",
+ "system": "langgraph-moobfs",
+ "windows": {
+  "fresh": {
+   "censored": 0,
+   "events": 0,
+   "first_probe_delay_median_us": null,
+   "max_us": null,
+   "median_us": null,
+   "unprobed": 0
+  },
+  "grant": {
+   "censored": 0,
+   "events": 55,
+   "first_probe_delay_median_us": null,
+   "max_us": null,
+   "median_us": null,
+   "unprobed": 55
+  },
+  "revoke": {
+   "censored": 0,
+   "events": 37,
+   "first_probe_delay_median_us": null,
+   "max_us": 0,
+   "median_us": 0.0,
+   "unprobed": 37
+  }
+ }
+}

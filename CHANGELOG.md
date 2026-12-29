@@ -30,6 +30,23 @@
   `statx`, btrfs tree search, plocate) in `docs/references.md` §121; a fault-injection test plan
   with `dm-error` and `dm-flakey`. No code changed.
 
+- **Agent memory frameworks on two back ends, proposed** (ADR-0064, roadmap E17, journal 0386).
+  Each memory framework would run twice in one multi-user scenario: on its default store,
+  where isolation is an application filter, and on MoobFS, where the kernel decides
+  permission. The frameworks are LangGraph's store, Letta Code, ai-memory, mem0 and Graphiti,
+  and they stay clients, not competitors.
+  - **Prototype:** `bench/memory-frameworks/` has the scenario, a policy oracle, LangGraph
+    drivers for both back ends, the Letta Code MemFS layout, `--dry-run` and 12 offline tests.
+    It writes ADR-0061's run-directory format, so that harness's judge counts the results.
+  - **Smoke runs (exploratory):**
+    - LangGraph's `InMemoryStore` and `SqliteStore`: 0 leaks and 0 misses.
+    - `MoobStore` in a guest: the realistic series lost every group space written by several
+      members to the homogeneity rule. Judged against the scenario's policy, the contract
+      series showed one leak: an item made private became readable again after an update,
+      because `MoobStore.put` republished with the domain's mode, which the library 0.1.1
+      fixes ([GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj)).
+  - **Unchanged:** `layer/`, the UAPI and the library.
+
 - **apt: the index for 0.8.0** (journal 0380, maintainer's approval of 2026-12-28): the seven
   packages of `v0.8.0-experimental` (`moobfs-dkms`, `moobfs-tools` and, for the first time,
   `python3-moobfs`, `moobfs-file-manager`, `nautilus-moobfs`, `nemo-moobfs`, `dolphin-moobfs`)

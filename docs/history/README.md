@@ -404,3 +404,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0383 — Tumbleweed re-pinned to its 7.3.10 kernel: the native job, `make rpm-test` (7.3.9 to 7.3.10) and the RPM build](0383-tumbleweed-7-3-10.md)
 - [0390 — Errors while checking query results: ADR-0065 (proposed), prior art, five options, report by entitlement and fail closed elsewhere](0390-errors-while-checking-query-results.md)
 - [0388 — Phase 2 of the comparison harness: the `sql-root` and `sql-user` back ends, the correctness gate passed in both series](0388-compare-harness-phase2-sql.md)
+- [0386 — Agent memory frameworks on two back ends: ADR-0064 (proposed), the scenario prototype, LangGraph's app back end on the test host, a MoobFS guest smoke that shows the homogeneity rule's misses and a restriction lost on update](0386-memory-frameworks-two-back-ends.md)
