@@ -70,7 +70,7 @@ this directory have `kind = decision`" without a second database kept in step.
 
 **Not yet if** you need production guarantees, a kernel other than
 Debian's `6.12.111+deb13-amd64`, `6.12.113+deb13-amd64`, `6.12.115+deb13.1-amd64`,
-`6.12.122+deb13-amd64`, `7.3.3+deb14-amd64` or `7.3.4+deb14-amd64`, Ubuntu 26.04's `7.0.0-*-generic` series (tested on `7.0.0-43-generic`), and the 7.3 series of Arch Linux (`7.3.*-arch1-*`, tested on `7.3.9-arch1-1`), Fedora 45 (`7.3.*-*.fc45.x86_64`, tested on `7.3.9-300.fc45.x86_64`) and openSUSE Tumbleweed (`7.3.*-*-default`, tested on `7.3.8-1-default`), macOS or Windows, a rootless container that mounts by itself, semantic or
+`6.12.122+deb13-amd64`, `7.3.3+deb14-amd64` or `7.3.4+deb14-amd64`, Ubuntu 26.04's `7.0.0-*-generic` series (tested on `7.0.0-43-generic`), and the 7.3 series of Arch Linux (`7.3.*-arch1-*`, tested on `7.3.9-arch1-1`), Fedora 45 (`7.3.*-*.fc45.x86_64`, tested on `7.3.9-300.fc45.x86_64`) and openSUSE Tumbleweed (`7.3.*-*-default`, tested on `7.3.10-1-default`), macOS or Windows, a rootless container that mounts by itself, semantic or
 vector search, or a home for data you cannot lose. SQLite or plain files are the better choice
 then ([when-not-to-use.md](docs/when-not-to-use.md)).
 
@@ -188,8 +188,8 @@ Facts as of 2026-12-27:
   for a tag of `main`, whose `layer/` changed after it (a type alias for Linux 7.4 and the version
   string); the stage-3 tag waits for a new 72-hour campaign after roadmap item E14 (ADR-0054). *Update, 2026-12-21 (journal 0363):* the stage-3 tag will be `v0.8.0-experimental`; the campaign runs on `main` after the module version `0.8.0` and the scoped calls of the syzkaller description are merged, and its replay must finish; not started. *Update, 2026-12-21 (journal 0365):* the release commit of `v0.8.0-experimental` is prepared. *Update, 2026-12-25 (journal 0363):* the stage-3 syzkaller campaign (ADR-0051) passed on snapshot `main-4a01a26f`, whose `layer/` and UAPI header equal the tag's: 72 hours of fuzzing from 2026-12-21 20:41 to 2026-12-24 20:41 Brasília time, 2,896,341 executions, no open report, coverage 15,949 with no growth in its last 7 hours, and a finished replay of 1,164 programs.
 - **Kernels**, in VMs, on every pull request: Debian 6.12.111, 6.12.113, 6.12.115, 6.12.122, 7.3.3 and 7.3.4,
-  Ubuntu 26.04's 7.0.0-43, Arch's 7.3.9-arch1-1, Fedora 45's 7.3.9-300 and Tumbleweed's 7.3.8-1
-  in QEMU (the last three since 2026-12-19, [journal 0360](docs/history/0360-matrix-arch-fedora-tumbleweed.md)), and upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 under
+  Ubuntu 26.04's 7.0.0-43, Arch's 7.3.9-arch1-1, Fedora 45's 7.3.9-300 and Tumbleweed's 7.3.10-1
+  in QEMU (the last three since 2026-12-19, [journal 0360](docs/history/0360-matrix-arch-fedora-tumbleweed.md); Tumbleweed's on 7.3.10 since 2026-12-28, [journal 0383](docs/history/0383-tumbleweed-7-3-10.md)), and upstream 6.12.116, 7.0.14, 7.3.3 and 7.3.4 under
   KASAN/UBSAN/lockdep; on 7.0 and 7.3 the layer module only; x86-64; lower filesystems ext4,
   btrfs and XFS only. The one-page matrix is [docs/matrix-and-limits.md](docs/matrix-and-limits.md).
   Exploratory, not supported: big-endian s390x on IBM LinuxONE Community Cloud, where the full
@@ -568,7 +568,7 @@ KASAN harness runs the layer suite), and no benchmark exists.
   upstream 6.12.116 and 6.12.122 under KASAN), 7.0 (Ubuntu 26.04's 7.0.0-43-generic, upstream 7.0.14 under
   KASAN; `make install` and DKMS accept Ubuntu's whole `7.0.0-*-generic` series, ADR-0036) and 7.3
   (Debian 7.3.3 and 7.3.4, Arch's 7.3.9-arch1-1, Fedora 45's 7.3.9-300.fc45 and Tumbleweed's
-  7.3.8-1-default, upstream 7.3.3 and 7.3.4 under KASAN; `make install` and DKMS accept the 7.3
+  7.3.10-1-default, upstream 7.3.3 and 7.3.4 under KASAN; `make install` and DKMS accept the 7.3
   series of those three distributions, ADR-0060); on 7.0 and 7.3 the layer module only, the M1 module
   stays 6.12-only;
   kernel APIs are version-specific and the pinned test target is not a compatibility promise. On

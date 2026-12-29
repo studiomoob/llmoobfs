@@ -162,6 +162,29 @@ $unpinned"
 echo "GitHub Actions: $(grep -h -o -E 'uses:[[:space:]]*[^[:space:]./][^[:space:]]*@[0-9a-f]{40}' .github/workflows/*.yml | sort -u | wc -l | tr -d ' ') distinct pins by commit SHA"
 echo "release provenance (release.yml): $(grep -o -E 'actions/attest@[0-9a-f]{40} # v[0-9.]+' .github/workflows/release.yml)"
 grep -q -E 'actions/attest@[0-9a-f]{40} # v' .github/workflows/release.yml || bad "release.yml does not attest provenance with actions/attest pinned by SHA (ADR-0062)"
+# Tumbleweed's upgrade target of make rpm-test is the native job's release, from the same history
+# snapshot, and the files both scripts pin carry the same SHA-256 (journal 0383)
+trel=$(dpart tumbleweed | sed -n 's/^[[:space:]]*KREL=//p')
+tsnap=$(dpart tumbleweed | sed -n 's/^[[:space:]]*SNAPSHOT=//p')
+grep -q "^	KVER2=$trel\$" vm/rpm-test/guest.sh || bad "vm/rpm-test/guest.sh's Tumbleweed upgrade target is not $dk's $trel"
+grep -q "^	KBASE2=https://download.opensuse.org/history/$tsnap/tumbleweed/repo/oss\$" vm/rpm-test/guest.sh ||
+	bad "vm/rpm-test/guest.sh's Tumbleweed upgrade does not come from $dk's snapshot $tsnap"
+[ "$(sed -n 's/^TW_SNAPSHOT=//p' scripts/build-rpms.sh)" = "$tsnap" ] ||
+	bad "scripts/build-rpms.sh's TW_SNAPSHOT differs from $dk's Tumbleweed snapshot $tsnap"
+tpins=$(sed -n "/^[[:space:]]*KPKGS2=\"x86_64/,/\"\$/p" vm/rpm-test/guest.sh | sed 's/^[[:space:]]*KPKGS2="//; s/"$//' || true)
+n=0
+while read -r p; do
+	[ -n "$p" ] || continue
+	f=$(basename "$p")
+	q=$(dpart tumbleweed | sed 's/^[[:space:]]*PKGS="//; s/"$//' | grep "^${f%%=*}=" || true)
+	[ -n "$q" ] || bad "${f%%=*}: pinned by vm/rpm-test/guest.sh, not by $dk"
+	[ -z "$q" ] || [ "$q" = "$f" ] || bad "${f%%=*}: vm/rpm-test/guest.sh and $dk pin different SHA-256"
+	n=$((n + 1))
+done <<EOF
+$tpins
+EOF
+[ "$n" -gt 0 ] || bad "vm/rpm-test/guest.sh pins no Tumbleweed upgrade package"
+echo "Tumbleweed upgrade target of make rpm-test (vm/rpm-test/guest.sh): $trel from snapshot $tsnap"
 
 # the tarballs against kernel.org's signed lists of sums (the signature itself is not checked here)
 if [ "$offline" -eq 0 ]; then

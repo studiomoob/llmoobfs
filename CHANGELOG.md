@@ -117,6 +117,18 @@
   common MCP server with pluggable back ends lives inside the harness, the published library
   unchanged. No MCP level, C client or calibration yet. No change to `layer/` or the UAPI.
 
+- **Tumbleweed re-pinned to its 7.3.10 kernel** (journal 0383, the maintainer's decision of
+  2026-12-23 in journal 0367). The native CI job, now `Native Linux VM (Tumbleweed 7.3.10-1)`,
+  and `vm/distro-kernel.sh` install `kernel-default` 7.3.10-1.1 from history snapshot 20261226,
+  which `scripts/build-rpms.sh` also takes for its toolchain. `make rpm-test MOOB_DISTRO=tumbleweed`
+  starts from the Snapshot20261221 cloud image (7.3.9-1-default, kept in the test host's cache)
+  and upgrades to 7.3.10-1-default, with the unlisted 7.3.10-1-kvmsmall, pinned by SHA-256.
+  `scripts/check-pins.sh` checks that the upgrade target is the native job's release with the
+  same hashes. The listed `7.3.*-*-default` row is unchanged. The pins expire with the history
+  snapshots, about 2027-01-15 (20261221) and 2027-01-20 (20261226).
+  On the test host both runs passed: `make rpm-test` (7.3.9 to 7.3.10, Secure Boot, SELinux
+  enforcing) and the native suite on 7.3.10-1-default (`MOOBFS_LAYER_PASS`, `MOOBFS_ACCEPTANCE_PASS`).
+
 - **Scorecard pinning** (journal 0375): `vm/Dockerfile` writes `FROM ${MOOB_BASE}` so that
   Scorecard reads the pinned digest (to be confirmed by the CI's VM jobs);
   [ADR-0062](docs/decisions/0062-release-provenance-after-slsa-generator.md), proposed, replaces

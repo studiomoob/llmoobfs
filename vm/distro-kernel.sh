@@ -134,15 +134,16 @@ kernel-modules-internal-7.3.9-300.fc45.x86_64.rpm=0717829112eace07ed7757eef47ad9
 kernel-devel-7.3.9-300.fc45.x86_64.rpm=2832f64ca40a0db253d104e57db3bf6631662b9c7e17b20a8a93463e34460520"
 	;;
 tumbleweed)
-	# Tumbleweed's kernel-default 7.3.8-1.1, every module in one package (snapshot 20261216, the
-	# snapshot of make rpm-test)
+	# Tumbleweed's kernel-default 7.3.10-1.1, every module in one package (snapshot 20261226, the
+	# toolchain snapshot of scripts/build-rpms.sh and the upgrade target of make rpm-test; journal
+	# 0383)
 	IMAGE=opensuse/tumbleweed@sha256:f04b7aa6ef81516cac9a784e53073131d8b56fa2b374fd773ce34f3e567b2cae
-	KREL=7.3.8-1-default
-	SNAPSHOT=20261216
+	KREL=7.3.10-1-default
+	SNAPSHOT=20261226
 	BASE=https://download.opensuse.org/history/$SNAPSHOT/tumbleweed/repo/oss
-	PKGS="kernel-default-7.3.8-1.1.x86_64.rpm=fdac1ccf64dc5f8af29376bc0034fcbaf0915376d5f7424281129e70cb48b22d
-kernel-default-devel-7.3.8-1.1.x86_64.rpm=dfb438cc9fc28895ea401e83c65bbe2de8bb3cab0c5ebc3a9ccfde405c421056
-kernel-devel-7.3.8-1.1.noarch.rpm=76e417e540b4ab7df87fa324bbe33099c73ce84fef512cfbcecb4b3982dd57d8"
+	PKGS="kernel-default-7.3.10-1.1.x86_64.rpm=20fd50d551b4dc5be8bf9f78b2fa2e8a7f979c1c92fcffb8196c01f7751a20c0
+kernel-default-devel-7.3.10-1.1.x86_64.rpm=28d7e3b00c689f379d0b64992802cc80e3c86c0892a47db2c7eca104aa1eb4c6
+kernel-devel-7.3.10-1.1.noarch.rpm=a8ad12ff68c753ce7b7eacfd86cfdd6d5e7d9cfb1ebfff5100d766906cb776fc"
 	;;
 *) die "unknown distribution $D (arch, fedora45, tumbleweed)" ;;
 esac

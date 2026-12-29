@@ -102,14 +102,15 @@ fedora45)
 	SUMCMD=sha256sum
 	;;
 tumbleweed)
-	# a dated snapshot of the rolling image, removed from the mirrors after some weeks, so the
-	# cache keeps it; SHA-256 from its .sha256 file, read on 2026-12-18. Gone from the mirrors by
-	# 2026-12-22, and download.opensuse.org/history/ keeps repositories, not images (journal 0367):
-	# a host without it in its cache cannot run this case
+	# a dated snapshot of the rolling image, removed from the mirrors when the next one ships, so
+	# the cache keeps it; download.opensuse.org/history/ keeps repositories, not images (journal
+	# 0367): a host without it in its cache cannot run this case. Snapshot20261221 carries
+	# kernel-default 7.3.9-1.1, the start kernel of the upgrade to 7.3.10 (journal 0383); SHA-256
+	# from its .sha256 file, read on 2026-12-23, gone from the mirrors by 2026-12-28
 	DISTRO_NAME="openSUSE Tumbleweed"
-	IMG=openSUSE-Tumbleweed-Minimal-VM.x86_64-1.0.0-Cloud-Snapshot20261216.qcow2
+	IMG=openSUSE-Tumbleweed-Minimal-VM.x86_64-1.0.0-Cloud-Snapshot20261221.qcow2
 	URL=https://download.opensuse.org/tumbleweed/appliances/$IMG
-	SUM=010bed7c9db2314e6e32aab74b7ca6790b6eb1dc231910c13066768fd0ce28ef
+	SUM=79fcb851cb84e67f644559b48cede7806fa35de3ca29bda75f800080d3a51d5c
 	SUMCMD=sha256sum
 	;;
 *) echo "unknown MOOB_DISTRO $DISTRO" >&2; exit 64 ;;

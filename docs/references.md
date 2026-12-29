@@ -3122,3 +3122,30 @@ as not to collide with them.
 - Linux, `Documentation/filesystems/proc.rst`, `/proc/<pid>/fd`: each entry resolves to the
   open file itself, which lets `getxattr` read the ACL of the inode held by an `O_PATH`
   descriptor; `fgetxattr` on that descriptor returned `EBADF` on the test host's 6.12.111.
+## 114. Tumbleweed's 7.3.10 for the distribution package tests (journal 0383)
+
+Numbered 114 because other open branches may take §112 and §113. Follows §103 and §105; the
+services are the same.
+
+- openSUSE's history, <https://download.opensuse.org/history/>, read on 2026-12-28 (HTTP 200):
+  snapshots 20261203 to 20261226. The repository metadata
+  (`history/<snapshot>/tumbleweed/repo/oss/repodata/repomd.xml` and its `primary.xml.zst`) lists
+  `kernel-default` 7.3.9-1.1 in 20261221 and 7.3.10-1.1 in 20261222, 20261225 and 20261226
+  (20261223 and 20261224: metadata not read), one release each; the directory listings of
+  20261222 to 20261225 still hold the 7.3.9 files (20261222 also 7.3.8), outside the metadata. In 20261225 and 20261226 the metadata gives the same SHA-512 for
+  `kernel-default`, `kernel-default-devel`, `kernel-devel`, `kernel-kvmsmall` and
+  `kernel-kvmsmall-devel` 7.3.10-1.1. Their SHA-256, computed with `shasum -a 256` on files
+  downloaded from `history/20261226/tumbleweed/repo/oss/` (their SHA-512 equal the metadata's):
+  `kernel-default` `20fd50d551b4dc5be8bf9f78b2fa2e8a7f979c1c92fcffb8196c01f7751a20c0`,
+  `kernel-default-devel` `28d7e3b00c689f379d0b64992802cc80e3c86c0892a47db2c7eca104aa1eb4c6`,
+  `kernel-devel` `a8ad12ff68c753ce7b7eacfd86cfdd6d5e7d9cfb1ebfff5100d766906cb776fc`,
+  `kernel-kvmsmall` `701f6ae5a0731d66e7248bedadadc5d9173ce2705ec7e764e0ea2b01ae1c34cd`,
+  `kernel-kvmsmall-devel` `ab37ec9c48d739f5b34dc33eaf77ca62d993d90944e72be2d5f63470324e741f`.
+- <https://download.opensuse.org/tumbleweed/appliances/>, read on 2026-12-28 (HTTP 200): the
+  Minimal-VM Cloud image of Snapshot20261226 only,
+  `openSUSE-Tumbleweed-Minimal-VM.x86_64-1.0.0-Cloud-Snapshot20261226.qcow2`, SHA-256
+  `cac971d16f4ba03d2b5a27272399842811bc9bd5081ee09f721405a418cd4263` from its `.sha256` file
+  (the download checked against it); `history/20261226/tumbleweed/appliances/` is 404. The
+  Snapshot20261221 image (7.3.9) is no longer listed; its SHA-256
+  `79fcb851cb84e67f644559b48cede7806fa35de3ca29bda75f800080d3a51d5c` was read from its `.sha256`
+  file on 2026-12-23 (journal 0367's note).

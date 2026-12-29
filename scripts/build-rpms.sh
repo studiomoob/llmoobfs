@@ -21,7 +21,7 @@
 set -eu
 FEDORA_IMAGE=fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
 TW_IMAGE=opensuse/tumbleweed@sha256:f04b7aa6ef81516cac9a784e53073131d8b56fa2b374fd773ce34f3e567b2cae
-TW_SNAPSHOT=20261216
+TW_SNAPSHOT=20261226
 
 if [ "${1:-}" = --in-container ]; then
 	# /src.tar is the tag's tree (read-only), /moobfs.spec the spec, /out this target's output

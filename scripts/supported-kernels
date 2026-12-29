@@ -13,7 +13,7 @@
 # digit: Ubuntu's ABI number (ADR-0036), or a rolling distribution's 7.3 stable release and
 # package release (ADR-0060). 7.0.0-*-generic was tested on 7.0.0-43-generic,
 # 7.3.*-arch1-* on 7.3.9-arch1-1, 7.3.*-*.fc45.x86_64 on 7.3.9-300.fc45.x86_64 and 7.3.*-*-default
-# on 7.3.8-1-default; .github/workflows/ubuntu-drift.yml and distro-drift.yml build weekly against
+# on 7.3.10-1-default (on 7.3.8-1-default until journal 0383); .github/workflows/ubuntu-drift.yml and distro-drift.yml build weekly against
 # the newest release each distribution ships and fail when it leaves its entry (7.4, for one).
 # docs/matrix-and-limits.md lists the same entries; scripts/check-matrix-page.sh checks it (CI).
 6.12.111+deb13-amd64

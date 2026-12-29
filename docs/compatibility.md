@@ -20,7 +20,8 @@ There are three interfaces, each with its own version and its own rule.
 [0281](history/0281-port-ubuntu-7-0.md), [ADR-0036](decisions/0036-ubuntu-abi-series-policy.md)),
 and the 7.3 series of Arch Linux (`7.3.*-arch1-*`, tested on `7.3.9-arch1-1`), Fedora 45
 (`7.3.*-*.fc45.x86_64`, tested on `7.3.9-300.fc45.x86_64`) and openSUSE Tumbleweed
-(`7.3.*-*-default`, tested on `7.3.8-1-default`) (journal
+(`7.3.*-*-default`, tested on `7.3.10-1-default` since journal
+[0383](history/0383-tumbleweed-7-3-10.md), on `7.3.8-1-default` before) (journal
 [0360](history/0360-matrix-arch-fedora-tumbleweed.md),
 [ADR-0060](decisions/0060-rolling-distributions-7-3-series.md)).
 On 7.0 and 7.3 only the layer module (`layer/`) builds and is tested; the M1 read-only module
@@ -41,7 +42,7 @@ On 7.0 and 7.3 only the layer module (`layer/`) builds and is tested; the M1 rea
 | Upstream 7.0.14, `vm/kasan.config` | yes, every pull request that touches `layer/` or `vm/` (job added in journal 0281) | yes | no |
 | Arch Linux `7.3.*-arch1-*` series (layer module only; ADR-0060) | `7.3.9-arch1-1`, every pull request (job added in journal 0360) | no (distribution kernel; the upstream 7.3 legs stand for it, ADR-0049 item 2) | `7.3.9-arch1-1`, three lower filesystems, Arch's own build (journal 0360) |
 | Fedora 45 `7.3.*-*.fc45.x86_64` series (layer module only; ADR-0060) | `7.3.9-300.fc45.x86_64`, every pull request (job added in journal 0360) | no (distribution kernel; the upstream 7.3 legs stand for it, ADR-0049 item 2) | `7.3.9-300.fc45.x86_64`, three lower filesystems, Fedora's own build (journal 0360) |
-| openSUSE Tumbleweed `7.3.*-*-default` series (layer module only; ADR-0060) | `7.3.8-1-default`, every pull request (job added in journal 0360) | no (distribution kernel; the upstream 7.3 legs stand for it, ADR-0049 item 2) | `7.3.8-1-default`, three lower filesystems, openSUSE's own build (journal 0360) |
+| openSUSE Tumbleweed `7.3.*-*-default` series (layer module only; ADR-0060) | `7.3.10-1-default`, every pull request (job added in journal 0360, on 7.3.8-1; 7.3.10-1 since journal 0383) | no (distribution kernel; the upstream 7.3 legs stand for it, ADR-0049 item 2) | `7.3.8-1-default`, three lower filesystems, openSUSE's own build (journal 0360) |
 | Anything else | no | no | no |
 
 **Rules.**

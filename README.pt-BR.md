@@ -77,7 +77,7 @@ sincronia.
 **Ainda não se** você precisa de garantias de produção, de um kernel diferente do
 `6.12.111+deb13-amd64`, do `6.12.113+deb13-amd64`, do `6.12.115+deb13.1-amd64`, do
 `6.12.122+deb13-amd64`, do `7.3.3+deb14-amd64` ou do `7.3.4+deb14-amd64` do Debian, da série `7.0.0-*-generic` do Ubuntu 26.04 (testada no
-`7.0.0-43-generic`) e da série 7.3 do Arch Linux (`7.3.*-arch1-*`, testada no `7.3.9-arch1-1`), do Fedora 45 (`7.3.*-*.fc45.x86_64`, testada no `7.3.9-300.fc45.x86_64`) e do openSUSE Tumbleweed (`7.3.*-*-default`, testada no `7.3.8-1-default`), de macOS ou Windows, de um container sem root que monte sozinho,
+`7.0.0-43-generic`) e da série 7.3 do Arch Linux (`7.3.*-arch1-*`, testada no `7.3.9-arch1-1`), do Fedora 45 (`7.3.*-*.fc45.x86_64`, testada no `7.3.9-300.fc45.x86_64`) e do openSUSE Tumbleweed (`7.3.*-*-default`, testada no `7.3.10-1-default`), de macOS ou Windows, de um container sem root que monte sozinho,
 de busca semântica ou vetorial, ou de um lugar para dados que não pode perder. Nesses casos, SQLite
 ou arquivos comuns são a melhor escolha ([when-not-to-use.md](docs/when-not-to-use.md)).
 
@@ -198,8 +198,8 @@ Fatos em 2026-12-27:
   string de versão); a tag da etapa 3 espera uma nova campanha de 72 horas depois do item E14 do
   roadmap (ADR-0054). *Atualização, 2026-12-21 (diário 0363):* a tag da etapa 3 será a `v0.8.0-experimental`; a campanha roda na `main` depois que a versão `0.8.0` do módulo e as chamadas com escopo da descrição do syzkaller entrarem, e seu replay precisa terminar; não iniciada. *Atualização, 2026-12-21 (diário 0365):* o commit de lançamento da `v0.8.0-experimental` está preparado. *Atualização, 2026-12-25 (diário 0363):* a campanha de syzkaller da etapa 3 (ADR-0051) passou no retrato `main-4a01a26f`, cujo `layer/` e cabeçalho da UAPI são iguais aos da tag: 72 horas de fuzzing de 2026-12-21 20:41 a 2026-12-24 20:41, horário de Brasília, 2.896.341 execuções, nenhum relato em aberto, cobertura 15.949 sem crescimento nas últimas 7 horas e um replay terminado de 1.164 programas.
 - **Kernels**, em VM, a cada pull request: Debian 6.12.111, 6.12.113, 6.12.115, 6.12.122, 7.3.3 e 7.3.4, o
-  7.0.0-43 do Ubuntu 26.04, o 7.3.9-arch1-1 do Arch, o 7.3.9-300 do Fedora 45 e o 7.3.8-1 do
-  Tumbleweed no QEMU (os três últimos desde 2026-12-19, [diário 0360](docs/history/0360-matrix-arch-fedora-tumbleweed.md)), e os upstream 6.12.116, 7.0.14, 7.3.3 e 7.3.4 sob
+  7.0.0-43 do Ubuntu 26.04, o 7.3.9-arch1-1 do Arch, o 7.3.9-300 do Fedora 45 e o 7.3.10-1 do
+  Tumbleweed no QEMU (os três últimos desde 2026-12-19, [diário 0360](docs/history/0360-matrix-arch-fedora-tumbleweed.md); o do Tumbleweed no 7.3.10 desde 2026-12-28, [diário 0383](docs/history/0383-tumbleweed-7-3-10.md)), e os upstream 6.12.116, 7.0.14, 7.3.3 e 7.3.4 sob
   KASAN/UBSAN/lockdep; no 7.0 e no 7.3 só o módulo da camada; x86-64; sistemas de arquivos de
   baixo ext4, btrfs e XFS apenas. A matriz em uma página é
   [docs/matrix-and-limits.md](docs/matrix-and-limits.md) (em inglês). Exploratório, sem
@@ -599,7 +599,7 @@ sob KASAN (o arnês KASAN roda a suíte da camada), e não existe benchmark dele
 - Três séries de kernel testadas, x86-64, em VM: 6.12 (Debian 6.12.111, 6.12.113, 6.12.115 e 6.12.122,
   6.12.116 e 6.12.122 upstream sob KASAN), 7.0 (7.0.0-43-generic do Ubuntu 26.04, 7.0.14 upstream sob KASAN;
   `make install` e o DKMS aceitam toda a série `7.0.0-*-generic` do Ubuntu, ADR-0036) e 7.3
-  (Debian 7.3.3 e 7.3.4, 7.3.9-arch1-1 do Arch, 7.3.9-300.fc45 do Fedora 45 e 7.3.8-1-default do
+  (Debian 7.3.3 e 7.3.4, 7.3.9-arch1-1 do Arch, 7.3.9-300.fc45 do Fedora 45 e 7.3.10-1-default do
   Tumbleweed, 7.3.3 e 7.3.4 upstream sob KASAN; `make install` e o DKMS aceitam a série 7.3
   dessas três distribuições, ADR-0060); no 7.0 e no 7.3 só o módulo da camada, o módulo M1
   continua só no 6.12; as

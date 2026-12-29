@@ -154,6 +154,11 @@ keeps the cached 20261216 image (7.3.8) as the start and moves the repositories 
 (7.3.9 as the upgrade target), the 7.3.8 headers fetched by URL with SHA-256 pins, which lasts
 until about 2027-01-15.
 
+*Note, 2026-12-28:* Tumbleweed's next kernel was a 7.3, `kernel-default` 7.3.10-1.1 (first in
+snapshot 20261222), and the re-pin happened in journal 0383: the native job and the RPM build on
+7.3.10 from snapshot 20261226; `make rpm-test` from the cached Snapshot20261221 image (7.3.9) to
+7.3.10. The fallback above was not needed.
+
 ## Next step
 
 The maintainer's approval to push the branch and open its pull request; then, by the decision
