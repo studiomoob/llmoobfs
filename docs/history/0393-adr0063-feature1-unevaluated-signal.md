@@ -171,6 +171,20 @@ name, not a path, and refused it with `ValueError` before any query); fixed in `
 either: both rounds had passed `queryreport`, `scopedquery` and the existing `pylib` checks with
 no kernel diagnostic.
 
+## Maintainer's decisions (2026-12-29)
+
+The maintainer accepted the decisions above as recorded:
+- the bit is per domain, also in a scoped query;
+- it is set when the counter is non-zero before or after `query_run`;
+- files without a domain set no bit;
+- the fallback uses the same bit;
+- the cursor does not carry the flag;
+- the `reserved[3]` source break stays, as the ADR proposed;
+- the library reports by default (`walk` only with `Domain`, never with `Scope`), and the MCP server gains `--complete`;
+- the C tool does not change.
+
+The maintainer approved opening the pull request before a human review of the code.
+
 ## Limitations
 
 - The bit is per domain, not per scope, and says nothing about whether the caller could read the
