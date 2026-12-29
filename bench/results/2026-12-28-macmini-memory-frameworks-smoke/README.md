@@ -29,6 +29,8 @@ What the MoobFS rows show (journal 0386 has the analysis):
   again; the app back end kept the item private. The kernel oracle does not count it, because
   the kernel did allow the read. This is ADR-0064 §2's note, predicted from the code and seen
   here, and it is the one `oracle_policy_disagreements` of `moobfs-contract-run.json`.
+  *Note, 2026-12-28:* fixed in the library 0.1.1 ([GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj), journal 0387); this run
+  used 0.1.0.
 - **The contract series' six misses** are `org/m0006.json`, missing from its owner u7's
   answers while it was private. A `0600` file in a `0755` domain fails the homogeneity rule, so
   the owner's own file leaves the owner's answers.

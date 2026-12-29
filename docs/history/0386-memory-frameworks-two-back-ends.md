@@ -166,7 +166,8 @@ Results (`bench/results/2026-12-28-macmini-memory-frameworks-smoke/README.md` ha
     (mutation 15). `MoobStore.put` republished the file with the domain's mode
     (`publish.file_mode_for`), which gave group `ops` read again, and u6 read it.
   - This is ADR-0064 §2's note: predicted from the code, then seen. It is a library
-    behavior, not a kernel one.
+    behavior, not a kernel one. *Note, 2026-12-28:* reported privately and fixed in the
+    library 0.1.1 (journal 0387, [GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj)); this run used 0.1.0.
 - **Realistic series, kernel oracle:** 0 leaks, 1353 misses.
   - 1309 are static: the group spaces written by several members are absent from every
     member's answers, the case of ADR-0063.
@@ -206,7 +207,8 @@ Results (`bench/results/2026-12-28-macmini-memory-frameworks-smoke/README.md` ha
   1. option C for ai-memory;
   2. `langgraph-api`;
   3. Graphiti, kept or dropped;
-  4. whether `MoobStore.put` should keep a narrower mode on replace.
+  4. whether `MoobStore.put` should keep a narrower mode on replace. *Answered on 2026-12-28:*
+     yes, fixed in the library 0.1.1 (journal 0387, [GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj)).
 
   Then the ADR is accepted or amended.
 - After PR 274 merges: move the series into `bench/compare-mcp/`, with concurrent agents,

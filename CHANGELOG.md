@@ -43,7 +43,8 @@
     - `MoobStore` in a guest: the realistic series lost every group space written by several
       members to the homogeneity rule. Judged against the scenario's policy, the contract
       series showed one leak: an item made private became readable again after an update,
-      because `MoobStore.put` republishes with the domain's mode.
+      because `MoobStore.put` republished with the domain's mode, which the library 0.1.1
+      fixes ([GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj)).
   - **Unchanged:** `layer/`, the UAPI and the library.
 
 - **apt: the index for 0.8.0** (journal 0380, maintainer's approval of 2026-12-28): the seven

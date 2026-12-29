@@ -143,6 +143,11 @@ reader list keeps it private. The scenario does not avoid this: the run will cou
 MoobFS leak, judged against the scenario's policy. The library may decide to keep a narrower
 mode on replace, through §9.
 
+*Update, 2026-12-28:* decided and fixed apart from this track, in the library 0.1.1
+(journal 0387, advisory [GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj)): a replace keeps the old file's owner, group, access
+ACL and a mode no wider than the old one. The smoke runs below used 0.1.0; the campaign runs
+with 0.1.1, where this item is no longer a leak.
+
 **The two oracles.** ADR-0061 §4's judge needs, after every mutation returns, the readability
 of each touched memory for each user.
 
@@ -300,7 +305,8 @@ These are ADR-0061 §10's rules. In addition:
 3. Keep Graphiti in phase 4, given Zep's deprecation and its LLM-bound write path, or drop it
    after mem0?
 4. Should `MoobStore.put` keep a narrower existing mode on replace (§2 note)? That is a
-   library change with its own journal, independent of this track.
+   library change with its own journal, independent of this track. *Answered on 2026-12-28:*
+   yes, in 0.1.1 (journal 0387, [GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj)).
 
 ## Consequences
 
