@@ -181,6 +181,21 @@ requirements:
     not_covered:
       - inputs the tests do not construct (syzkaller covers part)
 
+  - id: REQ-QUERY-005
+    title: A query can be told that files of its domain were not evaluated
+    statement: With MOOB_QUERY2_F_REPORT, a successful QUERY2, each request of QUERY2_BATCH and QUERY3 set MOOB_QUERY2_OUT_UNEVALUATED in out_flags exactly when the domain held, as the call began or ended, an indexed file in its heterogeneous partition (one that fails the homogeneity rule or has more than one name); the bit does not depend on the terms, the scope or the caller, costs O(1), and changes no result. Without the flag out_flags stays 0. out_flags set on input is EINVAL; GET_INFO advertises the flag with MOOB_FLAG_QUERY_REPORT (ADR-0063 feature 1, journal 0393).
+    rationale: The homogeneity rule leaves files out of every answer; without a signal an agent cannot tell a complete answer from a short one (ADR-0063).
+    source:
+      - docs/spec-query-v2.md section 4.8
+      - include/moobfs_ioctl.h
+    stability: testing
+    verified_by:
+      - QUERYREPORT_PASS
+    not_covered:
+      - files placed in no domain (they set no domain's bit, by the specification)
+      - an inode-labelling LSM (the bit is the same; not run under one)
+      - the timing of concurrent changes within one call (sampled at its start and end)
+
   - id: REQ-BATCH-001
     title: QUERY2_BATCH validates first and has no partial success
     statement: MOOB_IOC_QUERY2_BATCH takes 1 to 8 QUERY2 requests on one domain directory; all are validated before any runs, so one invalid request means none runs. Each equals its own QUERY2 answer. On any error the caller discards every output of the call.

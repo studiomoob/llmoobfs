@@ -68,6 +68,17 @@ the journals and ADRs named below are in the repository's `docs/`.
   answer (a `Valued`: `path`, `ino`, `values` as a dict, `None` when absent), from `QUERY3`.
   Those values are the index's; the walk, a module without `QUERY3` and a value the kernel is
   not sure of read the file with `getxattr` instead.
+- **Files the kernel did not evaluate** (ADR-0063 feature 1, spec-query-v2 §4.8; on a branch,
+  journal 0393): files that fail the homogeneity rule (another owner, a narrower mode, an
+  extended ACL, a second hard link) are in no kernel answer. `query()` and `batch()` ask the
+  kernel whether the domain holds any (`MOOB_QUERY2_F_REPORT`) and set `last_unevaluated`:
+  `True` when the answer may lack files the caller could read, `False` when the kernel says
+  none, `None` when it did not say (the walk answered, a module older than the flag, `find()`).
+  `Domain(path, unevaluated="walk")` answers a reported query from a walk of the directory as
+  the caller instead (every file the caller can open and reach, whatever the rule;
+  `last_backend` is then `"walk"`), at the cost of that walk; `"ignore"` does not ask. A
+  `Scope` reports but never walks. The bit is the domain's: it may be set when no such file
+  lies below a scope.
 - **Forms the kernel does not have** (roadmap E11 step 2, journal 0341): `Domain.find` takes
   `In(name, values)` ("any of these values", up to 64), `Or(conjunction, ...)` (each a term or a
   list of terms), more than four ANDed terms and `Not(term)`, and returns a `Page` (`results`,
@@ -90,7 +101,9 @@ the journals and ADRs named below are in the repository's `docs/`.
   in a domain the agent does not own (a shared `2770` domain) is group- and world-searchable
   and readable, since the index leaves out files under a directory that is not (homogeneity,
   journal 0344); the root itself need only be searchable. `--scope alice/notes` confines every
-  tool to that directory (below).
+  tool to that directory (below). `query`'s reply has `"unevaluated"` (above), with a `"note"`
+  for the agent when true; `--complete` answers such a query from a walk as the agent's user
+  instead (not with `--scope`).
 
 - **File managers** (ADR-0058, accepted; journal 0357): `moobfs.desktop`, without any toolkit,
   is what the integrations under `integrations/` call: `file_info(path)` (typed and plain

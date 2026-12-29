@@ -44,6 +44,13 @@ also read the file and list every directory on the way to it (the homogeneity ru
 spec-query-v2 §3; directories since journal 0215). A file that fails it is silently absent from
 answers. *Kernel.*
 
+*Note, 2026-12-29 (ADR-0063 feature 1, journal 0393; on a branch, tested in the VM suite):* not
+silent any more for a client that asks: with `MOOB_QUERY2_F_REPORT` the reply says, by one bit
+for the whole domain, that the domain holds such files (spec-query-v2 §4.8). The client then
+completes the answer by a walk as the caller (the Python library's `unevaluated="walk"`, the MCP
+server's `--complete`) or tells its user that the answer may be incomplete. The layout below
+still avoids both. *Kernel; library.*
+
 The arrangement that always satisfies the rule, and the one to deploy:
 
 - the domain directory, every directory below it and every file have the same owner and group;
