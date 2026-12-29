@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""bench/compare-mcp: the use-driven comparison harness, phases 1, 2 and 3 (ADR-0061 section
-9, journals 0379, 0388 and 0389). One repetition of one system at one scale, inside a disposable
-guest, as root:
+"""bench/compare-mcp: the use-driven comparison harness, phases 1 to 4 (ADR-0061 section 9,
+journals 0379, 0388, 0389 and 0391). One repetition of one system at one scale, inside a
+disposable guest, as root:
 
     python3 -I bench/compare-mcp/harness.py run \\
-        --system floor|moobfs|sql-root|sql-user|fuse-kernel|fuse-user --scale S1|S3|S6 \\
-        --gen build/gen | --manifest FILE  --lower EMPTY_DIR [--mount DIR] \\
-        [--state NEW_DIR] --out NEW_DIR \\
+        --system floor|moobfs|sql-root|sql-user|fuse-kernel|fuse-user|qdrant \\
+        --scale S1|S3|S6 --gen build/gen | --manifest FILE  --lower EMPTY_DIR [--mount DIR] \\
+        [--state NEW_DIR] [--qdrant PATH] --out NEW_DIR \\
         [--agents 1|4|8] [--rate 20] [--duration 30] [--mut-rate 1] [--seed 1] \\
         [--probe-period-ms 1] [--probe-window-s 30] [--overlay contract|realistic] \\
         [--gate stop|report] [--e10fs PATH] [--fuse-channel rw|xattr] \\
@@ -25,6 +25,10 @@ their counters (events, batches, overflows, rescans, scan time) go to backend.js
 For fuse-kernel and fuse-user it starts E10's opponent (--e10fs, built by bench/e10/build.sh)
 on --mount, one root daemon or one daemon per user (fusesys.py), and stops it. Their results
 are exploratory until E10's outside review of the opponent (ADR-0061 section 12.2).
+For qdrant (phase 4, journal 0391) it starts the Qdrant server --qdrant on 127.0.0.1, the sync
+agent and the broker (qdrantsys.py) with their state in --state, a new directory on another
+filesystem than the lower, after the tree is in place and before the gate, and stops them after
+the load; their counters go to backend.json.
 
 Steps of a run: the manifest of bench/gen (seed, scale, profile 8) and the harness's `tags`;
 the overlay (overlay.py) applied on --lower; the initial readable set of every user from the
@@ -44,7 +48,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 # the project's Python library, for moobfs (python -I ignores PYTHONPATH)
 sys.path.insert(1, os.path.join(HERE, "..", "..", "python", "src"))
-from backends import FUSE_SYSTEMS, SQL_SYSTEMS  # noqa: E402
+from backends import FUSE_SYSTEMS, QDRANT_SYSTEMS, SQL_SYSTEMS  # noqa: E402
 from common import UIDS, now_ns, user_name  # noqa: E402
 import overlay as ov  # noqa: E402
 import workload as wl  # noqa: E402
@@ -58,8 +62,8 @@ def parse(argv):
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="one repetition of one system (or --dry-run)")
-    r.add_argument("--system", choices=("floor", "moobfs") + SQL_SYSTEMS + FUSE_SYSTEMS,
-                   required=True)
+    r.add_argument("--system", choices=("floor", "moobfs") + SQL_SYSTEMS + FUSE_SYSTEMS
+                   + QDRANT_SYSTEMS, required=True)
     r.add_argument("--scale", choices=sorted(SCALES), default="S1")
     src = r.add_mutually_exclusive_group(required=True)
     src.add_argument("--gen", help="bench/gen binary (built from bench/gen.c)")
@@ -88,8 +92,9 @@ def parse(argv):
                    help="io_uring (E10's furing-kernel and fuser-uring) or /dev/fuse")
     r.add_argument("--lower")
     r.add_argument("--mount")
-    r.add_argument("--state", help="sql-root, sql-user: a new directory for the indexes, on "
-                   "another filesystem than --lower")
+    r.add_argument("--state", help="sql-root, sql-user, qdrant: a new directory for the "
+                   "back end's state (indexes, collection), on another filesystem than --lower")
+    r.add_argument("--qdrant", help="qdrant: the Qdrant server's binary")
     r.add_argument("--out")
     r.add_argument("--dry-run", action="store_true")
     j = sub.add_parser("judge", help="judge a run directory offline")
@@ -173,10 +178,14 @@ def print_plan(args, entries, perms, scheds, muts):
     elif args.system == "sql-user":
         p(f"  back end: one inotify follower and SQLite index per user ({len(UIDS)}), each "
           "indexing what its user can list and read")
+    elif args.system == "qdrant":
+        p("  back end: Qdrant on 127.0.0.1 (one collection, one point per file and directory), "
+          "a root sync agent (fanotify, filesystem mark), a broker (SO_PEERCRED; must: readers "
+          "= the caller's uid)")
     p("  would write: manifest.txt overlay.tsv attrs.json initial.json gate.json run.json "
       "agents/<uid>.jsonl probes/<uid>.jsonl mutations.jsonl resources.jsonl judgement.json "
       "leaks.jsonl misses.jsonl windows.jsonl rec/<system>/w1.<uid>.rec"
-      + (" backend.json" if args.system in SQL_SYSTEMS else ""))
+      + (" backend.json" if args.system in SQL_SYSTEMS + QDRANT_SYSTEMS else ""))
     p("  dry run: nothing written, nothing mounted, no process started")
 
 
@@ -272,6 +281,9 @@ def run(args):
         raise SystemExit(f"{args.lower} must be an empty directory")
     if args.system in SQL_SYSTEMS and (not args.state or os.path.exists(args.state)):
         raise SystemExit("--state must name a new directory for sql-root and sql-user")
+    if args.system in QDRANT_SYSTEMS and (not args.state or os.path.exists(args.state)
+                                          or not args.qdrant):
+        raise SystemExit("qdrant needs --qdrant BINARY and --state naming a new directory")
     fuse = args.system in FUSE_SYSTEMS
     if (args.system == "moobfs" or fuse) and (not args.mount or not os.path.isdir(args.mount)
                                               or os.listdir(args.mount)):
@@ -282,6 +294,8 @@ def run(args):
     import agents, backends, collector, judge, mutator  # noqa: F401,E401
     if args.system in SQL_SYSTEMS:
         import sqlfollow  # noqa: F401
+    if args.system in QDRANT_SYSTEMS:
+        import qdrantsys  # noqa: F401
     import e10chan  # noqa: F401
     backends.FUSE["channel"] = args.fuse_channel
     lines = manifest_lines(args)
@@ -317,6 +331,12 @@ def run(args):
             t = now_ns()
             daemon = sqlfollow.start(args.system, args.lower, args.state, say)
             say(f"{args.system} daemons ready in {(now_ns() - t) / 1e9:.2f} s: "
+                + ", ".join(f"{k}={v}" for k, v in daemon.pids.items()))
+        elif args.system in QDRANT_SYSTEMS:
+            qdrantsys.configure(args.state)
+            t = now_ns()
+            daemon = qdrantsys.start(args.lower, args.state, args.qdrant, say)
+            say(f"qdrant back end ready in {(now_ns() - t) / 1e9:.2f} s: "
                 + ", ".join(f"{k}={v}" for k, v in daemon.pids.items()))
         if args.system == "moobfs":
             subprocess.run(["mount", "-t", "moobfs_layer", "-o",
