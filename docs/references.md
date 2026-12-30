@@ -3485,3 +3485,54 @@ collide. Read on 2026-12-30 through Context7 (`/langchain-ai/langgraph`, the sou
   (Python's `sqlite3`, <https://docs.python.org/3/library/sqlite3.html>, 5 s).
 - Inside the project: `bench/memory-frameworks/openloop.py`'s `revoke_windows()` (journal 0395),
   whose rule (a probe counts only when it ended before the next change) the judge now applies.
+## 127. Agent memory frameworks, phase 2: Letta Code's memfs-v2 on plain ext4 and on MoobFS (ADR-0064, journal 0399)
+
+Number 126 is left to the ai-memory branch (ADR-0064 phase 3) running at the same time, so that
+the two do not collide; renumber at rebase if needed. Read on 2026-12-30.
+
+- Letta Code, <https://github.com/letta-ai/letta-code> (Apache-2.0), release **v0.34.130** of
+  2026-12-29, commit `02d303efe664c57042e80932614488447a5b8761` (the tag points at it, and the
+  npm package `@letta-ai/letta-code@0.34.130` names it as its `gitHead`; npm integrity
+  `sha512-YRTGWbFjR2heqEWiQtltsS1osHFm5Jr4HRQdOwYAOI+LV/+Q9WqskPoBSfNQ/xIsz+30m59e77GyvuO0VFDrNA==`).
+  Read, not run, from a shallow clone of the tag; the SHA-256 of each file is in
+  `bench/memory-frameworks/letta_select.py` (`PIN`):
+  - `src/agent/memory-format.ts`: `detectMemoryFormat` (a root `MEMORY.md` makes memfs-v2),
+    `isCoreMemoryPath` (memfs-v2: the root files), `isProjectedMemoryPath` (every ancestor has
+    a `MEMORY.md`; `skills/` never);
+  - `src/memory-frontmatter.ts`: `validateMemoryFileFrontmatter` (memfs-v2: `name` and
+    `description` only, neither empty, no duplicates; `MEMORY.md` without front matter);
+  - `src/utils/frontmatter.ts`: `parseFrontmatter` (flat keys, lists, `|` and `>` block
+    scalars with chomping);
+  - `src/backend/local/system-prompt-compilation.ts`: `collectCommittedMemoryFiles` (from the
+    committed tree through `git ls-tree` and `git show`; memfs-v2 reads only the root files and
+    first-level directory indexes) and `renderRootMemoryProjection` (`<deferred-memory>`);
+  - `src/tools/impl/memory.ts` (`renderDirectory`: the Memory tool's listing, 10 entries newest
+    first, descriptions from front matter or a directory's index), `memory-last-edited.ts`
+    (`memoryEditTimes` from `git log`, else `latestMemoryMtime`), `truncation.ts`
+    (`MEMORY_MAX_ENTRIES` 10);
+  - `src/tools/impl/write.ts` with `src/utils/text-files.ts` (`writeUtf8Text`: `fs.writeFile`, a
+    write in place), why the watcher reacts to `IN_CLOSE_WRITE`;
+  - `src/skills/builtin/letta/managing-shared-memory/SKILL.md` (shared memory: repositories on
+    Letta Cloud, one clone per agent next to its memory directory, permissions kept by the cloud,
+    "Detach (leaves the local mount directory in place)"), `src/agent/attached-repositories.ts`
+    (`GET /v1/agents/<id>/repositories`, a `permissions` field per repository),
+    `src/permissions/cross-agent-guard.ts` (an agent's tools refused another agent's directory,
+    an application check within one user's agents).
+- inotify(7), <https://man7.org/linux/man-pages/man7/inotify.7.html>: `IN_CLOSE_WRITE`,
+  `IN_MOVED_TO`, `IN_Q_OVERFLOW` and the advice to rescan after an overflow; watches are not
+  recursive. In the guest kernel's sources (Linux 7.3.4): `fs/notify/inotify/inotify_user.c`
+  (`max_queued_events`, 16384 on the test host), `fs/file_table.c` (`__fput` calls
+  `fsnotify_close` on the user's file, so a write through the MoobFS mount is reported on the
+  mount's inode), `fs/backing-file.c` (the layer's backing files, as overlayfs's).
+  `letta_watch.py probe` confirmed `IN_CREATE` and `IN_CLOSE_WRITE` on the mount in the guest.
+- Prior art for a user-space watcher that keeps an index fresh: Watchman,
+  <https://facebook.github.io/watchman/> (MIT; inotify on Linux, a full "recrawl" after an
+  overflow), and Git's file-system monitor hook, <https://git-scm.com/docs/githooks#_fsmonitor_watchman>;
+  the watcher here follows the same pattern (a watch per directory, a scan of a new directory, a
+  full scan on overflow), at a much smaller scale.
+- Python's `ctypes`, <https://docs.python.org/3/library/ctypes.html>, to call `inotify_init1`
+  and `inotify_add_watch` from the C library without a third-party package.
+- Inside the project: `bench/agent-trials/letta_adapter.py` (journal 0344, memfs-v1 at
+  letta-code `fdd5a40`), extended here; `bench/memory-frameworks/openloop.py` (journal 0395),
+  whose agents, probers and events the Letta driver reuses; `bench/compare-mcp/judge.py`,
+  unchanged from `main` at `aef9086d`.

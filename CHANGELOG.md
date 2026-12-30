@@ -62,6 +62,21 @@
   Results in `bench/results/2026-12-29-macmini-memfw-langgraph-smoke/`; latencies and windows
   are not a comparison.
 
+- **Memory frameworks, phase 2: Letta Code** (ADR-0064, roadmap E17, journal 0399;
+  exploratory). Letta Code's memfs-v2 layout and selection were read from the pinned
+  letta-code v0.34.130 (commit `02d303ef`, source hashes in
+  `bench/memory-frameworks/letta_select.py`) and ported; Letta Code itself was not run (an agent
+  session needs a model; no account or key was used). `bench/agent-trials/letta_adapter.py`
+  now reads memfs-v2 (`core`, `index`, `deferred`, `skills`) and updates one file at a time;
+  `bench/memory-frameworks/letta_watch.py` keeps its attributes fresh from inotify;
+  `letta_run.py` runs the scenario on Letta's files on plain ext4 (Letta's way: list, read,
+  parse) and on MoobFS (one `QUERY2` per space). Offline tests: `test_letta.py` (22). Smoke in
+  one guest, S1, one repetition per back end and series: no leak by either oracle; MoobFS loses
+  on misses (the homogeneity rule, as in phases 0 and 1) and on privilege (a root watcher); the
+  watcher's lag (about 1 ms) stayed under the probe period, so no freshness loss was visible;
+  searches 6 to 7 times faster at the median on MoobFS, one repetition. Results in
+  `bench/results/2026-12-30-macmini-memfw-letta-smoke/`.
+
 - **Comparison harness, phase 4: the `qdrant` back end** (journal 0391, ADR-0061 §6 (c), on a
   branch, not merged): `bench/compare-mcp/qdrantsys.py` runs Qdrant on 127.0.0.1 with an API
   key only root holds, a root sync agent that follows the lower with fanotify and keeps one
