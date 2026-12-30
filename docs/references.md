@@ -3713,8 +3713,7 @@ same 6.12.116 sources:
   `ext4_rename()` and `ext4_cross_rename()`: with project inheritance on the target directory, a
   hard link or a rename whose inode belongs to another project returns `EXDEV`, "else the tree
   quota mechanism could be circumvented": an inode is accounted in one tree, so a name that
-  would put it in another is refused. Review finding F1 (on the branch
-  `claudiofp/adr0063-feature1-f1`): a file's one record is counted in one domain, so a link
+  would put it in another is refused. Review finding F1: a file's one record is counted in one domain, so a link
   across domains, and a rename of a name of a multi-name file across domains, return `EXDEV`.
   [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/fs/xfs/xfs_inode.c?h=v6.12.116),
   [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/fs/ext4/namei.c?h=v6.12.116)

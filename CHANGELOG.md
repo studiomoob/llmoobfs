@@ -61,7 +61,11 @@
   `MOOB_QUERY2_OUT_UNEVALUATED | MOOB_QUERY2_OUT_UNREPORTED` ("not known"; the library says
   `None`, the MCP server `null`); `out_flags` is ignored on input and always written, so a reply
   can be reused for the next page (it was `EINVAL` when nonzero); the MCP server keeps one
-  `Domain` per domain directory, so a module that refuses the flag is asked once.
+  `Domain` per domain directory, so a module that refuses the flag is asked once; a hard link
+  across domains (or between a domain and no domain), and a rename of a name of a file with
+  more than one name into another domain, return `EXDEV` through the layer, since a file's one
+  record counted in one of the two domains only (spec-query-v2 §5; a link made on the lower
+  stays a documented silent miss).
 
 - **Roadmap E3 and E5 closed** (journal 0402). E3: the last negative rounds of step `stackcve`
   ran on Debian 6.12.111 and 7.3.4, each a throwaway change to the layer kept outside the tree:
