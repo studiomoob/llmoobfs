@@ -1,0 +1,3 @@
+# ADR-0064 phase 4 (journal 0401): mem0ai 2.2.1 and its dependencies (qdrant-client among them).
+# Compiled to requirements-mem0.txt.
+mem0ai==2.2.1

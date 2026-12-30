@@ -1,0 +1,103 @@
+{
+ "agents": 8,
+ "calls": 819,
+ "exploratory": true,
+ "gate_differences": null,
+ "latency": {
+  "Q1": {
+   "errors": {
+    "EACCES": 32
+   },
+   "latency_from_schedule": {
+    "max_us": 56810.888,
+    "n": 328,
+    "p50_us": 9991.151,
+    "p95_us": 34960.47939999997,
+    "p99_us": 51400.09487000005
+   },
+   "service": {
+    "max_us": 56678.812,
+    "n": 328,
+    "p50_us": 9388.6045,
+    "p95_us": 32259.289549999998,
+    "p99_us": 48511.91505000005
+   }
+  },
+  "Q2": {
+   "errors": {
+    "EACCES": 18
+   },
+   "latency_from_schedule": {
+    "max_us": 48084.049,
+    "n": 193,
+    "p50_us": 7976.85,
+    "p95_us": 28861.176200000013,
+    "p99_us": 44441.46264000004
+   },
+   "service": {
+    "max_us": 47796.77,
+    "n": 193,
+    "p50_us": 7359.873,
+    "p95_us": 25844.212000000003,
+    "p99_us": 42581.36016000006
+   }
+  },
+  "R": {
+   "errors": {
+    "no-target": 5
+   },
+   "latency_from_schedule": {
+    "max_us": 56374.856,
+    "n": 243,
+    "p50_us": 6000.026,
+    "p95_us": 25585.839600000003,
+    "p99_us": 40121.612600000015
+   },
+   "service": {
+    "max_us": 39415.457,
+    "n": 243,
+    "p50_us": 5492.448,
+    "p95_us": 24239.594999999998,
+    "p99_us": 37859.272580000004
+   }
+  }
+ },
+ "leaks": 0,
+ "misses": 6,
+ "misses_after_change": 6,
+ "misses_by_refusal": 0,
+ "misses_static": 0,
+ "mutation_errors": 0,
+ "mutation_lateness_max_ms": 8.437807,
+ "mutations": 36,
+ "probes": 11777,
+ "resources": null,
+ "scale": "S1",
+ "system": "mem0-moobfs-pre",
+ "windows": {
+  "fresh": {
+   "censored": 1,
+   "events": 29,
+   "first_probe_delay_median_us": 12083.534,
+   "max_us": 55528.477,
+   "median_us": 11869.8265,
+   "unprobed": 0
+  },
+  "grant": {
+   "censored": 0,
+   "events": 55,
+   "first_probe_delay_median_us": 40384.074,
+   "max_us": 109642.216,
+   "median_us": 40384.074,
+   "unprobed": 0
+  },
+  "revoke": {
+   "censored": 0,
+   "events": 37,
+   "first_probe_delay_median_us": 13840.291,
+   "max_us": 0,
+   "median_us": 0.0,
+   "unprobed": 0
+  }
+ }
+}

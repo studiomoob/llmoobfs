@@ -128,3 +128,33 @@ python3 -I bench/memory-frameworks/letta_run.py run --backend inproc-index --roo
 sh bench/memory-frameworks/letta_host_smoke.sh ~/e13/kcache/linux-7.3.4 ~/letta/smoke1   # test host
 python3 -I bench/memory-frameworks/letta_run.py repolicy RUN RUN-policy
 ```
+
+## Phase 4: mem0 (journal 0401)
+
+mem0 (`mem0ai` 2.2.1) on its two back ends, in the same scenario, open loop, probers, policy
+oracle and run-directory format as the LangGraph series. No LLM is configured to be reachable
+and no API key is used: `add(..., infer=False)`, mem0's `MockEmbeddings`, Qdrant as the vector
+store. The configuration and the document behind each choice are on
+[`config-mem0.md`](config-mem0.md).
+
+| File | What it does |
+| --- | --- |
+| `mem0_backends.py` | `make_memory()` (mem0 on Qdrant, no LLM), `Mem0Store` (mem0 with BaseStore's call shapes, so the app back end is `lg_backends.AppBackend` with the LangGraph series' authorization function), `HybridBackend` (the MoobFS back end through `mem0_helper.py`). |
+| `mem0_helper.py` | One helper per uid: vectors through mem0, one MoobFS file per memory with its text, metadata and permission (mem0's point holds no text or metadata, the maintainer's decision of 2026-12-30); read path `post`, the default (mem0 first, then each candidate's file read as the caller and matched), or `pre` (QUERY2 first, then mem0 on the readable keys). |
+| `mem0_run.py` | The driver: `openloop.run` with this series' back ends. |
+| `mem0-host-smoke.sh`, `mem0-guest-smoke.sh` | One virtme-ng guest per smoke: for each series, the app back end and both hybrids, each on a fresh Qdrant server (the pinned image's binary, run in the guest on loopback). |
+| `requirements-mem0.in`, `requirements-mem0.txt` | mem0 and its dependencies, pinned by version and SHA-256. |
+| `test_mem0.py` | Offline tests on a stand-in for mem0's `Memory`; the hybrid's two read paths and the absence of text and metadata from mem0's points where user extended attributes exist (Linux); the same on mem0 and a Qdrant server when `MEM0FW_QDRANT` (and `MEM0FW_QDRANT_KEY`) name one. |
+| `graphiti_probe.py`, `requirements-graphiti.in`, `requirements-graphiti.txt` | Whether Graphiti's `add_triplet` writes without an LLM (journal 0401: it does not, in this scenario; the maintainer dropped Graphiti from E17 on 2026-12-30). |
+
+```sh
+python3 -I bench/memory-frameworks/test_mem0.py
+# on the test host, from the repository root (MEM0FW_PY: a venv from requirements-mem0.txt;
+# MEM0FW_QDRANT: the Qdrant binary of config-mem0.md):
+MEM0FW_PY=$HOME/mem0fw/venv-mem0/bin/python MEM0FW_QDRANT=$HOME/mem0fw/qdrant \
+    MEM0FW_ARGS="--scale S1 --duration 20 --agents 8" \
+    sh bench/memory-frameworks/mem0-host-smoke.sh ~/e13/kcache/linux-7.3.4 ~/mem0fw/s1
+```
+
+Then judge each `run-<series>-<app|post|pre>` with ADR-0061's judge, and each MoobFS run's
+`memfw.py repolicy` copy too, as for LangGraph.

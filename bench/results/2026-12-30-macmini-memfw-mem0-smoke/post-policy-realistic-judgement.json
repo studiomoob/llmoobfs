@@ -1,0 +1,104 @@
+{
+ "agents": 8,
+ "calls": 819,
+ "exploratory": true,
+ "gate_differences": null,
+ "latency": {
+  "Q1": {
+   "errors": {
+    "EACCES": 34
+   },
+   "latency_from_schedule": {
+    "max_us": 116953.351,
+    "n": 326,
+    "p50_us": 22470.180500000002,
+    "p95_us": 61669.0655,
+    "p99_us": 93106.09925
+   },
+   "service": {
+    "max_us": 86751.676,
+    "n": 326,
+    "p50_us": 21152.907,
+    "p95_us": 52548.553250000004,
+    "p99_us": 72361.77825
+   }
+  },
+  "Q2": {
+   "errors": {
+    "EACCES": 18
+   },
+   "latency_from_schedule": {
+    "max_us": 112278.887,
+    "n": 193,
+    "p50_us": 25827.929,
+    "p95_us": 59502.60360000004,
+    "p99_us": 81688.92984000003
+   },
+   "service": {
+    "max_us": 81281.411,
+    "n": 193,
+    "p50_us": 24381.898,
+    "p95_us": 51965.2688,
+    "p99_us": 70982.50664000008
+   }
+  },
+  "R": {
+   "errors": {
+    "ENOENT": 1,
+    "no-target": 6
+   },
+   "latency_from_schedule": {
+    "max_us": 72577.396,
+    "n": 241,
+    "p50_us": 8431.41,
+    "p95_us": 30296.797,
+    "p99_us": 43625.892799999965
+   },
+   "service": {
+    "max_us": 37020.956,
+    "n": 241,
+    "p50_us": 7646.465,
+    "p95_us": 23926.597,
+    "p99_us": 33797.7488
+   }
+  }
+ },
+ "leaks": 0,
+ "misses": 2,
+ "misses_after_change": 2,
+ "misses_by_refusal": 2,
+ "misses_static": 0,
+ "mutation_errors": 0,
+ "mutation_lateness_max_ms": 35.88913,
+ "mutations": 40,
+ "probes": 6835,
+ "resources": null,
+ "scale": "S1",
+ "system": "mem0-moobfs-post",
+ "windows": {
+  "fresh": {
+   "censored": 0,
+   "events": 28,
+   "first_probe_delay_median_us": 15081.155999999999,
+   "max_us": 115504.008,
+   "median_us": 15081.155999999999,
+   "unprobed": 0
+  },
+  "grant": {
+   "censored": 6,
+   "events": 44,
+   "first_probe_delay_median_us": 36189.96799999999,
+   "max_us": 171571.046,
+   "median_us": 36189.96799999999,
+   "unprobed": 0
+  },
+  "revoke": {
+   "censored": 0,
+   "events": 103,
+   "first_probe_delay_median_us": 60393.8365,
+   "max_us": 0,
+   "median_us": 0.0,
+   "unprobed": 1
+  }
+ }
+}

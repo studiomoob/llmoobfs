@@ -7,6 +7,8 @@ is the proposal as accepted). Estimated effort: L (a week or more) for the whole
 track, split by phase in §8. This is an estimate, not labor time. No `layer/`, UAPI or on-disk
 change. A change that the results call for goes through §9. Nothing in this ADR is measured.
 Journal 0386 records the offline prototype and the smoke runs, under the same proposal.
+Note of 2026-12-30: Graphiti is dropped from phase 4 and mem0's hybrid is fixed, in
+"Decision (2026-12-30), a dated note" below (journal 0401).
 
 Builds on [ADR-0061](0061-use-driven-comparison-harness.md) (the use-driven comparison harness
 and its judge, accepted 2026-12-28, phase 1 in journal 0379 and pull request 274),
@@ -337,6 +339,25 @@ decision keeps ai-memory's embeddings off (`embedding_provider = "none"`), mirro
 grants (no convention for a permission on one page, which ai-memory does not have), makes the
 public space an `open` project with per-project grants elsewhere, and asks for the MCP framing
 over stdio, pinned, in the campaign. The text above is unchanged.
+
+## Decision (2026-12-30), a dated note
+
+Phase 4's probe (journal [0401](../history/0401-memory-frameworks-phase4-mem0-graphiti.md))
+found that `add_triplet` in graphiti-core 1.0.1 asks an LLM to deduplicate entities and edges
+whenever a space already holds a related node or edge: 59 of 60 writes of one space needed it.
+The context table's "seems not to need one" and §3's "with no LLM" do not hold for this
+scenario. The maintainer decided on 2026-12-30:
+
+1. **Graphiti is dropped from E17**, the exit that §8 and §10 left open. The probe's results stay
+   published as a finding. The series is reopened only if Graphiti's maintainers point to a
+   write path without an LLM.
+2. **mem0's hybrid** keeps the memory's text and metadata only in the MoobFS files; mem0's
+   vector store holds the vectors and ids (the space, the key, and the path as mem0's
+   required text). The read path `post` (mem0 searches, then each candidate's file is read as
+   the caller) is the hybrid's default; `pre` (QUERY2 first) stays as a measured alternative.
+3. Moving the mem0 series into ADR-0061's harness, one process per agent, is a next step.
+
+The text above is left as accepted; this note supersedes the parts on Graphiti.
 
 ## Consequences
 

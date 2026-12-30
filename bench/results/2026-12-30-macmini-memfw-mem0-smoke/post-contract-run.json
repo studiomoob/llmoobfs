@@ -1,0 +1,52 @@
+{
+ "agent_uids": [
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008
+ ],
+ "agents": 8,
+ "duration_s": 20.0,
+ "embedder": "mem0.embeddings.mock.MockEmbeddings",
+ "framework_versions": {
+  "mem0ai": "2.2.1",
+  "qdrant-client": "1.21.0"
+ },
+ "infer": false,
+ "llm": "none (NoLLM)",
+ "mutation_rate": 2.0,
+ "open_loop": true,
+ "oracle": "lower kernel",
+ "oracle_policy_disagreements": 0,
+ "probe_events": 121,
+ "probe_period_ns": 10000000,
+ "probe_window_ns": 2000000000,
+ "python": "3.13.5",
+ "qdrant": "127.0.0.1:6333",
+ "qdrant_api_key": true,
+ "rate_per_agent": 5.0,
+ "scale": "S1",
+ "seed": 1,
+ "sequential": false,
+ "series": "contract",
+ "store": "hybrid post: vectors, spaces and keys in mem0's Qdrant collection, the path as mem0's text; text, metadata and permission in one MoobFS file per memory (mem0_helper.py)",
+ "system": "mem0-moobfs-post",
+ "t0": 283964497021,
+ "t_end": 303990066746,
+ "thread_errors": {},
+ "uname": "Linux virtme-ng 7.3.4-virtme #1 SMP PREEMPT_DYNAMIC Thu Dec 17 20:15:15 -03 2026 x86_64",
+ "users": [
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008
+ ]
+}
