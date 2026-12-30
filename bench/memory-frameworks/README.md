@@ -28,6 +28,7 @@ exploratory.
 | `letta_backends.py`, `letta_helper.py` | The scenario as memfs-v2 files (`<space>/notes/<key>.md`) and its two back ends, plain ext4 and MoobFS, one helper per uid; an in-process stand-in for the offline tests. |
 | `letta_watch.py` | The watcher that keeps the Letta adapter's attributes (`bench/agent-trials/letta_adapter.py`, extended to memfs-v2) fresh, from inotify, or by polling. |
 | `letta_run.py` | `plan --dry-run`, `run` (the open loop of `openloop.py` with Letta's back ends and the watcher), `repolicy`. |
+| `config-letta.md` | The Letta Code configuration page: the pin, the layout, the shared-directory choice, one watcher per writing user, and the document behind each choice. |
 | `test_letta.py`, `letta_host_smoke.sh`, `letta_guest_smoke.sh` | Offline tests of the Letta series; its guest smoke, both back ends in one guest. |
 
 ## Running
