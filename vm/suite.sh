@@ -4712,10 +4712,12 @@ if want queryreport; then
 # tests/report.c (QUERY2, a QUERY2_BATCH of a flagged and an unflagged request, QUERY3), with a
 # root-owned 0755 domain dom (f0..f5 and sub/s0, 0644, kind=note; f1 also secret=xyz), a second
 # domain dom2 and a team domain team (root:1001 0750, files of uid 1002 group 1001 mode 0640):
-# (1) GET_INFO sets MOOB_FLAG_QUERY_REPORT; invalid inputs (out_flags set on input, with and
-#     without the flag, in QUERY2, QUERY3 and one request of a batch, which writes nothing
-#     back; an unknown bit with the flag; the flag on the mount root) give EINVAL or ENOTTY; a
-#     batch may flag one request and not another; a cursor continues across the flag;
+# (1) GET_INFO sets MOOB_FLAG_QUERY_REPORT; out_flags set on input is ignored and overwritten
+#     (with and without the flag, in QUERY2, QUERY3 and both requests of a batch; review
+#     finding F3 of 2026-12-30); invalid inputs (a reserved field, an unknown bit with the flag,
+#     the flag on the mount root) give EINVAL or ENOTTY; a batch may flag one request and not
+#     another; a cursor continues across the flag; a paging loop that reuses each reply as the
+#     next request reads the whole answer while the bit is set;
 # (2) the bit, as uid 1001 and as root, flagged and scoped (dom/sub), is clear while every file
 #     passes and set, for the same answer, while one does not, for each way in and out: a chmod
 #     600 and back, a named-user ACL and its removal, a chown with mode 0640 and a mode 0644, a
@@ -4726,10 +4728,14 @@ if want queryreport; then
 #     replies are identical;
 # (4) the team domain: set at its first build, and t0, t1 in no answer;
 # (5) a domain in fallback (dom/sub closed through the layer) sets and clears the bit the same;
-# (6) after a remount, a domain built with f1 at 0600 sets the bit at its build.
+# (6) after a remount, a domain built with f1 at 0600 sets the bit at its build;
+# (7) review finding F2 of 2026-12-30: a domain priv (root 0711, p0 0600 fails the rule) with a
+#     scope priv/open (0755, o0 0644): uid 1001, who may search priv but not list it, gets
+#     OUT_UNEVALUATED | OUT_UNREPORTED (3) on a flagged scoped request whatever priv holds, and
+#     the same answer; root, who may list it, gets the domain's bit.
 qr_bin=/tmp/qr-bin
 rm -rf "$qr_bin" && mkdir -m 755 "$qr_bin" && cp "$BIN/report" "$qr_bin/" || fail qr-bin
-qr_errors='q2-out-in-report EINVAL|q2-out-in-plain EINVAL|q2-reserved EINVAL|q2-unknown-bit EINVAL|q2-report-unknown-bit EINVAL|q2-report 0|q2-report-scoped 0|q2-report-root ENOTTY|q2-plain 0 out=0|q3-out-in EINVAL|q3-report-unknown-bit EINVAL|batch-out-in EINVAL|batch-out-in-untouched yes|batch-mixed 0|batch-mixed-plain-out 0|cursor-report-page1 0 truncated=1|cursor-report-to-plain 0|cursor-plain-page1 0 truncated=1|cursor-plain-to-report 0|'
+qr_errors='q2-out-in-report 0 out=0|q2-out-in-plain 0 out=0|q2-reserved EINVAL|q2-unknown-bit EINVAL|q2-report-unknown-bit EINVAL|q2-report 0|q2-report-scoped 0|q2-report-root ENOTTY|q2-plain 0 out=0|q3-out-in 0 out=0|q3-report-unknown-bit EINVAL|batch-out-in 0|batch-out-in-written 0 0|batch-mixed 0|batch-mixed-plain-out 0|cursor-report-page1 0 truncated=1|cursor-report-to-plain 0|cursor-plain-page1 0 truncated=1|cursor-plain-to-report 0|'
 qr_checks=0
 # qrq <tag> <uid|root> <report q args...>: the helper's output in /tmp/qr-<tag>.txt
 qrq() {
@@ -4763,6 +4769,12 @@ qrall() {
         qrq "$1-s" 1001 -s "$LAYER/dom/sub" kind note && qrbit "$1-s" "$2"
     fi
 }
+# qrpages <tag> <want>: report pages on dom as uid 1001 printed <want>
+qrpages() {
+    "$BIN/asuid" 1001 "$qr_bin/report" pages "$LAYER/dom" kind > "/tmp/qr-$1.txt" 2> /tmp/qr-e.txt ||
+        { cat /tmp/qr-e.txt; fail "qr-$fs-$1-run"; }
+    [ "$(cat "/tmp/qr-$1.txt")" = "$2" ] || { cat "/tmp/qr-$1.txt"; fail "qr-$fs-$1 (want $2)"; }
+}
 # qrin <tag> <path> / qrout <tag> <path>: QUERY2 named, or did not name, <path>
 qrin() { qrpaths "$1" | tr ' ' '\n' | grep -qx "$2" || { cat "/tmp/qr-$1.txt"; fail "qr-$fs-$1-missing-$2"; }; }
 qrout() { ! qrpaths "$1" | tr ' ' '\n' | grep -qx "$2" || { cat "/tmp/qr-$1.txt"; fail "qr-$fs-$1-named-$2"; }; }
@@ -4776,8 +4788,10 @@ qr_l=$LOWER/qr
 for fs in ext4 btrfs xfs; do
     case $fs in ext4) dev=$DEV_EXT4 ;; btrfs) dev=$DEV_BTRFS ;; xfs) dev=$DEV_XFS ;; esac
     mount -t "$fs" "$dev" "$LOWER" || fail "qr-$fs-lower-mount"
-    rm -rf "$qr_l" && mkdir -p "$qr_l/dom/sub" "$qr_l/dom2" "$qr_l/team" &&
-        chmod 755 "$qr_l" "$qr_l/dom" "$qr_l/dom/sub" "$qr_l/dom2" || fail "qr-$fs-mkdir"
+    rm -rf "$qr_l" && mkdir -p "$qr_l/dom/sub" "$qr_l/dom2" "$qr_l/team" "$qr_l/priv/open" &&
+        chmod 755 "$qr_l" "$qr_l/dom" "$qr_l/dom/sub" "$qr_l/dom2" "$qr_l/priv/open" &&
+        chmod 711 "$qr_l/priv" || fail "qr-$fs-mkdir"
+    qrfile priv/open/o0 0:0 644 && qrfile priv/p0 0:0 600 || fail "qr-$fs-priv"
     for f in f0 f2 f3 f4 f5 sub/s0; do qrfile "dom/$f" 0:0 644 || fail "qr-$fs-files"; done
     qrfile dom/f1 0:0 644 xyz && qrfile dom2/g0 0:0 644 || fail "qr-$fs-files"
     chown 0:1001 "$qr_l/team" && chmod 750 "$qr_l/team" &&
@@ -4791,8 +4805,10 @@ for fs in ext4 btrfs xfs; do
     # (2) and (3)
     qrall clean 0
     qrin clean-u f1
+    qrpages pages-clean "pages 0 results=7 out=0"
     chmod 600 "$LAYER/dom/f1" || fail "qr-$fs-chmod"
     qrall chmod 1
+    qrpages pages-chmod "pages 0 results=6 out=1"
     qrout chmod-u f1; qrout chmod-r f1
     qrq secret-xyz 1001 "$LAYER/dom" secret xyz && qrq secret-none 1001 "$LAYER/dom" secret none
     cmp -s /tmp/qr-secret-xyz.txt /tmp/qr-secret-none.txt && grep -q '^q2 out=1 count=0 ' /tmp/qr-secret-xyz.txt ||
@@ -4848,10 +4864,19 @@ for fs in ext4 btrfs xfs; do
     qrall rebuilt 1
     chmod 644 "$LAYER/dom/f1" || fail "qr-$fs-chmod-rebuilt"
     qrall rebuilt-clear 0
+    # (7)
+    qrq priv-u 1001 -s "$LAYER/priv/open" kind note && qrbit priv-u 3
+    qrq priv-r root -s "$LAYER/priv/open" kind note && qrbit priv-r 1
+    qrq priv-n 1001 -n -s "$LAYER/priv/open" kind note && qrbit priv-n 0
+    [ "$(qrpaths priv-u)" = o0 ] && [ "$(qrpaths priv-r)" = o0 ] && [ "$(qrpaths priv-n)" = o0 ] ||
+        { cat /tmp/qr-priv-u.txt /tmp/qr-priv-r.txt /tmp/qr-priv-n.txt; fail "qr-$fs-priv-answer"; }
+    chmod 644 "$LAYER/priv/p0" || fail "qr-$fs-chmod-p0"
+    qrq priv-u2 1001 -s "$LAYER/priv/open" kind note && qrbit priv-u2 3
+    qrq priv-r2 root -s "$LAYER/priv/open" kind note && qrbit priv-r2 0
     umount "$LAYER" && rm -rf "$qr_l" && umount "$LOWER" || fail "qr-$fs-cleanup"
 done
 rm -rf "$qr_bin" /tmp/qr-*.txt
-echo "QUERYREPORT_PASS: on ext4, btrfs and XFS: GET_INFO sets MOOB_FLAG_QUERY_REPORT; 19 invalid-input, batch and cursor cases as spec §4.8 says; $qr_checks replies of QUERY2, QUERY2_BATCH and QUERY3 (uid 1001 and root, flagged, unflagged and scoped) set MOOB_QUERY2_OUT_UNEVALUATED exactly while the domain held a file failing the homogeneity rule: chmod, a named-user ACL, chown, a second hard link, a rename across domains, unlink and the removal of the typed attribute, each way; in fallback; at a team domain's first build and after a remount; unflagged replies 0 with the same results; a query naming the unreadable file's value and one naming none replied the same"
+echo "QUERYREPORT_PASS: on ext4, btrfs and XFS: GET_INFO sets MOOB_FLAG_QUERY_REPORT; 19 input, batch and cursor cases as spec §4.8 says (out_flags ignored on input and always written); a paging loop reusing each reply read the whole answer with the bit set; $qr_checks replies of QUERY2, QUERY2_BATCH and QUERY3 (uid 1001 and root, flagged, unflagged and scoped) set MOOB_QUERY2_OUT_UNEVALUATED exactly while the domain held a file failing the homogeneity rule: chmod, a named-user ACL, chown, a second hard link, a rename across domains, unlink and the removal of the typed attribute, each way; in fallback; at a team domain's first build and after a remount; unflagged replies 0 with the same results; a query naming the unreadable file's value and one naming none replied the same; a scoped caller that may search but not list the domain directory got OUT_UNEVALUATED|OUT_UNREPORTED whatever the domain held"
 fi
 if want pylib && ! command -v python3 > /dev/null 2>&1; then
     echo "PYLIB_SKIPPED: no python3 in this guest (the KASAN harness boots the host's root)"

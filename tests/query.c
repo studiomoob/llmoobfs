@@ -342,7 +342,9 @@ int main(int argc, char **argv)
 		      q2.terms[1].pad[3] = 1);
 		Q2BAD(q2.pad[0] = 1);
 		Q2BAD(q2.reserved[0] = 1);
-		Q2BAD(q2.out_flags = MOOB_QUERY2_OUT_UNEVALUATED);	/* out only (ADR-0063) */
+		/* out only, ignored on input and written back (ADR-0063, review finding F3) */
+		Q2OK(q2.out_flags = MOOB_QUERY2_OUT_UNEVALUATED);
+		CHECK(q2.out_flags == 0);
 		Q2BAD(q2.nterms = 2; strcpy(q2.terms[1].name, "Kind"); q2.terms[1].op = MOOB_OP_EXISTS);	/* second term */
 		Q2BAD(q2.nterms = 2; strcpy(q2.terms[1].name, "kind"); q2.terms[1].op = 42);
 		Q2OK(q2.nterms = 2; strcpy(q2.terms[1].name, "kind"); q2.terms[1].op = MOOB_OP_EXISTS);

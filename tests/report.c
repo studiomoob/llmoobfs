@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
  * Helpers for the suite step queryreport (ADR-0063 feature 1, docs/spec-query-v2.md §4.8):
- * MOOB_QUERY2_F_REPORT and the reply bit MOOB_QUERY2_OUT_UNEVALUATED.
+ * MOOB_QUERY2_F_REPORT and the reply bits MOOB_QUERY2_OUT_UNEVALUATED and _UNREPORTED.
  *   report q [-n] [-s] <dir> <attr> <value>
  *       Open <dir> O_RDONLY and issue on it, with MOOB_QUERY2_F_REPORT (without it under -n;
  *       with MOOB_QUERY2_F_SCOPED too under -s): QUERY2 (<attr> eq string <value>); a
@@ -13,6 +13,10 @@
  *   report errors <root> <domain> <attr>
  *       Invalid inputs and the cursor across the flag, one "<case> <errno>" line each (0 for
  *       success). <domain> must hold at least two files with <attr> that the caller may see.
+ *   report pages <dir> <attr>
+ *       Pages through <attr> exists on <dir>, flagged, one result per page, reusing the reply
+ *       of each page as the next request (only the cursor the kernel wrote changes): prints
+ *       "pages <errno> results=<n> out=<or of out_flags>".
  *   report info <root>
  *       GET_INFO on the mount root: "report 1" when MOOB_FLAG_QUERY_REPORT is set, else
  *       "report 0".
@@ -219,13 +223,18 @@ static int cmd_errors(char **argv)
 
 	if (root < 0 || fd < 0)
 		return 66;
-	/* out_flags is output only: set on input it is refused, with or without the flag */
+	/*
+	 * out_flags is output only: ignored on input, with or without the flag, and always written
+	 * (review finding F3 of 2026-12-30); <domain> holds no failing file here
+	 */
 	base(&q, MOOB_QUERY2_F_REPORT, LIMIT, attr, NULL, res[0]);
-	q.out_flags = MOOB_QUERY2_OUT_UNEVALUATED;
-	printf("q2-out-in-report %s\n", q2e(fd, &q));
+	q.out_flags = MOOB_QUERY2_OUT_UNEVALUATED | MOOB_QUERY2_OUT_UNREPORTED;
+	e = q2e(fd, &q);
+	printf("q2-out-in-report %s out=%llu\n", e, (unsigned long long)q.out_flags);
 	base(&q, 0, LIMIT, attr, NULL, res[0]);
 	q.out_flags = 1ULL << 40;
-	printf("q2-out-in-plain %s\n", q2e(fd, &q));
+	e = q2e(fd, &q);
+	printf("q2-out-in-plain %s out=%llu\n", e, (unsigned long long)q.out_flags);
 	base(&q, MOOB_QUERY2_F_REPORT, LIMIT, attr, NULL, res[0]);
 	q.reserved[2] = 1;
 	printf("q2-reserved %s\n", q2e(fd, &q));
@@ -253,23 +262,24 @@ static int cmd_errors(char **argv)
 	q3.values_size = sizeof(vals);
 	q3.nproj = 1;
 	strcpy(q3.proj[0], attr);
-	q3.base.out_flags = MOOB_QUERY2_OUT_UNEVALUATED;
-	printf("q3-out-in %s\n", ename(ioctl(fd, MOOB_IOC_QUERY3, &q3) ? errno : 0));
-	q3.base.out_flags = 0;
+	q3.base.out_flags = 1ULL << 40;
+	e = ename(ioctl(fd, MOOB_IOC_QUERY3, &q3) ? errno : 0);
+	printf("q3-out-in %s out=%llu\n", e, (unsigned long long)q3.base.out_flags);
 	q3.base.flags = MOOB_QUERY2_F_REPORT | 0x4;
 	printf("q3-report-unknown-bit %s\n", ename(ioctl(fd, MOOB_IOC_QUERY3, &q3) ? errno : 0));
 
-	/* a batch: one request's out_flags set on input refuses all, and writes nothing back */
+	/* a batch: out_flags on input ignored in every request; the reply writes each one */
 	base(&bq[0], MOOB_QUERY2_F_REPORT, LIMIT, attr, NULL, res[0]);
 	base(&bq[1], 0, LIMIT, attr, NULL, res[1]);
-	bq[0].count = 777;
+	bq[0].out_flags = 1ULL << 40;
 	bq[1].out_flags = MOOB_QUERY2_OUT_UNEVALUATED;
 	memset(&b, 0, sizeof(b));
 	b.version = MOOB_QUERY2_VERSION;
 	b.nqueries = 2;
 	b.queries = (__u64)(uintptr_t)bq;
 	printf("batch-out-in %s\n", ename(ioctl(fd, MOOB_IOC_QUERY2_BATCH, &b) ? errno : 0));
-	printf("batch-out-in-untouched %s\n", bq[0].count == 777 ? "yes" : "no");
+	printf("batch-out-in-written %llu %llu\n", (unsigned long long)bq[0].out_flags,
+	       (unsigned long long)bq[1].out_flags);
 	/* flags per request: one with the flag and one without is a valid batch */
 	bq[1].out_flags = 0;
 	bq[0].count = 0;
@@ -296,6 +306,35 @@ static int cmd_errors(char **argv)
 	return 0;
 }
 
+/*
+ * A paging loop that reuses the reply as the next request: the kernel rewrote count, truncated,
+ * cursor and out_flags in place, and only out_flags was refused on input until finding F3.
+ */
+static int cmd_pages(const char *dir, const char *attr)
+{
+	int fd = open(dir, O_RDONLY | O_DIRECTORY), err = 0;
+	unsigned long long out = 0;
+	struct moob_query2 q;
+	unsigned int n = 0, pages = 0;
+
+	if (fd < 0) {
+		printf("open error %s\n", ename(errno));
+		return 0;
+	}
+	base(&q, MOOB_QUERY2_F_REPORT, 1, attr, NULL, res[0]);
+	do {
+		if (ioctl(fd, MOOB_IOC_QUERY2, &q)) {
+			err = errno;
+			break;
+		}
+		out |= q.out_flags;
+		n += q.count;
+	} while (q.truncated && ++pages < 4096);
+	printf("pages %s results=%u out=%llu\n", ename(err), n, out);
+	close(fd);
+	return 0;
+}
+
 static int cmd_info(const char *root)
 {
 	struct moob_info info;
@@ -318,6 +357,8 @@ int main(int argc, char **argv)
 		return cmd_errors(argv + 2);
 	if (argc == 3 && !strcmp(argv[1], "info"))
 		return cmd_info(argv[2]);
-	fprintf(stderr, "usage: report q [-n] [-s] <dir> <attr> <value> | errors <root> <domain> <attr> | info <root>\n");
+	if (argc == 4 && !strcmp(argv[1], "pages"))
+		return cmd_pages(argv[2], argv[3]);
+	fprintf(stderr, "usage: report q [-n] [-s] <dir> <attr> <value> | errors <root> <domain> <attr> | pages <dir> <attr> | info <root>\n");
 	return 64;
 }
