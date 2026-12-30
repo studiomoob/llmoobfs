@@ -599,10 +599,13 @@ static void cold_link(void)
 	 * The second name is made on the lower: through the layer a link across domains returns
 	 * EXDEV since review finding F1 (spec-query-v2 §5, journal 0393), and a lower-made one is
 	 * still possible. The index learns of it at the next change through the layer, the chmod
-	 * below, so there is no membership check right after the link.
+	 * below, so there is no membership check right after the link. The link count is read on
+	 * the lower: the layer's inode for A/f was made before the link behind the layer, and its
+	 * cached count is refreshed only by a change through the layer (a first run on 2026-12-30
+	 * read 1 through the layer here).
 	 */
-	MUST(!link(la, lb) && !stat(b, &current) && current.st_ino == original.st_ino &&
-	     current.st_nlink == 2, "cold-link alias identity");
+	MUST(!link(la, lb) && !stat(lb, &current) && current.st_nlink == 2 &&
+	     !stat(b, &current) && current.st_ino == original.st_ino, "cold-link alias identity");
 	path(lb, layer, "B/alias2");
 	errno = 0;
 	MUST(link(a, lb) == -1 && errno == EXDEV, "cold-link layer link refused with EXDEV");
