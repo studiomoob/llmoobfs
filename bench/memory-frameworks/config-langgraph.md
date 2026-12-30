@@ -24,4 +24,3 @@ its own `SqliteStore` on one shared file, and the authorization function's table
 the same store, in the reserved namespace `("_app", ...)`, so that every process reads one
 state (`lg_backends.StoreAclBackend`). The "Concurrency" and "Authorization" rows above describe
 phase 1's single-process runs (`openloop.py`), which still hold for `InMemoryStore`.
-

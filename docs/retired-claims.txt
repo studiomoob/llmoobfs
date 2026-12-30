@@ -913,3 +913,5 @@ o arcabouço de comparação que vem aí
 the coming harness.
 # 2026-12-30 (journal 0396): Debian 6.12.122 entered the matrix in pull request 257
 Debian's 6.12.122 kernel in the matrix | Prepared on a branch
+# 2026-12-30 (journal 0397): the LangGraph series moved into E15's harness on a branch
+its move into E15's harness follows pull request 279

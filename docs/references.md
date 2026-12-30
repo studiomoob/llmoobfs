@@ -3464,3 +3464,24 @@ Linux 7.3.4, which journal 0388 read line by line; ported here, not read again).
   the likely reason why the first version of the tests' stand-in server, which wrote each
   response as headers and then body in two small writes, made the tests stall on the test
   host's loopback (Linux) and not on the development machine (macOS).
+
+## 127. The judge's straddling probes and LangGraph's stores in the comparison harness (ADR-0061, ADR-0064, journal 0397)
+
+Number 126 is left to other branches in progress; this section is 127 so that they do not
+collide. Read on 2026-12-30 through Context7 (`/langchain-ai/langgraph`, the sources on
+`main`), not in the pinned sources:
+
+- `langgraph-checkpoint-postgres`, `AsyncPostgresStore.from_conn_string` and `_cursor`
+  (<https://github.com/langchain-ai/langgraph/blob/main/libs/checkpoint-postgres/langgraph/store/postgres/aio.py>,
+  `.../checkpoint/postgres/aio.py`): without `pool_config` the store opens one connection, and
+  a shared connection's cursors are serialized by the store's lock; with a pool each call takes
+  its own connection. Behind the choice of one `PostgresStore`, one connection, per agent
+  process (the maintainer's decision of 2026-12-29), which keeps that lock out of the way of
+  other agents.
+- `langgraph-checkpoint-sqlite`, `from_conn_string`
+  (<https://github.com/langchain-ai/langgraph/blob/main/libs/checkpoint-sqlite/langgraph/checkpoint/sqlite/__init__.py>):
+  `sqlite3.connect(..., check_same_thread=False)` with the store's own lock; several processes
+  each open their own connection on one file, with SQLite's default locking and busy timeout
+  (Python's `sqlite3`, <https://docs.python.org/3/library/sqlite3.html>, 5 s).
+- Inside the project: `bench/memory-frameworks/openloop.py`'s `revoke_windows()` (journal 0395),
+  whose rule (a probe counts only when it ended before the next change) the judge now applies.
