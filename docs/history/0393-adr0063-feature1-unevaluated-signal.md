@@ -230,9 +230,10 @@ Rerun on the Mac mini (Debian, Python 3.13, the library from `src`, no module mo
 ## Review findings (2026-12-30)
 
 Started: 2026-12-30, 07:44 Brasília time. Ended: 2026-12-30, 13:15 Brasília time (read from
-`TZ=America/Sao_Paulo date`). Effort: S estimated for the four findings; recorded: calendar
-time of one session, about 5 h 30 min (07:44–13:15), most of it waiting for the shared test host's VM lock and
-runs; it is also the agent's labor time. Written with Claude Code (an AI assistant, a subagent
+`TZ=America/Sao_Paulo date`); the second round, after the maintainer's decisions on F1, ran
+13:16–16:46. Effort: S estimated for the four findings; recorded: calendar time of one session,
+about 5 h 30 min (07:44–13:15) and 3 h 30 min more for the second round, most of it waiting for
+the shared test host's VM lock and runs; it is also the agent's labor time. Written with Claude Code (an AI assistant, a subagent
 of the maintainer's coordinating session); no person reviewed the code.
 
 **Reviewer.** An AI review (Claude Code, a subagent, following the E2 procedure of
@@ -396,6 +397,37 @@ the Linux-only tests that failed in CI earlier ran and passed. On this Mac:
 `python3 -s -B -m unittest discover -s tests` in `python/`, 175 tests, OK (57 skipped),
 `make lint`, `sh scripts/check-retired-claims.sh` and `git diff --check origin/main HEAD`.
 
+### Second round: F1 with its test changes (2026-12-30)
+
+After the maintainer's decisions above, on this branch rebased on `origin/main` (`c7f18ca4`,
+pull request 292), in fresh clones under `~/e2fix` on the test host, same commands and host rules
+as above; each batch under one hold of the VM lock.
+
+The first tree, `a71823a8`, failed `permgaps` on 6.12.111 at `pg-cold-link-ext4`: "cold-link
+alias identity (errno=0)". The link made on the lower succeeded, but `stat()` through the layer
+of the new name `B/alias` gave a link count of 1: the layer's inode for `A/f` (made before the
+link, shared by both names) keeps the count it had until a change through the layer refreshes
+it, as for any change made behind the layer. The test now reads the count on the lower and the
+inode number through the layer (`2bd28c46`); this is a test fix, not a change of behaviour. The
+same tree's `queryreport` passed on 6.12.122 (13:50–13:51), and its 7.3.4 run stopped at the same
+`permgaps` failure.
+
+| Run | Kernel | Steps | Tree | Start–end | Result |
+| --- | --- | --- | --- | --- | --- |
+| positive | Debian 6.12.111 | `queryreport permgaps multimode ext4 btrfs xfs permmatrix hookrace scopedquery` | `2bd28c46` | 14:37–14:46 | `QUERYREPORT_PASS`; `PERMISSION_GAPS_PASS` on ext4, btrfs and XFS with three `COLD_LINK_PASS` and `S20 coldmove`; `MULTIMODE_PASS` (105 differences, B42 and B43 listed on every lower, read-write and read-only); `QUERY2_PASS` and `QUERY3_PROJ_PASS` on the three lowers; 72 `PERMMATRIX_PASS`; 9 `HOOKRACE_PASS`; `SCOPEDQUERY_PASS`; `MOOBFS_ONLY_PASS`, 494 s |
+| positive | Debian 7.3.4 | the same | `2bd28c46` | 14:46–14:54 | the same markers, `MOOBFS_ONLY_PASS`, 475 s |
+| positive | Debian 6.12.122 | `queryreport` | `2bd28c46` | 14:54–14:55 | `QUERYREPORT_PASS`, `MOOBFS_ONLY_PASS`, 67 s |
+| KASAN, UBSAN, lockdep | 6.12.116 | `queryreport permgaps multimode` | `2bd28c46` | 15:37–15:42 | `QUERYREPORT_PASS`, `PERMISSION_GAPS_PASS` on the three lowers, `MULTIMODE_PASS`, `MOOBFS_KASAN_ONLY_PASS` (no kernel diagnostic; kmemleak report empty), 288 s |
+| KASAN, UBSAN, lockdep | 7.3.4 | `queryreport permgaps multimode` | `2bd28c46` | 15:42–15:47 | the same markers, `MOOBFS_KASAN_ONLY_PASS` (no kernel diagnostic; kmemleak report empty), 304 s |
+| full `make vm-test` | Debian 7.3.4 | all | `2bd28c46` | 16:15–16:44 | `MOOBFS_LAYER_PASS`, `MOOBFS_ACCEPTANCE_PASS`, no failure marker and no kernel warning in the console, `make` exit 0, 1714 s; `pylib` printed `PYLIB_SKIPPED` (no python3 in this guest) |
+
+Also on `a71823a8` (the test fix changes only `tests/permission-gaps.c`): the module built against
+the 6.12.111 headers with `W=1` without a warning; `tests/permission-gaps.c`, `coldmove.c`,
+`multimode.c`, `report.c` and `query.c` compiled with `-Wall -Wextra -Werror`; the Python
+library on the test host, 175 tests, OK, 21 skipped; on this Mac, 175 tests, OK (57 skipped),
+`make checkpatch` (OK), `make lint`, `sh scripts/check-retired-claims.sh` and
+`git diff --check origin/main HEAD`.
+
 ### Limitations
 
 - (Superseded later on 2026-12-30: F1 joined this branch.) F1 is not on this branch: until the
@@ -410,6 +442,9 @@ the Linux-only tests that failed in CI earlier ran and passed. On this Mac:
   an unmount (not possible for a mounted layer) would not be noticed.
 - Not run: the full `make vm-test` and the full KASAN suite (once per batch, before
   publication), fstests, CI; `multimode` over a read-only lower with F1 (not reached).
+  (Dated note, later on 2026-12-30: the second round ran `multimode` over read-only lowers with
+  F1 and the full `make vm-test` once on 7.3.4; the full KASAN suite, fstests and CI were still
+  not run.)
 
 ### Next steps (2026-12-30)
 
@@ -417,4 +452,5 @@ the Linux-only tests that failed in CI earlier ran and passed. On this Mac:
   `coldmove`, `multimode`'s B42 and B43); then `claudiofp/adr0063-feature1-f1` gets them, its
   `permgaps` and `multimode` steps are run again (read-only rounds too), and it joins this
   branch.
-- Then, as before: sign-off and push of this branch with the findings fixed, and CI.
+- Then, as before: sign-off and push of this branch with the findings fixed (F1 included), and
+  CI with KASAN.
