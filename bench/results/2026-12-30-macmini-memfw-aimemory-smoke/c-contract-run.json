@@ -1,0 +1,67 @@
+{
+ "adr_0064_option": "C",
+ "agent_uids": [
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008
+ ],
+ "agents": 8,
+ "ai_memory_release": "v3.8.4",
+ "duration_s": 60.0,
+ "framework": "aimemory",
+ "inexpressible_events": 15,
+ "kernel_vs_grants": {
+  "final": {
+   "first": [],
+   "n": 0
+  },
+  "initial": {
+   "first": [],
+   "n": 0
+  }
+ },
+ "mutation_rate": 1.0,
+ "open_loop": true,
+ "oracle": "policy (ai-memory's grants)",
+ "oracle_policy_disagreements": 0,
+ "probe_events": 155,
+ "probe_period_ns": 10000000,
+ "probe_window_ns": 2000000000,
+ "python": "3.13.5",
+ "rate_per_agent": 5.0,
+ "reads": "moobfs.mcp as each uid",
+ "scale": "S1",
+ "seed": 1,
+ "sequential": false,
+ "series": "contract",
+ "setup_s": 112.554,
+ "sidecar": {
+  "acl_changes": 8,
+  "overflow": 0,
+  "page_errors": 0,
+  "pages": 478,
+  "poll_errors": 0,
+  "polls": 1314
+ },
+ "store": "ai-memory serve (wiki on the MoobFS mount)",
+ "system": "aimemory-moobfs",
+ "t0": 614421533566,
+ "t_end": 675059055128,
+ "thread_errors": {},
+ "uname": "Linux virtme-ng 7.3.4-virtme #1 SMP PREEMPT_DYNAMIC Thu Dec 17 20:15:15 -03 2026 x86_64",
+ "users": [
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008
+ ]
+}

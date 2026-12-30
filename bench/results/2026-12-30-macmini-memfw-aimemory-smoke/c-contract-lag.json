@@ -1,0 +1,1 @@
+{"run": "smoke/s1/run-c-contract", "unmatched": [], "lag_ms": {"create": {"n": 11, "median": -735.98, "max": -671.856}, "revoke_member": {"n": 1, "median": 95.997, "max": 95.997}, "update": {"n": 18, "median": -733.12, "max": -83.507}}}

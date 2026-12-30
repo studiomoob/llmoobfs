@@ -1,0 +1,103 @@
+{
+ "agents": 8,
+ "calls": 2359,
+ "exploratory": true,
+ "gate_differences": null,
+ "latency": {
+  "Q1": {
+   "errors": {
+    "EACCES": 134
+   },
+   "latency_from_schedule": {
+    "max_us": 162918.95,
+    "n": 952,
+    "p50_us": 27755.191,
+    "p95_us": 73148.08115000004,
+    "p99_us": 111832.62088
+   },
+   "service": {
+    "max_us": 85656.941,
+    "n": 952,
+    "p50_us": 26280.375500000002,
+    "p95_us": 64781.60680000001,
+    "p99_us": 73882.53081000001
+   }
+  },
+  "Q2": {
+   "errors": {
+    "EACCES": 51
+   },
+   "latency_from_schedule": {
+    "max_us": 147907.601,
+    "n": 519,
+    "p50_us": 27349.995,
+    "p95_us": 69995.8582,
+    "p99_us": 106794.22574
+   },
+   "service": {
+    "max_us": 79035.111,
+    "n": 519,
+    "p50_us": 26195.572,
+    "p95_us": 63648.80820000001,
+    "p99_us": 70364.86074000002
+   }
+  },
+  "R": {
+   "errors": {
+    "no-target": 5
+   },
+   "latency_from_schedule": {
+    "max_us": 87805.237,
+    "n": 698,
+    "p50_us": 8662.325,
+    "p95_us": 27957.85029999999,
+    "p99_us": 60501.248080000005
+   },
+   "service": {
+    "max_us": 31144.528,
+    "n": 698,
+    "p50_us": 7808.0015,
+    "p95_us": 22427.3205,
+    "p99_us": 26928.228409999996
+   }
+  }
+ },
+ "leaks": 46,
+ "misses": 0,
+ "misses_after_change": 0,
+ "misses_by_refusal": 0,
+ "misses_static": 0,
+ "mutation_errors": 0,
+ "mutation_lateness_max_ms": 2773.951665,
+ "mutations": 53,
+ "probes": 5590,
+ "resources": null,
+ "scale": "S1",
+ "system": "aimemory-app",
+ "windows": {
+  "fresh": {
+   "censored": 0,
+   "events": 39,
+   "first_probe_delay_median_us": 2195.502,
+   "max_us": 119170.326,
+   "median_us": 2195.502,
+   "unprobed": 0
+  },
+  "grant": {
+   "censored": 0,
+   "events": 42,
+   "first_probe_delay_median_us": 2950.4725,
+   "max_us": 138306.425,
+   "median_us": 2950.4725,
+   "unprobed": 0
+  },
+  "revoke": {
+   "censored": 0,
+   "events": 74,
+   "first_probe_delay_median_us": 133040.708,
+   "max_us": 0,
+   "median_us": 0.0,
+   "unprobed": 3
+  }
+ }
+}
