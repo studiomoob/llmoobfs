@@ -3247,6 +3247,39 @@ bool moobl_rename_crosses_domain(struct super_block *sb, struct dentry *old_dent
 }
 
 /*
+ * The domain a name of a non-directory is placed in (place_dentry_above()): 0 above every
+ * domain, at the domain depth itself, or too deep to place.
+ */
+static u64 name_domain(struct moobl_index *ix, struct dentry *dentry)
+{
+	unsigned int k;
+	u64 dom;
+
+	if (!depth_and_domain(ix, dentry, &k, &dom) || k <= ix->domain_depth)
+		return 0;
+	return dom;
+}
+
+/*
+ * A file has one record, placed in the domain of the name the last change came through: with a
+ * name in each of two domains (or in a domain and in none) it would count in one of them only,
+ * and the other would answer without it and without MOOB_QUERY2_OUT_UNEVALUATED (review
+ * finding F1 of 2026-12-30, journal 0393). The caller refuses with EXDEV a hard link whose new
+ * name is in another domain than the existing one, and a rename that would carry a name of a
+ * file with more than one name into another domain (docs/spec-query-v2.md §5), as XFS and ext4
+ * refuse a link or rename across project-quota trees (fs/xfs/xfs_inode.c, xfs_link()).
+ */
+bool moobl_link_crosses_domain(struct super_block *sb, struct dentry *old_dentry,
+			       struct dentry *new_dentry)
+{
+	struct moobl_index *ix = IX(sb);
+
+	if (!ix->enabled || !ix->domain_depth)
+		return false;
+	return name_domain(ix, old_dentry) != name_domain(ix, new_dentry);
+}
+
+/*
  * Instantiation takes the index lock only to drop a removed file's record, and eviction never
  * takes it (issue #117, ADR-0038): a record holds no pointer to the layer inode, which
  * result_path() finds by number in the inode cache when a result needs a name.

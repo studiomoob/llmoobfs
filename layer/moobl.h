@@ -174,6 +174,8 @@ void moobl_index_linked(struct super_block *sb, struct dentry *new_dentry);
 void moobl_index_inode_cached(struct super_block *sb, struct inode *inode);
 long moobl_root_ioctl(struct file *file, unsigned int cmd, unsigned long arg);
 void moobl_index_perm_changed(struct super_block *sb, struct dentry *dentry);
+bool moobl_link_crosses_domain(struct super_block *sb, struct dentry *old_dentry,
+			       struct dentry *new_dentry);
 bool moobl_rename_crosses_domain(struct super_block *sb, struct dentry *old_dentry,
 				 struct dentry *new_dentry);
 extern bool moobl_selfcheck;

@@ -836,11 +836,17 @@ static int moobl_rename(moobl_idmap *idmap, struct inode *old_dir,
 	}
 	/*
 	 * A directory may not move to another domain or depth: its subtree's partition would
-	 * change (docs/spec-query-v2.md §5); like a cross-device rename, mv copies instead.
+	 * change (docs/spec-query-v2.md §5); like a cross-device rename, mv copies instead. Nor
+	 * may a name of a file with more than one name: its one record would count in one domain
+	 * only (moobl_link_crosses_domain()). The VFS holds the inodes' locks, so nlink is stable.
 	 */
 	if ((d_is_dir(old_dentry) && moobl_rename_crosses_domain(old_dir->i_sb, old_dentry, new_dentry)) ||
 	    ((flags & RENAME_EXCHANGE) && target && d_is_dir(new_dentry) &&
-	     moobl_rename_crosses_domain(old_dir->i_sb, new_dentry, old_dentry))) {
+	     moobl_rename_crosses_domain(old_dir->i_sb, new_dentry, old_dentry)) ||
+	    (!d_is_dir(old_dentry) && d_inode(old_dentry)->i_nlink > 1 &&
+	     moobl_link_crosses_domain(old_dir->i_sb, old_dentry, new_dentry)) ||
+	    ((flags & RENAME_EXCHANGE) && target && !d_is_dir(new_dentry) && target->i_nlink > 1 &&
+	     moobl_link_crosses_domain(old_dir->i_sb, new_dentry, old_dentry))) {
 		err = -EXDEV;
 		goto out_put;
 	}
@@ -957,6 +963,9 @@ static int moobl_link(struct dentry *old_dentry, struct inode *dir, struct dentr
 
 	if (MOOBL_SB(dir->i_sb)->nolinks)
 		return -EPERM;
+	/* the one record of the file would count in one of the two domains only (spec §5) */
+	if (moobl_link_crosses_domain(dir->i_sb, old_dentry, new_dentry))
+		return -EXDEV;
 	err = moobl_lock_parent(new_dentry, &lower_dentry, &lower_dir);
 	if (err)
 		return err;
