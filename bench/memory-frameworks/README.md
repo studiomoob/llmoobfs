@@ -24,6 +24,12 @@ exploratory.
 | `test_memfw.py` | Offline tests. When `CMCP_DIR` or `../compare-mcp` holds ADR-0061's `judge.py`, the exported run is also judged by it. |
 | `host-smoke.sh`, `guest-smoke.sh` | A smoke of the MoobFS back end in a virtme-ng guest. |
 | `config-langgraph.md` | The LangGraph configuration page: versions, and the document behind each choice. |
+| `letta_select.py` | Phase 2 (journal 0399): Letta Code's memfs-v2 selection, read at letta-code v0.34.130 (commit and source hashes in `PIN`) and ported: front matter, the format, what the system prompt reads, the Memory tool's listing, and the scenario's searches done Letta's way. |
+| `letta_backends.py`, `letta_helper.py` | The scenario as memfs-v2 files (`<space>/notes/<key>.md`) and its two back ends, plain ext4 and MoobFS, one helper per uid; an in-process stand-in for the offline tests. |
+| `letta_watch.py` | The watcher that keeps the Letta adapter's attributes (`bench/agent-trials/letta_adapter.py`, extended to memfs-v2) fresh, from inotify, or by polling. |
+| `letta_run.py` | `plan --dry-run`, `run` (the open loop of `openloop.py` with Letta's back ends and the watcher), `repolicy`. |
+| `config-letta.md` | The Letta Code configuration page: the pin, the layout, the shared-directory choice, one watcher per writing user, and the document behind each choice. |
+| `test_letta.py`, `letta_host_smoke.sh`, `letta_guest_smoke.sh` | Offline tests of the Letta series; its guest smoke, both back ends in one guest. |
 
 ## Running
 
@@ -106,3 +112,18 @@ the store (`lg_backends.StoreAclBackend`), MoobFS's agents call `MoobStore` as t
 keeps the scenario, the back ends' adapters, the helpers, `InMemoryStore`'s runs (one process,
 threads: `openloop.py`) and `repolicy`. `revoke-windows` stays as a cross-check: the judge now
 leaves out probes that end after the next change (journal 0397).
+
+## Letta Code (phase 2, journal 0399)
+
+Letta Code is not run: its layout and selection are read from the pinned release and ported
+(`letta_select.py`). Both back ends leave permission to the kernel, as a local Letta agent's
+memory is its user's files. **plain** searches Letta's way (list, open and read every file,
+parse); **moobfs** asks one `QUERY2` per space, on attributes that `letta_watch.py` keeps fresh.
+
+```sh
+python3 -s -B -m unittest discover -s bench/memory-frameworks -p 'test_letta.py'
+python3 -I bench/memory-frameworks/letta_run.py plan --series realistic --scale S1 --dry-run
+python3 -I bench/memory-frameworks/letta_run.py run --backend inproc-index --root TMP --poll-ms 20 OUT
+sh bench/memory-frameworks/letta_host_smoke.sh ~/e13/kcache/linux-7.3.4 ~/letta/smoke1   # test host
+python3 -I bench/memory-frameworks/letta_run.py repolicy RUN RUN-policy
+```

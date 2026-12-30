@@ -1,0 +1,21 @@
+# Configuration page: Letta Code (ADR-0064 §5)
+
+This page fixes how ADR-0064 configures Letta Code's memory on its two back ends, and the
+document behind each choice. Invitations to review link here. The pin below is phase 2's
+(journal 0399, `letta_select.PIN`), which the campaign re-reads before it runs (ADR-0064 §7).
+Sources are in `docs/references.md` §131. Letta Code itself is not run: its layout and selection
+are read from the pinned release and ported (`letta_select.py`).
+
+| Item | Choice | Why (document) |
+| --- | --- | --- |
+| Release | letta-code **v0.34.130** (2026-12-29), commit `02d303efe664c57042e80932614488447a5b8761`, npm `@letta-ai/letta-code@0.34.130` (integrity in `letta_select.PIN`), and the SHA-256 of every source file read. | Latest release on 2026-12-30. Apache-2.0. |
+| Layout | memfs-v2: one memory directory per space with a root `MEMORY.md` (no front matter). Private spaces have `persona.md` and `human.md` as core memory. Memories are `<space>/notes/<key>.md` below a `notes/MEMORY.md` index. | `detectMemoryFormat`, `isCoreMemoryPath` and `isProjectedMemoryPath` (`src/agent/memory-format.ts`). Every generated file passes the port of `validateMemoryFileFrontmatter`. |
+| Front matter | `name` (the key) and `description`, as `<kind>: <topic>; importance <n>; by <writer>`. Searches are prefixes of the description. | memfs-v2 accepts no other key (`src/memory-frontmatter.ts`). The judge keeps the scenario's logical fields, so this encoding does not change the question asked. |
+| Writes | The whole file, in place (`O_WRONLY|O_CREAT|O_TRUNC`), by the writer's uid. No git commit. | Letta's Write tool, `writeUtf8Text` (`fs.writeFile`). The prompt compiler reads committed files through git; the scenario's trees are not repositories (journal 0399, limitations). |
+| Isolation | The kernel's, on both back ends: each agent's process runs as its user, and private spaces are `0700`, owned by that user. | A local agent's memory is under its user's `~/.letta/agents/<id>/memory`. Letta's cross-agent guard (`src/permissions/cross-agent-guard.ts`) is an application check among one user's agents, not a multi-user model. |
+| Shared spaces | `team`, `ops` and `org` are one shared directory each, with the scenario's owners, modes and ACLs, identical on both back ends. This is the project's layout, not Letta's. | Letta's shared memory is a repository on Letta Cloud, cloned once per agent, with permissions kept by the cloud, and a detach leaves the local clone in place (`managing-shared-memory/SKILL.md`). It needs an account, and ADR-0064 §5 forbids inventing a model in its place. |
+| Plain back end ("Letta's way") | The tree on ext4. A search lists `notes/`, opens and reads every file as the agent's uid, parses the front matter, keeps the matching descriptions, newest first, up to the limit. | The Memory tool's listing (`renderDirectory`, `src/tools/impl/memory.ts`) and `parseFrontmatter`. Finding by content is the model's choice (Grep, Read); this is its deterministic outcome. |
+| MoobFS back end | The same tree on a `moobfs_layer` mount (`domain_depth=1`). The adapter (`bench/agent-trials/letta_adapter.py`) sets `label`, `area`, `name`, `description` and `t` from each file. A search is one `QUERY2` on the space's domain (`moobfs.Domain(backend="kernel")`), never a walk. | ADR-0064 §3. The adapter parses front matter with Letta's parser, YAML block scalars included (maintainer's decision of 2026-12-30). |
+| Watcher | **One watcher per writing user**, running as that user. Each watches the directories it may read and updates the attributes of the files it may write; files of other writers are left to their own watchers. No root process. | Maintainer's decision of 2026-12-30 (journal 0399). The phase-2 smoke ran one root watcher, which is recorded as a cost to remove, not the configuration. Setting a `user.*` attribute needs write permission on the file. |
+| Freshness probe | For the measured campaign: a probe that reads only the changed memory's attribute, every 2 ms. | Maintainer's decision of 2026-12-30. The smoke's 10 ms search probes were slower than the watcher's lag (about 1 ms), so they could not show it. |
+| Not configured | Letta Code sessions, a model, an account, Letta Cloud. | No account or API key is used in ADR-0064 (§7). |

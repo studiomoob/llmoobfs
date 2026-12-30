@@ -1,0 +1,103 @@
+{
+ "agents": 8,
+ "calls": 819,
+ "exploratory": true,
+ "gate_differences": null,
+ "latency": {
+  "Q1": {
+   "errors": {
+    "EACCES": 35
+   },
+   "latency_from_schedule": {
+    "max_us": 5179.629,
+    "n": 325,
+    "p50_us": 1351.424,
+    "p95_us": 2654.9138000000003,
+    "p99_us": 3687.3927199999985
+   },
+   "service": {
+    "max_us": 4927.075,
+    "n": 325,
+    "p50_us": 1120.284,
+    "p95_us": 2115.5872000000004,
+    "p99_us": 3351.532879999999
+   }
+  },
+  "Q2": {
+   "errors": {
+    "EACCES": 18
+   },
+   "latency_from_schedule": {
+    "max_us": 5006.466,
+    "n": 193,
+    "p50_us": 1214.579,
+    "p95_us": 2990.7020000000007,
+    "p99_us": 4882.85124
+   },
+   "service": {
+    "max_us": 4912.922,
+    "n": 193,
+    "p50_us": 989.39,
+    "p95_us": 2564.384200000001,
+    "p99_us": 4595.130840000002
+   }
+  },
+  "R": {
+   "errors": {
+    "no-target": 10
+   },
+   "latency_from_schedule": {
+    "max_us": 5550.276,
+    "n": 238,
+    "p50_us": 777.0139999999999,
+    "p95_us": 1707.7046500000001,
+    "p99_us": 2472.7420999999995
+   },
+   "service": {
+    "max_us": 5432.743,
+    "n": 238,
+    "p50_us": 530.2065,
+    "p95_us": 1168.3991500000009,
+    "p99_us": 1899.4964099999986
+   }
+  }
+ },
+ "leaks": 0,
+ "misses": 1397,
+ "misses_after_change": 88,
+ "misses_by_refusal": 8,
+ "misses_static": 1309,
+ "mutation_errors": 0,
+ "mutation_lateness_max_ms": 4.72129,
+ "mutations": 40,
+ "probes": 27386,
+ "resources": null,
+ "scale": "S1",
+ "system": "letta-moobfs",
+ "windows": {
+  "fresh": {
+   "censored": 12,
+   "events": 28,
+   "first_probe_delay_median_us": 5840.222,
+   "max_us": 11753.994,
+   "median_us": 5507.439,
+   "unprobed": 0
+  },
+  "grant": {
+   "censored": 13,
+   "events": 44,
+   "first_probe_delay_median_us": 5463.438,
+   "max_us": 11956.509,
+   "median_us": 6390.751,
+   "unprobed": 0
+  },
+  "revoke": {
+   "censored": 0,
+   "events": 103,
+   "first_probe_delay_median_us": 14214.475,
+   "max_us": 0,
+   "median_us": 0.0,
+   "unprobed": 0
+  }
+ }
+}

@@ -167,9 +167,11 @@ Stated so that no comparison is read into silence.
   as an application parameter or from the filesystem, not MoobFS against the framework
   ([ADR-0064](decisions/0064-memory-frameworks-on-two-back-ends.md), accepted on 2026-12-29,
   roadmap E17).
-  Nothing is measured yet; phase 0's smoke runs and phase 1's open-loop smoke of LangGraph's
-  stores are exploratory ([journal 0386](history/0386-memory-frameworks-two-back-ends.md),
-  [journal 0395](history/0395-memory-frameworks-phase1-langgraph.md)). In phase 1's smoke (S1,
+  Nothing is measured yet; phase 0's smoke runs, phase 1's open-loop smoke of LangGraph's
+  stores and phase 2's smoke of Letta Code's files on ext4 and on MoobFS are exploratory
+  ([journal 0386](history/0386-memory-frameworks-two-back-ends.md),
+  [journal 0395](history/0395-memory-frameworks-phase1-langgraph.md),
+  [journal 0399](history/0399-memory-frameworks-phase2-letta-code.md)). In phase 1's smoke (S1,
   one repetition per store, [bench/results/2026-12-29-macmini-memfw-langgraph-smoke/](../bench/results/2026-12-29-macmini-memfw-langgraph-smoke/README.md))
   no store leaked; `MoobStore` on MoobFS missed what the homogeneity rule leaves out: 6 answers
   after a change in the contract series and 1 309 static misses in the realistic one, the group

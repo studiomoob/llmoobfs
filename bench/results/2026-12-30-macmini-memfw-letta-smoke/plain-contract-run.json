@@ -1,0 +1,49 @@
+{
+ "agent_uids": [
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008
+ ],
+ "agents": 8,
+ "duration_s": 20.0,
+ "letta_code": {
+  "commit": "02d303efe664c57042e80932614488447a5b8761",
+  "npm_integrity": "sha512-YRTGWbFjR2heqEWiQtltsS1osHFm5Jr4HRQdOwYAOI+LV/+Q9WqskPoBSfNQ/xIsz+30m59e77GyvuO0VFDrNA==",
+  "release": "v0.34.130"
+ },
+ "mutation_rate": 2.0,
+ "open_loop": true,
+ "oracle": "lower kernel",
+ "oracle_policy_disagreements": 0,
+ "probe_events": 121,
+ "probe_period_ns": 10000000,
+ "probe_window_ns": 2000000000,
+ "python": "3.13.5",
+ "rate_per_agent": 5.0,
+ "scale": "S1",
+ "seed": 1,
+ "sequential": false,
+ "series": "contract",
+ "store": "Letta Code memfs-v2 files, Letta's way (walk, read, parse)",
+ "system": "letta-plain",
+ "t0": 15678712511,
+ "t_end": 35686655425,
+ "thread_errors": {},
+ "uname": "Linux virtme-ng 7.3.4-virtme #1 SMP PREEMPT_DYNAMIC Thu Dec 17 20:15:15 -03 2026 x86_64",
+ "users": [
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008
+ ],
+ "watcher": null
+}
