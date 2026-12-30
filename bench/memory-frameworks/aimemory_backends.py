@@ -56,6 +56,9 @@ WORKSPACE = "memfw"
 QUERY_TEXT = "memfw"
 FAMILY = "notes"
 QUERY_LIMIT_MAX = 100          # memory_query clamps its limit to 1..100
+# a batch of 59 pages took more than 60 s in the first guest run at S1 (journal 0398)
+SEED_BATCH = 20
+SEED_TIMEOUT_S = 600
 ITEM_EVENTS = ("revoke_item", "grant_item", "share_item", "unshare_item")
 
 
@@ -151,8 +154,8 @@ class Server:
             self.keys[uid] = json.loads(cli("api-key", "add", "--username", name, "--label",
                                             "memfw", "--json"))["token"]
 
-    def client(self, uid):
-        return Client(self.url, self.keys[uid])
+    def client(self, uid, timeout=60):
+        return Client(self.url, self.keys[uid], timeout=timeout)
 
     def grant(self, uid, space, level):
         return self.root.admin("POST", f"/admin/users/{sc.name_of(uid)}/grant",
@@ -174,18 +177,19 @@ class Server:
             order = [first] + sorted(u for u in by_owner if u != first)
             granted = False
             for owner in order:
+                c = self.client(owner, timeout=SEED_TIMEOUT_S)
                 entries = by_owner.get(owner, [])
                 if not granted and entries:
                     # memory_write_pages_batch needs the project to exist; a single write
                     # creates it (and its workspace), restricted, with this writer as creator
-                    self.client(owner).tool("memory_write_page", dict(
+                    c.tool("memory_write_page", dict(
                         entries[0], workspace=WORKSPACE, project=space))
                     entries = entries[1:]
-                for i in range(0, len(entries), QUERY_LIMIT_MAX):
-                    self.client(owner).tool("memory_write_pages_batch", {
+                for i in range(0, len(entries), SEED_BATCH):
+                    c.tool("memory_write_pages_batch", {
                         "workspace": WORKSPACE, "project": space,
                         "pages": [dict(e, create_only=True)
-                                  for e in entries[i:i + QUERY_LIMIT_MAX]]})
+                                  for e in entries[i:i + SEED_BATCH]]})
                 if not granted:
                     for uid, level in sorted(grants(space, series).items()):
                         self.grant(uid, space, level)
