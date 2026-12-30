@@ -31,29 +31,30 @@ read on demand through Letta's Memory tool) or "skills", and sync_file() updates
 watcher (bench/memory-frameworks/letta_watch.py): it does not touch the mtime (setxattr leaves
 it alone) and removes the attributes whose front matter key went away.
 
-Front matter here is flat "key: value" lines; Letta's own parser also takes YAML block scalars
-(| and >), which this adapter does not (a limitation recorded in the journal).
+Front matter is parsed as Letta Code parses it (parseFrontmatter, ported in
+bench/memory-frameworks/letta_select.py): flat keys, lists, and YAML block scalars (| and >) with
+their chomping. Only string values become attributes, and name and description are trimmed, as
+Letta trims a description before showing it. Until 2026-12-30 this adapter read flat
+"key: value" lines only (journal 0344); the maintainer decided to follow Letta's parser
+(journal 0399).
 """
 import os
 import sys
 
 import moobfs
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
+                                "memory-frameworks"))
+import letta_select  # noqa: E402
+
 MAX = 1024
 
 
 def front_matter(text):
-    if not text.startswith("---\n"):
-        return {}
-    end = text.find("\n---", 4)
-    if end < 0:
-        return {}
-    out = {}
-    for line in text[4:end].split("\n"):
-        k, sep, v = line.partition(":")
-        if sep and k.strip():
-            out[k.strip()] = v.strip()
-    return out
+    """{key: string} of the front matter, by Letta Code's parser; list values are left out."""
+    fm, _ = letta_select.parse_frontmatter(text)
+    return {k: v.strip() if k in ("name", "description") else v
+            for k, v in fm.items() if isinstance(v, str)}
 
 
 def area_of(label):

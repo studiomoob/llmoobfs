@@ -254,6 +254,22 @@ class Adapter(unittest.TestCase):
             tree(d, {"MEMORY.md": "# m\n"})
             self.assertEqual(la.detect_format(d), "memfs-v2")
 
+    def test_block_scalars_as_letta(self):
+        """Maintainer's decision (b) of 2026-12-30, journal 0399: the adapter reads front matter
+        with Letta's parser, so a description written as a YAML block scalar is indexed as Letta
+        shows it, not as "|" or ">"."""
+        la = self.la
+        folded = "---\nname: a\ndescription: >\n  fact: storage;\n  importance 2\n---\nbody\n"
+        a = la.attrs_for("notes/a.md", folded, 1, "memfs-v2")
+        self.assertEqual(a["description"], "fact: storage; importance 2")
+        self.assertEqual(a["description"], ls.description(folded))
+        literal = "---\nname: b\ndescription: |-\n  line one\n  line two\n---\n"
+        self.assertEqual(la.attrs_for("notes/b.md", literal, 1, "memfs-v2")["description"],
+                         "line one\nline two")
+        listy = "---\nname: c\ntags:\n  - x\ndescription: d\n---\n"
+        self.assertNotIn("tags", la.front_matter(listy))
+        self.assertEqual(la.front_matter("no front matter"), {})
+
     @unittest.skipUnless(hasattr(os, "setxattr"), "user xattrs need Linux")
     def test_sync_file(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get("LETTA_XATTR_DIR")) as d:
