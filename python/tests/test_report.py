@@ -28,17 +28,20 @@ NEW = {"flags": u.FLAG_DOMAINS | u.FLAG_QUERY_SCOPED | u.FLAG_QUERY_REPORT}
 class Fake:
     """Answers QUERY2, QUERY2_BATCH and QUERY3 with one result "a" (inode 1), paging pages
     times; sets MOOB_QUERY2_OUT_UNEVALUATED on the replies whose index (in call order, one per
-    request) is in bits; old: refuses MOOB_QUERY2_F_REPORT with EINVAL as an older module;
-    einval: refuses every request."""
+    request) is in bits; unreported: every flagged reply is MOOB_QUERY2_OUT_UNEVALUATED |
+    MOOB_QUERY2_OUT_UNREPORTED, as to a scoped caller that may not list the domain directory;
+    old: refuses MOOB_QUERY2_F_REPORT with EINVAL as an older module; einval: refuses every
+    request. As the module does since review finding F3, out_flags is ignored on input and always
+    written."""
 
-    def __init__(self, bits=(), old=False, einval=False, pages=1):
+    def __init__(self, bits=(), old=False, einval=False, pages=1, unreported=False):
         self.bits, self.old, self.einval, self.pages = set(bits), old, einval, pages
-        self.flags, self.replies = [], 0
+        self.unreported = unreported
+        self.flags, self.replies, self.out_in = [], 0, []
 
     def _one(self, q, size, page):
         self.flags.append(q.flags)
-        if q.out_flags:
-            raise OSError(errno.EINVAL, "out_flags set on input")
+        self.out_in.append(q.out_flags)
         if self.einval or (self.old and q.flags & u.QUERY2_F_REPORT):
             raise OSError(errno.EINVAL, "invalid")
         buf = (size * q.limit).from_address(q.results)
@@ -46,7 +49,10 @@ class Fake:
         q.count, q.truncated = 1, int(page + 1 < self.pages)
         if q.truncated:
             q.cursor[0] = page + 1
-        if q.flags & u.QUERY2_F_REPORT and self.replies in self.bits:
+        q.out_flags = 0
+        if q.flags & u.QUERY2_F_REPORT and self.unreported:
+            q.out_flags = u.QUERY2_OUT_UNEVALUATED | u.QUERY2_OUT_UNREPORTED
+        elif q.flags & u.QUERY2_F_REPORT and self.replies in self.bits:
             q.out_flags = u.QUERY2_OUT_UNEVALUATED
         self.replies += 1
 
@@ -223,6 +229,34 @@ class ScopeReport(unittest.TestCase):
             self.assertIs(sc.last_unevaluated, True)
         self.assertEqual(fake.flags, [u.QUERY2_F_SCOPED | u.QUERY2_F_REPORT])
 
+    def test_unreported_is_unknown(self):
+        """Review finding F2: a caller that may search the domain directory but not list it
+        gets OUT_UNEVALUATED | OUT_UNREPORTED; the library says None (unknown), not True."""
+        fake = Fake(unreported=True, pages=2)
+        with moobfs.Scope(self.tmp, info=NEW) as sc, \
+                mock.patch.object(qm.fcntl, "ioctl", fake), \
+                mock.patch.object(sm, "info_near", return_value=NEW):
+            got = sc.query(Term("k", "exists"))
+            self.assertEqual(len(got), 2)
+            self.assertIsNone(sc.last_unevaluated)
+            self.assertIs(sc.report, True)
+            sc.query(Term("k", "exists"), values=["k"])
+            self.assertIsNone(sc.last_unevaluated)
+        seen = {}
+        with mock.patch.object(qm.fcntl, "ioctl", Fake(unreported=True)):
+            qm.kernel_query(0, [Term("k", "exists")], report=True, seen=seen)
+        self.assertEqual(seen, {"unevaluated": True, "unreported": True})
+
+
+class Paging(Base):
+    def test_library_sends_zero_out_flags(self):
+        """The library builds a fresh request per page: out_flags is 0 on input, whatever the
+        previous reply said (the module ignores it on input since review finding F3)."""
+        fake = Fake(bits={0, 1, 2}, pages=3)
+        self.run_with(fake, lambda: self.d.query(Term("k", "exists")))
+        self.assertEqual(fake.out_in, [0, 0, 0])
+        self.assertIs(self.d.last_unevaluated, True)
+
 
 class FakeDomain:
     answer, unevaluated, backend = [qm.Match("a", 1)], True, "kernel"
@@ -271,6 +305,46 @@ class Server(unittest.TestCase):
         self.assertEqual(FakeDomain.made[-1].mode, "walk")
         self.assertEqual(out["backend"], "walk")
         self.assertNotIn("note", out)
+
+    def test_domain_reused_per_directory(self):
+        """Review finding F4: one Domain per domain directory for the server's life, so that
+        an older module's refusal of the flag is learned once; a new one when the device under
+        the directory changes (a mount there)."""
+        FakeDomain.unevaluated = False
+        os.mkdir(os.path.join(self.tmp, "other"))
+        m = mcp.Memory(self.tmp)
+        before = len(FakeDomain.made)
+        with mock.patch.object(mcp, "Domain", FakeDomain), \
+                mock.patch.object(mcp.Memory, "domain_dir",
+                                  lambda self, d: os.path.join(self.root, d)):
+            m.query("dom", [{"name": "k", "op": "exists"}])
+            first = FakeDomain.made[-1]
+            first.learned = True
+            m.query("dom", [{"name": "k", "op": "exists"}])
+            self.assertEqual(len(FakeDomain.made), before + 1)
+            m.query("other", [{"name": "k", "op": "exists"}])
+            self.assertEqual(len(FakeDomain.made), before + 2)
+            m.query("dom", [{"name": "k", "op": "exists"}])
+            self.assertEqual(len(FakeDomain.made), before + 2)
+            real_stat = os.stat
+            with mock.patch.object(mcp.os, "stat",
+                                   lambda p, *a, **k: os.stat_result(
+                                       tuple(real_stat(p))[:2] + (12345,)
+                                       + tuple(real_stat(p))[3:])):
+                m.query("dom", [{"name": "k", "op": "exists"}])
+            self.assertEqual(len(FakeDomain.made), before + 3)
+            self.assertIsNot(FakeDomain.made[-1], first)
+
+    def test_reused_domain_keeps_the_older_module_memo(self):
+        """With the real Domain and a fake ioctl: the flag is refused once, then not sent."""
+        m = mcp.Memory(self.tmp)
+        fake = Fake(old=True)
+        with mock.patch("moobfs.domain.layer_mounted", return_value=True), \
+                mock.patch.object(qm.fcntl, "ioctl", fake):
+            for _ in range(3):
+                out = m.query("dom", [{"name": "k", "op": "exists"}])
+                self.assertIsNone(out["unevaluated"])
+        self.assertEqual(fake.flags, [u.QUERY2_F_REPORT, 0, 0, 0])
 
     def test_complete_refused_with_a_scope(self):
         with self.assertRaises(SystemExit):

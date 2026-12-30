@@ -239,10 +239,14 @@ def _report_error(report):
 
 
 def _note(seen, q):
-    """Record the reply's MOOB_QUERY2_OUT_UNEVALUATED in seen["unevaluated"] (ORed over calls)."""
+    """Record the reply's MOOB_QUERY2_OUT_UNEVALUATED in seen["unevaluated"] and its
+    MOOB_QUERY2_OUT_UNREPORTED (the kernel did not report the domain to this caller, which may
+    not list the domain directory: unknown) in seen["unreported"], each ORed over calls."""
     if seen is not None:
         seen["unevaluated"] = bool(seen.get("unevaluated")) or \
             bool(q.out_flags & u.QUERY2_OUT_UNEVALUATED)
+        seen["unreported"] = bool(seen.get("unreported")) or \
+            bool(q.out_flags & u.QUERY2_OUT_UNREPORTED)
 
 
 def kernel_page(fd, terms, order=None, cursor=None, limit=u.MAX_LIMIT, stats=None, scoped=False,

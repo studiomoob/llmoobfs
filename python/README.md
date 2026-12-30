@@ -73,7 +73,9 @@ the journals and ADRs named below are in the repository's `docs/`.
   extended ACL, a second hard link) are in no kernel answer. `query()` and `batch()` ask the
   kernel whether the domain holds any (`MOOB_QUERY2_F_REPORT`) and set `last_unevaluated`:
   `True` when the answer may lack files the caller could read, `False` when the kernel says
-  none, `None` when it did not say (the walk answered, a module older than the flag, `find()`).
+  none, `None` when it did not say (the walk answered, a module older than the flag, `find()`,
+  or a `Scope` whose caller may search the domain directory but not list it, to whom the
+  kernel does not report the domain).
   `Domain(path, unevaluated="walk")` answers a reported query from a walk of the directory as
   the caller instead (every file the caller can open and reach, whatever the rule;
   `last_backend` is then `"walk"`), at the cost of that walk; `"ignore"` does not ask. A

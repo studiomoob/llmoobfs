@@ -18,7 +18,9 @@ Files that fail the homogeneity rule (docs/spec-query-v2.md section 3: a team do
 file, an extended ACL, a second hard link) are in no kernel answer. query asks the kernel
 whether the domain holds any (MOOB_QUERY2_F_REPORT, ADR-0063 feature 1) and says so in its
 reply: "unevaluated" is true, with a "note", when the answer may lack files this user could
-read, false when the kernel says none, null when it did not say (an older module, or no layer).
+read, false when the kernel says none, null when it did not say (an older module, no layer, or
+a --scope whose user may search the domain directory but not list it, to whom the kernel does
+not report the domain).
 With --complete, such an answer is replaced by a walk of the domain as this user (moobfs.Domain
 with unevaluated="walk"; "backend": "walk"); not with --scope, whose answers come from the
 kernel only.
@@ -42,6 +44,7 @@ import os
 import stat
 import struct
 import sys
+import threading
 from datetime import datetime
 from typing import Any
 
@@ -179,6 +182,12 @@ class Memory:
         self.read_only, self.complete = read_only, complete
         self.scope = self.scope_name = None
         self._domain_fd = -1
+        # One Domain per domain directory for the server's life, so that what it learned of the
+        # module (an older one that refuses MOOB_QUERY2_F_REPORT or QUERY3) is not asked again at
+        # every query (review finding F4, journal 0393); each with a lock, held while a query
+        # runs and its last_* fields are read, since tool calls may run in threads.
+        self._domains, self._domains_lock = {}, threading.Lock()
+        self._scope_lock = threading.Lock()
         if scope is not None:
             self._open_scope(scope)
 
@@ -223,6 +232,22 @@ class Memory:
             self.close()
             raise SystemExit(f"moobfs.mcp: --scope {scope!r}: the scoped query was refused: "
                              f"{os.strerror(err.errno)}") from None
+
+    def _domain(self, base):
+        """The Domain of the directory base, and its lock: made at the first query on it, and
+        again when the device under base changed (a mount or an unmount there, which may bring
+        another module, or none)."""
+        try:
+            dev = os.stat(base).st_dev
+        except OSError:
+            dev = None
+        with self._domains_lock:
+            entry = self._domains.get(base)
+            if entry is None or entry[0] != dev:
+                entry = (dev, Domain(base, unevaluated="walk" if self.complete else "report"),
+                         threading.Lock())
+                self._domains[base] = entry
+            return entry[1], entry[2]
 
     def domain_dir(self, domain):
         if (not isinstance(domain, str) or not domain or "/" in domain or "\0" in domain
@@ -358,8 +383,12 @@ class Memory:
                 raise ToolError(str(err)) from None
         if not isinstance(limit, int) or limit < 1:
             raise ToolError("limit is a positive integer")
-        d = target if target is not None else \
-            Domain(base, unevaluated="walk" if self.complete else "report")
+        d, lock = (target, self._scope_lock) if target is not None else self._domain(base)
+        with lock:
+            return self._run_query(d, label, built, ordering, limit)
+
+    def _run_query(self, d, label, built, ordering, limit):
+        """d.query() and the reply from it, with d's lock held by the caller."""
         try:
             found = d.query(*built, order=ordering)
         except ValueError as err:

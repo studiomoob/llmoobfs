@@ -92,7 +92,9 @@ class Domain:
           read, at the cost of a walk; last_backend is then "walk".
       "ignore": do not ask (the requests of a module older than the flag).
     last_unevaluated is None when the kernel did not say: the scan answered, unevaluated is
-    "ignore", the module predates the flag (it refused it with EINVAL once; report is then
+    "ignore", the kernel does not report the domain to this caller (a Scope whose caller may
+    search the domain directory but not list it: MOOB_QUERY2_OUT_UNREPORTED), the module
+    predates the flag (it refused it with EINVAL once; report is then
     False and the flag is not sent again), or the call was find(), which does not ask. The
     rule-applying scan leaves the same files out and does not report them.
 
@@ -134,14 +136,16 @@ class Domain:
         module has not refused it, setting last_unevaluated; once without it when the module
         refuses the flag (a module older than ADR-0063 feature 1)."""
         if self.unevaluated != "ignore" and self.report is not False:
-            seen = {"unevaluated": False}
+            seen = {"unevaluated": False, "unreported": False}
             try:
                 out = call(fd, True, seen)
             except q.ReportUnsupported:
                 pass
             else:
                 self.report = True
-                self.last_unevaluated = seen["unevaluated"]
+                # unreported: a scoped caller that may not list the domain directory is not
+                # told (spec-query-v2 section 4.8), so the state is unknown
+                self.last_unevaluated = None if seen["unreported"] else seen["unevaluated"]
                 return out
             # EINVAL with the flag: the same request without it tells an older module from an
             # invalid request (which raises again)

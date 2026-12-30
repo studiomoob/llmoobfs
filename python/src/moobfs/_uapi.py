@@ -22,6 +22,7 @@ QUERY2_VERSION = 2
 QUERY2_F_SCOPED = 0x1             # request flag of spec-query-v2 §4.7 (moobfs.Scope sets it)
 QUERY2_F_REPORT = 0x2             # request flag of spec-query-v2 §4.8 (ADR-0063 feature 1)
 QUERY2_OUT_UNEVALUATED = 0x1      # its reply bit in out_flags
+QUERY2_OUT_UNREPORTED = 0x2       # with it: not reported to this caller, unknown (§4.8)
 QUERY3_VERSION, PROJ_MAX, QUERY3_VALUES_MAX, VALUE_ABSENT = 3, 4, 1 << 20, 0
 PROJ_RESULT_MAX = PROJ_MAX * (4 + VALUE_MAX)
 RES_VALUES_INCOMPLETE = 0x4

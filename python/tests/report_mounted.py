@@ -15,7 +15,9 @@ kernel's answer, while unevaluated="walk" answers from the caller's walk with th
 query(), query(values=...) and batch(), and never with a 0640 file of another uid and group it
 cannot read; unevaluated="ignore" says nothing; a Scope reports the same; the MCP server's
 query says "unevaluated" with a note, and with --complete answers from the walk. Then the files
-are made homogeneous again and every report is False. Prints MOOBFS_REPORT_PYLIB_PASS, or
+are made homogeneous again and every report is False. Last, the domain is closed to 0711: uid
+1001 may search it but not list it, and a Scope on report/sub, and an MCP server with that
+--scope, say None, not known (MOOB_QUERY2_OUT_UNREPORTED, review finding F2). Prints MOOBFS_REPORT_PYLIB_PASS, or
 MOOBFS_REPORT_PYLIB_FAIL and the first difference.
 """
 import os
@@ -117,13 +119,17 @@ def main(mnt):
         os.unlink(theirs)
         os.chmod(mine, 0o644)
         why = as_uid(USER, lambda: checks_open(mnt, dom))
+    if why == "ok":
+        os.chmod(dom, 0o711)
+        why = as_uid(USER, lambda: checks_search_only(mnt, dom))
     if why != "ok":
         print(f"MOOBFS_REPORT_PYLIB_FAIL: {why}")
         return 1
     print("MOOBFS_REPORT_PYLIB_PASS: as uid 1001, Domain (report, walk, ignore; query, values, "
           "batch), Scope and the MCP server (report and --complete) said unevaluated while the "
           "domain held a file failing the rule and not after; the walk added the caller's 0600 "
-          "file and never another uid's 0640 one")
+          "file and never another uid's 0640 one; with the domain at 0711, Scope and the MCP "
+          "server's --scope said None (unreported)")
     return 0
 
 
@@ -143,6 +149,24 @@ def checks_open(mnt, dom):
     out = srv.Memory(mnt).query("report", [{"name": "kind", "op": "==", "value": "note"}])
     if out["unevaluated"] is not False or "note" in out:
         return f"mcp: {out}"
+    return "ok"
+
+
+def checks_search_only(mnt, dom):
+    """The domain at 0711: the caller may search it, not list it, so the kernel does not
+    report it to a scoped request, and the library and the MCP server say None."""
+    with moobfs.Scope(os.path.join(dom, "sub")) as sc:
+        got = paths(sc.query(NOTE))
+        if got != ["c"] or sc.last_unevaluated is not None:
+            return f"scope 0711: {got} unevaluated={sc.last_unevaluated}"
+    m = srv.Memory(mnt, scope="report/sub")
+    try:
+        out = m.query(None, [{"name": "kind", "op": "==", "value": "note"}])
+    finally:
+        m.close()
+    if out["unevaluated"] is not None or "note" in out or \
+            [x["path"] for x in out["matches"]] != ["c"]:
+        return f"mcp --scope 0711: {out}"
     return "ok"
 
 

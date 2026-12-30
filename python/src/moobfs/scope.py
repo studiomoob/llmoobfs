@@ -246,7 +246,9 @@ class Scope(Domain):
         # keeps close() from releasing the descriptor (whose number another open could then
         # take) while the call uses it (journal 0361, review finding R7). last_unevaluated is
         # the domain's (spec-query-v2 section 4.8): it may be True when no such file lies below
-        # the scope.
+        # the scope, and it is None when the caller may search the domain directory but not
+        # list it (the kernel replies MOOB_QUERY2_OUT_UNREPORTED; review finding F2, journal
+        # 0393).
         with self._lock:
             self._check()
             self.last_unevaluated = None
