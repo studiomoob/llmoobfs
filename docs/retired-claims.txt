@@ -915,3 +915,4 @@ the coming harness.
 Debian's 6.12.122 kernel in the matrix | Prepared on a branch
 # 2026-12-30 (journal 0397): the LangGraph series moved into E15's harness on a branch
 its move into E15's harness follows pull request 279
+offline tests, the guest smoke not yet run

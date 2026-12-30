@@ -19,7 +19,11 @@
   `langgraph-sqlite`, `langgraph-postgres` (one `PostgresStore` per agent process) and
   `langgraph-moobfs`, running ADR-0064's scenario with its own probers, gate (against the
   scenario's policy), judge and `judge --policy`; `bench/memory-frameworks/` keeps the scenario
-  and the adapters. Offline tests only; the guest smoke has not run yet.
+  and the adapters. A smoke of the three systems on the test host, S1, both series, one repetition each:
+  no leak, no revocation window, MoobFS's misses as in journal 0395
+  (`bench/results/2026-12-30-macmini-compare-langgraph-smoke/`). The phase 1 smoke judged
+  again gives the published numbers; the SQL, FUSE, Qdrant and journal 0395 smokes could not
+  be judged again (their raw runs were deleted).
 
 - **Kernel correction: errors while a query checks its results** (ADR-0065 option E, issue
   [#269](https://github.com/studiomoob/llmoobfs/issues/269), journal 0392): the per-result check

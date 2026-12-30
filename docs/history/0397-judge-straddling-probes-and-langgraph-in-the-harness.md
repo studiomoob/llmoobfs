@@ -1,14 +1,16 @@
 # 0397 — The judge leaves out probes that straddle the next change; LangGraph's stores as systems of the comparison harness
 
-Started: 2026-12-30, 06:51 Brasília time. Ended: 2026-12-30, 07:05 Brasília time (both read
+Started: 2026-12-30, 06:51 Brasília time. Ended: 2026-12-30, 07:05 Brasília time for the code; the host runs of the dated section
+ended at 08:10 and this record at 08:12 (both read
 from `TZ=America/Sao_Paulo date`). Recorded: calendar time of one subagent session; that is
 calendar time, not effort. Estimates: the judge's fix S; the move of the series into the
 harness is part of ADR-0064 phase 1 (M), of which this is the harness side without its guest
 smoke.
 
 Status: **implemented on a local branch, not pushed, no pull request**. Branch
-`claudiofp/compare-judge-memfw`, from `origin/main` `aef9086d`. Offline tests only; no run on
-Linux, no guest smoke (below). Every result of the series stays exploratory.
+`claudiofp/compare-judge-memfw`, from `origin/main` `aef9086d`. Offline tests, then (dated
+section below) a Linux smoke of the three systems and a re-judging of what survived on the
+test host. Every result of the series stays exploratory.
 
 Written by Claude Code, an AI assistant working as a subagent of the maintainer's coordinating
 session. No person reviewed the code or this record.
@@ -125,10 +127,53 @@ host):
   and the sync agent's delay), not to probes near the next change, so they are likely to stay;
   not verified against the raw probes.
 
+## Dated section, 2026-12-30: Linux smoke and re-judging on the test host
+
+Approved by the maintainer through the coordinating session. Run from `~/judge` on the test
+host (a `git archive` of this branch at `40629b01`), under the host's shared VM lock, on CPUs 0
+to 3: a hashed venv from `requirements-langgraph.txt`, PostgreSQL 17.12 in a container by the
+digest of journal 0395, then both series of `langgraph-sqlite` and `langgraph-postgres` on the
+host and of `langgraph-moobfs` in a guest (`host-smoke.sh` with `CMCP_PY`), with journal 0395's
+settings (`--scale S1 --agents 8 --rate 5 --mut-rate 2 --duration 20 --probe-period-ms 10
+--probe-window-s 2`). The lock was taken at 07:55 and the runs ended at 08:10 Brasília time.
+Results and their table: `bench/results/2026-12-30-macmini-compare-langgraph-smoke/`.
+
+- **Every run ended**, exit 0, 819 calls, 36 or 40 mutations, no mutation error, no lost
+  probe event, no failed process; dmesg in the guest without BUG, WARNING or Oops. Neither risk
+  named under Limitations showed: no lazy import failed after the children changed user, and no
+  `database is locked` reached a SQLite process. Nothing needed a fix.
+- **0 leaks in all eight judgements** (six runs, and the two MoobFS runs against the policy).
+  **Revocation windows 0** everywhere. Straddling probes left out: 1, 0, 5, 1 in the app runs,
+  0 on MoobFS.
+- Gate: 0 differences on the app back ends and on MoobFS's contract series; 24 on MoobFS's
+  realistic series (every member of `team` and `ops` misses the group spaces' memories written
+  by others: the homogeneity rule, ADR-0063), recorded with `--gate report`.
+- MoobFS's misses are journal 0395's: contract 6; realistic 1 363 by the kernel (1 309 static),
+  1 370 by the policy.
+- Q2 latency from schedule, p50 / p95: SQLite 38.8 / 1 481.8 and 37.7 / 3 753.6 ms, Postgres
+  8.0 / 17.0 and 7.9 / 30.8 ms, MoobFS 1.4 / 3.2 and 1.2 / 3.0 ms. With 17 processes on one
+  file SQLite is the bottleneck (a grant window of 1.5 s and the mutator up to 1.95 s late in
+  the realistic run); Postgres without journal 0395's single lock answers in 8 ms against
+  27–29 ms there. The MoobFS mutator ran up to 1.06 s late (nine helpers asked before and after
+  each call on 4 vCPUs shared with 16 processes). Not a comparison.
+
+**Re-judged with the new judge:**
+
+- `2026-12-28-macmini-compare-mcp-smoke` (journal 0379): its raw runs were still in
+  `~/harness1/out5/` (matched by calls, probes and mutations). Judged again on copies: both
+  `judgement.json` files identical to the published ones; no probe straddled. Dated note
+  added.
+- `2026-12-28-macmini-compare-mcp-sql-smoke`, `-fuse-smoke`, `2026-12-29-macmini-compare-qdrant-smoke`
+  and `2026-12-29-macmini-memfw-langgraph-smoke`: **could not be re-judged**; their raw
+  directories had been deleted from the host earlier the same day. Dated notes say so; their
+  numbers stay as published, with the earlier note on what would change.
+- Letta's smoke runs (`~/letta/smoke1`, another branch, not on `main`): judged again on copies
+  for that branch's information; leaks 0 and revocation windows 0 in all eight judgements;
+  straddling probes 1, 1, 3, 0 in the four runs. Their results are that branch's to publish.
+
 ## Limitations
 
-- No run on Linux: `langgraph-sqlite`, `langgraph-postgres` and `langgraph-moobfs` have not run
-  with LangGraph, nor in a guest. The stand-in proves the process plumbing, not the stores.
+- One repetition per system and series, S1, 20 s: a smoke, not a measurement.
 - `SqliteStore` is opened by up to 17 processes on one file with SQLite's default rollback
   journal and the 5 s busy timeout; contention there is part of what it measures, but a
   `database is locked` error would end a child.
@@ -152,15 +197,15 @@ The maintainer accepted the three recommendations of this journal on 2026-12-30:
 
 ## Next steps
 
-- On the test host, the app systems (`VENV` from `requirements-langgraph.txt`; `MEMFW_PG` an
+- (Done on 2026-12-30, dated section above.) On the test host, the app systems (`VENV` from `requirements-langgraph.txt`; `MEMFW_PG` an
   empty database per run), both series:
   `VENV/bin/python -I bench/compare-mcp/harness.py run --system langgraph-sqlite --scale S1
   --agents 8 --rate 5 --mut-rate 2 --duration 20 --probe-period-ms 10 --probe-window-s 2
   --state NEW --out RUN` (and `langgraph-postgres`, and `--overlay realistic`).
-- In a guest: `CMCP_PY=VENV/bin/python CMCP_ARGS="--agents 8 --rate 5 --mut-rate 2 --duration 20
+- (Done.) In a guest: `CMCP_PY=VENV/bin/python CMCP_ARGS="--agents 8 --rate 5 --mut-rate 2 --duration 20
   --probe-period-ms 10 --probe-window-s 2 --overlay contract" sh bench/compare-mcp/host-smoke.sh
   ~/e13/kcache/linux-7.3.4 OUT langgraph-moobfs`, then `harness.py judge --policy COPY
   OUT/run-langgraph-moobfs`; the same with `--overlay realistic`.
-- Judge again the raw run directories still on the test host (journal 0395's `~/memfw1/smoke/`
+- (Done for what survived; the rest was deleted.) Judge again the raw run directories still on the test host (journal 0395's `~/memfw1/smoke/`
   and the harness smokes) with the new judge, and replace the dated notes' "would" with
   numbers.
