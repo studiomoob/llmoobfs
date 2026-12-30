@@ -3547,10 +3547,9 @@ Numbered 131 because the branches running at the same time take the numbers befo
 
 ## 128. Agent memory frameworks, phase 3: ai-memory by option C and option A (ADR-0064, journal 0398)
 
-Numbered 128 because §124, §125 and §127 are taken on other open branches on 2026-12-30 and
-§126 may be taken by the Letta Code branch (journal 0399); renumber on rebase if two branches
-collide. Read on 2026-12-30 from the pinned release, its tag's sources and the binary run on the
-test host.
+Numbered 128 on 2026-12-30: §127 is the judge's (journal 0397) and §131 the Letta Code
+branch's (journal 0399). Read on 2026-12-30 from the pinned release, its tag's sources and the
+binary run on the test host.
 
 - ai-memory, <https://github.com/akitaonrails/ai-memory> (MIT), release
   [v3.8.4](https://github.com/akitaonrails/ai-memory/releases/tag/v3.8.4), commit
