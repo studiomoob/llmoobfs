@@ -344,8 +344,8 @@ MOOB_ONLY="<steps>" make vm-test`; `MOOB_KASAN_KERNEL=<6.12|7.3.4> MOOB_ONLY="<s
 vm/kasan-local.sh`). Trees: `cabb0686` is this branch with F2, F3 and F4; `8d5f48b8` is
 `claudiofp/adr0063-feature1-f1` with F1's code and test on top (its documentation commit came
 after the runs and changes no code; the branch was then rebased, unpublished, on this
-journal's commit, which gave its code commits new names, `f9515476` and `ca1e1b27`, with the
-same files as `8d5f48b8`). Negative trees carry one uncommitted change each to
+journal's commits, which renamed its commits; `git diff 8d5f48b8 claudiofp/adr0063-feature1-f1 --
+layer tests vm include python` is empty). Negative trees carry one uncommitted change each to
 `layer/`, never committed. Times are Brasília calendar time.
 
 | Run | Kernel | Steps | Tree | Start–end | Result |
