@@ -110,10 +110,10 @@ class Plain(unittest.TestCase):
     def test_caller_walk(self):
         # rule=False (ADR-0063 feature 1): the caller's own walk takes what the rule leaves
         # out but the caller can read, and still nothing it cannot open or list
+        os.chmod(self.dom, 0o755)                 # before publishing: files get 0644
         moobfs.publish(self.dom, "shared", b"", {"k": 1})
         tight = moobfs.publish(self.dom, "tight", b"", {"k": 1})
         os.chmod(tight, 0o600)                    # fails the rule in a 0755 domain
-        os.chmod(self.dom, 0o755)
         linked = moobfs.publish(self.dom, "linked", b"", {"k": 1})
         os.link(linked, os.path.join(self.dom, "a-second-name"))
         closed = os.path.join(self.dom, "closed")

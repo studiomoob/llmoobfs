@@ -113,7 +113,8 @@ class ScopedServer(unittest.TestCase):
         self.assertEqual(out["matches"], [{"path": "a/one.md", "ino": 1}])
         self.assertEqual(out["backend"], "kernel")
         self.assertEqual({fd for fd, _, _ in fake.calls}, {m.scope.fd})
-        self.assertTrue(all(f == moobfs._uapi.QUERY2_F_SCOPED
+        # Scope's default unevaluated="report" asks for the signal (ADR-0063 feature 1)
+        self.assertTrue(all(f == moobfs._uapi.QUERY2_F_SCOPED | moobfs._uapi.QUERY2_F_REPORT
                             for _, _, flags in fake.calls for f in flags))
         for err, text in ((errno.ENOENT, "removed"), (errno.EACCES, "permission denied"),
                           (errno.ENOTTY, "not served"), (errno.EOPNOTSUPP, "off"),

@@ -203,6 +203,22 @@ The maintainer approved opening the pull request before a human review of the co
 - Not run: the full `make vm-test`, the full KASAN suite (once per batch, before publication),
   fstests, CI.
 
+## Note (2026-12-30, CI of pull request 286)
+
+The job "Tools and sanitizers" (`make pylib-test`) failed on pull request 286 with two Linux-only
+tests that the offline run on macOS skips, both errors in the tests added by this branch, not in
+the library:
+
+- `test_linux.Plain.test_caller_walk` made the domain 0755 only after publishing `shared`, so
+  `shared` kept the 0600 mode computed for the 0700 domain and the rule left it out (`[]`, not
+  `["shared"]`). The test now changes the domain's mode before publishing.
+- `test_mcp_scope.ScopedServer.test_query_is_scoped` still expected the flags to be exactly
+  `MOOB_QUERY2_F_SCOPED`; with `Scope`'s default `unevaluated="report"` they are
+  `F_SCOPED | F_REPORT`. The test now expects both.
+
+Rerun on the Mac mini (Debian, Python 3.13, the library from `src`, no module mounted):
+`python3 -I -m unittest discover -s tests`, 171 tests, OK, 21 skipped. Fixed with Claude Code.
+
 ## Next steps
 
 - Review by the maintainer, and the decisions above confirmed or changed; then sign-off and
