@@ -1,0 +1,56 @@
+{
+ "falkordb_client": "1.8.2",
+ "graphiti_core": "1.0.1",
+ "memories": 60,
+ "space": "team",
+ "variants": [
+  {
+   "errors": {},
+   "prompts": {
+    "You are a fact deduplication assistant. NEVER mark facts as ": 3,
+    "You are an entity deduplication assistant. NEVER fabricate e": 56
+   },
+   "search": {
+    "kind": "fact",
+    "returned": 0,
+    "written_of_kind": 0
+   },
+   "variant": "constant",
+   "writes": 60,
+   "writes_needing_llm": 59,
+   "writes_without_llm": 1
+  },
+  {
+   "errors": {},
+   "prompts": {
+    "You are a fact deduplication assistant. NEVER mark facts as ": 46,
+    "You are an entity deduplication assistant. NEVER fabricate e": 13
+   },
+   "search": {
+    "kind": "fact",
+    "returned": 0,
+    "written_of_kind": 0
+   },
+   "variant": "hashed",
+   "writes": 60,
+   "writes_needing_llm": 59,
+   "writes_without_llm": 1
+  },
+  {
+   "errors": {},
+   "prompts": {
+    "You are a fact deduplication assistant. NEVER mark facts as ": 25,
+    "You are an entity deduplication assistant. NEVER fabricate e": 13
+   },
+   "search": {
+    "kind": "fact",
+    "returned": 3,
+    "written_of_kind": 3
+   },
+   "variant": "opaque",
+   "writes": 60,
+   "writes_needing_llm": 38,
+   "writes_without_llm": 22
+  }
+ ]
+}

@@ -3585,3 +3585,57 @@ binary run on the test host.
   called in process); `bench/memory-frameworks/openloop.py` (journal 0395: `Prober`, `Agent`,
   `events`), `memfw.py` (`plan`, `judge_op`, `typed_attrs`, `repolicy`) and
   `bench/compare-mcp/judge.py`, all used unchanged from `main` at `aef9086d`.
+
+## 133. Agent memory frameworks, phase 4: mem0 hybrid, and Graphiti's add_triplet (ADR-0064, journal 0401)
+
+Number 133 was given to this branch so that it does not collide with §124 to §132 on other open
+branches of 2026-12-30. Read on 2026-12-30 in the pinned sources installed on the test host
+(`requirements-mem0.txt`, `requirements-graphiti.txt`) unless a link says otherwise.
+
+- mem0, `mem0ai` 2.2.1, <https://github.com/mem0ai/mem0> (Apache-2.0), read in the installed
+  package: `mem0/memory/main.py` (`Memory.__init__`: the embedder, vector store and LLM built
+  from the configuration, the SQLite history; `add` with `infer=False` storing each message as
+  given through `_create_memory`; `search` requiring `user_id`, `agent_id` or `run_id` in
+  `filters`, `threshold` 0.1 by default, an over-fetch of `max(4 × top_k, 60)`, then
+  `score_and_rank`; `get`, `get_all`, `update` with `metadata` keeping identity keys, `delete`),
+  `mem0/vector_stores/qdrant.py` (`_create_filter`: equality, a list as `MatchAny`, operators
+  `in`, `nin`, `gt` and others; payload indexes on `user_id`, `agent_id`, `run_id`, `actor_id`
+  for a server only; BM25 through fastembed when installed), `mem0/utils/factory.py` (the fixed
+  provider lists of `EmbedderFactory` and `LlmFactory`, `register_provider` for LLMs only),
+  `mem0/embeddings/configs.py` and `mem0/llms/configs.py` (provider names validated against
+  those lists), `mem0/embeddings/mock.py` (`MockEmbeddings`, a constant 10-dimensional vector),
+  `mem0/llms/lmstudio.py` and `mem0/embeddings/lmstudio.py` (an OpenAI client on a base URL,
+  no network at construction), `mem0/memory/setup.py` (`MEM0_DIR`, created at import),
+  `mem0/memory/storage.py` (`SQLiteManager` and its lock), `mem0/utils/spacy_models.py`,
+  `lemmatization.py`, `entity_extraction.py` (spaCy optional, a fallback when it is absent),
+  `mem0/utils/scoring.py` (`score_and_rank`: the threshold gates the semantic score).
+- `qdrant-client` 1.21.0, <https://github.com/qdrant/qdrant-client> (Apache-2.0), used through
+  mem0's provider (`QdrantClient(host, port, api_key, https)`), not read further. The Qdrant
+  server binary and its image are §122's (journal 0391), the same digest and SHA-256.
+- Graphiti, `graphiti-core` 1.0.1, <https://github.com/getzep/graphiti> (Apache-2.0), read in the
+  installed package: `graphiti_core/graphiti.py` (`Graphiti.__init__`: a default
+  `OpenAIClient`, which refuses to start without credentials, when no `llm_runtime` is given;
+  `add_triplet`: name embeddings, `resolve_extracted_nodes` for a node whose uuid is not in the
+  group, `gather_edge_candidates`, `resolve_extracted_edge`, then `add_nodes_and_edges_bulk`),
+  `graphiti_core/utils/maintenance/edge_operations.py` (`_dedupe_extracted_edge`: with no
+  related and no invalidation candidate, only `_extract_edge_timestamps`, which returns early
+  when `valid_at` is set; otherwise `decide_edge_against_candidates`, whose only path without a
+  model call is a candidate with the same endpoints and the same normalized fact, and which
+  calls the prompt `dedupe_edges.resolve_edge` in every other case; `gather_edge_candidates`:
+  two hybrid searches, BM25 and cosine, in the edge's group),
+  `graphiti_core/utils/maintenance/node_operations.py` (`resolve_nodes_with_candidates`:
+  identity rule, similarity rule, then the LLM for the nodes left), `graphiti_core/llm_client/`
+  (`LLMClient._generate_response`, `LLMRuntime`, `LLMTransport.model`), `embedder/client.py`
+  and `cross_encoder/client.py` (the abstract clients), `search/search_filters.py`
+  (`SearchFilters`: node labels, edge types, dates, uuids; no filter on an edge's own
+  attributes), `search/search_config_recipes.py` (`EDGE_HYBRID_SEARCH_RRF`),
+  `driver/falkordb_driver.py` (`FalkorDriver(host, port, database)`),
+  `telemetry/telemetry.py` (`GRAPHITI_TELEMETRY_ENABLED`).
+- FalkorDB, <https://github.com/FalkorDB/FalkorDB> (the server's licence was not read in this
+  session; the Python client is `falkordb` 1.8.2): the image `falkordb/falkordb:latest` of
+  2026-12-30, digest
+  `sha256:3a6c93812690b582ce53557111b00511f678c7a00537c2b3743d11635b1e86e6` (graph module
+  version 60402, Valkey 9.2.2, from `MODULE LIST` and `redis-server --version` in the
+  container), run on the test host's loopback for `graphiti_probe.py` only.
+- pip-tools 7.7.0, <https://github.com/jazzband/pip-tools> (BSD-3-Clause): `pip-compile
+  --generate-hashes --strip-extras --allow-unsafe`, as for §125's LangGraph requirements.

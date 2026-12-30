@@ -35,6 +35,8 @@ above was not extended for them.
 | [`2026-12-30-macmini-compare-langgraph-smoke`](2026-12-30-macmini-compare-langgraph-smoke/README.md) | Smoke of the harness's `langgraph-sqlite`, `langgraph-postgres` and `langgraph-moobfs` (ADR-0064 §6), both series, S1, one repetition each, exploratory | 0397 |
 | [`2026-12-30-macmini-memfw-letta-smoke`](2026-12-30-macmini-memfw-letta-smoke/README.md) | Smoke of Letta Code's memfs-v2 files on plain ext4 (Letta's way) and on MoobFS with a watcher (ADR-0064 phase 2), both series, S1, one repetition each, exploratory | 0399 |
 | [`2026-12-30-macmini-memfw-aimemory-smoke`](2026-12-30-macmini-memfw-aimemory-smoke/README.md) | Smoke of ai-memory's own server (ADR-0064 phase 3): its default back end, option C (a grant sidecar, reads through `moobfs.mcp` as each uid) and option A once, both series, S1, one repetition each, exploratory | 0398 |
+| [`2026-12-30-macmini-memfw-mem0-smoke`](2026-12-30-macmini-memfw-mem0-smoke/README.md) | Smoke of mem0 on its app back end and as a MoobFS hybrid (read paths `pre` and `post`), ADR-0064 phase 4, both series, S1, one repetition each, exploratory | 0401 |
+| [`2026-12-30-macmini-memfw-graphiti-smoke`](2026-12-30-macmini-memfw-graphiti-smoke/README.md) | Not a smoke: the probe of Graphiti's `add_triplet` without an LLM (ADR-0064 phase 4), which stopped the Graphiti series, exploratory | 0401 |
 
 The weekly benchmark workflow (`.github/workflows/bench.yml`, journal 0238) does not add
 campaigns here: its results stay Actions artifacts (`bench-ondemand-<fs>`, 90 days), since they

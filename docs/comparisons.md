@@ -183,6 +183,13 @@ Stated so that no comparison is read into silence.
   missed; removing a member took up to 62 ms to reach MoobFS's answers (the sidecar's 50 ms
   poll), against 0 on ai-memory's own store. ai-memory has no permission on one page, so the
   scenario's item rules are lost on both back ends.
+  case). The application stores missed nothing.
+  Phase 4's smoke of mem0 (S1, one repetition, [journal 0401](history/0401-memory-frameworks-phase4-mem0-graphiti.md),
+  [bench/results/2026-12-30-macmini-memfw-mem0-smoke/](../bench/results/2026-12-30-macmini-memfw-mem0-smoke/README.md)),
+  exploratory: no leak on either back end; the MoobFS hybrid that asks QUERY2 first missed
+  what `MoobStore` misses, the one that opens mem0's candidates as the caller did not, and
+  neither covers the vector store itself. Graphiti was not run: its `add_triplet` asked an LLM
+  for 59 of 60 writes of one space ([bench/results/2026-12-30-macmini-memfw-graphiti-smoke/](../bench/results/2026-12-30-macmini-memfw-graphiti-smoke/README.md)).
 - **Permission changes under load.** No series has measured how long a `chmod` or an ACL change
   takes to reach the answers, on MoobFS or on any alternative. The harness's smokes record
   revocation and grant windows (below), exploratory only, with a resolution of several

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Memory frameworks, phase 4: mem0, and Graphiti stopped** (ADR-0064, roadmap E17, journal
+  0401; exploratory). `bench/memory-frameworks/mem0_run.py` runs mem0 (`mem0ai` 2.2.1, Qdrant
+  1.21.0, `MockEmbeddings`, `infer=False`, no LLM or API key) in the LangGraph series' scenario,
+  open loop, probers and policy oracle: on its app back end, with the LangGraph series'
+  authorization function, and as a MoobFS hybrid (vectors in Qdrant, one file per memory with
+  its metadata and permission) with two read paths, QUERY2 first (`pre`) or mem0 first with an
+  `open` of each candidate as the caller (`post`). Requirements pinned by SHA-256; a
+  configuration page; offline tests. A guest smoke at S1: no leak, revocation windows zero;
+  `pre` misses what `MoobStore` misses, `post` has no homogeneity misses; both lose a revoked
+  member's own memories and refuse an item shared by ACL to its reader's search; the vector
+  store stays outside the kernel's permission. `graphiti_probe.py` showed that Graphiti's
+  `add_triplet` (`graphiti-core` 1.0.1, FalkorDB) asks an LLM for 59 of 60 writes of one
+  space, so the Graphiti series stops there.
+
 - **Comparisons page brought up to the harness's phases 1 to 4** (journal 0396; documentation
   only). `docs/comparisons.md` and the site's comparisons page, in English and Portuguese, now
   list the seven systems of `bench/compare-mcp/` on `main` (floor, MoobFS, two SQL, two FUSE,
