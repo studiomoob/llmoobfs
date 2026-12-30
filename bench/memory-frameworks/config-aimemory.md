@@ -76,4 +76,5 @@ the group `all` (2300), since one umask cannot give public pages 0644 and the ot
 - Whether the mutation rate of 1/s (ADR-0064 §2) suits a server whose write call takes about
   0.8 s in the test guest (its git checkpoint of the wiki after each write).
 - Whether option C's sidecar should learn grant changes from a notification rather than a
-  poll of `GET /admin/projects/grants` (50 ms here); ai-memory 3.8.4 documents none.
+  poll of `GET /admin/projects/grants` (50 ms here); the documents read for this series
+  (references §128) name no such notification.
