@@ -17,7 +17,11 @@ their own uids:
 - **typed attributes.** Each page's front matter is copied into MoobFS attributes:
   `kind` -> `v.kind` (string), and every tag `name=value` -> `v.<name>` (a double when the
   value is a number, else a string). This is the adapter's convention, not ai-memory's.
-- **grants.** It polls ai-memory's `GET /admin/projects/grants` (root bearer) every period.
+- **grants.** It polls ai-memory's `GET /admin/projects/grants` every period. That route is
+  root-only in 3.8.4 (`require_root`; its users are root or plain users, with no read-only
+  tier), so the sidecar holds the root bearer: a limitation, recorded in journal 0398. An
+  `open` project (`"open": true` in the configuration; the project listing does not carry the
+  mode) reaches every user, so its group is its whole rule and it gets no ACL.
   A member of a project's group who holds no grant on it gets a deny entry `u:<uid>:---` on the
   project directory; a user granted beyond the group gets `u:<uid>:r-x` on the directory and
   `u:<uid>:r--` on each page (ACLs break the homogeneity rule: MoobFS leaves those files out of
@@ -30,7 +34,7 @@ Every action is logged as a JSON line with CLOCK_MONOTONIC and CLOCK_REALTIME st
     aimemory_sidecar.py CONFIG.json LOG.jsonl
 
 CONFIG: {"wiki", "workspace", "url", "token_file", "poll_ms", "file_mode", "dir_mode",
-"users": {name: uid}, "projects": {name: {"gid": gid, "members": [uid...]}}}
+"users": {name: uid}, "projects": {name: {"gid": gid, "members": [uid...], "open": bool}}}
 
 On start it waits until every configured project has its directory, mirrors everything once,
 prints "SIDECAR ready" and then follows inotify events and the grants until SIGTERM. Linux,
@@ -236,7 +240,9 @@ class Sidecar:
             d = self.dirs.get(project)
             if d is None:
                 continue
-            want = acl_plan(spec["members"], granted.get(project, set()) | everywhere)
+            # an open project reaches every user: its group (`all`) is the whole rule
+            want = (([], []) if spec.get("open") else
+                    acl_plan(spec["members"], granted.get(project, set()) | everywhere))
             if self.applied.get(project) == (tuple(want[0]), tuple(want[1])):
                 continue                # the first poll sets every project once
             deny, allow = want

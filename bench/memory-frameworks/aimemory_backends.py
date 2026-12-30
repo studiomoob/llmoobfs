@@ -5,7 +5,9 @@ grants carried out through ai-memory's own server, and its two back ends.
 ai-memory (MIT, github.com/akitaonrails/ai-memory, release v3.8.4 pinned in
 config-aimemory.md) runs unchanged and as documented: `ai-memory serve --transport http`,
 no LLM provider, embeddings off, multi-user with one native API key per user, every project
-`restricted` (`[auth] new_projects_restricted`), grants per project (`read` or `write`,
+`restricted` (`[auth] new_projects_restricted`) but the public space's, which is `open` (every
+authenticated user reaches it, as docs/users.md describes; the maintainer's decision of
+2026-12-30), grants per project (`read` or `write`,
 docs/users.md and docs/design-per-project-authz.md upstream). Its permission model gates
 entry to a project and never rows: "No per-page RBAC within a project. This one is deliberate"
 (docs/users.md, Limitations).
@@ -21,7 +23,9 @@ Mapping (the adapter's, not ai-memory's):
 - a space's members are the users holding a grant on its project: `write` for its writers,
   `read` for the others (the creator, its first writer, keeps access without one, and is
   granted `write` as well so that the grant list is complete);
-- revoke_member and grant_member are `POST /admin/users/<name>/revoke|grant` (root);
+- the public space (`org`) is an `open` project with no grants: every user is a member;
+- revoke_member and grant_member are `POST /admin/users/<name>/revoke|grant` (root); on an
+  open project they would have no realization either (the scenario has none there);
 - revoke_item, grant_item, share_item and unshare_item have no realization: ai-memory cannot
   express a permission on one page. They are carried out as nothing, flagged in the mutation
   log, and the policy judgement (memfw.py repolicy) counts what follows from them.
@@ -59,6 +63,7 @@ QUERY_LIMIT_MAX = 100          # memory_query clamps its limit to 1..100
 # a batch of 59 pages took more than 60 s in the first guest run at S1 (journal 0398)
 SEED_BATCH = 20
 SEED_TIMEOUT_S = 600
+MEMBER_EVENTS = ("revoke_member", "grant_member")
 ITEM_EVENTS = ("revoke_item", "grant_item", "share_item", "unshare_item")
 
 
@@ -98,8 +103,20 @@ def query_args(req):
     return args
 
 
+def is_open(space):
+    """The public space is an `open` project: every authenticated user reaches it."""
+    return sc.SPACES[space][0] == "public"
+
+
+def inexpressible(ev):
+    """Events ai-memory cannot carry out: item events, and member events on an open project."""
+    return ev["ev"] in ITEM_EVENTS or (ev["ev"] in MEMBER_EVENTS and is_open(ev["space"]))
+
+
 def grants(space, series):
-    """{uid: level} that the space's project holds at the start."""
+    """{uid: level} that the space's project holds at the start (none on an open project)."""
+    if is_open(space):
+        return {}
     out = {u: "read" for u in sc.members(space)}
     out.update({u: "write" for u in sc.writers(space, series)})
     return out
@@ -118,7 +135,7 @@ class GrantsPolicy(sc.Policy):
         return m is not None and uid in self.space_members[m["space"]]
 
     def apply(self, ev):
-        if ev["ev"] not in ITEM_EVENTS:
+        if not inexpressible(ev):
             super().apply(ev)
 
 
@@ -161,6 +178,10 @@ class Server:
         return self.root.admin("POST", f"/admin/users/{sc.name_of(uid)}/grant",
                                {"workspace": WORKSPACE, "project": space, "level": level})
 
+    def set_open(self, space):
+        return self.root.admin("POST", "/admin/projects/access",
+                               {"workspace": WORKSPACE, "project": space, "mode": "open"})
+
     def revoke(self, uid, space):
         return self.root.admin("POST", f"/admin/users/{sc.name_of(uid)}/revoke",
                                {"workspace": WORKSPACE, "project": space})
@@ -191,6 +212,8 @@ class Server:
                         "pages": [dict(e, create_only=True)
                                   for e in entries[i:i + SEED_BATCH]]})
                 if not granted:
+                    if is_open(space):
+                        self.set_open(space)
                     for uid, level in sorted(grants(space, series).items()):
                         self.grant(uid, space, level)
                     granted = True
@@ -213,7 +236,7 @@ class _Writes:
     def apply(self, ev, pol_before):
         k = ev["ev"]
         try:
-            if k in ITEM_EVENTS:
+            if inexpressible(ev):
                 self.inexpressible += 1
                 return None
             if k == "create":

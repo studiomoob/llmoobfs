@@ -37,12 +37,13 @@ documented").
 | --- | --- |
 | a space | a project of the workspace `memfw` |
 | a memory `<space>/<key>.json` | the page `notes/<key>.md`; `kind` is ai-memory's `kind`; `topic`, `importance` and `writer` are tags `name=value`; the body starts with the word `memfw` |
+| the public space (`org`) | an `open` project, which every authenticated user reaches (`POST /admin/projects/access`, mode `open`, after its first page); no grants (the maintainer's decision of 2026-12-30) |
 | a space's members | users holding a grant on the project: `write` for its writers, `read` for the other members; the creator (the space's curator, who writes first) also holds `write` |
 | Q1, Q2 | `memory_query` with the project, the query `memfw` (an empty query answers nothing), `kind`, and `tag` `topic=<topic>` for Q2; the limit is clamped to 100 by the server (Q2's 1000 becomes 100; no answer at S1 is that long) |
 | R | `memory_read_page` |
 | create, update | `memory_write_page` (the seeding uses `memory_write_pages_batch`, 20 pages a call; the server takes at most 100) |
 | forget | `memory_delete_page` |
-| revoke_member, grant_member | `POST /admin/users/<name>/revoke`, `.../grant` (root) |
+| revoke_member, grant_member | `POST /admin/users/<name>/revoke`, `.../grant` (root); on an open project nothing (the scenario has no member event there) |
 | revoke_item, grant_item, share_item, unshare_item | **nothing**: "No per-page RBAC within a project. This one is deliberate" (`docs/users.md`, Limitations). The events are logged as inexpressible and counted by the policy judgement. |
 
 ## The two back ends and option A
@@ -55,7 +56,8 @@ documented").
   setgid and mode 2750, each page that group and mode 0640, and its fields as typed
   attributes (`kind` and the `name=value` tags); it polls `GET /admin/projects/grants` every
   50 ms and mirrors a member without a grant as an ACL entry `u:<uid>:---` on the project
-  directory. The agents read and query with moobfs.mcp's tool code (`moobfs.mcp.Memory`,
+  directory; the open project gets no ACL. The grant listing is root-only in 3.8.4, so the
+  sidecar holds the root bearer. The agents read and query with moobfs.mcp's tool code (`moobfs.mcp.Memory`,
   read-only) in one process per uid. The MCP framing over stdio is not exercised (the `mcp`
   SDK is not installed on the test host).
 - **Option A** (`aimemory-app-on-mount`, once): the default back end with the wiki on a
@@ -63,18 +65,24 @@ documented").
   a permission measurement.
 
 The space groups: `u1`–`u4` their private groups (gid = uid), `team` 2100, `ops` 2200, `org`
-the group `all` (2300), since one umask cannot give public pages 0644 and the others 0640.
+the group `all` (2300), every test user's: one umask cannot give public pages 0644 and the
+others 0640, and the group gives the open project's pages to every user.
+
+## Decided by the maintainer on 2026-12-30 (journal 0398)
+
+- The public space is an `open` project; the other spaces are `restricted`, with grants per
+  project (no workspace grants).
+- `embedding_provider = "none"` for the measured campaign too: the series compares metadata
+  and permission, not retrieval.
+- The sidecar mirrors only ai-memory's grants: no convention for a permission on one page.
+- The sidecar should read only the grant listing, without the root bearer, if ai-memory's API
+  allows it; 3.8.4 does not (the listing is root-only), so it is a limitation.
+- One mutation a second for ai-memory, a deviation from ADR-0064 §2 (its 10/s is out of reach
+  for a server whose write takes about 0.8 s).
+- The MCP framing over stdio is to be exercised in the campaign, with a pinned version.
 
 ## For review
 
-- Whether `restricted` projects with grants are the configuration ai-memory's documentation
-  recommends for several users sharing one server, against `open` projects for the public
-  space.
-- Whether a deployment would rather give each user a workspace grant than per-project grants.
-- Whether `embedding_provider = "none"` is a fair default for a measured run, against the
-  local embedder that `init` configures.
-- Whether the mutation rate of 1/s (ADR-0064 §2) suits a server whose write call takes about
-  0.8 s in the test guest (its git checkpoint of the wiki after each write).
 - Whether option C's sidecar should learn grant changes from a notification rather than a
   poll of `GET /admin/projects/grants` (50 ms here); the documents read for this series
   (references §128) name no such notification.

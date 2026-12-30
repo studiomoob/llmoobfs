@@ -42,7 +42,8 @@ def sidecar_config(args, server):
     for space in sc.SPACES:
         kind, who = sc.SPACES[space]
         gid = who if kind == "private" else sc.GID["all" if kind == "public" else who]
-        projects[space] = {"gid": gid, "members": sorted(sc.members(space))}
+        projects[space] = {"gid": gid, "members": sorted(sc.members(space)),
+                           "open": ab.is_open(space)}
     return {"wiki": os.path.join(args.data_dir, "wiki"), "workspace": ab.WORKSPACE,
             "url": server.url, "token_file": os.path.join(args.data_dir, "auth-token"),
             "poll_ms": args.poll_ms, "file_mode": "0640", "dir_mode": "02750",
@@ -167,7 +168,7 @@ def run(args):
             n_events += len(rows)
             mlog.write(json.dumps({"k": ev["k"], "op": memfw.judge_op(ev), "sched": sched,
                                    "ts": ts, "tr": tr, "sampled": sampled, "err": err,
-                                   "inexpressible": ev["ev"] in ab.ITEM_EVENTS,
+                                   "inexpressible": ab.inexpressible(ev),
                                    "pre": {str(u): v for u, v in pre.items()},
                                    "post": {str(u): v for u, v in post.items()},
                                    "events": rows}, sort_keys=True) + "\n")
@@ -258,12 +259,13 @@ def print_plan(args):
           f"seed={args.seed}; {len(mems)} memories, workspace {ab.WORKSPACE}")
     for space in sc.SPACES:
         g = ab.grants(space, args.series)
-        print(f"  project {space:5} creator {sc.name_of(sc.curator(space))}; grants " +
-              ", ".join(f"{sc.name_of(u)}:{lv}" for u, lv in sorted(g.items())))
+        print(f"  project {space:5} creator {sc.name_of(sc.curator(space))}; " +
+              ("open, every user" if ab.is_open(space) else "grants " +
+               ", ".join(f"{sc.name_of(u)}:{lv}" for u, lv in sorted(g.items()))))
     kinds = {}
     for _, ev in muts:
         kinds[ev["ev"]] = kinds.get(ev["ev"], 0) + 1
-    n_item = sum(v for k, v in kinds.items() if k in ab.ITEM_EVENTS)
+    n_item = sum(1 for _, ev in muts if ab.inexpressible(ev))
     print(f"  mutations: {len(muts)}: " + ", ".join(f"{k}={v}" for k, v in sorted(kinds.items()))
           + f"; {n_item} have no realization in ai-memory (no permission per page)")
     print(f"  agents: {len(schedules)}, {sum(len(v) for v in schedules.values())} requests")

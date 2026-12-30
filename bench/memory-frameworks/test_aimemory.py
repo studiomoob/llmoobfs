@@ -50,7 +50,8 @@ memfw fact note 0 kernel build"""
 
 class FakeAiMemory:
     """Projects in one store: {(ws, project): {"creator", "grants": {user: level},
-    "pages": {path: (kind, tags, body)}}}; every project restricted from birth."""
+    "pages": {path: (kind, tags, body)}, "open"}}; every project restricted from birth until
+    root sets it open (POST /admin/projects/access)."""
 
     def __init__(self):
         self.projects = {}
@@ -85,6 +86,13 @@ class FakeAiMemory:
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["content-length"])))
                 tok = self._token()
+                if self.path == "/admin/projects/access":
+                    if tok != ROOT:
+                        return self._send(403, {"error": "root only"})
+                    with fake.lock:
+                        fake.projects[(body["workspace"], body["project"])]["open"] = (
+                            body["mode"] == "open")
+                    return self._send(200, {"ok": True})
                 if self.path.startswith("/admin/users/"):
                     if tok != ROOT:
                         return self._send(403, {"error": "root only"})
@@ -122,8 +130,10 @@ class FakeAiMemory:
             if pr is None:
                 if need != "write":
                     raise PermissionError(project)
-                pr = self.projects[(ws, project)] = {"creator": user, "grants": {}, "pages": {}}
-            level = "write" if pr["creator"] == user else pr["grants"].get(user)
+                pr = self.projects[(ws, project)] = {"creator": user, "grants": {}, "pages": {},
+                                                     "open": False}
+            level = ("write" if pr["creator"] == user or pr["open"]
+                     else pr["grants"].get(user))
             if level is None or (need == "write" and level != "write"):
                 raise PermissionError(project)
             return pr
@@ -190,8 +200,12 @@ class Mapping(unittest.TestCase):
         self.assertEqual(ab.grants("team", "contract"),
                          {2001: "write", 2002: "read", 2003: "read", 2004: "read"})
         self.assertEqual(set(ab.grants("team", "realistic").values()), {"write"})
-        self.assertEqual(ab.grants("org", "contract")[2007], "write")
-        self.assertEqual(len(ab.grants("org", "contract")), 8)
+        self.assertEqual(ab.grants("org", "contract"), {})     # open: no grants
+        self.assertTrue(ab.is_open("org"))
+        self.assertFalse(ab.is_open("team"))
+        self.assertTrue(ab.inexpressible({"ev": "revoke_member", "space": "org", "who": 2001}))
+        self.assertFalse(ab.inexpressible({"ev": "revoke_member", "space": "team",
+                                           "who": 2004}))
 
     def test_grants_policy(self):
         mems = sc.memories(1, "S0", "realistic")
@@ -252,7 +266,9 @@ class SidecarPure(unittest.TestCase):
         class A:
             data_dir, poll_ms = "/d", 50
         cfg = ar.sidecar_config(A, type("S", (), {"url": "http://x"})())
-        self.assertEqual(cfg["projects"]["u3"], {"gid": 2003, "members": [2003]})
+        self.assertEqual(cfg["projects"]["u3"], {"gid": 2003, "members": [2003],
+                                                 "open": False})
+        self.assertTrue(cfg["projects"]["org"]["open"])
         self.assertEqual(cfg["projects"]["team"]["gid"], sc.GID["team"])
         self.assertEqual(cfg["projects"]["org"]["gid"], sc.GID["all"])
         self.assertEqual(cfg["users"]["u8"], 2008)
