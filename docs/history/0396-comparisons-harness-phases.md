@@ -83,3 +83,9 @@ All on this Mac, 2026-12-30; nothing installed.
 Review by the maintainer; when ADR-0063's first feature merges and the realistic series is
 rerun, update the "Where MoobFS loses" paragraph and the site at once (and the dated mention of
 pull request 286).
+
+## Note (2026-12-30, coordinating session)
+
+The same branch also corrects one stale row of `ROADMAP.md`'s table of intentions: Debian's
+6.12.122 kernel was still "prepared on a branch, not merged", although pull request 257 (journal
+0369) made it a supported kernel; the row now says so, and its old wording is a retired claim.
