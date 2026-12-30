@@ -918,3 +918,8 @@ its move into E15's harness follows pull request 279
 offline tests, the guest smoke not yet run
 # 2026-12-30 (journal 0399 note): pull request 289 merged, LangGraph in the harness
 its move into E15's harness implemented on a branch
+# 2026-12-30 (journal 0401): the maintainer dropped Graphiti from E17 (add_triplet needs an LLM)
+mem0 and Graphiti M each
+Graphiti kept;
+then mem0 and Graphiti (hybrids
+(LangGraph's store, Letta, ai-memory, mem0, Graphiti)

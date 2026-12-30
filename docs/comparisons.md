@@ -159,7 +159,7 @@ Stated so that no comparison is read into silence.
 - **Desktop and file indexers** (Tracker, Baloo, Recoll, GUFI, `plocate`): not measured. Recoll
   can read MoobFS's typed attributes ([journal 0296](history/0296-recoll-decodes-typed-attributes.md)),
   which is an integration, not a comparison.
-- **Memory frameworks** (LangGraph's store, Letta, ai-memory, mem0, Graphiti): they decide what
+- **Memory frameworks** (LangGraph's store, Letta, ai-memory, mem0): they decide what
   to remember; MoobFS stores files and answers attribute predicates. They are clients, not
   competitors ([when-not-to-use.md](when-not-to-use.md)). What is planned is to run each
   framework twice, on its default store (isolation as an application filter) and on MoobFS
@@ -186,10 +186,12 @@ Stated so that no comparison is read into silence.
   case). The application stores missed nothing.
   Phase 4's smoke of mem0 (S1, one repetition, [journal 0401](history/0401-memory-frameworks-phase4-mem0-graphiti.md),
   [bench/results/2026-12-30-macmini-memfw-mem0-smoke/](../bench/results/2026-12-30-macmini-memfw-mem0-smoke/README.md)),
-  exploratory: no leak on either back end; the MoobFS hybrid that asks QUERY2 first missed
-  what `MoobStore` misses, the one that opens mem0's candidates as the caller did not, and
-  neither covers the vector store itself. Graphiti was not run: its `add_triplet` asked an LLM
-  for 59 of 60 writes of one space ([bench/results/2026-12-30-macmini-memfw-graphiti-smoke/](../bench/results/2026-12-30-macmini-memfw-graphiti-smoke/README.md)).
+  exploratory: no leak on either back end. The MoobFS hybrid keeps each memory's text and
+  metadata in its file and only vectors and ids in mem0's Qdrant; its default read path, mem0
+  first and then each candidate's file read as the caller, missed none of what the homogeneity
+  rule leaves out, at the cost of reading the files; the alternative that asks QUERY2 first
+  missed what `MoobStore` misses. Graphiti was dropped on 2026-12-30: its `add_triplet` asked an
+  LLM for 59 of 60 writes of one space ([bench/results/2026-12-30-macmini-memfw-graphiti-smoke/](../bench/results/2026-12-30-macmini-memfw-graphiti-smoke/README.md)).
 - **Permission changes under load.** No series has measured how long a `chmod` or an ACL change
   takes to reach the answers, on MoobFS or on any alternative. The harness's smokes record
   revocation and grant windows (below), exploratory only, with a resolution of several
