@@ -10,7 +10,7 @@ sidecar, the offline tests and an exploratory smoke run twice, not the campaign.
 
 Status: **implemented on a local branch, not pushed, no pull request**. Branch
 `claudiofp/memfw-aimemory`, from `origin/main` `aef9086d`, rebased on 2026-12-30 onto
-`91561155`. Every result is exploratory (one
+`91561155` and again onto `8b93899f` (pull request 290, Letta Code). Every result is exploratory (one
 repetition, S1, not ADR-0061 §7's method).
 
 Written by Claude Code, an AI assistant working as a subagent of the maintainer's coordinating
@@ -240,10 +240,10 @@ that called them milliseconds were corrected before any table was written.
 - Which projects are open comes from the sidecar's configuration, not from ai-memory: its
   project listing does not carry the access mode.
 - Prebuilt binary for x86_64 only; no build from source, no s390x.
-- Rebased on 2026-12-30 onto `main` `91561155` (pull request 289, journal 0397). The Letta
-  branch (pull request 290, references §131) edits the same shared documents (`ROADMAP.md`
-  E17, `CHANGELOG.md`, `docs/history/README.md`, `docs/comparisons.md`,
-  `bench/results/README.md`, `docs/references.md`); whichever merges second rebases.
+- Rebased on 2026-12-30 onto `main` `91561155` (pull request 289, journal 0397), then onto
+  `8b93899f` once the Letta branch merged (pull request 290, journal 0399); the conflicts were
+  rows and sentences of shared documents, both sides kept. The smoke ran from `91561155`;
+  nothing that `8b93899f` adds is used by this series.
 
 ## Next steps
 
