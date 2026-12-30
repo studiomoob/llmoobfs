@@ -226,3 +226,175 @@ Rerun on the Mac mini (Debian, Python 3.13, the library from `src`, no module mo
 - When ADR-0063's acceptance and this branch are both on `main`: ADR-0063's status line names
   this journal; issue #272 gets a comment with the link (it stays open for feature 2).
 - The comparison harness reports misses as signalled or silent with the flag (ADR-0063 §9).
+
+## Review findings (2026-12-30)
+
+Started: 2026-12-30, 07:44 Brasília time. Ended: 2026-12-30, 13:15 Brasília time (read from
+`TZ=America/Sao_Paulo date`). Effort: S estimated for the four findings; recorded: calendar
+time of one session, about 5 h 30 min (07:44–13:15), most of it waiting for the shared test host's VM lock and
+runs; it is also the agent's labor time. Written with Claude Code (an AI assistant, a subagent
+of the maintainer's coordinating session); no person reviewed the code.
+
+**Reviewer.** An AI review (Claude Code, a subagent, following the E2 procedure of
+`docs/ai-review.md`), step 1 only: one read-only pass over `origin/main...c3bc170e`; the
+verifier (step 2) was not run, so each finding below was checked again by reading the code
+before it was fixed. No person reviewed the findings; the maintainer decided what to do with
+each.
+
+### F1 (medium): a file hard-linked into two domains was missing from one domain's answer while that domain's bit was clear
+
+*Finding.* `moobl_link()` refused no link across domains (only directory renames were checked,
+`moobl_rename_crosses_domain()`). After `ln A/x B/x` through the layer the file's one record
+(one per inode) was placed by `moobl_index_perm_changed()` at `A/x` and counted in `A` only;
+`B` answered without `x` and `B`'s count was 0, so `MOOB_QUERY2_OUT_UNEVALUATED` stayed clear:
+the silent miss the bit exists to end. A rename of one name of a two-name file into another
+domain does the same (the moved hook places the record at the new name and the old domain
+loses it); that case was found while fixing F1, not by the review.
+
+*Decision (maintainer).* Refuse with `EXDEV` a link whose new name would be in another domain,
+as directory renames across domains are. Recorded here: "another domain" includes none (a name
+above every domain, at the domain depth, or too deep to place), both ways, because the record
+can be in one place only; links within a domain or within no domain are unchanged. The same
+rule is applied to a rename that would carry a name of a file with more than one name into
+another domain (either name of `RENAME_EXCHANGE`); a file with one name still moves across
+domains as §5 says. Prior art: XFS and ext4 refuse links and renames across project-quota
+trees with `EXDEV` (`xfs_link()`, `xfs_rename()`, `ext4_link()`, `ext4_rename()` in 6.12.116;
+`docs/references.md` §124).
+
+*Fix, held.* Implemented and tested on a separate local branch,
+`claudiofp/adr0063-feature1-f1` (on top of this branch; not pushed), not on this branch:
+`moobl_link_crosses_domain()` in `layer/index.c` compares the placement domain of the two names
+(`depth_and_domain()`, 0 above every domain, at the domain depth, or too deep), and
+`moobl_link()` and `moobl_rename()` return `EXDEV` before touching the lower; spec §5 and §4.8,
+the client contract, REQ-DOMAIN-001 and the ADR-0063 note say so; step `queryreport` gains case
+(8). It is held because it breaks two existing suite steps, which the maintainer asked to hear
+about before any test is changed:
+
+- `permgaps`: `tests/permission-gaps.c` `coldlink` (T10) links `A/f` to `B/alias` through the
+  layer and now fails at "cold-link alias identity (errno=18)", that is `EXDEV`;
+  `tests/coldmove.c` (S20, run after it in the same step) links `A/f0` and `A/f1` into `B`
+  through the layer and renames a two-name file from `B` to `A`, so it fails the same way (by
+  reading; not reached in the run).
+- `multimode`: `tests/multimode.c` op B42 (`link d1/f1 d2/f1.other`, "to another domain") is
+  `ok` on the plain lower and `EXDEV` through the layer, and op B43 (its `unlink`) then `ok`
+  against `ENOENT`: two differences not in the expected list
+  (`mm-rw-unexpected-difference-ext4`); the read-only rounds were not reached.
+
+Proposed changes, not made: in `coldlink` and `coldmove`, make the second name on the lower
+(both tests already take the lower directory), which keeps their subject (a file with names in
+a built and a cold domain) since a lower-made link is still possible; in `multimode`, list B42
+(`ok`/`EXDEV`, and `EROFS`/`EXDEV` over a read-only lower) and B43 (`ok`/`ENOENT`) as expected
+differences sourced to spec §5, and name links in REQ-PASS-001's list of differences.
+
+### F2 (low): with a scope, the bit reached callers who may only search the domain directory
+
+*Finding.* `query2_authorize()` asks only `MAY_EXEC` on the domain directory `D` of a scoped
+request, and `domain_unevaluated()` reported on the whole of `D`; spec §4.8, ADR-0063 §B and
+this journal's Limitations give the bit to callers that may open `D`.
+
+*Decision (maintainer).* The code follows the documents. *Fix* (`222073df`): `query2_scope()`,
+once per call and only when a request of it sets `MOOB_QUERY2_F_REPORT`, checks `MAY_READ` on
+`D` for a scoped request, with no index lock held, and keeps the answer in
+`struct moobl_qtarget.unreported`. Such a caller's reply carries
+`MOOB_QUERY2_OUT_UNEVALUATED | MOOB_QUERY2_OUT_UNREPORTED` (new bit 1), whatever `D` holds; the
+counter is not read. Signalling chosen so that no client is misled: a client that reads only
+bit 0 takes the answer as possibly incomplete (the safe reading) and learns nothing about `D`,
+since the reply is constant; one that knows bit 1 says "not known". The Python library maps it
+to `last_unevaluated = None` (`Domain`, `Scope`), the MCP server to `"unevaluated": null`
+(`40ad4dae`). Spec §4.8, compatibility, client contract §3, REQ-QUERY-005, the python README and
+an ADR-0063 note say so (`cabb0686`).
+
+### F3 (low): `out_flags` had to be zero on input, so reusing a reply for the next page failed with `EINVAL`
+
+*Finding.* `query2_validate()` refused a nonzero `out_flags`; a client that pages by issuing
+the same struct again (the kernel rewrites `count`, `truncated` and `cursor` in place) failed on
+the second page only where the bit was set, and a client following §4.8's compatibility rule
+would then take the module for one older than the flag.
+
+*Decision (maintainer).* The kernel ignores `out_flags` on input, as `count` and `truncated`,
+and always writes it. *Fix* (`222073df`): the check is gone and `query2_exec()` clears
+`out_flags` before it writes the reply. XFS's bulkstat handles its output count the same way
+(`xfs_bulk_ireq_setup()`, `docs/references.md` §124). Tests changed (`a85e781e`): the
+`queryreport` input cases now expect success with `out_flags` overwritten (QUERY2 flagged and
+not, QUERY3, both requests of a batch), a new helper `report pages` pages one result at a time
+by reusing each reply and must read the whole answer with the bit set (`results=6 out=1`), and
+the `out_flags` cases of `tests/query.c` (step `ext4`/`btrfs`/`xfs`) and `tests/proj.c` expect
+success with `out_flags` 0.
+
+### F4 (nit): the MCP server built a new `Domain` for every query
+
+*Finding.* `Memory.query()` made a `Domain` per call, so the memo "the module refused the flag"
+was lost and every query on an older module sent a refused ioctl and a retry.
+
+*Decision (maintainer).* Reuse the `Domain`, safely. *Fix* (`40ad4dae`): `Memory` keeps one
+`Domain` per domain directory, made again when the device under the directory changes (a mount
+or unmount there may bring another module), each with a lock held while a query runs and its
+`last_*` fields are read, since tool calls may run in threads; the `--scope` server's `Scope`
+gets a lock the same way. Tests with the existing fakes: one `Domain` for two queries of a
+directory, a second for another directory, a new one when `st_dev` changes; with the real
+`Domain` and an ioctl that refuses the flag, the flag is sent once in three queries.
+
+### Evidence
+
+On the test host, in clones of the two branches under `~/e2fix` made from a bundle, CPUs 0-3
+(`taskset`), KVM. The first runs took the shared VM lock (`flock ~/hostvm.lock`) one at a time
+and waited about an hour each for other agents' runs; the rest ran as two batches, each under
+one hold of the lock. Commands as above (`MOOB_VM_KVM=1 MOOB_DEBIAN_KERNEL=<version>
+MOOB_ONLY="<steps>" make vm-test`; `MOOB_KASAN_KERNEL=<6.12|7.3.4> MOOB_ONLY="<steps>"
+vm/kasan-local.sh`). Trees: `cabb0686` is this branch with F2, F3 and F4; `8d5f48b8` is
+`claudiofp/adr0063-feature1-f1` with F1's code and test on top (its documentation commit came
+after the runs and changes no code). Negative trees carry one uncommitted change each to
+`layer/`, never committed. Times are Brasília calendar time.
+
+| Run | Kernel | Steps | Tree | Start–end | Result |
+| --- | --- | --- | --- | --- | --- |
+| positive | Debian 6.12.111 | `queryreport scopedquery pylib ext4 btrfs xfs` | `cabb0686` | 08:35–08:42 | `QUERYREPORT_PASS`, `SCOPEDQUERY_PASS`, `QUERY2_PASS` and `QUERY3_PROJ_PASS` on the three lowers, `MOOBFS_ONLY_PASS`, 417 s; `pylib` printed `PYLIB_SKIPPED` (no python3 in this guest; it runs under the KASAN harness below) |
+| negative F3: `query2_validate()` refusing a nonzero `out_flags` again | Debian 6.12.111 | `queryreport` | `cabb0686` + change | 09:40–09:41 | failed, as expected: `qr-ext4-errors` |
+| negative F2: the `MAY_READ` check of `query2_scope()` removed | Debian 6.12.111 | `queryreport` | `cabb0686` + change | 10:39–10:40 | failed, as expected: `qr-ext4-priv-u-q2 (want out=3)` |
+| positive | Debian 7.3.4 | `queryreport scopedquery ext4 btrfs xfs` | `cabb0686` | 10:40–10:47 | the same markers, `MOOBFS_ONLY_PASS`, 425 s |
+| positive | Debian 6.12.122 | `queryreport` | `cabb0686` | 10:47–10:49 | `QUERYREPORT_PASS`, `MOOBFS_ONLY_PASS` |
+| positive F1 | Debian 6.12.111 | `queryreport` | `8d5f48b8` | 10:49–10:50 | `QUERYREPORT_PASS` (21 links and renames checked), `MOOBFS_ONLY_PASS` |
+| negative F1: `moobl_link_crosses_domain()` returning false, the check in `moobl_link()` removed | Debian 6.12.111 | `queryreport` | `8d5f48b8` + change | 10:50–10:51 | failed, as expected: `qr-ext4-across (want EXDEV)` |
+| positive F1 | Debian 7.3.4 | `queryreport` | `8d5f48b8` | 10:51–10:52 | `QUERYREPORT_PASS`, `MOOBFS_ONLY_PASS` |
+| positive F1 | Debian 6.12.122 | `queryreport` | `8d5f48b8` | 10:52–10:53 | `QUERYREPORT_PASS`, `MOOBFS_ONLY_PASS` |
+| F1 against the existing steps | Debian 6.12.111 | `permgaps` | `8d5f48b8` | 10:53–10:54 | failed: `pg-cold-link-ext4`, "cold-link alias identity (errno=18)" (above) |
+| F1 against the existing steps | Debian 6.12.111 | `multimode` | `8d5f48b8` | 10:54–10:55 | failed: `mm-rw-unexpected-difference-ext4`, B42 `ok`/`EXDEV` and B43 `ok`/`ENOENT` (above) |
+| F1 against the existing steps | Debian 6.12.111 | `ext4 btrfs xfs permmatrix hookrace scopedquery` | `8d5f48b8` | 10:55–11:02 | all passed: `QUERY2_PASS` and `QUERY3_PROJ_PASS` on the three lowers, 72 `PERMMATRIX_PASS`, 9 `HOOKRACE_PASS`, `SCOPEDQUERY_PASS`, `MOOBFS_ONLY_PASS` |
+| KASAN, UBSAN, lockdep | 6.12.116 | `queryreport scopedquery pylib` | `cabb0686` | 11:33–11:57 | `QUERYREPORT_PASS`, `SCOPEDQUERY_PASS`, `MOOBFS_PYLIB_PASS`, `MOOBFS_PYLIB_SCOPED_PASS`, `MOOBFS_FORMS_PASS`, `MOOBFS_REPLACE_PASS`, `MOOBFS_REPORT_PYLIB_PASS` (with the 0711 case of F2), `MOOBFS_KASAN_ONLY_PASS` (no kernel diagnostic; kmemleak report empty), 1413 s |
+| KASAN, UBSAN, lockdep | 7.3.4 | `queryreport scopedquery pylib` | `cabb0686` | 11:57–12:56 | the same markers, `MOOBFS_KASAN_ONLY_PASS` (no kernel diagnostic; kmemleak report empty), 3554 s |
+| KASAN, UBSAN, lockdep, F1 | 6.12.116 | `queryreport` | `8d5f48b8` | 12:56–13:00 | `QUERYREPORT_PASS` (21 links and renames), `MOOBFS_KASAN_ONLY_PASS`, 248 s |
+| KASAN, UBSAN, lockdep, F1 | 7.3.4 | `queryreport` | `8d5f48b8` | 13:00–13:05 | `QUERYREPORT_PASS` (21 links and renames), `MOOBFS_KASAN_ONLY_PASS` (no kernel diagnostic; kmemleak report empty), 299 s |
+| `make checkpatch` | — | — | `8d5f48b8` (contains `cabb0686`) | 07:53 | `checkpatch.pl: OK`, spelling and const structs OK |
+
+Also: the module built against the 6.12.111 headers with `W=1` without a warning on both trees,
+and `tests/report.c` and `tests/query.c` with `-Wall -Wextra -Werror` (`tests/proj.c` compiled
+the same; it needs `common/attr.c` to link, which the suite's build gives it). The Python
+library on the test host (Debian, Python 3.13.5; `python/` and `include/` of `cabb0686` copied
+to `~/e2fix/py`, `MOOBFS_TEST_DIR` set, no module mounted): `PYTHONPATH=src python3 -I -m
+unittest discover -s tests`, 175 tests, OK, 21 skipped (the MCP SDK and the mounted ones), so
+the Linux-only tests that failed in CI earlier ran and passed. On this Mac:
+`python3 -s -B -m unittest discover -s tests` in `python/`, 175 tests, OK (57 skipped),
+`make lint`, `sh scripts/check-retired-claims.sh` and `git diff --check origin/main HEAD`.
+
+### Limitations
+
+- F1 is not on this branch: until the maintainer decides on the two steps above, a file
+  hard-linked into two domains through the layer is still answered by one domain only, without
+  the bit in the other, as the review found.
+- With F1's branch too, a link made on the lower (behind the layer or before the mount) can give
+  a file names in two domains; the other domain then answers without it and without the bit
+  (stated in spec §4.8 on that branch).
+- F2 makes the reply depend on the caller in one case (search without read on the domain
+  directory), by design; such a caller never learns the domain's state.
+- The MCP server's `Domain` cache is per domain directory and device; a module replaced without
+  an unmount (not possible for a mounted layer) would not be noticed.
+- Not run: the full `make vm-test` and the full KASAN suite (once per batch, before
+  publication), fstests, CI; `multimode` over a read-only lower with F1 (not reached).
+
+### Next steps (2026-12-30)
+
+- The maintainer decides on the two test changes F1 needs (`permgaps`'s `coldlink` and
+  `coldmove`, `multimode`'s B42 and B43); then `claudiofp/adr0063-feature1-f1` gets them, its
+  `permgaps` and `multimode` steps are run again (read-only rounds too), and it joins this
+  branch.
+- Then, as before: sign-off and push of this branch with the findings fixed, and CI.

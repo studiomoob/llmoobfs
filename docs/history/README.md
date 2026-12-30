@@ -419,3 +419,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0402 — E3 and E5 closed: isolating negative rounds for creation, ACLs and file flags on 6.12.111 and 7.3.4; E5's count of reproduced findings and cost of reproduction, with the unknowns](0402-e3-e5-close.md)
 
 - [0393 — ADR-0063 feature 1: `MOOB_QUERY2_F_REPORT` and the reply bit `MOOB_QUERY2_OUT_UNEVALUATED` for files no answer evaluated, the library's and MCP server's report or walk, the suite step `queryreport`](0393-adr0063-feature1-unevaluated-signal.md)
+- [0393 — ADR-0063 feature 1: `MOOB_QUERY2_F_REPORT` and the reply bit `MOOB_QUERY2_OUT_UNEVALUATED` for files no answer evaluated, the library's and MCP server's report or walk, the suite step `queryreport`; the AI review findings of 2026-12-30](0393-adr0063-feature1-unevaluated-signal.md)

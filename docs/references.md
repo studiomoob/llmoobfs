@@ -3693,3 +3693,19 @@ callers. ADR-0063 §3 (section 116 here) gives the prior art of the decision its
   it. `MOOB_QUERY2_F_REPORT` follows that pattern (the library sends the request again without
   the flag after `EINVAL`, once, and remembers).
   [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/fs/xfs/xfs_ioctl.c?h=v6.12.116)
+
+Added on 2026-12-30 (journal 0393, review findings F2 and F3 of pull request 286), read in the
+same 6.12.116 sources:
+
+- `fs/xfs/xfs_ioctl.c`, `xfs_bulk_ireq_setup()` and `xfs_bulk_ireq_teardown()`: the request's
+  output count `ocount` is not checked on input (only `icount`, the flags and the reserved
+  field are), and the call writes `ocount` and the next `ino` back into the caller's header, so
+  a caller loops by issuing the same header again. `out_flags` is now handled the same way:
+  ignored on input, always written (finding F3), as `count`, `truncated` and `cursor` were.
+- `fs/namei.c`, `inode_permission()` and `acl_permission_check()`: `MAY_READ` on a directory
+  is the right to list it, `MAY_EXEC` the right to search it; they are separate bits checked
+  separately. The audience of `MOOB_QUERY2_OUT_UNEVALUATED` is the callers that may list the
+  domain directory (`MAY_READ`, finding F2); a scoped caller that may only search it is told
+  "not known" (`MOOB_QUERY2_OUT_UNREPORTED`), the `stx_mask` split of the item above applied to
+  the reply.
+  [source](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/fs/namei.c?h=v6.12.116)

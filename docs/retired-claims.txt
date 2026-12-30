@@ -941,3 +941,5 @@ still only when named)
 feature 1 in progress, not implemented
 feature 1 (option B) in progress on a branch
 feature 1, the signal, in progress on a branch
+# 2026-12-30 (journal 0393, review finding F3): out_flags ignored on input, no longer EINVAL
+`out_flags` must still be zero in a request
