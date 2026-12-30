@@ -15,6 +15,11 @@ confirmed and fixed there (V1 and the private one in journal 0334, V2 and V3 in 
 open: E5's count of reproduced findings and their cost recorded against this journal, and
 `docs/review-findings.md` B9, which lists V2 and V3 only.
 
+*Note, 2026-12-30 (journal 0402):* the cost of reproduction, left open by the note above, is
+gathered from journals 0334, 0335 and 0358 in journal 0402, with what was never recorded (the
+tokens after the search, the duration of the first reproduction under KVM, any person's time).
+E5 is closed.
+
 ## Goal
 
 ROADMAP item E5: a pilot of execution-validated bug hunting with an LLM. It starts with variant

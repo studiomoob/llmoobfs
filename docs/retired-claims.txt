@@ -927,3 +927,9 @@ then mem0 and Graphiti (hybrids
 Only ai-memory has been run.
 # 2026-12-30 (journal 0401): mem0's phase merged
 phase 4 for mem0 implemented on a branch
+
+# 2026-12-30 (journal 0402): E3's last negative rounds run on 6.12.111 and 7.3.4, E3 done; E5's cost of reproduction recorded, E5 done
+left: the isolating negative round for creation
+No round isolates the creation case yet
+(only the `notify_change()` one run)
+left: the count of reproduced findings and the cost of reproduction recorded
