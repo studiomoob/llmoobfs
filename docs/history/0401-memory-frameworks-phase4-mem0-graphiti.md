@@ -1,7 +1,7 @@
 # 0401 — Agent memory frameworks, phase 4: mem0 on its app back end and as a MoobFS hybrid (two read paths), a guest smoke; Graphiti stopped, add_triplet needs an LLM
 
-Started: 2026-12-30, 07:34 Brasília time. Ended: 2026-12-30, 08:59 Brasília time (both read from
-`TZ=America/Sao_Paulo date`). Recorded: calendar time of one session, about 1 h 25 min, of
+Started: 2026-12-30, 07:34 Brasília time. Ended: 2026-12-30, 09:03 Brasília time (both read from
+`TZ=America/Sao_Paulo date`). Recorded: calendar time of one session, about 1 h 29 min, of
 which about 50 minutes (07:51 to 08:42) waiting for the test host's shared VM lock; that is
 calendar time, not effort.
 ADR-0064 §8 estimates phase 4 at M (one to three days) for each of mem0 and Graphiti; this
