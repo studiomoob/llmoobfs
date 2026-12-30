@@ -5,6 +5,8 @@
 # Each system gets a fresh directory on one ext4 disk, the harness's run and its judgement. The
 # SQL back ends keep their indexes in /tmp/c/state-SYSTEM, off the ext4 disk (the root
 # follower's fanotify mark covers that whole filesystem).
+# qdrant (journal 0391) keeps its state in /tmp/c/state-qdrant, off the ext4 disk (the sync
+# agent's fanotify mark covers that whole filesystem), and runs the server CMCP_QDRANT.
 set -u
 SRC=$1 OUT=$2; shift 2
 export PATH=/usr/sbin:/sbin:/usr/bin:/bin
@@ -14,6 +16,7 @@ DISK=$(for d in /sys/block/vd*; do [ "$(cat "$d/serial" 2>/dev/null)" = moob-cmc
 [ -b "$DISK" ] || { echo "COMPARE_MCP_FAIL: no disk"; exit 1; }
 mkfs.ext4 -q -F "$DISK" || exit 1
 mkdir -p /tmp/c/disk && mount -t ext4 "$DISK" /tmp/c/disk && chmod 755 /tmp/c /tmp/c/disk || exit 1
+ip link set lo up 2>/dev/null || true
 insmod "$OUT/moobfs_layer.ko" || { echo "COMPARE_MCP_FAIL: insmod"; exit 1; }
 # E10's opponent (journal 0389): copied where every test user can run it (the checkout and
 # OUT are in a home directory they cannot read), and FUSE over io_uring turned on
@@ -27,7 +30,8 @@ fi
 for sys in "$@"; do
     L=/tmp/c/disk/$sys-lower M=/tmp/c/m-$sys ST=
     mkdir -p "$L" "$M"
-    case $sys in sql-*) ST="--state /tmp/c/state-$sys" ;; esac
+    case $sys in sql-*) ST="--state /tmp/c/state-$sys" ;;
+        qdrant) ST="--state /tmp/c/state-$sys --qdrant ${CMCP_QDRANT:-}" ;; esac
     case $sys in fuse-*) XA=$E10ARGS ;; *) XA="" ;; esac
     echo "COMPARE_MCP_STEP $sys start $(date -u +%T)"
     # shellcheck disable=SC2086

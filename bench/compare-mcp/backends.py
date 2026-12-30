@@ -30,6 +30,8 @@ Terms are [name, op, type letter, value] with op "==", "prefix" or "exists"; ord
   offset + page results and keeps the last page, as the floor's cursor does), Q4 asks the
   domain and keeps the names below the scope; an answer that would need more than 4096 results
   (MOOB_QUERY_MAX_LIMIT, the opponent's limit) fails with E2BIG rather than being cut.
+- qdrant (phase 4, journal 0391): a request on the broker's Unix socket (qdrantsys.Client), one
+  connection per process; the broker knows the caller from SO_PEERCRED, never from the request.
 The SQL back ends find their daemons in the state directory set by configure().
 
 Q6 (list one directory with attributes) and R (read one file) are the filesystem's own calls,
@@ -42,6 +44,7 @@ import socket
 import stat
 
 import sqlindex
+import qdrantsys
 from common import GEN_TYPES, XATTR_PREFIX, decode, encode
 
 try:
@@ -288,6 +291,8 @@ SYSTEMS = {"floor": Floor, "moobfs": MoobFS, "sql-root": SqlRoot, "sql-user": Sq
            "fuse-kernel": FuseKernel, "fuse-user": FuseUser}
 SQL_SYSTEMS = ("sql-root", "sql-user")
 FUSE_SYSTEMS = ("fuse-kernel", "fuse-user")
+SYSTEMS["qdrant"] = qdrantsys.Client         # phase 4, journal 0391
+QDRANT_SYSTEMS = ("qdrant",)
 
 
 def list_dir(root, rel):

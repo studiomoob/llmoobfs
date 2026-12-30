@@ -895,3 +895,7 @@ Proposed on 2026-12-28 ([ADR-0063]
 proposed, roadmap E17
 # 2026-12-29 (journal 0394 note): pull request 283 merged, ADR-0065 implemented and E18 done
 implementation in pull request 283 (journal 0392), open
+# 2026-12-30 (journal 0391 note): phases 1 to 3 of the harness on main (PRs 274, 278, 279)
+phase 1, the harness skeleton, started on a branch
+phase 2, the SQLite back ends, on a branch
+phase 4, the Qdrant back end, on a branch

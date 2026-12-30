@@ -1,4 +1,4 @@
-# Use-driven comparison harness (ADR-0061), phases 1, 2 and 3
+# Use-driven comparison harness (ADR-0061), phases 1 to 4
 
 The harness of [ADR-0061](../../docs/decisions/0061-use-driven-comparison-harness.md): agents
 reaching one tree as several Unix users while a mutator changes permissions and attributes,
@@ -10,25 +10,29 @@ SQLite with a follower (ADR-0061 §6 (a)). Phase 3 (journal
 [0389](../../docs/history/0389-compare-harness-phase3-fuse.md)) adds `fuse-kernel` and
 `fuse-user`, E10's FUSE opponent `bench/e10/e10fs` unchanged; by the maintainer's decision
 (ADR-0061 §12.2) it runs before E10's outside review of that opponent, so its results stay
-exploratory until that review. Every result so far is exploratory: one repetition, no claimed
-difference. Standard library only (with `sqlite3` and `ctypes`), plus the project's Python
-library (`python/src`) for `moobfs`.
+exploratory until that review. Phase 4 (journal
+[0391](../../docs/history/0391-compare-harness-phase-4-qdrant.md)) adds `qdrant` (ADR-0061
+§6 (c)). Every result so far is exploratory: one repetition, no claimed difference. Standard
+library only (with `sqlite3` and `ctypes`), plus the project's Python library (`python/src`) for
+`moobfs` and the Qdrant server for `qdrant`.
 
 | File | What it does |
 | --- | --- |
 | `harness.py` | `run` (one repetition of one system, or `--dry-run`, which prints the whole plan and writes nothing) and `judge` |
 | `overlay.py` | bench/gen's manifest, the `tags` attribute, the seeded permission overlay of ADR-0061 §2.1, and its application on the lower |
 | `workload.py` | the query mix (§2.2) on a seeded Poisson schedule per agent (§2.3); the mutation plan (§3), simulated on the overlay so every operation is resolved before the run |
-| `backends.py` | `floor` (a walk with `getxattr` as the caller), `moobfs` (`QUERY2` through the library, kernel only; Q4 scoped), the clients of `sql-root` (the broker's socket) and `sql-user` (the caller's own index), and `fuse-kernel` and `fuse-user` (E10's control file; Q5 paged by offset and Q4 filtered by the client, since the opponent has neither cursor nor scope) |
+| `backends.py` | `floor` (a walk with `getxattr` as the caller), `moobfs` (`QUERY2` through the library, kernel only; Q4 scoped), the clients of `sql-root` (the broker's socket) and `sql-user` (the caller's own index), `fuse-kernel` and `fuse-user` (E10's control file; Q5 paged by offset and Q4 filtered by the client, since the opponent has neither cursor nor scope), and the table of systems with `qdrant`'s client |
 | `sqlindex.py` | the SQL back ends' index: the wide-table schema with composite indexes for Q1–Q5, the refresh of one path, the translation of the mix's queries, the kernel's POSIX rule (`acl_permission_check`, `posix_acl_permission`) |
 | `sqlfollow.py` | their daemons: `sql-root`'s fanotify follower (filesystem mark) and broker (`SO_PEERCRED`, groups from `/proc`, one process per connection); `sql-user`'s inotify follower per user; start and stop |
 | `e10chan.py` | E10's query channel (`bench/e10/e10.h`) in Python: `struct e10_req`, the one-trip attribute name, the answer |
 | `fusesys.py` | starts and stops the opponent: one root daemon (`--authz kernel`, passthrough, io_uring, `allow_other`) or one daemon per user (`--authz self`, io_uring, mounted for it as `fusermount3` would) |
+| `qdrantsys.py` | the `qdrant` back end: Qdrant's REST API through `http.client`, the collection (one point per file and directory, payload indexes), the kernel's POSIX rule that fills each file's `readers`, the root sync agent (fanotify, filesystem mark), the broker (`SO_PEERCRED`; `must: readers = <peer uid>` in every request), the agents' client, start and stop |
 | `agents.py` | the agents (one process per user, open loop, latency from the scheduled start) and the probers (one per user, the narrowest query naming a changed file, every period) |
 | `mutator.py` | the oracle (one helper per user asking the lower kernel) and the mutator (root, logs start and return of every call, samples readability before and after) |
 | `collector.py` | CPU, RSS and PSS per process (a daemon with its descendants), slab totals, and the module's `GET_INFO` index counters, every second |
 | `judge.py` | the readability timeline; leaks, misses, revocation, grant and freshness windows; latency per operation; the export to `bench/compare.py` |
 | `test_harness.py` | offline tests: overlay, schedules, mutation plan, encodings, the judge on a synthetic run, the export, `--dry-run`; the POSIX rule against a model, the SQL queries against a reference, the broker's refusal, event parsing; on Linux, the per-user follower on a scratch tree |
+| `test_qdrant.py` | offline tests of `qdrant` against a stand-in for Qdrant's REST API: the gate's queries for every user in both overlays against an independent model, ties of Q3's order, paging, refusals, the API key, a negative check without the reader condition; on Linux, the broker's `SO_PEERCRED` and the sync agent on a scratch tree |
 | `host-smoke.sh`, `guest-smoke.sh` | a smoke run at S1 in a virtme-ng guest on the test host |
 
 ## Running
@@ -71,6 +75,13 @@ as E10); `--fuse-transport uring|dev` io_uring (default) or `/dev/fuse`. For `fu
 mutator works on the lower directory, behind the daemons: no per-user daemon can apply root's
 operations or reach the other users' files (journal 0389).
 
+`qdrant` takes `--qdrant BINARY` (the Qdrant server; `CMCP_QDRANT` for `host-smoke.sh`) and
+`--state NEW_DIR`, on another filesystem than `--lower` (`guest-smoke.sh` uses the guest's
+`/tmp`), and needs `CONFIG_FANOTIFY=y` in the guest kernel; its counters go to `backend.json`.
+The smoke of journal 0391 ran the binary of the official image
+`qdrant/qdrant:v1.21.0@sha256:2cbc4543e574deb7df55e41eea0acfe577765ed5c3eebd850e9b6000466aeb23`,
+copied out with `docker create` and `docker cp`.
+
 Each run directory holds `manifest.txt`, `overlay.tsv`, `attrs.json`, `initial.json`,
 `gate.json`, `run.json`, `agents/`, `probes/`, `mutations.jsonl`, `resources.jsonl`,
 `judgement.json`, `leaks.jsonl`, `misses.jsonl`, `windows.jsonl`, `daemons/` (FUSE systems:
@@ -101,3 +112,6 @@ directory).
   `sql-root` go through the broker, which applies the rule to the copied permissions as they
   are in the index at that moment). `backend.json` holds the followers' event, batch,
   overflow and rescan counts.
+- For `qdrant` the windows measure the sync agent's delay from a change's return to Qdrant's
+  acknowledgement of the update (`wait=true`); the agents go through the broker, which asks
+  Qdrant with the caller's uid in every filter.

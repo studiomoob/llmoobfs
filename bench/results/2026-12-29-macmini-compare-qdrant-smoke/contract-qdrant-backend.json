@@ -1,0 +1,43 @@
+{
+ "daemons": [
+  {
+   "batches": 22,
+   "deletes": 23,
+   "events": 24,
+   "outside_tree": 0,
+   "overflows": 0,
+   "paths_refreshed": 1289,
+   "points_upserted": 25,
+   "requests": 64,
+   "rescans": 0,
+   "role": "sync",
+   "scan_s": 0.425628725,
+   "scanned_points": 1260,
+   "unresolved_handles": 0
+  },
+  {
+   "connections": 20,
+   "role": "broker"
+  }
+ ],
+ "fs_of_state": true,
+ "qdrant_env": {
+  "PATH": "/usr/bin:/bin",
+  "QDRANT__SERVICE__API_KEY": "<secret>",
+  "QDRANT__SERVICE__ENABLE_STATIC_CONTENT": "false",
+  "QDRANT__SERVICE__GRPC_PORT": "6334",
+  "QDRANT__SERVICE__HOST": "127.0.0.1",
+  "QDRANT__SERVICE__HTTP_PORT": "6333",
+  "QDRANT__STORAGE__SNAPSHOTS_PATH": "/tmp/c/state-qdrant/root/snapshots",
+  "QDRANT__STORAGE__STORAGE_PATH": "/tmp/c/state-qdrant/root/storage",
+  "QDRANT__TELEMETRY_DISABLED": "true",
+  "RUN_MODE": "production",
+  "TZ": "Etc/UTC"
+ },
+ "qdrant_exit": 0,
+ "qdrant_ready_s": 2.186884378,
+ "qdrant_version": "qdrant 1.21.0",
+ "start_s": 2.856507642,
+ "state": "/tmp/c/state-qdrant",
+ "system": "qdrant"
+}

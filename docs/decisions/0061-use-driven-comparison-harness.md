@@ -261,6 +261,13 @@ as its user. The FUSE phase waits for E10's outside review of the opponent.
   with an API key held by the broker. The multitenancy guidance (`is_tenant`) fits one tenant
   field per point, not a reader list, and is recorded as not applicable.
 
+*Note, 2026-12-29 (journal 0391, the maintainer's decision):* two readings of this item, accepted
+for phase 4. (1) Besides one point per file there is one point per directory, carrying the uids
+that may open it, so that the broker answers a query on a directory the caller cannot reach or
+that does not exist with `EACCES` or `ENOENT`, as `floor` does; directory points never appear in
+results. (2) Q5 is not ordered, so it pages with Qdrant's `offset`, which is allowed without
+`order_by`; `start_from` with a `must_not has_id` filter stays the method for an ordered query.
+
 **`moobfs`**: `domain_depth=1`, default budget, `moobfs.mcp` per user (with `--scope` for Q4),
 module from `main` at the run's commit. Lower-side changes are made by root on the lower
 directory, not through the mount.

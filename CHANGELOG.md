@@ -39,6 +39,22 @@
   Results in `bench/results/2026-12-29-macmini-memfw-langgraph-smoke/`; latencies and windows
   are not a comparison.
 
+- **Comparison harness, phase 4: the `qdrant` back end** (journal 0391, ADR-0061 §6 (c), on a
+  branch, not merged): `bench/compare-mcp/qdrantsys.py` runs Qdrant on 127.0.0.1 with an API
+  key only root holds, a root sync agent that follows the lower with fanotify and keeps one
+  collection (one point per file, a constant 4-dimensional vector, a payload with the path, its
+  ancestors, the typed attributes and `readers`, the uids the kernel's rule lets reach and read
+  the file), and a broker that reads the caller's uid from `SO_PEERCRED` and adds `must: readers
+  = <uid>` to every request. `harness.py run --system qdrant --qdrant BINARY --state DIR`.
+  Offline tests: `python3 -I bench/compare-mcp/test_qdrant.py` (10 tests, a stand-in for
+  Qdrant's REST API). The correctness gate passed in both series in a guest with Qdrant 1.21.0
+  after a fix found by its first run (Q3 one file short: a `range` on nanosecond times missed
+  ties); an exploratory smoke at S1 found no leak and no miss
+  (`bench/results/2026-12-29-macmini-compare-qdrant-smoke/`). No comparison is claimed.
+  Rebased on phases 2 and 3 on 2026-12-29 (journal 0391's dated note): the seven systems side
+  by side in `harness.py`, and `qdrant`'s client names its tree (`be.tree`), which phase 3's
+  agents read; one more offline test (11).
+
 - **Python library 0.1.1: replacing an item keeps a narrower mode, owner and ACL** (journal
   0387, security advisory
   [GHSA-2vqw-7crr-7mqj](https://github.com/studiomoob/llmoobfs/security/advisories/GHSA-2vqw-7crr-7mqj)): `publish(..., replace=True)`, and with it `MoobStore.put` and the MCP `write` tool with
