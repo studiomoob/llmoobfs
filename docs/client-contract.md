@@ -29,7 +29,10 @@ Sources: [spec-m2](spec-m2.md), [spec-m3](spec-m3.md) §2, [spec-query-v2](spec-
   are paths relative to it. *Kernel.*
 - Files above depth `N` belong to no domain and are not returned by `QUERY2`. *Kernel.*
 - Moving a **file** to another domain moves its entries. Moving a **directory** across domains
-  fails with `EXDEV`, as across filesystems; copy and delete instead. *Kernel.*
+  fails with `EXDEV`, as across filesystems; copy and delete instead. *Kernel.* Since
+  2026-12-30 (spec-query-v2 §5, on a branch), a hard link across domains (or between a domain
+  and no domain) fails with `EXDEV` too, and so does moving one name of a file that has
+  several into another domain. *Kernel.*
 - `domain_depth=0` turns domains off: only the older `QUERY` on the mount root exists, with a
   permission check per result. It is an administrator's choice with a documented timing channel
   (ADR-0011) and not the mode this contract describes.

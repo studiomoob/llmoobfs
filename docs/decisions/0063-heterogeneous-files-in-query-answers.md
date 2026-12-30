@@ -356,3 +356,6 @@ that reuses the reply. The maintainer decided that the code follows this documen
 caller without `MAY_READ` on the domain directory gets `MOOB_QUERY2_OUT_UNREPORTED` with
 `MOOB_QUERY2_OUT_UNEVALUATED`, "not known", and `out_flags` is ignored on input and always
 written. §B's UAPI line above ("still zero on input") is superseded by spec-query-v2 §4.8.
+The review also found that a file hard-linked into two domains through the layer counted in one
+of them only, so the other answered without it and without the bit; the maintainer decided
+that such links, and renames that would make such names, return `EXDEV` (spec-query-v2 §5).

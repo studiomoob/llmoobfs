@@ -492,6 +492,11 @@ stay zero (`EINVAL`).
   unflagged one and the reverse, since the results are the same.
 - A file outside every domain's partition (one that could not be placed, kept moving, or lies
   above every domain; §3) is counted in no domain and does not set the bit.
+- A file with names in two domains has one record, counted in one of them (review finding F1,
+  2026-12-30). Through the layer such names cannot be made since that date (§5: links and
+  renames that would make them return `EXDEV`); a link made on the lower, behind the layer or
+  before the mount, still can, and then the other domain answers without the file and without
+  the bit.
 - `GET_INFO` sets `MOOB_FLAG_QUERY_REPORT` (0x100) wherever it sets `MOOB_FLAG_QUERY_SCOPED`.
 - Compatibility: an addition. A module older than this feature refuses the flag with `EINVAL`
   (an unknown bit of `flags`), on the domain directory and, with the scoped flag, below it; a
@@ -531,6 +536,23 @@ rule is re-evaluated at the destination. A **directory** renamed into another do
 `EXDEV`, as across filesystems; `mv` then copies and deletes. **[accepted decision]** Avoids moving
 whole subtrees between partitions inside a `rename`.
 
+*Added on 2026-12-30 (review finding F1 of pull request 286, journal 0393; the maintainer's
+decision; on a branch).* A **hard link** whose new name is in another domain than the existing
+name returns `EXDEV`, and so does a **rename** that would carry a name of a file with more than
+one name (`nlink > 1`; either name of `RENAME_EXCHANGE`) into another domain. "Another domain"
+includes none: a name above every domain, at the domain depth itself, or too deep to place
+(§3) is in no domain, and a link or such a rename between no domain and a domain is refused
+too. Links and renames within one domain, and within no domain, are unchanged; a file with one
+name still moves across domains (above). Reason: a file has one record, placed in the domain of
+the name the last change came through (§3); with names in two domains it counted in one only,
+so the other domain answered without it and without `MOOB_QUERY2_OUT_UNEVALUATED` (§4.8), the
+silent miss the bit exists to end. XFS and ext4 refuse links and renames across project-quota
+trees with `EXDEV` for the same kind of reason (`xfs_link()`, `xfs_rename()`, `ext4_link()`).
+`ln` then fails and `mv` copies, which gives the destination a separate file. Compatibility: a
+change of behavior through the layer only; the lower is unchanged, and a link made on the lower,
+behind the layer or before the mount, can still give a file names in two domains: that case
+remains a silent miss in one of them (stated in §4.8).
+
 ## 6. Tools
 
 - `moobfs-index --domain DIR`: oracle that evaluates the same homogeneity rule and answers only
@@ -553,6 +575,8 @@ whole subtrees between partitions inside a `rename`.
    when another domain goes from 0 to 20 000 files that match the predicate.
 5. Isolation: a user without access to the domain directory cannot open it or query.
 6. Rename: a file across domains changes partition; a directory across domains returns `EXDEV`.
+   Since 2026-12-30 (§5): a hard link across domains, and a rename of a name of a file with
+   more than one name across domains, return `EXDEV` (step `queryreport`).
 7. Ordering and cursor: "N most recent" equal to the ordered oracle; full pagination by cursor
    returns the same set as the query without a limit.
 8. Concurrency: the race test of journal 0020 applied to v2, including `chmod` on the domain

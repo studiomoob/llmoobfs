@@ -87,7 +87,7 @@ requirements:
 
   - id: REQ-DOMAIN-001
     title: Renames across domains
-    statement: A file renamed into another domain changes partition in the same call. A directory renamed into another domain fails with EXDEV; inside its domain it succeeds.
+    statement: A file renamed into another domain changes partition in the same call. A directory renamed into another domain fails with EXDEV; inside its domain it succeeds. A hard link whose new name is in another domain (no domain counting as one), and a rename of a name of a file with more than one name into another domain, fail with EXDEV (since 2026-12-30, review finding F1, journal 0393).
     rationale: Avoids moving whole subtrees between partitions inside a rename.
     source:
       - docs/spec-query-v2.md section 5
@@ -95,8 +95,10 @@ requirements:
     stability: testing
     verified_by:
       - QUERY2_PASS
+      - QUERYREPORT_PASS
     not_covered:
       - concurrency of renames with queries (see REQ-QUERY-003)
+      - links made on the lower, behind the layer or before the mount
 
   - id: REQ-PERM-001
     title: The homogeneity rule
