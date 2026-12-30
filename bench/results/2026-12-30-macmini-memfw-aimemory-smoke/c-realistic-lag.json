@@ -1,1 +1,1 @@
-{"run": "smoke/s1/run-c-realistic", "unmatched": [], "lag_ms": {"create": {"n": 9, "median": -750.324, "max": -688.211}, "revoke_member": {"n": 1, "median": 49.603, "max": 49.603}, "update": {"n": 10, "median": -690.169, "max": -90.888}}}
+{"run": "smoke/s2/run-c-realistic", "unmatched": [], "lag_ms": {"create": {"n": 9, "median": -1082.814, "max": -842.699}, "revoke_member": {"n": 1, "median": 59.579, "max": 59.579}, "update": {"n": 10, "median": -1082.487, "max": -91.24}}}

@@ -39,19 +39,19 @@
  "seed": 1,
  "sequential": false,
  "series": "realistic",
- "setup_s": 121.96,
+ "setup_s": 162.186,
  "sidecar": {
   "acl_changes": 8,
   "overflow": 0,
   "page_errors": 0,
   "pages": 458,
   "poll_errors": 0,
-  "polls": 1297
+  "polls": 1300
  },
  "store": "ai-memory serve (wiki on the MoobFS mount)",
  "system": "aimemory-moobfs",
- "t0": 809895883358,
- "t_end": 869909203579,
+ "t0": 1056774360773,
+ "t_end": 1117077108307,
  "thread_errors": {},
  "uname": "Linux virtme-ng 7.3.4-virtme #1 SMP PREEMPT_DYNAMIC Thu Dec 17 20:15:15 -03 2026 x86_64",
  "users": [
