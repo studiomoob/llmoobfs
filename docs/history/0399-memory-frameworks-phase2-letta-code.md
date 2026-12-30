@@ -91,9 +91,29 @@ Letta's own selection from a pinned release. No change to `layer/`, `include/`, 
   plan and back ends from `memfw` and `lg_backends`, and imports its `Prober`, `Agent` and
   `events`. `letta_run.repolicy` repeats `memfw.repolicy` with the Letta paths.
 
+## Maintainer's decisions (2026-12-30)
+
+The maintainer accepted the three recommendations of this phase's report on 2026-12-30:
+
+1. **One watcher per writing user, not a root watcher**, in the configuration. Each runs as its
+   user and updates the attributes of the files that user may write (`xattr_permission` in
+   `fs/xattr.c`: a `user.*` attribute of a regular file needs write permission). The smoke's
+   root watcher stays recorded as what was run, and as a cost the configuration removes.
+   Written in `bench/memory-frameworks/config-letta.md`.
+2. **The adapter parses front matter as Letta Code does**, YAML block scalars included, reusing
+   the port in `letta_select.parse_frontmatter`. Only string values become attributes; `name`
+   and `description` are trimmed, as Letta trims a description before showing it. Implemented
+   in `bench/agent-trials/letta_adapter.py` (`front_matter`); the memfs-v1 path of journal 0344
+   uses the same parser, which gives the same values for its flat files.
+3. **The measured campaign measures freshness with a single-attribute probe every 2 ms**, not
+   the smoke's 10 ms searches (next steps).
+
+The site pages stay as they are for now: another branch (`claudiofp/comparisons-phases`)
+updates `docs/comparisons.md` and the site, so this branch's change there is one sentence.
+
 ## Changes
 
-- `bench/agent-trials/letta_adapter.py`: `detect_format`, `area_v2` (`core`, `index`,
+- `bench/agent-trials/letta_adapter.py`: `front_matter` by Letta's parser (decision 2), `detect_format`, `area_v2` (`core`, `index`,
   `deferred`, `skills`), `attrs_for(..., fmt)`, `sync_file()`, and `sync()` taking the memfs-v2
   path when the directory has a root `MEMORY.md`.
 - `bench/memory-frameworks/letta_select.py` (new): `PIN`; ports of `parseFrontmatter`,
@@ -106,12 +126,12 @@ Letta's own selection from a pinned release. No change to `layer/`, `include/`, 
   layout, the event realizations (`letta_calls`), `LettaBackend` (plain or moobfs, a helper per
   uid), `InprocBackend` (offline, with or without a polled index), the driver (`plan --dry-run`,
   `run`, `repolicy`).
-- `bench/memory-frameworks/test_letta.py` (new, 22 tests); `letta_host_smoke.sh`,
+- `bench/memory-frameworks/test_letta.py` (new, 23 tests); `config-letta.md` (new, decision 1); `letta_host_smoke.sh`,
   `letta_guest_smoke.sh` (new); `letta_layout.py` (a dated note in its docstring);
   `bench/memory-frameworks/README.md` (rows and a section, added).
 - `bench/results/2026-12-30-macmini-memfw-letta-smoke/` (judgements, run settings, README);
   `bench/results/README.md` (a row).
-- `docs/references.md` §127; `CHANGELOG.md`; `ROADMAP.md` E17 (one clause);
+- `docs/references.md` §131 (first numbered 127, renamed because the judge branch takes 127); `CHANGELOG.md`; `ROADMAP.md` E17 (one clause);
   `docs/comparisons.md` (one clause); the history index.
 
 ## Evidence
@@ -121,6 +141,13 @@ Letta's own selection from a pinned release. No change to `layer/`, `include/`, 
 OK, 1 skipped (`sync_file` with real user xattrs needs Linux). `test_memfw.py`: 15 tests, OK,
 unchanged. **On the test host** (Debian 13, Python 3.13.5, as the unprivileged user, with
 `LETTA_XATTR_DIR` on its home directory): `test_letta.py` 22 tests, OK, none skipped.
+
+*After the maintainer's decisions (2026-12-30):* `test_letta.py` has 23 tests, OK on the
+developer machine (1 skipped, as above) and on the test host (none skipped, the adapter and the
+test copied into `~/letta/src`). The new `test_block_scalars_as_letta` fails against the adapter
+of the previous commit (`'>' != 'fact: storage; importance 2'`: the flat parser keeps the block
+indicator as the description) and passes with Letta's parser. The smoke was not rerun; it will
+be re-judged after the judge branch merges.
 
 The tests compare the port with fixtures built from the TypeScript's rules: front matter with
 block scalars, lists, CRLF and BOM; memfs-v2 refusals; the prompt's read set and projection; the
@@ -178,8 +205,9 @@ Oops. The table is in the results directory's README. In short:
 - Writes go through the scenario's mutator, not Letta's tools, and without git commits; a
   checkout or `git pull` (writes by rename) reaches the watcher as `IN_MOVED_TO`, tested offline
   only.
-- The adapter still reads flat `key: value` front matter only (no block scalars); the
-  scenario's files have none.
+- The smoke ran with the adapter's flat front matter parser (before decision 2); the scenario's
+  files have no block scalars, so their attributes are the same with either parser. The smoke
+  also ran one root watcher, not the per-user watchers of the configuration (decision 1).
 - `letta_run.run` duplicates `openloop.run`'s body. Both move into `bench/compare-mcp/` together
   (ADR-0064 §6).
 - **Left on the test host**, in `~/letta/`: the copied sources, the raw run directories
@@ -188,11 +216,11 @@ Oops. The table is in the results directory's README. In short:
 
 ## Next steps
 
-- The configuration page for Letta Code (`config-letta.md`, ADR-0064 §5), for review outside the
-  project: the pin, the layout, the shared-directory choice, the watcher as root.
-- A freshness measurement worth the name: a probe period well under the watcher's lag (or a
-  probe that only checks the one memory's attribute), and writes by rename as git makes them.
+- Review of the configuration page (`config-letta.md`, ADR-0064 §5) outside the project.
+- Per-user watchers in the driver (decision 1): one `letta_watch.py` per writing uid, each
+  updating only the files it may write, in place of the smoke's root watcher.
+- The campaign's freshness measurement (decision 3): a probe that reads only the changed
+  memory's attribute (`getxattr` of `description` through the mount, as the agent's uid) every
+  2 ms, and writes by rename as git makes them.
 - When the series moves into `bench/compare-mcp/` (after the judge branch, journal 0397): the
   Letta systems (`letta-plain`, `letta-moobfs`) beside LangGraph's, sharing one open-loop body.
-- Whether the adapter should parse YAML block scalars as Letta does (`letta_select.parse_frontmatter`
-  is the port it could use), so that a Letta user's descriptions written with `|` are indexed.

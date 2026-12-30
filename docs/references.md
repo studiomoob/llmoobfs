@@ -3486,9 +3486,10 @@ collide. Read on 2026-12-30 through Context7 (`/langchain-ai/langgraph`, the sou
 - Inside the project: `bench/memory-frameworks/openloop.py`'s `revoke_windows()` (journal 0395),
   whose rule (a probe counts only when it ended before the next change) the judge now applies.
 ## 127. Agent memory frameworks, phase 2: Letta Code's memfs-v2 on plain ext4 and on MoobFS (ADR-0064, journal 0399)
+## 131. Agent memory frameworks, phase 2: Letta Code's memfs-v2 on plain ext4 and on MoobFS (ADR-0064, journal 0399)
 
-Number 126 is left to the ai-memory branch (ADR-0064 phase 3) running at the same time, so that
-the two do not collide; renumber at rebase if needed. Read on 2026-12-30.
+Numbered 131 because the branches running at the same time take the numbers before it
+(127 is the judge branch's); renumber at rebase if needed. Read on 2026-12-30.
 
 - Letta Code, <https://github.com/letta-ai/letta-code> (Apache-2.0), release **v0.34.130** of
   2026-12-29, commit `02d303efe664c57042e80932614488447a5b8761` (the tag points at it, and the
@@ -3530,6 +3531,13 @@ the two do not collide; renumber at rebase if needed. Read on 2026-12-30.
   overflow), and Git's file-system monitor hook, <https://git-scm.com/docs/githooks#_fsmonitor_watchman>;
   the watcher here follows the same pattern (a watch per directory, a scan of a new directory, a
   full scan on overflow), at a much smaller scale.
+- Letta Code's `parseFrontmatter` (`src/utils/frontmatter.ts`, above) is also what the adapter
+  uses since the maintainer's decision of 2026-12-30, through its port in `letta_select.py`; YAML
+  block scalars as YAML 1.2 defines them, <https://yaml.org/spec/1.2.2/#81-block-scalar-styles>
+  (literal `|`, folded `>`, chomping `-` and `+`), of which Letta implements the subset ported.
+- Linux `xattr_permission` (`fs/xattr.c`): a `user.*` attribute of a regular file needs write
+  permission on it, why one watcher per writing user can update only the files that user may
+  write (the configuration page's choice, `bench/memory-frameworks/config-letta.md`).
 - Python's `ctypes`, <https://docs.python.org/3/library/ctypes.html>, to call `inotify_init1`
   and `inotify_add_watch` from the C library without a third-party package.
 - Inside the project: `bench/agent-trials/letta_adapter.py` (journal 0344, memfs-v1 at
