@@ -73,7 +73,8 @@
 #   stackcve            the CVE classes of stacked filesystems: privileged attributes, changes
 #                       behind the layer, a user-namespace root, stacking depth (roadmap E3,
 #                       journal 0330; vm/suite-stackcve.sh)
-#   stackcverm          only when named: a predicted finding of journal 0330 (vm/suite-stackcve.sh)
+#   stackcverm          caprm, the regression test of journal 0334; part of stackcve since
+#                       2026-12-30 (journal 0402), or alone when named (vm/suite-stackcve.sh)
 #   bigdir              a domain built from a directory larger than one read batch (journal 0120)
 #   xattrread           a listed typed value that fails getxattr must fail a build or invalidate
 #                       a built domain; an attribute removed between list/get is skipped

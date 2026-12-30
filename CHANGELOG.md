@@ -47,7 +47,7 @@
   the lower ACL and file-flag calls run as the mounter fail only the ACL case and only the
   file-flag case, and a round that judges directories on the layer's stale inode and creates as
   the mounter fails only the creation-through-a-held-descriptor case. `tests/stackcve.c stale`
-  now judges all nine cases before failing and names the failing ones. E5: the count of
+  now judges all nine cases before failing and names the failing ones. Step `stackcverm` (`caprm`, the regression test of journal 0334) now runs as part of `stackcve`. E5: the count of
   reproduced findings (5 of 5 run) and the recorded cost of reproduction gathered from journals
   0332 to 0358, with what was never recorded (tokens after the search, the first KVM
   reproduction's duration, any person's time).

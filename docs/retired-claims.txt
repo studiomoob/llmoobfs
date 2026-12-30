@@ -933,3 +933,6 @@ left: the isolating negative round for creation
 No round isolates the creation case yet
 (only the `notify_change()` one run)
 left: the count of reproduced findings and the cost of reproduction recorded
+# 2026-12-30 (journal 0402): stackcverm joins stackcve
+still only when named)
+`stackcverm` still runs only when named

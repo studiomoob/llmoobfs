@@ -84,8 +84,13 @@ first lower, ext4, by design; the positive runs cover all three).
 - The overlay half of `STACKCVE_DEPTH_PASS` is still not run with overlayfs present on the
   Debian harness, and its outcome under KASAN is not recorded (journal 0330's note). Its `/proc`
   half and its negative round stand (journal 0330).
-- `stackcverm` still runs only when named; it passed here on both kernels.
-- Journal 0330's two open questions for the maintainer stand.
+- `stackcverm` passed here on both kernels. The maintainer decided on 2026-12-30 that it runs as
+  part of `stackcve` from now on (`vm/suite-stackcve.sh`); naming `stackcverm` alone still runs
+  only it.
+- Journal 0330's two open questions (a namespace root's `setcap` through the layer gets EINVAL
+  where the lower accepts; whether sysfs-like lowers are accepted) stand. The maintainer decided
+  on 2026-12-30 that they are investigated after the next correction that touches which lowers
+  the mount accepts, as that work changes the same code.
 
 E3's validation ("each test fails on a build with the check removed, negative round in a
 clone") is now met for every case that a change confined to `layer/` can reach: the stale cases
@@ -162,5 +167,7 @@ and the s390x guest were not run. Locally: `make lint` exit 0 (`check-requiremen
 
 ## Next steps
 
-- Maintainer: review, sign and push with the batch; E3 and E5 leave the roadmap's open list.
+- The maintainer approved the sign-off, push, pull request and merge after CI on 2026-12-30; no
+  person has reviewed the change line by line. E3 and E5 leave the roadmap's open list.
+- Journal 0330's two questions: an investigation after the lower-acceptance correction.
 - Host clean-up: `~/e3e5` on the test host (clones, diffs, logs) once this is merged.
