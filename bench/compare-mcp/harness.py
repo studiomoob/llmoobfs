@@ -11,7 +11,11 @@ disposable guest, as root:
         [--probe-period-ms 1] [--probe-window-s 30] [--overlay contract|realistic] \\
         [--gate stop|report] [--e10fs PATH] [--fuse-channel rw|xattr] \\
         [--fuse-transport uring|dev] [--dry-run]
-    python3 -I bench/compare-mcp/harness.py judge RUN_DIR
+    python3 -I bench/compare-mcp/harness.py judge [--policy NEW_DIR] RUN_DIR
+
+The memory-framework series of ADR-0064 runs here too (journal 0397): --system
+langgraph-sqlite|langgraph-postgres|langgraph-moobfs, with the scenario of
+bench/memory-frameworks in place of bench/gen's tree; see langgraphsys.py.
 
 --dry-run prints the whole plan (tree, overlay, schedules, mutations, processes, files) and
 exits without writing anything; it runs on any machine, as any user. Without --dry-run the
@@ -49,6 +53,7 @@ sys.path.insert(0, HERE)
 # the project's Python library, for moobfs (python -I ignores PYTHONPATH)
 sys.path.insert(1, os.path.join(HERE, "..", "..", "python", "src"))
 from backends import FUSE_SYSTEMS, QDRANT_SYSTEMS, SQL_SYSTEMS  # noqa: E402
+from langgraphsys import LG_SYSTEMS  # noqa: E402
 from common import UIDS, now_ns, user_name  # noqa: E402
 import overlay as ov  # noqa: E402
 import workload as wl  # noqa: E402
@@ -63,9 +68,11 @@ def parse(argv):
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="one repetition of one system (or --dry-run)")
     r.add_argument("--system", choices=("floor", "moobfs") + SQL_SYSTEMS + FUSE_SYSTEMS
-                   + QDRANT_SYSTEMS, required=True)
-    r.add_argument("--scale", choices=sorted(SCALES), default="S1")
-    src = r.add_mutually_exclusive_group(required=True)
+                   + QDRANT_SYSTEMS + LG_SYSTEMS, required=True)
+    r.add_argument("--scale", choices=sorted(set(SCALES) | {"S0", "S2"}), default="S1",
+                   help="S1, S3, S6 (bench/gen's files); langgraph-*: the scenario's S0, S1, "
+                   "S2 (12, 60, 600 memories per space)")
+    src = r.add_mutually_exclusive_group()
     src.add_argument("--gen", help="bench/gen binary (built from bench/gen.c)")
     src.add_argument("--manifest", help="a manifest bench/gen already wrote")
     r.add_argument("--seed", type=int, default=1)
@@ -98,6 +105,9 @@ def parse(argv):
     r.add_argument("--out")
     r.add_argument("--dry-run", action="store_true")
     j = sub.add_parser("judge", help="judge a run directory offline")
+    j.add_argument("--policy", metavar="NEW_DIR",
+                   help="langgraph-*: copy the run to NEW_DIR with the scenario's policy as "
+                   "the oracle (memfw.py repolicy) and judge the copy")
     j.add_argument("run_dir")
     return ap.parse_args(argv)
 
@@ -519,9 +529,23 @@ def main(argv=None):
     if args.cmd == "run" and args.gate is None:
         args.gate = "stop" if args.overlay == "contract" else "report"
     if args.cmd == "judge":
-        from judge import judge
-        print(json.dumps(judge(args.run_dir), indent=1, sort_keys=True))
+        if args.policy:
+            import langgraphsys
+            s = langgraphsys.judge_policy(args.run_dir, args.policy)
+        else:
+            from judge import judge
+            s = judge(args.run_dir)
+        print(json.dumps(s, indent=1, sort_keys=True))
         return 0
+    if args.system in LG_SYSTEMS:
+        import langgraphsys
+        if args.dry_run:
+            langgraphsys.print_plan(args)
+            return 0
+        return langgraphsys.run(args)
+    if args.scale not in SCALES or not (args.gen or args.manifest):
+        raise SystemExit(f"{args.system}: --scale is one of {sorted(SCALES)} and --gen or "
+                         "--manifest is required")
     if args.dry_run:
         print_plan(args, *build_plan(args, manifest_lines(args)))
         return 0

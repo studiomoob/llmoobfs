@@ -114,6 +114,18 @@ def run_prober(system, root, uid, cmd_fd, out_path, period_ns):
     log = JsonLines(out_path)
     become(uid)
     be = SYSTEMS[system](root)
+
+    def ask(a):
+        try:
+            return be.query(a["dom"], a["terms"])[0], None
+        except OSError as ex:
+            return [], _err(ex)
+    probe_loop(ask, uid, cmd_fd, log, period_ns)
+
+
+def probe_loop(ask, uid, cmd_fd, log, period_ns):
+    """The prober's loop: events arrive as JSON lines on cmd_fd; every period, ask(event) ->
+    (names, err) for each active event, one record per probe. Closes log."""
     active, buf, stopping = [], b"", False
     try:
         while True:
@@ -142,11 +154,7 @@ def run_prober(system, root, uid, cmd_fd, out_path, period_ns):
             tick = now_ns()
             for a in active:
                 s = now_ns()
-                try:
-                    names, _ = be.query(a["dom"], a["terms"])
-                    e = None
-                except OSError as ex:
-                    names, e = [], _err(ex)
+                names, e = ask(a)
                 log.write({"ev": a["ev"], "u": uid, "p": a["path"], "s": s, "e": now_ns(),
                            "named": a["path"] in names, "err": e})
             if active:

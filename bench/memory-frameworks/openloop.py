@@ -152,11 +152,13 @@ class Agent(threading.Thread):
 
 
 def revoke_windows(run_dir):
-    """The revocation windows of a run, with one rule more than ADR-0061's judge.py: a probe or
-    an agent's search counts only when it ended before the horizon (the memory's next change or
-    the probe window's end). The judge keeps every probe that started before the horizon, so a
-    probe that overlaps the next change, a grant, can name the memory again and is counted as
-    a window that reaches the grant (journal 0395). Returns [(event, window in us)]."""
+    """The revocation windows of a run, counting a probe or an agent's search only when it ended
+    before the horizon (the memory's next change or the probe window's end). Until journal 0397
+    ADR-0061's judge.py kept every probe that started before the horizon, so a probe that
+    overlapped the next change, a grant, could name the memory again and was counted as a
+    window that reached the grant (journal 0395). The judge now leaves out what ends after the
+    next change; this stays as a cross-check, stricter only at the probe window's end. Returns
+    [(event, window in us)]."""
     from collections import defaultdict
 
     def lines(path):

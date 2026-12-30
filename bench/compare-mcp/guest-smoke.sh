@@ -7,6 +7,8 @@
 # follower's fanotify mark covers that whole filesystem).
 # qdrant (journal 0391) keeps its state in /tmp/c/state-qdrant, off the ext4 disk (the sync
 # agent's fanotify mark covers that whole filesystem), and runs the server CMCP_QDRANT.
+# langgraph-moobfs (journal 0397) needs LangGraph: CMCP_PY names a Python whose environment has
+# bench/memory-frameworks/requirements-langgraph.txt (default python3).
 set -u
 SRC=$1 OUT=$2; shift 2
 export PATH=/usr/sbin:/sbin:/usr/bin:/bin
@@ -36,7 +38,7 @@ for sys in "$@"; do
     echo "COMPARE_MCP_STEP $sys start $(date -u +%T)"
     # shellcheck disable=SC2086
     # a hung run must not keep the guest, and the host's shared VM lock, forever
-    timeout "${CMCP_TIMEOUT:-1800}" python3 -I "$SRC/bench/compare-mcp/harness.py" run --system "$sys" --scale S1 \
+    timeout "${CMCP_TIMEOUT:-1800}" "${CMCP_PY:-python3}" -I "$SRC/bench/compare-mcp/harness.py" run --system "$sys" --scale S1 \
         --gen "$OUT/gen" --lower "$L" --mount "$M" --out "$OUT/run-$sys" $ST $XA ${CMCP_ARGS:-}
     echo "COMPARE_MCP_STEP $sys rc=$? end $(date -u +%T)"
 done

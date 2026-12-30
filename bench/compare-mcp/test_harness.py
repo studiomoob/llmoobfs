@@ -296,6 +296,82 @@ class Judge(unittest.TestCase):
         self.assertFalse(tl.always_readable(1, "a", 0, 10))
 
 
+def straddle_run(d, end):
+    """p revoked for 2001 at [100, 110] us and granted back at [500, 510]; q granted at
+    [100, 110] and revoked at [500, 510]. One probe of each event and one agent's call start
+    before the second change and end at `end` (journal 0397)."""
+    us = 1000
+    os.makedirs(os.path.join(d, "agents"))
+    os.makedirs(os.path.join(d, "probes"))
+    p, q = "ns7/a01/m1.md", "ns7/a01/m2.md"
+    for name, obj in (("run.json", {"system": "floor", "scale": "S1", "agents": 1,
+                                    "probe_window_ns": 2000 * us, "t_end": 3000 * us}),
+                      ("initial.json", {"2001": [p]}),
+                      ("attrs.json", {p: {"kind": [1, "note"]}, q: {"kind": [1, "note"]}})):
+        with open(os.path.join(d, name), "w") as f:
+            json.dump(obj, f)
+
+    def mut(k, ts, ok_p, ok_q, events):
+        return {"k": k, "op": {"op": "chmod", "path": p, "mode": 0o600, "touched": [p, q]},
+                "sched": ts * us, "ts": ts * us, "tr": (ts + 10) * us, "err": None,
+                "pre": {"2001": [not ok_p, not ok_q]}, "post": {"2001": [ok_p, ok_q]},
+                "events": events}
+    muts = [mut(0, 100, False, True, [[2001, "0:2001:0", "revoke", p],
+                                      [2001, "0:2001:1", "grant", q]]),
+            mut(1, 500, True, False, [[2001, "1:2001:0", "grant", p],
+                                      [2001, "1:2001:1", "revoke", q]])]
+    with open(os.path.join(d, "mutations.jsonl"), "w") as f:
+        for m in muts:
+            f.write(json.dumps(m) + "\n")
+    probes = [{"ev": "0:2001:0", "u": 2001, "p": p, "s": s * us, "e": e * us, "named": n,
+               "err": None} for s, e, n in ((120, 125, False), (490, end, True))]
+    probes += [{"ev": "0:2001:1", "u": 2001, "p": q, "s": s * us, "e": e * us, "named": n,
+                "err": None} for s, e, n in ((120, 125, False), (200, 205, True),
+                                             (490, end, False))]
+    with open(os.path.join(d, "probes", "2001.jsonl"), "w") as f:
+        for pr in probes:
+            f.write(json.dumps(pr) + "\n")
+    call = {"u": 2001, "op": "Q1", "dom": "ns7", "sched": 495 * us, "start": 495 * us,
+            "end": (end + 2) * us, "names": [p], "n": 1, "err": None,
+            "terms": [["kind", "==", "s", "note"]], "limit": 100}
+    with open(os.path.join(d, "agents", "2001.jsonl"), "w") as f:
+        f.write(json.dumps(call) + "\n")
+    return p, q
+
+
+class JudgeStraddle(unittest.TestCase):
+    """A probe or a call that starts before a file's next change and ends after it is not
+    counted in the window of the earlier change (journal 0397)."""
+
+    def windows(self, end):
+        with tempfile.TemporaryDirectory() as d:
+            straddle_run(d, end)
+            s = judge.judge(d)
+            rows = common.read_jsonl(os.path.join(d, "windows.jsonl"))
+            return s, {x["ev"]: x for x in rows}
+
+    def test_straddling_probe_and_call_are_left_out(self):
+        s, w = self.windows(520)
+        rv, gr = w["0:2001:0"], w["0:2001:1"]
+        self.assertEqual(rv["window_us"], 0)              # not 385 (the call at 495)
+        self.assertFalse(rv["censored"])
+        self.assertEqual(rv["straddling"], 1)
+        self.assertEqual(rv["probes"], 2)
+        self.assertEqual(gr["window_us"], 90.0)           # named from 200 on, not censored
+        self.assertFalse(gr["censored"])
+        self.assertEqual(s["windows"]["revoke"]["max_us"], 0)
+        self.assertEqual(s["windows"]["revoke"]["censored"], 0)
+
+    def test_probe_and_call_that_end_before_the_change_count(self):
+        s, w = self.windows(497)
+        rv, gr = w["0:2001:0"], w["0:2001:1"]
+        self.assertEqual(rv["window_us"], 385.0)          # the agent's call at 495, ended 499
+        self.assertTrue(rv["censored"])                   # the last probe still named p
+        self.assertEqual(rv["straddling"], 0)
+        self.assertIsNone(gr["window_us"])                # the last probe did not name q
+        self.assertTrue(gr["censored"])
+
+
 class E10Channel(unittest.TestCase):
     """The FUSE opponent's query channel (e10chan.py) against bench/e10/e10.h."""
     TERMS = [["kind", "==", "s", "note"], ["tags", "prefix", "s", "proj-"],

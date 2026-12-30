@@ -93,3 +93,16 @@ python3 -I -c 'import sys; sys.path.insert(0, "bench/compare-mcp"); import judge
   period (10 ms) for the probe window (2 s). Latencies still include each back end's plumbing
   (threads on one interpreter for app, a JSON pipe to a helper for MoobFS), so they are not a
   comparison.
+
+## In ADR-0061's harness (journal 0397)
+
+Since journal [0397](../../docs/history/0397-judge-straddling-probes-and-langgraph-in-the-harness.md)
+the open-loop series also runs in `bench/compare-mcp/` as the systems `langgraph-sqlite`,
+`langgraph-postgres` and `langgraph-moobfs` (`bench/compare-mcp/langgraphsys.py`, and its
+README for the commands): every agent and prober is its own process with its own store (one
+`PostgresStore` per agent, the maintainer's decision of 2026-12-29), the app's tables live in
+the store (`lg_backends.StoreAclBackend`), MoobFS's agents call `MoobStore` as their uid
+(`lg_backends.MoobClient`), and the harness's judge, gate and collector apply. This directory
+keeps the scenario, the back ends' adapters, the helpers, `InMemoryStore`'s runs (one process,
+threads: `openloop.py`) and `repolicy`. `revoke-windows` stays as a cross-check: the judge now
+leaves out probes that end after the next change (journal 0397).

@@ -20,9 +20,21 @@
   process (helper.py) running as the agent's uid with its groups; the oracle asks the lower
   kernel as each uid (open and read the file), as ADR-0061's mutator does. Linux, root, the
   module and langgraph only.
+
+For ADR-0061's harness (bench/compare-mcp, systems langgraph-*, journal 0397), where every agent
+and prober is its own process with its own store (one PostgresStore per agent, the maintainer's
+decision of 2026-12-29):
+
+- StoreAclBackend: AppBackend's rule with the application's tables kept in the same database as
+  the memories, in a reserved namespace, so that every process sees one state;
+- MoobClient: MoobStore called in a process that already runs as the agent's uid;
+- SqliteStandIn: a stand-in store over the standard library's sqlite3, shared by processes, for
+  the offline tests only.
 """
+import errno
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -258,3 +270,203 @@ class MoobBackend:
         for h in self.helpers.values():
             h.stdin.close()
             h.wait()
+
+
+# ---- for ADR-0061's harness (bench/compare-mcp/langgraphsys.py, journal 0397) -----------------
+APP = "_app"                          # the reserved first label of the application's tables
+
+
+class SqliteStandIn:
+    """A stand-in with BaseStore's call shapes (put, get, search with a namespace prefix, an
+    equality filter, limit and offset, delete), over one sqlite3 file that several processes
+    open: for the offline tests of the harness's langgraph-* systems only. Not a LangGraph
+    store and not measured."""
+
+    def __init__(self, path):
+        self.conn = sqlite3.connect(path, timeout=30, isolation_level=None,
+                                    check_same_thread=False)
+        self.lock = threading.Lock()
+
+    def setup(self):
+        with self.lock:
+            self.conn.execute("CREATE TABLE IF NOT EXISTS items (ns TEXT, key TEXT, value TEXT,"
+                              " PRIMARY KEY (ns, key))")
+
+    @staticmethod
+    def _ns(namespace):
+        return "\x1f".join(namespace)
+
+    def put(self, namespace, key, value):
+        with self.lock:
+            self.conn.execute("INSERT OR REPLACE INTO items VALUES (?, ?, ?)",
+                              (self._ns(namespace), key, json.dumps(value, sort_keys=True)))
+
+    def get(self, namespace, key):
+        with self.lock:
+            row = self.conn.execute("SELECT value FROM items WHERE ns = ? AND key = ?",
+                                    (self._ns(namespace), key)).fetchone()
+        return None if row is None else _Item(namespace, key, json.loads(row[0]))
+
+    def delete(self, namespace, key):
+        with self.lock:
+            self.conn.execute("DELETE FROM items WHERE ns = ? AND key = ?",
+                              (self._ns(namespace), key))
+
+    def search(self, namespace_prefix, *, filter=None, limit=10, offset=0):
+        pre = self._ns(namespace_prefix)
+        with self.lock:
+            rows = self.conn.execute("SELECT ns, key, value FROM items WHERE ns = ? OR "
+                                     "substr(ns, 1, ?) = ? ORDER BY ns, key",
+                                     (pre, len(pre) + 1, pre + "\x1f")).fetchall()
+        hits = []
+        for ns, key, v in rows:
+            v = json.loads(v)
+            if all(v.get(f) == x for f, x in (filter or {}).items()):
+                hits.append(_Item(tuple(ns.split("\x1f")), key, v))
+        return hits[offset:offset + limit]
+
+    def close(self):
+        self.conn.close()
+
+
+def acl_readable(uid, acl, members):
+    """The scenario's rule (scenario.Policy.readable) on one memory's row of the application's
+    table: its owner, unless made private every member of its space, and the readers it was
+    shared with."""
+    if acl is None:
+        return False
+    if uid == acl["owner"]:
+        return True
+    return not acl["private"] and (uid in members or uid in acl["extra"])
+
+
+class StoreAclBackend:
+    """The app back end for a run in several processes (journal 0397): AppBackend's rule, with
+    the application's tables in the same database as the memories, in the reserved namespace
+    ("_app", ...): ("_app", "members") holds one row per space (its members), ("_app", "acl",
+    space) one row per memory (owner, private, the readers it was shared with). Each process
+    opens its own store (one PostgresStore per agent); only the mutator writes the tables. A
+    search reads the space's members and rows, then the memories, and keeps what the rule
+    allows; a memory without a row (created after the rows were read) is not returned."""
+
+    name = "app"
+
+    def __init__(self, store):
+        self.store = store
+
+    # -- the application's tables ---------------------------------------------------------
+    def _members(self, space):
+        it = self.store.get((APP, "members"), space)
+        return set(it.value["uids"]) if it else set()
+
+    def _acls(self, space):
+        return {it.key: it.value for it in self.store.search((APP, "acl", space), limit=10**6)}
+
+    def _acl(self, path):
+        ns, key = ns_key(path)
+        it = self.store.get((APP, "acl", ns[0]), key)
+        return dict(it.value) if it else None
+
+    def _put_acl(self, path, acl):
+        ns, key = ns_key(path)
+        self.store.put((APP, "acl", ns[0]), key, acl)
+
+    def setup(self, mems):
+        if hasattr(self.store, "setup"):
+            self.store.setup()
+        for s in sc.SPACES:
+            self.store.put((APP, "members"), s, {"uids": sorted(sc.members(s))})
+        for p, m in sorted(mems.items()):
+            ns, key = ns_key(p)
+            self._put_acl(p, {"owner": m["owner"], "private": False, "extra": []})
+            self.store.put(ns, key, dict(m["value"]))
+        return len(mems)
+
+    # -- mutations: the mutator's process only ----------------------------------------------
+    def apply(self, ev, pol_before):
+        for call, target, args, who in sc.app_calls(ev):
+            ns, key = ns_key(target) if target.endswith(".json") else ((target,), None)
+            if call == "store.put" and ev["ev"] == "create":
+                self._put_acl(target, {"owner": who, "private": False, "extra": []})
+                self.store.put(ns, key, dict(args["value"]))
+            elif call == "store.put":
+                cur = self.store.get(ns, key)
+                self.store.put(ns, key, dict(cur.value, **args["value"]))
+            elif call == "store.delete":
+                self.store.delete(ns, key)
+                self.store.delete((APP, "acl", ns[0]), key)
+            elif call == "acl.item_private":
+                acl = self._acl(target)
+                acl["private"] = bool(args["on"])
+                self._put_acl(target, acl)
+            elif call == "acl.item_reader":
+                acl = self._acl(target)
+                extra = set(acl["extra"])
+                (extra.add if args["on"] else extra.discard)(args["uid"])
+                acl["extra"] = sorted(extra)
+                self._put_acl(target, acl)
+            elif call == "acl.member":
+                m = self._members(target)
+                (m.add if args["on"] else m.discard)(args["uid"])
+                self.store.put((APP, "members"), target, {"uids": sorted(m)})
+            else:
+                raise ValueError(call)
+        return None
+
+    # -- requests -----------------------------------------------------------------------
+    def query(self, uid, req, claimed=None):
+        space = req["space"]
+        members, acls = self._members(space), self._acls(space)
+        allowed = {k for k, a in acls.items() if acl_readable(uid, a, members)}
+        if uid not in members and not allowed:
+            return [], "EACCES"
+        out = []
+        for it in self.store.search((space,), filter=req["filter"], limit=10**6):
+            if tuple(it.namespace) == (space,) and it.key in allowed:
+                out.append(sc.path_of(space, it.key))
+                if len(out) == req["limit"]:
+                    break
+        return out, None
+
+    def get(self, uid, path):
+        ns, key = ns_key(path)
+        if not acl_readable(uid, self._acl(path), self._members(ns[0])):
+            return "EACCES"
+        return None if self.store.get(ns, key) is not None else "ENOENT"
+
+    def readable(self, uid, paths, policy):
+        return [policy.readable(uid, p) for p in paths]
+
+    def readable_all(self, paths, policy):
+        return {u: self.readable(u, paths, policy) for u in sc.UIDS}
+
+    def close(self):
+        pass
+
+
+class MoobClient:
+    """MoobStore on the mount, called in this process, which already runs as the agent's uid
+    with its groups (ADR-0061's agents and probers become their user before any call): the
+    helper's search and get without the pipe."""
+
+    name = "moobfs"
+
+    def __init__(self, store):
+        self.store = store
+
+    def query(self, uid, req, claimed=None):
+        try:
+            items = self.store.search((req["space"],), filter=req["filter"], limit=req["limit"])
+        except OSError as e:
+            return [], errno.errorcode.get(e.errno, str(e.errno))
+        return [sc.path_of(i.namespace[0], i.key) for i in items], None
+
+    def get(self, uid, path):
+        ns, key = ns_key(path)
+        try:
+            return None if self.store.get(ns, key) is not None else "ENOENT"
+        except OSError as e:
+            return errno.errorcode.get(e.errno, str(e.errno))
+
+    def close(self):
+        pass

@@ -9,6 +9,7 @@
 # bench/e10/build.sh and LIBFUSE_LIB=DIR the libfuse it links (bench/e10/libfuse-build.sh's
 # prefix/lib); both are copied into OUT/e10 for the guest.
 # CMCP_QDRANT names the Qdrant server's binary for the qdrant system (journal 0391).
+# CMCP_PY names the guest's Python for langgraph-moobfs, one with LangGraph (journal 0397).
 set -eu
 K=$1 OUT=$2; shift 2
 [ $# -gt 0 ] || set -- floor moobfs
@@ -26,7 +27,7 @@ fi
 truncate -s 2G "$OUT/disk.img"
 ln -sfn "$OUT/disk.img" "$OUT/moob-cmcp"
 cd "$OUT" && vng --run "$K/arch/x86/boot/bzImage" --user root --cpus 4 --memory 6G --verbose --rwdir "$OUT" --disk moob-cmcp \
-    --exec "GLOG=$OUT/guest.log CMCP_ARGS='${CMCP_ARGS:-}' CMCP_QDRANT='${CMCP_QDRANT:-}' sh $SRC/bench/compare-mcp/guest-smoke.sh $SRC $OUT $*" \
+    --exec "GLOG=$OUT/guest.log CMCP_ARGS='${CMCP_ARGS:-}' CMCP_QDRANT='${CMCP_QDRANT:-}' CMCP_PY='${CMCP_PY:-python3}' sh $SRC/bench/compare-mcp/guest-smoke.sh $SRC $OUT $*" \
     > "$OUT/console.log" 2>&1 || true
 rm -f "$OUT/disk.img" "$OUT/moob-cmcp"
 grep -a -E '^(COMPARE_MCP|[0-9]+ )' "$OUT/guest.log" | tail -60

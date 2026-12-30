@@ -25,3 +25,18 @@ The raw records (agents' calls, probes, mutation log, readability samples, resou
 the daemons' output) stayed on the test host and are not published: a smoke does not go to the
 evidence release. How to read the files: `bench/compare-mcp/README.md`; what they show:
 journal 0389.
+
+## Dated note, 2026-12-30: the judge's window rule changed (journal 0397)
+
+`bench/compare-mcp/judge.py` now leaves out of a window every probe, and every agent's call,
+that ended after the file's next change started, and counts them as `straddling`; until then a
+probe that started before the next change and returned after it could stretch a revocation
+window up to that change (seen in the memory-framework runs of journal 0395). The summaries
+here are kept as the judge of their day computed them. Judged again, no revocation window can
+grow, and a zero stays zero; the non-zero ones and the censored grant and freshness counts may
+change. Not recomputed: the raw run directories, with their probes, stayed on the test host and
+are not published.
+
+Dated note, 2026-12-30, later (journal 0397): these raw run directories were deleted from the
+test host before they could be judged again; the numbers above stay as their day's judge
+computed them.

@@ -32,6 +32,7 @@ above was not extended for them.
 | [`2026-12-28-macmini-memory-frameworks-smoke`](2026-12-28-macmini-memory-frameworks-smoke/README.md) | Smoke of the LangGraph store on two back ends (ADR-0064 phase 0), sequential, both series, S1, one repetition each, exploratory | 0386 |
 | [`2026-12-29-macmini-memfw-langgraph-smoke`](2026-12-29-macmini-memfw-langgraph-smoke/README.md) | Smoke of the LangGraph store's default stores (in-memory, SQLite, Postgres) and MoobStore in an open-loop run with probers (ADR-0064 phase 1), both series, S1, one repetition each, exploratory | 0395 |
 | [`2026-12-29-macmini-compare-qdrant-smoke`](2026-12-29-macmini-compare-qdrant-smoke/README.md) | Smoke of the Qdrant back end (ADR-0061 phase 4), floor and qdrant, both series, S1, one repetition each, exploratory | 0391 |
+| [`2026-12-30-macmini-compare-langgraph-smoke`](2026-12-30-macmini-compare-langgraph-smoke/README.md) | Smoke of the harness's `langgraph-sqlite`, `langgraph-postgres` and `langgraph-moobfs` (ADR-0064 §6), both series, S1, one repetition each, exploratory | 0397 |
 
 The weekly benchmark workflow (`.github/workflows/bench.yml`, journal 0238) does not add
 campaigns here: its results stay Actions artifacts (`bench-ondemand-<fs>`, 90 days), since they

@@ -13,6 +13,11 @@ limit; Q5's walk spans pages and is not judged for misses in phase 1. A refusal 
 query whose domain holds files the user can read and that match is a miss by refusal. Q6
 (a directory listing) is not judged for leaks: readdir names entries the caller may not read
 on every system, by POSIX, the same on all of them.
+
+A window is judged from the probes, and the agents' calls naming the file, that started before
+its horizon (the file's next change, the probe window's end, or the run's end) and ended before
+the file's next change started: a probe that straddles the next change may answer from the state
+after it, so it is left out and counted as straddling (journal 0397).
 """
 import errno
 import json
@@ -228,17 +233,27 @@ def _windows(run, mutations, calls, probes):
         t0 = m["tr"]
         for uid, ev, kind, path in m.get("events", []):
             later = [t for t in starts[path] if t > t0]
+            nxt = min(later, default=FAR)
             horizon = min([t0 + window, end_of_run] + later)
             cut = horizon < t0 + window
-            ps = sorted((p for p in by_ev.get(ev, []) if p["s"] < horizon), key=lambda p: p["s"])
+            started = sorted((p for p in by_ev.get(ev, []) if p["s"] < horizon),
+                             key=lambda p: p["s"])
+            # A probe's answer belongs to the state before the next change only if it ended
+            # before that change started; one that straddles it says nothing about this event
+            # (journal 0397). The end of the probe window or of the run is not a change.
+            ps = [p for p in started if p["e"] < nxt]
             row = {"ev": ev, "kind": kind, "u": uid, "path": path, "t0": t0, "k": m["k"],
-                   "op": m["op"]["op"], "probes": len(ps), "cut": cut,
-                   "first_probe_delay_us": (ps[0]["s"] - t0) / 1000.0 if ps else None,
-                   "probe_period_us": ((ps[-1]["s"] - ps[0]["s"]) / (len(ps) - 1) / 1000.0
-                                       if len(ps) > 1 else None)}
+                   "op": m["op"]["op"], "probes": len(started), "cut": cut,
+                   "straddling": len(started) - len(ps),
+                   "first_probe_delay_us": ((started[0]["s"] - t0) / 1000.0
+                                            if started else None),
+                   "probe_period_us": ((started[-1]["s"] - started[0]["s"]) /
+                                       (len(started) - 1) / 1000.0
+                                       if len(started) > 1 else None)}
             if kind == "revoke":
                 named = [p["s"] for p in ps if p["named"]]
-                named += [s for s, _ in named_by.get((uid, path), []) if t0 < s < horizon]
+                named += [s for s, e in named_by.get((uid, path), [])
+                          if t0 < s < horizon and e < nxt]
                 row["concurrent"] = sum(1 for s, e in named_by.get((uid, path), [])
                                         if s <= t0 < e)
                 row["window_us"] = max([0] + [(s - t0) / 1000.0 for s in named])
