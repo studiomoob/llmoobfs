@@ -1,0 +1,3 @@
+# ADR-0064 phase 4 (journal 0401): graphiti-core 1.0.1 with the FalkorDB driver.
+# Compiled to requirements-graphiti.txt.
+graphiti-core[falkordb]==1.0.1

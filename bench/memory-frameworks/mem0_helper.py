@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""One helper process of mem0_backends.HybridBackend (ADR-0064 phase 4, journal 0401): the
+protocol of helper.py (search, get, store.put, store.delete, chmod, setfacl, setfacl-x, oracle,
+setup), with mem0 for the vectors and one MoobFS file per memory for the metadata and the
+permission.
+
+    mem0_helper.py UID ROOT LOWER SERIES MODE QDRANT HISTDIR
+
+MODE is pre (QUERY2 first, then mem0 on the readable keys) or post (mem0 first, then open
+each candidate's file as UID). QDRANT is host:port; MEM0FW_QDRANT_KEY, if set, is its API key.
+HISTDIR holds mem0's SQLite history, one file per helper process. Started as root: the modules
+are imported and mem0 is set up (its collection, its history file, given to UID) before the
+process becomes UID with its groups. Linux only.
+
+The file <space>/<key>.json holds {"value": {key, kind, topic, importance, writer, mem0_id},
+"created_at", "updated_at"} (the memory's text stays in mem0), published with moobfs.publish
+under the attributes user.moob.v.<field> (importance as a double, as MoobStore writes it), so
+the judge's typed terms on v.kind and v.topic name the same files as in the LangGraph series.
+"""
+import errno
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scenario as sc  # noqa: E402
+
+try:
+    from moobfs import Domain, Term, Value, publish  # noqa: E402
+    import mem0_backends as mb  # noqa: E402
+    IMPORT_ERROR = None
+except ImportError as e:            # reported to the parent on the first request
+    IMPORT_ERROR = str(e)
+
+ATTR_FIELDS = ("kind", "topic", "importance", "writer", "mem0_id")
+
+
+def become(uid):
+    gids = sc.groups_of(uid)
+    os.setgroups(gids)
+    os.setgid(gids[0])
+    os.setuid(uid)
+    if os.getuid() != uid or os.geteuid() != uid:
+        raise SystemExit(f"could not become uid {uid}")
+
+
+def code(e):
+    return errno.errorcode.get(e.errno, str(e.errno))
+
+
+def split(path):
+    space, rest = path.split("/", 1)
+    return space, rest[:-len(".json")]
+
+
+def attrs_of(meta):
+    out = {}
+    for k in ATTR_FIELDS:
+        v = meta.get(k)
+        if isinstance(v, bool) or v is None:
+            continue
+        out["v." + k] = float(v) if isinstance(v, (int, float)) else v
+    return out
+
+
+class Hybrid:
+    """The hybrid store as one uid sees it. memory is a mem0 Memory (or a stand-in)."""
+
+    def __init__(self, root, mode, memory):
+        self.root, self.mode, self.m = root, mode, memory
+
+    def _file(self, path):
+        return os.path.join(self.root, path)
+
+    def _read(self, path):
+        with open(self._file(path), "rb") as f:
+            return json.loads(f.read())
+
+    def _publish(self, path, meta, created=None):
+        space, key = split(path)
+        now = datetime.now(timezone.utc).isoformat()
+        doc = {"value": meta, "created_at": created or now, "updated_at": now}
+        d = os.path.join(self.root, space)
+        publish(d, key + ".json", json.dumps(doc).encode(), attrs_of(meta), domain=d,
+                replace=True)
+
+    # -- writes ---------------------------------------------------------------------------
+    def create(self, path, value):
+        space, key = split(path)
+        r = self.m.add(value.get("text") or key, user_id=space,
+                       metadata=mb.metadata(key, value), infer=False)
+        meta = dict(mb.metadata(key, value), mem0_id=r["results"][0]["id"])
+        self._publish(path, meta)
+        return meta
+
+    def update(self, path, merge):
+        doc = self._read(path)
+        meta = dict(doc["value"], **merge)
+        md = {k: v for k, v in meta.items() if k != "mem0_id"}
+        self.m.update(meta["mem0_id"], metadata=md)
+        self._publish(path, meta, created=doc["created_at"])
+
+    def forget(self, path):
+        doc = self._read(path)
+        os.unlink(self._file(path))
+        self.m.delete(doc["value"]["mem0_id"])
+
+    # -- reads ----------------------------------------------------------------------------
+    def search(self, space, flt, limit):
+        d = os.path.join(self.root, space)
+        if self.mode == "pre":
+            terms = [Term("v." + k, "==", v) for k, v in sorted(flt.items())]
+            keys = []
+            for m in Domain(d).query(*terms):
+                rel = m.path or ""
+                if rel.endswith(".json") and "/" not in rel and not rel.startswith(".tmp."):
+                    keys.append(rel[:-len(".json")])
+            if not keys:
+                return []
+            r = self.m.search(mb.query_text(flt), filters=dict(flt, user_id=space, key=keys),
+                              top_k=limit, threshold=0.0)
+            return [sc.path_of(space, x["metadata"]["key"]) for x in r["results"]]
+        fd = os.open(d, os.O_RDONLY | os.O_DIRECTORY)    # EACCES for a space the caller
+        os.close(fd)                                     # may not enter, as QUERY2
+        r = self.m.search(mb.query_text(flt), filters=dict(flt, user_id=space),
+                          top_k=mb.QUERY_TOP, threshold=0.0)
+        out = []
+        for x in r["results"]:
+            p = sc.path_of(space, x["metadata"]["key"])
+            try:
+                fd = os.open(self._file(p), os.O_RDONLY)
+            except OSError:
+                continue
+            os.close(fd)
+            out.append(p)
+            if len(out) == limit:
+                break
+        return out
+
+    def get(self, path):
+        try:
+            doc = self._read(path)
+        except FileNotFoundError:
+            return "ENOENT"
+        return None if self.m.get(doc["value"]["mem0_id"]) else "ENOENT"
+
+    # -- setup (root) ---------------------------------------------------------------------
+    def setup(self, series, mems):
+        for space in sc.SPACES:
+            uid, gid, dmode, _ = sc.layout(space, series)
+            d = os.path.join(self.root, space)
+            os.mkdir(d)
+            os.chown(d, uid, gid)
+            os.chmod(d, dmode)
+        for path, m in sorted(mems.items()):
+            self.create(path, m["value"])
+            uid, gid, _, fmode = sc.layout(m["space"], series)
+            os.chown(self._file(path), m["owner"], gid)
+            os.chmod(self._file(path), fmode)
+        return len(mems)
+
+
+def lower_readable(lower, rel):
+    try:
+        with open(os.path.join(lower, rel), "rb") as f:
+            f.read(1)
+        return True
+    except OSError:
+        return False
+
+
+def serve(h, root, lower, series):
+    for line in sys.stdin:
+        msg = json.loads(line)
+        do = msg["do"]
+        r = {}
+        try:
+            if h is None:
+                r = {"fatal": f"mem0 or moobfs not importable: {IMPORT_ERROR}"}
+            elif do == "setup":
+                r = {"n": h.setup(series, msg["mems"])}
+            elif do == "search":
+                r = {"names": h.search(msg["space"], msg["filter"], msg["limit"]), "err": None}
+            elif do == "get":
+                r = {"err": h.get(msg["path"])}
+            elif do == "store.put":
+                if "merge" in msg["args"]:
+                    h.update(msg["path"], msg["args"]["merge"])
+                else:
+                    h.create(msg["path"], msg["args"]["value"])
+            elif do == "store.delete":
+                h.forget(msg["path"])
+            elif do == "chmod":
+                os.chmod(os.path.join(root, msg["path"]), msg["args"]["mode"])
+            elif do in ("setfacl", "setfacl-x"):
+                flag = "-m" if do == "setfacl" else "-x"
+                subprocess.run(["setfacl", flag, msg["args"]["entry"],
+                                os.path.join(root, msg["path"])], check=True,
+                               capture_output=True)
+            elif do == "oracle":
+                r = {"readable": [lower_readable(lower, p) for p in msg["paths"]]}
+            else:
+                r = {"fatal": f"unknown request {do}"}
+        except OSError as e:
+            r = {"err": code(e), "names": []}
+        except subprocess.CalledProcessError as e:
+            r = {"err": "EPERM", "detail": e.stderr.decode(errors="replace")[:200]}
+        sys.stdout.write(json.dumps(r) + "\n")
+        sys.stdout.flush()
+
+
+def main():
+    uid, root, lower, series, mode, qdrant, histdir = sys.argv[1:8]
+    uid = int(uid)
+    h = None
+    if IMPORT_ERROR is None:
+        hist = os.path.join(histdir, f"history-{uid}-{os.getpid()}.db")
+        m = mb.make_memory(qdrant, hist, os.environ.get("MEM0FW_QDRANT_KEY"))
+        mb.warm(m)
+        if uid:
+            os.chown(hist, uid, sc.groups_of(uid)[0])
+        h = Hybrid(root, mode, m)
+    if uid:
+        become(uid)
+    serve(h, root, lower, series)
+
+
+if __name__ == "__main__":
+    main()
