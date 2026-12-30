@@ -364,7 +364,10 @@ property of the layer, or to change the layer to suit it.
 **Evidence.** `research-client-query-patterns.md` read the source of six systems (ai-memory, mem0,
 two generations of Letta, Graphiti, the LangGraph store, OpenAI Agents SDK sessions) and `QUERY2`
 was designed from their common needs: scope by equality, a time range or ordering with a small
-limit, "missing or greater than", and lists handled by batches. Only ai-memory has been run. Two
+limit, "missing or greater than", and lists handled by batches. ai-memory was the only client run until 2026-12-28; since then the memory-framework series
+(ADR-0064, roadmap E17) ran exploratory smokes of the LangGraph store, Letta Code's files,
+ai-memory with a grant sidecar and mem0 as a hybrid (journals 0395 to 0401), none of them a
+measured comparison; Graphiti was dropped because its writes need a language model. Two
 findings of stage 2 are that client's own and say nothing about the layer: its write cost grows
 with the store, on plain ext4 as on the layer, because every write checkpoints the whole tree in
 git, and its scheduled maintenance rewrites the workload (journals 0065 and 0068). Not known: how

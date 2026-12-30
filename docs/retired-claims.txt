@@ -923,3 +923,5 @@ mem0 and Graphiti M each
 Graphiti kept;
 then mem0 and Graphiti (hybrids
 (LangGraph's store, Letta, ai-memory, mem0, Graphiti)
+# 2026-12-30 (journal 0401): the memory-framework series ran other clients
+Only ai-memory has been run.
