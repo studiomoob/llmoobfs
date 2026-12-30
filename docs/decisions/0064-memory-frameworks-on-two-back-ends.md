@@ -326,6 +326,18 @@ The maintainer accepted this ADR on 2026-12-29 (journal 0394), with these choice
 3. **Graphiti** stays in phase 4, after mem0. Its write path that depends on an LLM is noted as
    a cost of that framework; the series writes through `add_triplet`, with no LLM, as §3 says.
 
+## Dated note (2026-12-30): ai-memory's mutation rate
+
+Journal [0398](../history/0398-memory-frameworks-phase3-aimemory.md) (phase 3). The maintainer
+decided on 2026-12-30 that the ai-memory series runs its mutator at **1/s only**, a recorded
+deviation from §2's 1/s and 10/s: a write through ai-memory 3.8.4's own server takes about
+0.8 s in the test guest (its git checkpoint of the wiki after each write), so at 10/s the
+mutator would fall behind by most of a run. The other frameworks keep §2's two rates. The same
+decision keeps ai-memory's embeddings off (`embedding_provider = "none"`), mirrors only its
+grants (no convention for a permission on one page, which ai-memory does not have), makes the
+public space an `open` project with per-project grants elsewhere, and asks for the MCP framing
+over stdio, pinned, in the campaign. The text above is unchanged.
+
 ## Consequences
 
 - Accepted on 2026-12-29: roadmap item E17 moves from proposed to planned; phase 1 is next

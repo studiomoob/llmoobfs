@@ -104,6 +104,30 @@ judge are the LangGraph series' (journal 0395). No change to `layer/`, `include/
   host's home directory, and the CLI (`user add-human`, `api-key add`) runs with no terminal
   (the first guest attempt hung with the guest console as its standard input).
 
+## Maintainer's decisions (2026-12-30)
+
+Taken after the first S1 smoke, on its open questions; they replace the corresponding decisions
+above where they differ, and the rerun below follows them.
+
+- **No per-page convention.** The sidecar mirrors only ai-memory's grants; the item events stay
+  logged as inexpressible.
+- **The public space is an `open` project**, as ai-memory documents (every authenticated user
+  reaches it); `org` is created by its curator, then set `open` by root
+  (`POST /admin/projects/access`), and holds no grants. The other spaces stay `restricted`.
+  A member event on an open project would be inexpressible too (the scenario has none there).
+  The sidecar learns which projects are open from its configuration, since ai-memory's project
+  listing does not carry the mode; it gives an open project its group (`all`) and no ACL.
+- **Grants per project**, no workspace grants.
+- **The sidecar should hold only the grant listing, without the root bearer, if ai-memory's API
+  allows it.** It does not in 3.8.4: `GET /admin/projects/grants` calls `require_root`, and
+  the authentication levels are anonymous, root and user, with no read-only tier
+  (`crates/ai-memory-mcp/src/admin.rs`, `crates/ai-memory-core/src/actor.rs` at the tag). The
+  sidecar keeps the root bearer; recorded as a limitation.
+- **For the measured campaign:** one mutation a second for ai-memory, a deviation from ADR-0064
+  §2 recorded as a dated note in the ADR; `embedding_provider = "none"` (the series compares
+  metadata and permission, not retrieval); the MCP framing over stdio exercised with a pinned
+  version (left to the campaign, below).
+
 ## Changes
 
 - `bench/memory-frameworks/aimemory_client.py` (new): MCP tool calls over Streamable HTTP and the
