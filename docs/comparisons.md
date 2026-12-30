@@ -183,7 +183,6 @@ Stated so that no comparison is read into silence.
   missed; removing a member took up to 62 ms to reach MoobFS's answers (the sidecar's 50 ms
   poll), against 0 on ai-memory's own store. ai-memory has no permission on one page, so the
   scenario's item rules are lost on both back ends.
-  case). The application stores missed nothing.
   Phase 4's smoke of mem0 (S1, one repetition, [journal 0401](history/0401-memory-frameworks-phase4-mem0-graphiti.md),
   [bench/results/2026-12-30-macmini-memfw-mem0-smoke/](../bench/results/2026-12-30-macmini-memfw-mem0-smoke/README.md)),
   exploratory: no leak on either back end. The MoobFS hybrid keeps each memory's text and
