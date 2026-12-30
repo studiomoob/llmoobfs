@@ -3642,3 +3642,25 @@ branches of 2026-12-30. Read on 2026-12-30 in the pinned sources installed on th
   container), run on the test host's loopback for `graphiti_probe.py` only.
 - pip-tools 7.7.0, <https://github.com/jazzband/pip-tools> (BSD-3-Clause): `pip-compile
   --generate-hashes --strip-extras --allow-unsafe`, as for §125's LangGraph requirements.
+
+## 129. E3's last negative rounds and E5's cost (journal 0402)
+
+Numbered 129 because other open branches take the sections before it on 2026-12-30. The classes,
+the kernel paths of the stale-inode cases and the reason for the `-ECHILD` line of a permission
+function that judges the layer's inode are in §77 (Linux 6.12.116); this section adds what the
+three rounds of journal 0402 rest on, read on the test host in the KASAN pins' trees.
+
+- Linux 6.12.116, `fs/posix_acl.c`: `vfs_set_acl()` (line 1096) checks `may_write_xattr()` and
+  calls `set_posix_acl()`, which refuses with `EPERM` unless `inode_owner_or_capable()` (line
+  954) on the inode it is given; on the layer that is the layer's cached inode, then the lower's
+  inode when the layer's `moobl_set_acl()` calls `vfs_set_acl()` on the lower.
+- Linux 6.12.116, `fs/ioctl.c`: `vfs_fileattr_set()` (line 668) refuses with `EPERM` unless
+  `inode_owner_or_capable()` (line 678), the same two-inode pattern for `FS_IOC_SETFLAGS`.
+- Linux 7.3.4, `fs/posix_acl.c` (`set_posix_acl()`, the owner check at line 952) and
+  `fs/file_attr.c` (`vfs_fileattr_set()`, line 268, the owner check at line 278; the file
+  attributes moved out of `fs/ioctl.c`): the same checks.
+- `fs/namei.c`, `may_o_create()` (6.12.116 line 3502, 7.3.4 line 4315): an `O_CREAT` open asks
+  `inode_permission()` of the parent's inode, the layer's directory, before `->create`; with
+  `moobl_permission()` that is the lower directory's answer, which is the first of the two
+  guards the isolating creation round removes.
+- Journals 0332, 0334, 0335 and 0358 for E5's count and cost; no new source.

@@ -18,10 +18,11 @@
 # CVE-2016-1583), and where the kernel has overlayfs, an overlay over a layer as the lower of
 # another layer (depth 3) is refused while an overlay over ext4 (depth 2) is accepted.
 #
-# stackcverm, only when named: tests/stackcve.c caprm, the finding predicted by journal 0330 and
-# confirmed in a VM (the removal of security.capability with the mounter's credentials after a
-# check against a stale owner), now the regression test of its fix (journal 0334). It joins
-# stackcve once a VM run has shown it passing on the fix and failing without it.
+# stackcverm: tests/stackcve.c caprm, the finding predicted by journal 0330 and confirmed in a VM
+# (the removal of security.capability with the mounter's credentials after a check against a
+# stale owner), the regression test of its fix (journal 0334). It failed without the fix and
+# passes with it (journals 0330, 0334, 0402), so since 2026-12-30 it runs as part of stackcve
+# (the maintainer's decision, journal 0402); naming stackcverm alone still runs only it.
 if want stackcve; then
 for fs in ext4 btrfs xfs; do
     case $fs in ext4) dev=$DEV_EXT4 ;; btrfs) dev=$DEV_BTRFS ;; xfs) dev=$DEV_XFS ;; esac
@@ -71,7 +72,7 @@ fi
 rm -rf "$LOWER/sc" && umount "$LOWER" || fail sc-depth-cleanup
 echo "STACKCVE_DEPTH_PASS: /proc as the lower refused for its stacking depth; overlay: $sc_ov"
 fi
-if [ -n "${MOOB_ONLY:-}" ] && want stackcverm; then
+if want stackcve || { [ -n "${MOOB_ONLY:-}" ] && want stackcverm; }; then
 mount -t ext4 "$DEV_EXT4" "$LOWER" || fail scrm-lower-mount
 rm -rf "$LOWER/sc" && mkdir -m 755 "$LOWER/sc" || fail scrm-mkdir
 mount -t moobfs_layer -o lower="$LOWER/sc" none "$LAYER" || fail scrm-mount

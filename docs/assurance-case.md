@@ -54,8 +54,10 @@ Mounts in a user namespace and idmapped mounts are refused, which removes the cl
 CVEs that needed unprivileged mounts (ADR-0011).
 
 *Evidence.* Step `stackcve`: regression tests for the CVE classes of stacked filesystems
-(credentials, user namespaces, nosuid, idmapped lowers), each with a negative round (roadmap E3,
-[journal 0330](history/0330-stacked-fs-cve-class-tests.md)) — tested. `IDMAP_REFUSED_EINVAL`,
+(credentials, user namespaces, nosuid, idmapped lowers), each guard that `layer/` holds with a
+negative round; the privileged-namespace case has none because the VFS refuses it first (roadmap
+E3, [journal 0330](history/0330-stacked-fs-cve-class-tests.md),
+[journal 0402](history/0402-e3-e5-close.md)) — tested. `IDMAP_REFUSED_EINVAL`,
 `USERNS_MOUNT_REFUSED_EPERM` — tested. Step `multimode`: the same operations on the plain lower,
 through the layer and over a read-only lower, every difference listed with its source (E4,
 [journal 0331](history/0331-multi-mode-harness.md)) — tested.

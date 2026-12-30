@@ -485,11 +485,27 @@ static int stale(void)
 	say(c.down[1], 'g');
 	recv_res(&c, pid, r, ST_N);
 	for (i = 0; i < ST_N; i++)
-		printf("  stale: uid 1001 %-70s %s\n", st_cases[i].what, en(r[i].err));
-	for (i = 0; i < ST_N; i++)
-		if (!r[i].rc || r[i].err != st_cases[i].expect)
-			fail("stale '%s': the lower refuses it with %s, the layer answered %s",
-			     st_cases[i].what, en(st_cases[i].expect), en(r[i].err));
+		printf("  stale: case %u, uid 1001 %-70s %s\n", i + 1, st_cases[i].what, en(r[i].err));
+	/*
+	 * Every case is judged before the step fails, and the failing ones are named by number, so
+	 * that a negative round shows which cases its change reaches and that no other case moved
+	 * (journal 0402: the isolating rounds for creation, ACLs and file flags).
+	 */
+	{
+		char bad[64] = "";
+		size_t o = 0;
+		int first = -1;
+
+		for (i = 0; i < ST_N; i++)
+			if (!r[i].rc || r[i].err != st_cases[i].expect) {
+				o += (size_t)snprintf(bad + o, sizeof bad - o, "%s%u", o ? "," : "", i + 1);
+				if (first < 0)
+					first = (int)i;
+			}
+		if (first >= 0)
+			fail("stale case %s; first '%s': the lower refuses it with %s, the layer answered %s",
+			     bad, st_cases[first].what, en(st_cases[first].expect), en(r[first].err));
+	}
 	/* the lower kept its state */
 	if (stat(LO("st/m"), &st) || (st.st_mode & 07777) != 0755 || st.st_uid != 0)
 		fail("stale: st/m on the lower is mode %o uid %u", (unsigned int)(st.st_mode & 07777), (unsigned int)st.st_uid);

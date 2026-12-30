@@ -42,6 +42,16 @@
   again gives the published numbers; the SQL, FUSE, Qdrant and journal 0395 smokes could not
   be judged again (their raw runs were deleted).
 
+- **Roadmap E3 and E5 closed** (journal 0402). E3: the last negative rounds of step `stackcve`
+  ran on Debian 6.12.111 and 7.3.4, each a throwaway change to the layer kept outside the tree:
+  the lower ACL and file-flag calls run as the mounter fail only the ACL case and only the
+  file-flag case, and a round that judges directories on the layer's stale inode and creates as
+  the mounter fails only the creation-through-a-held-descriptor case. `tests/stackcve.c stale`
+  now judges all nine cases before failing and names the failing ones. Step `stackcverm` (`caprm`, the regression test of journal 0334) now runs as part of `stackcve`. E5: the count of
+  reproduced findings (5 of 5 run) and the recorded cost of reproduction gathered from journals
+  0332 to 0358, with what was never recorded (tokens after the search, the first KVM
+  reproduction's duration, any person's time).
+
 - **Kernel correction: errors while a query checks its results** (ADR-0065 option E, issue
   [#269](https://github.com/studiomoob/llmoobfs/issues/269), journal 0392): the per-result check
   of `QUERY`, `QUERY2`, `QUERY2_BATCH` and `QUERY3` no longer turns every error but `ENOMEM` into
