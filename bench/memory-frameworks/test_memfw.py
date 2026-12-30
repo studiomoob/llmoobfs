@@ -233,9 +233,8 @@ class OpenLoop(unittest.TestCase):
             self.assertEqual(max(w for _, w in openloop.revoke_windows(out)), 0)
 
     def test_revoke_window_ignores_a_probe_that_overlaps_the_next_change(self):
-        """A probe that starts before a grant and returns after it names the memory again; the
-        judge counts it (it keeps probes that start before the horizon), revoke_windows does
-        not."""
+        """A probe that starts before a grant and returns after it names the memory again;
+        revoke_windows does not count it (nor does the judge since journal 0397)."""
         with tempfile.TemporaryDirectory() as d:
             for sub in ("agents", "probes"):
                 os.mkdir(os.path.join(d, sub))

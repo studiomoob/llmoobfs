@@ -98,7 +98,10 @@ directory).
   returned, judged only for complete answers (Q2, Q4, and Q1 or Q3 shorter than their limit).
   Q6 is not judged for leaks (readdir names what the caller may not read, on every system).
 - Windows are measured from the return of the mutator's call; `first_probe_delay_us` bounds
-  their resolution, since probers are told after the oracle's sample.
+  their resolution, since probers are told after the oracle's sample. A probe, or an agent's
+  call, that ended after the file's next change started is left out of the window (it may have
+  answered from the state after that change) and counted in `straddling` (journal 0397; until
+  then the judge kept every probe that started before the next change).
 - Two series (ADR-0061 §2.1 and §7 as amended on 2026-12-28): `--overlay contract`, the
   default and the measured series, gives every domain one owner and group and files the
   homogeneity rule admits; `--overlay realistic` is the separate series with mixed owners,
