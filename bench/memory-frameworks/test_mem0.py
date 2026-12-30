@@ -33,16 +33,26 @@ from test_memfw import judge_run  # noqa: E402
 PROMOTED = ("user_id", "agent_id", "run_id", "role")
 
 
+class RecordingEmbedder:
+    """Stands in for MockEmbeddings: the "vector" is the text it was asked to embed."""
+
+    def embed(self, text, memory_action=None):
+        return ("vec", text)
+
+
 class FakeMemory:
     """mem0's Memory call shapes over a dict; results shaped as mem0 2.2.1 returns them."""
 
     def __init__(self):
         self.points = {}
+        self.vectors = {}
         self.calls = []
+        self.embedding_model = RecordingEmbedder()
 
     def add(self, text, *, user_id=None, metadata=None, infer=True):
         assert infer is False, "the series never asks mem0 to infer"
         mid = str(uuid.uuid4())
+        self.vectors[mid] = self.embedding_model.embed(text, "add")
         self.points[mid] = dict(metadata or {}, data=text, user_id=user_id, role="user")
         self.calls.append("add")
         return {"results": [{"id": mid, "memory": text, "event": "ADD"}]}
@@ -55,11 +65,14 @@ class FakeMemory:
     def get(self, mid):
         return self._item(mid) if mid in self.points else None
 
-    def update(self, mid, metadata=None):
+    def update(self, mid, text=None, metadata=None):
         if mid not in self.points:
             raise ValueError(mid)
         self.points[mid].update({k: v for k, v in (metadata or {}).items()
                                  if k not in PROMOTED})
+        if text is not None:
+            self.points[mid]["data"] = text
+            self.vectors[mid] = self.embedding_model.embed(text, "update")
         self.calls.append("update")
 
     def delete(self, mid):
@@ -171,8 +184,7 @@ class HybridOnADirectory(unittest.TestCase):
             self.assertIsNone(h.get("team/m0001.json"))
         h.update("team/m0001.json", {"kind": "episode"})
         self.assertEqual(h.search("team", {"kind": "episode"}, 10), ["team/m0001.json"])
-        self.assertEqual(m.points[h._read("team/m0001.json")["value"]["mem0_id"]]["kind"],
-                         "episode")
+        self.assertEqual(h._read("team/m0001.json")["value"]["kind"], "episode")
         h.forget("team/m0001.json")
         self.assertEqual(h.get("team/m0001.json"), "ENOENT")
         self.assertEqual(len(m.points), 1)
@@ -181,6 +193,66 @@ class HybridOnADirectory(unittest.TestCase):
         for mode in ("pre", "post"):
             self.assertEqual(mh.Hybrid(root, mode, m).search("team", {"kind": "fact"}, 10), [])
 
+    def test_text_and_metadata_only_in_files(self):
+        """The maintainer's decision of 2026-12-30: mem0's points (Qdrant's payloads) hold no
+        text and no metadata; the vector is still computed from the text."""
+        root = tempfile.mkdtemp()
+        os.mkdir(os.path.join(root, "team"))
+        m = FakeMemory()
+        h = mh.Hybrid(root, "post", m)
+        secret = "the quarterly numbers are under review"
+        v = {"kind": "fact", "topic": "storage", "importance": 2, "writer": "u1", "text": secret}
+        h.create("team/m0001.json", v)
+        h.update("team/m0001.json", {"kind": "episode", "text": secret + " again"})
+        (mid, point), = m.points.items()
+        self.assertEqual(set(point), {"key", "data", "user_id", "role"})
+        self.assertEqual(point["data"], "team/m0001.json")
+        self.assertEqual((point["key"], point["user_id"]), ("m0001", "team"))
+        self.assertNotIn("review", json.dumps(point))
+        for field in ("fact", "episode", "storage", "u1"):
+            self.assertNotIn(field, json.dumps(point).replace('"user_id"', ""))
+        self.assertEqual(m.vectors[mid], ("vec", secret + " again"))     # the text's vector
+        self.assertEqual(h.texts, {})                                    # nothing pending
+        self.assertEqual(h._read("team/m0001.json")["value"]["text"], secret + " again")
+        self.assertEqual(h.search("team", {"kind": "episode"}, 10), ["team/m0001.json"])
+        self.assertEqual(h.search("team", {"kind": "fact"}, 10), [])
+
+
+@unittest.skipUnless(os.environ.get("MEM0FW_QDRANT") and xattrs_work()
+                     and mh.IMPORT_ERROR is None,
+                     "needs mem0, a Qdrant server (MEM0FW_QDRANT=host:port, MEM0FW_QDRANT_KEY)"
+                     " and user extended attributes")
+class HybridOnQdrant(unittest.TestCase):
+    """The same check on mem0 itself and a real Qdrant server: every payload of the collection,
+    and mem0's SQLite history, are read back and searched for the texts and the metadata."""
+
+    def test_payloads(self):
+        root = tempfile.mkdtemp()
+        os.mkdir(os.path.join(root, "team"))
+        hist = os.path.join(root, "history.db")
+        key = os.environ.get("MEM0FW_QDRANT_KEY")
+        m = mb.make_memory(os.environ["MEM0FW_QDRANT"], hist, key)
+        h = mh.Hybrid(root, "post", m)
+        texts = [f"zebra-{i} quarterly secret {uuid.uuid4().hex}" for i in range(5)]
+        for i, t in enumerate(texts):
+            h.create(f"team/m{i:04d}.json", {"kind": "fact", "topic": "ci matrix",
+                                             "importance": 2, "writer": "u1", "text": t})
+        self.assertEqual(len(h.search("team", {"kind": "fact"}, 10)), 5)
+        from qdrant_client import QdrantClient
+        host, port = os.environ["MEM0FW_QDRANT"].rsplit(":", 1)
+        c = QdrantClient(host=host, port=int(port), api_key=key, https=False)
+        pts, _ = c.scroll(mb.COLLECTION, limit=1000, with_payload=True)
+        mine = [p.payload for p in pts if p.payload.get("user_id") == "team"]
+        self.assertEqual(len(mine), 5)
+        blob = json.dumps(mine)
+        for t in texts:
+            self.assertNotIn(t.split()[-1], blob)
+        for word in ("zebra", "secret", "ci matrix", '"kind"', '"topic"', '"writer"'):
+            self.assertNotIn(word, blob)
+        with open(hist, "rb") as f:
+            self.assertNotIn(b"zebra", f.read())
+        for p in pts:
+            m.delete(str(p.id))
 
 if __name__ == "__main__":
     unittest.main()

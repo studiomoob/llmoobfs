@@ -3,7 +3,7 @@
 # Inside the virtme-ng guest of mem0-host-smoke.sh, as root (ADR-0064 phase 4, journal 0401).
 # Usage: sh mem0-guest-smoke.sh SRC OUT SERIES... For each series, three runs, each on a fresh
 # Qdrant server (MEM0FW_QDRANT, the binary of the pinned image) on 127.0.0.1 with a fresh API
-# key: the app back end, then the hybrid MoobFS back end with read paths pre and post, each on
+# key: the app back end, then the hybrid MoobFS back end with read paths post and pre, each on
 # a fresh lower on one ext4 disk mounted with domain_depth=1. MEM0FW_PY is a Python with the
 # pinned mem0 requirements; MEM0FW_ARGS passes options to mem0_run.py.
 set -u
@@ -40,7 +40,7 @@ else: raise SystemExit("qdrant not ready")' || { echo "MEM0FW_FAIL: qdrant"; cat
 }
 qdrant_stop() { kill "$(cat "$Q/pid")"; sleep 1; }
 for series in "$@"; do
-    for sys in app pre post; do
+    for sys in app post pre; do
         qdrant_start
         echo "MEM0FW_STEP $series $sys start $(date -u +%T)"
         if [ $sys = app ]; then

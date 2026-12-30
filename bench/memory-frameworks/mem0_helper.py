@@ -7,16 +7,25 @@ permission.
 
     mem0_helper.py UID ROOT LOWER SERIES MODE QDRANT HISTDIR
 
-MODE is pre (QUERY2 first, then mem0 on the readable keys) or post (mem0 first, then open
-each candidate's file as UID). QDRANT is host:port; MEM0FW_QDRANT_KEY, if set, is its API key.
+MODE is post, the default since the maintainer's decision of 2026-12-30 (mem0 first, then
+each candidate's file read as UID and its metadata matched), or pre, kept as a measured
+alternative (QUERY2 first, then mem0 on the readable keys). QDRANT is host:port; MEM0FW_QDRANT_KEY, if set, is its API key.
 HISTDIR holds mem0's SQLite history, one file per helper process. Started as root: the modules
 are imported and mem0 is set up (its collection, its history file, given to UID) before the
 process becomes UID with its groups. Linux only.
 
-The file <space>/<key>.json holds {"value": {key, kind, topic, importance, writer, mem0_id},
-"created_at", "updated_at"} (the memory's text stays in mem0), published with moobfs.publish
-under the attributes user.moob.v.<field> (importance as a double, as MoobStore writes it), so
-the judge's typed terms on v.kind and v.topic name the same files as in the LangGraph series.
+The file <space>/<key>.json holds {"value": {key, kind, topic, importance, writer, text,
+mem0_id}, "created_at", "updated_at"}, published with moobfs.publish under the attributes
+user.moob.v.<field> (importance as a double, as MoobStore writes it; not the text), so the
+judge's typed terms on v.kind and v.topic name the same files as in the LangGraph series.
+
+Text and metadata only in the files (the maintainer's decision of 2026-12-30, journal 0401):
+mem0's point holds the vector, the space as mem0's user_id, the key, and as its text (mem0's
+`data`, which mem0 needs non-empty) the memory's path, not its text. The vector is still
+computed from the text: FileText, set as the instance's embedder, embeds the text a pending
+write names instead of the path. mem0's own bookkeeping (hash, timestamps, the lemmatized
+`data`, the role) is computed from the path. Since the metadata is not in Qdrant, the filter
+is the file's: pre asks QUERY2, post reads each candidate's file as the caller.
 """
 import errno
 import json
@@ -66,11 +75,33 @@ def attrs_of(meta):
     return out
 
 
+class FileText:
+    """An embedder for mem0 that embeds, for a path a pending write names, the memory's text
+    instead of the path (module docstring); anything else (a search's query) as given."""
+
+    def __init__(self, inner, texts):
+        self.inner, self.texts = inner, texts
+
+    def embed(self, text, memory_action=None):
+        return self.inner.embed(self.texts.get(text, text), memory_action)
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+
+def matches(value, flt):
+    return all(value.get(k) == v for k, v in flt.items())
+
+
 class Hybrid:
     """The hybrid store as one uid sees it. memory is a mem0 Memory (or a stand-in)."""
 
     def __init__(self, root, mode, memory):
         self.root, self.mode, self.m = root, mode, memory
+        self.texts = {}
+        if not isinstance(getattr(memory, "embedding_model", None), FileText):
+            memory.embedding_model = FileText(getattr(memory, "embedding_model", None),
+                                              self.texts)
 
     def _file(self, path):
         return os.path.join(self.root, path)
@@ -88,19 +119,28 @@ class Hybrid:
                 replace=True)
 
     # -- writes ---------------------------------------------------------------------------
+    def _vector(self, path, text, call):
+        """Run call (a mem0 add or update whose text is path) with the vector of text."""
+        self.texts[path] = text
+        try:
+            return call()
+        finally:
+            self.texts.pop(path, None)
+
     def create(self, path, value):
         space, key = split(path)
-        r = self.m.add(value.get("text") or key, user_id=space,
-                       metadata=mb.metadata(key, value), infer=False)
-        meta = dict(mb.metadata(key, value), mem0_id=r["results"][0]["id"])
+        text = value.get("text") or key
+        r = self._vector(path, text, lambda: self.m.add(
+            path, user_id=space, metadata={"key": key}, infer=False))
+        meta = dict(mb.metadata(key, value), text=text, mem0_id=r["results"][0]["id"])
         self._publish(path, meta)
         return meta
 
     def update(self, path, merge):
         doc = self._read(path)
         meta = dict(doc["value"], **merge)
-        md = {k: v for k, v in meta.items() if k != "mem0_id"}
-        self.m.update(meta["mem0_id"], metadata=md)
+        if "text" in merge:            # the scenario's updates change metadata only
+            self._vector(path, meta["text"], lambda: self.m.update(meta["mem0_id"], text=path))
         self._publish(path, meta, created=doc["created_at"])
 
     def forget(self, path):
@@ -120,21 +160,22 @@ class Hybrid:
                     keys.append(rel[:-len(".json")])
             if not keys:
                 return []
-            r = self.m.search(mb.query_text(flt), filters=dict(flt, user_id=space, key=keys),
+            r = self.m.search(mb.query_text(flt), filters={"user_id": space, "key": keys},
                               top_k=limit, threshold=0.0)
             return [sc.path_of(space, x["metadata"]["key"]) for x in r["results"]]
         fd = os.open(d, os.O_RDONLY | os.O_DIRECTORY)    # EACCES for a space the caller
         os.close(fd)                                     # may not enter, as QUERY2
-        r = self.m.search(mb.query_text(flt), filters=dict(flt, user_id=space),
+        r = self.m.search(mb.query_text(flt), filters={"user_id": space},
                           top_k=mb.QUERY_TOP, threshold=0.0)
         out = []
         for x in r["results"]:
             p = sc.path_of(space, x["metadata"]["key"])
             try:
-                fd = os.open(self._file(p), os.O_RDONLY)
-            except OSError:
+                doc = self._read(p)                      # opened as the caller
+            except (OSError, ValueError):
                 continue
-            os.close(fd)
+            if not matches(doc["value"], flt):
+                continue
             out.append(p)
             if len(out) == limit:
                 break

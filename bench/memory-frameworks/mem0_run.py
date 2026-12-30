@@ -5,7 +5,7 @@ the probers, the policy oracle and the run-directory format of the LangGraph ser
 (scenario.py, openloop.py, memfw.py), with mem0's two back ends (mem0_backends.py).
 
     mem0_run.py --backend app --qdrant 127.0.0.1:6333 [--series ...] OUT
-    mem0_run.py --backend moobfs --hybrid pre|post --qdrant HOST:PORT --root MNT --lower LOWER \
+    mem0_run.py --backend moobfs --hybrid post|pre --qdrant HOST:PORT --root MNT --lower LOWER \
         --histdir DIR [--series ...] OUT                                   (root, Linux, module)
 
 Each run needs an empty Qdrant collection (mem0_backends.COLLECTION): a fresh Qdrant server,
@@ -80,8 +80,9 @@ def run(args):
         openloop.backends = saved
     if args.backend == "moobfs":
         info["system"] = f"mem0-moobfs-{args.hybrid}"
-        info["store"] = (f"hybrid {args.hybrid}: vectors in mem0's Qdrant collection, one "
-                         "MoobFS file per memory (mem0_helper.py)")
+        info["store"] = (f"hybrid {args.hybrid}: vectors, spaces and keys in mem0's Qdrant "
+                         "collection, the path as mem0's text; text, metadata and permission "
+                         "in one MoobFS file per memory (mem0_helper.py)")
     else:
         info["system"] = "mem0-app"
     info.update(framework_versions=versions(), qdrant=args.qdrant,
@@ -96,7 +97,7 @@ def run(args):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--backend", default="app", choices=["app", "moobfs"])
-    ap.add_argument("--hybrid", default="pre", choices=["pre", "post"])
+    ap.add_argument("--hybrid", default="post", choices=["post", "pre"])
     ap.add_argument("--qdrant", default="127.0.0.1:6333")
     ap.add_argument("--root")
     ap.add_argument("--lower")

@@ -10,15 +10,19 @@ of lg_backends (apply, query, get, readable, readable_all, ready, close):
   filter as mem0 `filters`, as ADR-0064 section 3 says.
 - moobfs (hybrid): the vectors stay in the same Qdrant collection, written and searched through
   mem0 by each agent's own process; MoobFS holds one file per memory, <space>/<key>.json, with
-  the metadata as typed attributes (user.moob.v.kind, topic, importance, writer, mem0_id) and the
-  permission of its space. Every call is made by a helper process running as the agent's uid
-  (mem0_helper.py). Two read paths, both measured:
+  the memory's text and metadata, the metadata also as typed attributes (user.moob.v.kind,
+  topic, importance, writer, mem0_id), and the permission of its space. Every call is made by
+  a helper process running as the agent's uid (mem0_helper.py). Since the maintainer's
+  decision of 2026-12-30 (journal 0401) Qdrant holds no text and no metadata: a point is the
+  vector, the space (mem0's user_id), the key, and the path as mem0's text; the vector is
+  still the text's (mem0_helper.FileText). Two read paths, both measured:
+    post (default): mem0 first. mem0 searches the space; each candidate's file is read as the
+          caller, kept when the read succeeds and its metadata matches the filter, up to the
+          limit. The domain directory is opened first, so a space the caller may not enter is
+          refused (EACCES), as QUERY2 refuses it.
     pre:  MoobFS first. QUERY2 on the space's domain with the filter gives the keys the caller
           may read; mem0 then ranks only those (a `key` in-list filter). No readable key, no
           mem0 call.
-    post: mem0 first. mem0 searches the space; each candidate's file is opened as the caller,
-          and kept only when the open succeeds, up to the limit. The domain directory is opened
-          first, so a space the caller may not enter is refused (EACCES), as QUERY2 refuses it.
   Writes go to mem0 first and the file last, and a forget removes the file first, so that the
   file, which carries the permission, is the last to appear and the first to go.
 
