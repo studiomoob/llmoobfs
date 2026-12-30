@@ -139,13 +139,16 @@ host):
   search compared with journal 0395's in-memory tables; the numbers of the two are not
   comparable.
 
-## Open questions for the maintainer
+## Maintainer's decisions (2026-12-30)
 
-- `langgraph-inmemory`: leave it in `bench/memory-frameworks/openloop.py` only (as here), or
-  run it in the harness behind an application server process?
-- The application's tables in the store's reserved namespace: acceptable as "the framework's
-  default store with an application-level filter", or should they be separate SQL tables
-  beside the store?
+The maintainer accepted the three recommendations of this journal on 2026-12-30:
+
+- `InMemoryStore` stays in `bench/memory-frameworks/openloop.py` only; it is not a system of
+  the harness, since it cannot be shared by processes.
+- The app back end's permission tables live in the store's reserved namespace
+  `("_app", ...)` (`lg_backends.StoreAclBackend`).
+- A probe that straddles the next change is left out of grant and freshness windows as well,
+  not only revocation windows.
 
 ## Next steps
 
