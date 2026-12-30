@@ -1,7 +1,7 @@
 # 0398 — Agent memory frameworks, phase 3: ai-memory's own server by option C (a grant sidecar, reads through `moobfs.mcp` as each uid) and option A once, a guest smoke
 
 Started: 2026-12-30, 06:57 Brasília time. Ended: 2026-12-30, 08:38 Brasília time (both read from
-`TZ=America/Sao_Paulo date`). Recorded: calendar time of one session, about 1 h 55 min, of which about
+`TZ=America/Sao_Paulo date`). Recorded: calendar time of one session, about 1 h 40 min, of which about
 1 h 10 min were runs on the test host or waits for its shared VM lock (the S1 guest run waited
 about 25 min for it); that is calendar
 time, not effort. The estimate of phase 3 (ADR-0064 §8) is M (one to three days); this session
