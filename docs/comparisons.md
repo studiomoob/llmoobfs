@@ -176,7 +176,8 @@ Stated so that no comparison is read into silence.
   no store leaked; `MoobStore` on MoobFS missed what the homogeneity rule leaves out: 6 answers
   after a change in the contract series and 1 309 static misses in the realistic one, the group
   spaces written by several members ([ADR-0063](decisions/0063-heterogeneous-files-in-query-answers.md)'s
-  case). The application stores missed nothing.
+  case). The application stores missed nothing. Phase 3's smoke of ai-memory is exploratory too
+  ([journal 0398](history/0398-memory-frameworks-phase3-aimemory.md)).
 - **Permission changes under load.** No series has measured how long a `chmod` or an ACL change
   takes to reach the answers, on MoobFS or on any alternative. The harness's smokes record
   revocation and grant windows (below), exploratory only, with a resolution of several

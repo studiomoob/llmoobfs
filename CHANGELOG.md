@@ -49,6 +49,20 @@
   283 (journal 0392), merged on 2026-12-29; E18 done. Status lines, dated decision sections, ROADMAP, comparisons,
   references and retired claims updated. Documentation only.
 
+- **Memory frameworks, phase 3: ai-memory by option C and option A** (ADR-0064, roadmap E17,
+  journal 0398; exploratory). ai-memory v3.8.4, its release binary pinned by hash, runs
+  unchanged with no LLM and no embeddings. `bench/memory-frameworks/aimemory_run.py` drives its
+  server through MCP with one user and API key per test user (each space a restricted project,
+  grants per project). Option C writes through that server onto the MoobFS mount, with a root
+  sidecar (`aimemory_sidecar.py`) that mirrors the project grants into groups and ACLs and the
+  pages' fields into typed attributes, and agents that read through `moobfs.mcp`'s tool code as
+  their own uids; option A puts the server's wiki on the mount once. Smoke in a guest, S1, one
+  repetition: no leak and no miss by ai-memory's grants on any back end, the lower kernel
+  agreeing with the grants before and after; option C's membership revocation closes after the
+  sidecar's 50 ms poll (max 89 ms, 0 on the app back end); the scenario's item events cannot be
+  expressed in ai-memory (no per-page permission), so every back end leaks by the full policy.
+  Results in `bench/results/2026-12-30-macmini-memfw-aimemory-smoke/`. No `layer/` change.
+
 - **Memory frameworks, phase 1: LangGraph in an open-loop run** (ADR-0064, roadmap E17, journal
   0395; exploratory). `bench/memory-frameworks/memfw.py run --open-loop` runs the agents, one
   prober per user and the mutator in parallel, so ADR-0061's judge also measures revocation,
