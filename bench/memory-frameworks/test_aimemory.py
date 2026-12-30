@@ -130,6 +130,8 @@ class FakeAiMemory:
 
     def tool(self, user, name, a):
         if name == "memory_write_pages_batch":
+            if (a["workspace"], a["project"]) not in self.projects:
+                raise KeyError(f"workspace '{a['workspace']}'")      # as 3.8.4 answers
             pr = self._project(user, a["workspace"], a["project"], "write")
             for e in a["pages"]:
                 pr["pages"][e["path"]] = (e.get("kind"), list(e.get("tags", [])), e["body"])

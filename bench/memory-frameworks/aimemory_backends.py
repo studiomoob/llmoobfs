@@ -159,8 +159,8 @@ class Server:
                                {"workspace": WORKSPACE, "project": space})
 
     def seed(self, mems, series):
-        """Every memory written by its owner, in batches: each project is created by its
-        curator's first write (restricted from birth), then granted, then filled."""
+        """Every memory written by its owner: each project is created by its curator's first
+        page (restricted from birth), then granted, then filled in batches."""
         for space in sc.SPACES:
             by_owner = {}
             for p, m in sorted(mems.items()):
@@ -171,10 +171,17 @@ class Server:
             granted = False
             for owner in order:
                 entries = by_owner.get(owner, [])
+                if not granted and entries:
+                    # memory_write_pages_batch needs the project to exist; a single write
+                    # creates it (and its workspace), restricted, with this writer as creator
+                    self.client(owner).tool("memory_write_page", dict(
+                        entries[0], workspace=WORKSPACE, project=space))
+                    entries = entries[1:]
                 for i in range(0, len(entries), QUERY_LIMIT_MAX):
                     self.client(owner).tool("memory_write_pages_batch", {
                         "workspace": WORKSPACE, "project": space,
-                        "pages": entries[i:i + QUERY_LIMIT_MAX]})
+                        "pages": [dict(e, create_only=True)
+                                  for e in entries[i:i + QUERY_LIMIT_MAX]]})
                 if not granted:
                     for uid, level in sorted(grants(space, series).items()):
                         self.grant(uid, space, level)

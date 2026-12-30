@@ -21,6 +21,9 @@ DISK=$(for d in /sys/block/vd*; do [ "$(cat "$d/serial" 2>/dev/null)" = moob-aim
 mkfs.ext4 -q -F "$DISK" || exit 1
 mkdir -p /tmp/f/disk && mount -t ext4 "$DISK" /tmp/f/disk && chmod 755 /tmp/f /tmp/f/disk || exit 1
 insmod "$OUT/moobfs_layer.ko" || { echo "AIMEM_FAIL: insmod"; exit 1; }
+# the server's user cannot reach the host's home directory, where the binary is
+mkdir -p /tmp/f/bin && cp "$AIM" /tmp/f/bin/ai-memory && chmod 755 /tmp/f/bin /tmp/f/bin/ai-memory
+AIM=/tmp/f/bin/ai-memory
 for run in "$@"; do
     backend=${run%%-*} series=${run#*-}
     R=/tmp/f/disk/$run
