@@ -5,7 +5,8 @@ that will add comparisons from now on. Every number on this page is copied from 
 links; nothing here is newer than its source, and nothing is claimed beyond the host, data and
 configuration it was measured on. The site has the same page in English and Portuguese
 ([comparisons](https://studiomoob.github.io/llmoobfs/comparisons.html)). Last checked against the
-records: 2026-12-25 (journal [0373](history/0373-comparisons-area.md)).
+records: 2026-12-30 (journal [0396](history/0396-comparisons-harness-phases.md); the area was
+opened in journal [0373](history/0373-comparisons-area.md)).
 
 ## How to read these numbers
 
@@ -149,9 +150,12 @@ Stated so that no comparison is read into silence.
   rather than FUSE and says what would make it wrong. Roadmap item E10 turns that into a
   measurement: the plan, its hypotheses and decision rules are fixed in
   [e10-fuse-comparison-plan.md](e10-fuse-comparison-plan.md) ([journal 0343](history/0343-e10-fuse-comparison-plan.md)).
-  The harness passed a functional smoke run; **no number has been measured**.
-- **Vector stores and databases with row-level permissions** (Qdrant, pgvector with row-level
-  security): not measured.
+  The harness passed a functional smoke run; **no number has been measured**. E10's opponent is
+  also wired into the use-driven harness (phase 3, below) and ran there in an exploratory smoke,
+  before E10's outside review of its configuration.
+- **Vector stores and databases with row-level permissions**: Qdrant is wired into the harness
+  (phase 4, below) and ran in an exploratory smoke only; no number has been measured. pgvector
+  with row-level security: not built, a later round of the harness.
 - **Desktop and file indexers** (Tracker, Baloo, Recoll, GUFI, `plocate`): not measured. Recoll
   can read MoobFS's typed attributes ([journal 0296](history/0296-recoll-decodes-typed-attributes.md)),
   which is an integration, not a comparison.
@@ -165,17 +169,23 @@ Stated so that no comparison is read into silence.
   roadmap E17).
   Nothing is measured yet; phase 0's smoke runs and phase 1's open-loop smoke of LangGraph's
   stores are exploratory ([journal 0386](history/0386-memory-frameworks-two-back-ends.md),
-  [journal 0395](history/0395-memory-frameworks-phase1-langgraph.md)).
+  [journal 0395](history/0395-memory-frameworks-phase1-langgraph.md)). In phase 1's smoke (S1,
+  one repetition per store, [bench/results/2026-12-29-macmini-memfw-langgraph-smoke/](../bench/results/2026-12-29-macmini-memfw-langgraph-smoke/README.md))
+  no store leaked; `MoobStore` on MoobFS missed what the homogeneity rule leaves out: 6 answers
+  after a change in the contract series and 1 309 static misses in the realistic one, the group
+  spaces written by several members ([ADR-0063](decisions/0063-heterogeneous-files-in-query-answers.md)'s
+  case). The application stores missed nothing.
 - **Permission changes under load.** No series has measured how long a `chmod` or an ACL change
-  takes to reach the answers, on MoobFS or on any alternative.
+  takes to reach the answers, on MoobFS or on any alternative. The harness's smokes record
+  revocation and grant windows (below), exploratory only, with a resolution of several
+  milliseconds.
 
-## Coming: the use-driven comparison harness (planned)
+## The use-driven comparison harness (being built; nothing measured)
 
-*This section describes a plan, not a result.
+*The plan below is ADR-0061's; the state of the harness and its exploratory smokes follow it.
 [ADR-0061](decisions/0061-use-driven-comparison-harness.md) was accepted by the maintainer on
-2026-12-28; roadmap item E15 is planned ([ROADMAP.md](../ROADMAP.md)). Phase 1, the harness
-skeleton in `bench/compare-mcp/` with the floor and MoobFS, started on 2026-12-28
-([journal 0379](history/0379-compare-harness-phase-1.md)); no comparison number comes from it.*
+2026-12-28; roadmap item E15 is planned ([ROADMAP.md](../ROADMAP.md)). Phases 1 to 4 of the
+harness are on `main`; the campaign (phase 5) has not run, so no comparison number comes from it.*
 
 On 2026-12-25, after stage 3 closed with `v0.8.0-experimental`, the maintainer decided that the
 next phase is driven by use: run MoobFS in a real scenario, compare it with what people would use
@@ -204,7 +214,67 @@ instead, and improve it where it loses. The plan:
   modes and ACLs, where the files MoobFS's homogeneity rule leaves out of its answers count as
   MoobFS's misses; both are published.
 
-Nothing of this has been measured. Phase 1 builds the harness itself; competitors and the campaign come in later phases.
+### Where the harness stands (2026-12-30)
+
+`bench/compare-mcp/` on `main` has seven systems behind one query interface, judged by one judge
+(leaks, misses, revocation, grant and freshness windows, latency, resources):
+
+| Phase | Systems | Journal, pull request | Smoke results |
+| --- | --- | --- | --- |
+| 1: skeleton | `floor` (a walk with `getxattr` as the caller), `moobfs` | [0379](history/0379-compare-harness-phase-1.md), 274 | [compare-mcp-smoke](../bench/results/2026-12-28-macmini-compare-mcp-smoke/README.md) |
+| 2: SQL | `sql-root` (a root follower and a query broker), `sql-user` (one follower and index per user) | [0388](history/0388-compare-harness-phase2-sql.md), 278 | [compare-mcp-sql-smoke](../bench/results/2026-12-28-macmini-compare-mcp-sql-smoke/README.md) |
+| 3: FUSE | `fuse-kernel`, `fuse-user` (E10's opponent `e10fs`, libfuse 3.18.3) | [0389](history/0389-compare-harness-phase3-fuse.md), 279 | [compare-mcp-fuse-smoke](../bench/results/2026-12-28-macmini-compare-mcp-fuse-smoke/README.md) |
+| 4: Qdrant | `qdrant` (Qdrant 1.21.0, a root sync agent, a reader list per point, a broker that adds the caller's uid) | [0391](history/0391-compare-harness-phase-4-qdrant.md), 287 | [compare-qdrant-smoke](../bench/results/2026-12-29-macmini-compare-qdrant-smoke/README.md) |
+
+Not built yet: the common MCP server (every phase runs at the engine level, the agents calling
+the back ends in-process), the C engine client, the calibration of the load, the cold-start,
+XFS and "behind the system" series, and pgvector. The FUSE systems stay exploratory until E10's
+outside review of the opponent's configuration (ADR-0061 §12.2).
+
+### What the exploratory smokes show
+
+**These are smokes of the harness, not comparisons.** Every run is S1 (1 000 files, seed 1),
+one repetition per system and series, in a virtme-ng guest (Linux 7.3.4, 4 vCPUs shared by the
+agents, the probers and the daemons) on the test machine, CPU frequency not held. The latencies
+they recorded are in the journals and are not repeated here: one repetition in separate guest
+boots compares nothing. What carries over is categorical: whether a system's answers equal the
+floor's (the gate), and whether it leaked or missed.
+
+The last run of all seven systems, after phase 4 was rebased on phases 2 and 3 ([journal
+0391](history/0391-compare-harness-phase-4-qdrant.md), dated note of 2026-12-29), 4 agents,
+1 831 calls and 20 mutations per system:
+
+| Series | Gate differences from the floor (308 queries × 8 users) | Leaks | Misses: after a change; static |
+| --- | --- | --- | --- |
+| contract (one owner per domain, as the client contract asks) | 0 for every system | 0 for every system | `moobfs` 39; 0. `fuse-user` 13; 0. All others 0 |
+| realistic (mixed owners, modes and ACLs) | **`moobfs` 320**; 0 for the six others | 0 for every system | `moobfs` 116; **16 651**. `fuse-user` 6; 0. All others 0 |
+
+Where MoobFS loses, first:
+
+- **The realistic series.** MoobFS fails the correctness gate there, and it is the only system
+  that does. Its homogeneity rule leaves out of answers the files whose owner, group, mode or
+  ACL differ from their domain's (client contract §3): in this series, every file of a group
+  domain written by several members, and the mixed-mode and ACL files of the public domain.
+  Every other system checks each file on its own and answers them. That is a limit of the
+  design, not of the harness; [ADR-0063](decisions/0063-heterogeneous-files-in-query-answers.md)
+  (accepted on 2026-12-29, issue [#272](https://github.com/studiomoob/llmoobfs/issues/272))
+  addresses it. On 2026-12-30 its first feature was in pull request 286, not merged; until a
+  feature of it is on `main` and the series is rerun, these files count as MoobFS's misses.
+- **Misses after a change, in both series.** A `chown`, or a `chmod` to 0600, during the load
+  makes a file heterogeneous; MoobFS then leaves it out of its owner's answers. The SQL
+  systems, `fuse-kernel` and `qdrant` had none.
+- `fuse-user` (one daemon per user) missed files the mutator created or renamed after the
+  daemons built their index, and 25 of 34 and 17 of 58 grants and every freshness event stayed
+  censored at the end of the probe window (phase 3's smoke): a per-user daemon's index does not see changes made outside
+  it, as E10's hypothesis H5 predicts.
+
+Windows, from each phase's own smoke: MoobFS, `floor`, `sql-user` and the FUSE systems had no
+non-zero revocation window; `sql-root` had one per series (5.4 and 6.3 ms) and `qdrant` 8 and 6
+(4.8 to 61.5 ms), the follower or sync agent not yet having applied the change. A window
+shorter than the delay to the first probe (2.6 to 26 ms in these runs) is not seen.
+
+Next, by ADR-0061 §9: the open items above, then S3 and S6 in both series, then the campaign of
+phase 5 with ADR-0061 §7's method. Nothing above is a measured comparison.
 
 ## Evidence
 

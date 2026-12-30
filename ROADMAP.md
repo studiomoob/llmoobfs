@@ -392,7 +392,7 @@ of work, not calendar time. The tables above keep each item's validation.
 | Heterogeneous files in query answers: a signal that some were not evaluated, then partitions by permission signature (E16) | Planned: [ADR-0063](docs/decisions/0063-heterogeneous-files-in-query-answers.md) accepted on 2026-12-29; feature 1, the signal, in progress on a branch | M + S, then L |
 | E10, a measured case against FUSE | Prepared, not run (row E10 above) | M |
 | Packages of `v0.8.0-experimental`: the signed apt repository, COPR, OBS and the AUR | Recipes and install tests on `main` (ADR-0056, ADR-0057); publishing waits for the maintainer's decision and accounts | S per channel |
-| Debian's 6.12.122 kernel in the matrix | Prepared on a branch, not merged | S |
+| Debian's 6.12.122 kernel in the matrix | Done: a supported kernel since pull request 257 (journal 0369) | S |
 | OpenSSF Best Practices silver badge | The four missing documents written (journal 0374); the form is the maintainer's | S |
 | E11 step 3, E7 and E8 | Open rows above | M, L, L |
 | A second reviewer of the kernel code | Called for in [help-wanted](docs/help-wanted.md); no one yet | — |
