@@ -629,7 +629,8 @@ Plain is compared with layer and read-only plain with read-only layer, line by l
 passes only when the table in `tests/multimode.c` lists it for that pair, with the document that
 states it, and is printed as `MULTIMODE_EXPECTED`. Any other is printed as `MULTIMODE_DIFF` and
 fails the step. The listed differences: typed attribute names and values refused through the
-layer (REQ-ATTR-001, REQ-ATTR-002), a directory renamed into another domain (REQ-DOMAIN-001), no
+layer (REQ-ATTR-001, REQ-ATTR-002), a directory renamed into another domain and, since
+2026-12-30, a hard link into another domain (REQ-DOMAIN-001, journal 0393), no
 `mkfifo` and no `O_TMPFILE` through the layer (journals 0075 and 0155), the operation after each
 of these that finds what the refused one did not make, and, over a read-only lower, those
 refusals and the VFS's own lookups on the layer's writable mount coming before the lower's `EROFS`

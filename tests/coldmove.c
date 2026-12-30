@@ -147,12 +147,23 @@ static void do_chmod(const char *dom, const char *name, mode_t m)
 		fail("chmod %o %s", (unsigned)m, p);
 }
 
+/*
+ * The second name is made on the lower: through the layer a hard link into another domain
+ * returns EXDEV since review finding F1 (spec-query-v2 §5, journal 0393, a test change the
+ * maintainer approved on 2026-12-30); a lower-made one still gives a file names in two domains.
+ * The layer refuses it, which is checked once here.
+ */
 static void do_link(const char *d1, const char *n1, const char *d2, const char *n2)
 {
 	char a[4096], b[4096];
 
 	path2(a, sizeof a, layer, d1, n1);
 	path2(b, sizeof b, layer, d2, n2);
+	errno = 0;
+	if (link(a, b) != -1 || errno != EXDEV)
+		fail("link %s %s through the layer: not EXDEV", a, b);
+	path2(a, sizeof a, lower, d1, n1);
+	path2(b, sizeof b, lower, d2, n2);
 	if (link(a, b))
 		fail("link %s %s", a, b);
 }

@@ -577,7 +577,7 @@ static void cold_link(void)
 	static const unsigned char value[] = {1, 'v'};
 	struct moob_info initial, final;
 	struct stat original, current;
-	char a[PATHCAP], b[PATHCAP];
+	char a[PATHCAP], b[PATHCAP], la[PATHCAP], lb[PATHCAP];
 	int root, domain;
 
 	directory(layer, "A", 0755);
@@ -586,6 +586,8 @@ static void cold_link(void)
 	attribute(layer, "A/f", "user.moob.test", value, sizeof(value));
 	path(a, layer, "A/f");
 	path(b, layer, "B/alias");
+	path(la, lower, "A/f");
+	path(lb, lower, "B/alias");
 	MUST(!stat(a, &original) && original.st_nlink == 1, "cold-link initial file");
 	root = open_dir(layer, ".");
 	MUST(!cold_info(root).domains_built, "cold-link fresh mount");
@@ -593,9 +595,17 @@ static void cold_link(void)
 	cold_answer(domain, 1);
 	initial = cold_info(root);
 	MUST(initial.domains_built == 1, "cold-link only A built");
-	MUST(!link(a, b) && !stat(b, &current) && current.st_ino == original.st_ino &&
+	/*
+	 * The second name is made on the lower: through the layer a link across domains returns
+	 * EXDEV since review finding F1 (spec-query-v2 §5, journal 0393), and a lower-made one is
+	 * still possible. The index learns of it at the next change through the layer, the chmod
+	 * below, so there is no membership check right after the link.
+	 */
+	MUST(!link(la, lb) && !stat(b, &current) && current.st_ino == original.st_ino &&
 	     current.st_nlink == 2, "cold-link alias identity");
-	cold_answer(domain, 0);
+	path(lb, layer, "B/alias2");
+	errno = 0;
+	MUST(link(a, lb) == -1 && errno == EXDEV, "cold-link layer link refused with EXDEV");
 	MUST(!chmod(b, 0600) && !stat(a, &current) && (current.st_mode & 0777) == 0600,
 	     "cold-link chmod through B");
 	cold_answer(domain, 0);
