@@ -286,6 +286,24 @@ a built and a cold domain) since a lower-made link is still possible; in `multim
 (`ok`/`EXDEV`, and `EROFS`/`EXDEV` over a read-only lower) and B43 (`ok`/`ENOENT`) as expected
 differences sourced to spec §5, and name links in REQ-PASS-001's list of differences.
 
+*Maintainer's decisions (2026-12-30, the same day, after the runs below).* (1) The test changes
+above are approved: `coldlink` and `coldmove` make the second name on the lower, `multimode`
+lists B42 and B43 as expected differences sourced to spec §5, and REQ-PASS-001 names links among
+its differences. (2) The rule is kept for renames too: a name of a file with more than one name
+renamed into another domain returns `EXDEV`. (3) A link made on the lower across domains stays a
+documented silent miss (spec §4.8).
+
+*Fix, joined.* The test changes were made on the F1 branch as the maintainer approved:
+`tests/permission-gaps.c` `coldlink` makes `B/alias` on the lower, checks that a link of `A/f` to
+`B/alias2` through the layer is `EXDEV`, and drops the membership check right after the link
+(the index learns of a lower-made name at the next change through the layer, the `chmod` that
+follows, as for any change behind the layer); `tests/coldmove.c` `do_link()` checks the layer's
+`EXDEV` and then links on the lower (its renames move names of files left with one name, which
+are allowed); `tests/multimode.c` lists B42 (`ok`/`EXDEV`; `EROFS`/`EXDEV` over a read-only
+lower) and B43 (`ok`/`ENOENT`); REQ-PASS-001 and `docs/testing.md` name links among the
+differences. The F1 branch then joined this branch (fast-forward), and both were rebased on
+`origin/main`. Evidence: "Second round" below.
+
 ### F2 (low): with a scope, the bit reached callers who may only search the domain directory
 
 *Finding.* `query2_authorize()` asks only `MAY_EXEC` on the domain directory `D` of a scoped
@@ -380,10 +398,10 @@ the Linux-only tests that failed in CI earlier ran and passed. On this Mac:
 
 ### Limitations
 
-- F1 is not on this branch: until the maintainer decides on the two steps above, a file
-  hard-linked into two domains through the layer is still answered by one domain only, without
-  the bit in the other, as the review found.
-- With F1's branch too, a link made on the lower (behind the layer or before the mount) can give
+- (Superseded later on 2026-12-30: F1 joined this branch.) F1 is not on this branch: until the
+  maintainer decides on the two steps above, a file hard-linked into two domains through the
+  layer is still answered by one domain only, without the bit in the other, as the review found.
+- With F1, a link made on the lower (behind the layer or before the mount) can give
   a file names in two domains; the other domain then answers without it and without the bit
   (stated in spec §4.8 on that branch).
 - F2 makes the reply depend on the caller in one case (search without read on the domain
@@ -395,7 +413,7 @@ the Linux-only tests that failed in CI earlier ran and passed. On this Mac:
 
 ### Next steps (2026-12-30)
 
-- The maintainer decides on the two test changes F1 needs (`permgaps`'s `coldlink` and
+- (Done later on 2026-12-30, above.) The maintainer decides on the two test changes F1 needs (`permgaps`'s `coldlink` and
   `coldmove`, `multimode`'s B42 and B43); then `claudiofp/adr0063-feature1-f1` gets them, its
   `permgaps` and `multimode` steps are run again (read-only rounds too), and it joins this
   branch.
