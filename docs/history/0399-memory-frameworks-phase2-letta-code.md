@@ -1,6 +1,6 @@
 # 0399 — Agent memory frameworks, phase 2: Letta Code's memfs-v2 read from v0.34.130, the adapter extended, a watcher, plain ext4 against MoobFS in one guest
 
-Started: 2026-12-30, 06:57 Brasília time. Ended: 2026-12-30, 07:15 Brasília time (both read
+Started: 2026-12-30, 06:57 Brasília time. Ended: 2026-12-30, 07:15 Brasília time; the follow-up on the maintainer's decisions ended at 07:38 (all read
 from `TZ=America/Sao_Paulo date`). Recorded: calendar time of one session, about 18 minutes,
 of which about 2 minutes were the guest run on the test host. That is calendar time, not effort.
 The estimate of phase 2 (ADR-0064 §8) is M (one to three days); this session did the code, the
