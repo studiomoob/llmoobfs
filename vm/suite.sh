@@ -4729,6 +4729,10 @@ if want queryreport; then
 # (4) the team domain: set at its first build, and t0, t1 in no answer;
 # (5) a domain in fallback (dom/sub closed through the layer) sets and clears the bit the same;
 # (6) after a remount, a domain built with f1 at 0600 sets the bit at its build;
+# (8) review finding F1 of 2026-12-30: a hard link whose new name is in another domain, or in a
+#     domain and in none either way, and a rename of a name of a file with two names into
+#     another domain, fail with EXDEV and leave no name; a link within the domain, into a
+#     subdirectory, and a rename of that name within the domain, succeed and set the bit;
 # (7) review finding F2 of 2026-12-30: a domain priv (root 0711, p0 0600 fails the rule) with a
 #     scope priv/open (0755, o0 0644): uid 1001, who may search priv but not list it, gets
 #     OUT_UNEVALUATED | OUT_UNREPORTED (3) on a flagged scoped request whatever priv holds, and
@@ -4737,6 +4741,7 @@ qr_bin=/tmp/qr-bin
 rm -rf "$qr_bin" && mkdir -m 755 "$qr_bin" && cp "$BIN/report" "$qr_bin/" || fail qr-bin
 qr_errors='q2-out-in-report 0 out=0|q2-out-in-plain 0 out=0|q2-reserved EINVAL|q2-unknown-bit EINVAL|q2-report-unknown-bit EINVAL|q2-report 0|q2-report-scoped 0|q2-report-root ENOTTY|q2-plain 0 out=0|q3-out-in 0 out=0|q3-report-unknown-bit EINVAL|batch-out-in 0|batch-out-in-written 0 0|batch-mixed 0|batch-mixed-plain-out 0|cursor-report-page1 0 truncated=1|cursor-report-to-plain 0|cursor-plain-page1 0 truncated=1|cursor-plain-to-report 0|'
 qr_checks=0
+qr_links=0
 # qrq <tag> <uid|root> <report q args...>: the helper's output in /tmp/qr-<tag>.txt
 qrq() {
     t=$1; u=$2; shift 2
@@ -4774,6 +4779,13 @@ qrpages() {
     "$BIN/asuid" 1001 "$qr_bin/report" pages "$LAYER/dom" kind > "/tmp/qr-$1.txt" 2> /tmp/qr-e.txt ||
         { cat /tmp/qr-e.txt; fail "qr-$fs-$1-run"; }
     [ "$(cat "/tmp/qr-$1.txt")" = "$2" ] || { cat "/tmp/qr-$1.txt"; fail "qr-$fs-$1 (want $2)"; }
+}
+# qrlink <tag> <errno|0> <link|rename> <old> <new>: the call, under $LAYER, gave <errno|0>
+qrlink() {
+    t=$1; w=$2; shift 2
+    g=$("$qr_bin/report" "$1" "$LAYER/$2" "$LAYER/$3") || fail "qr-$fs-$t-run"
+    [ "$g" = "$1 $w" ] || { echo "$g"; fail "qr-$fs-$t (want $w)"; }
+    qr_links=$((qr_links + 1))
 }
 # qrin <tag> <path> / qrout <tag> <path>: QUERY2 named, or did not name, <path>
 qrin() { qrpaths "$1" | tr ' ' '\n' | grep -qx "$2" || { cat "/tmp/qr-$1.txt"; fail "qr-$fs-$1-missing-$2"; }; }
@@ -4828,6 +4840,21 @@ for fs in ext4 btrfs xfs; do
     qrin chown-644-u f3
     ln "$LAYER/dom/f4" "$LAYER/dom/f4b" || fail "qr-$fs-link"
     qrall link 1
+    # (8)
+    echo top > "$LAYER/top0" || fail "qr-$fs-top0"
+    qrlink across EXDEV link dom/f3 dom2/f3x
+    qrlink into-none EXDEV link dom/f3 f3x
+    qrlink from-none EXDEV link top0 dom/top0
+    qrlink rename-two-names EXDEV rename dom/f4b dom2/f4b
+    qrlink rename-two-names-none EXDEV rename dom/f4b f4b
+    [ ! -e "$LAYER/dom2/f3x" ] && [ ! -e "$LAYER/f3x" ] && [ ! -e "$LAYER/dom/top0" ] &&
+        [ ! -e "$LAYER/dom2/f4b" ] && [ ! -e "$LAYER/f4b" ] && [ -f "$LAYER/dom/f4b" ] &&
+        [ "$(stat -c %h "$LAYER/dom/f3")" = 1 ] || fail "qr-$fs-exdev-left-a-name"
+    qrlink within-sub 0 link dom/f4 dom/sub/f4s
+    qrall link-sub 1
+    qrlink rename-within 0 rename dom/sub/f4s dom/f4s
+    qrall link-renamed 1
+    rm "$LAYER/dom/f4s" "$LAYER/top0" || fail "qr-$fs-link-cleanup"
     rm "$LAYER/dom/f4b" && chmod 644 "$LAYER/dom/f4" || fail "qr-$fs-unlink-second"
     qrall link-gone 0
     qrall dom2-built 0 dom2
@@ -4876,7 +4903,7 @@ for fs in ext4 btrfs xfs; do
     umount "$LAYER" && rm -rf "$qr_l" && umount "$LOWER" || fail "qr-$fs-cleanup"
 done
 rm -rf "$qr_bin" /tmp/qr-*.txt
-echo "QUERYREPORT_PASS: on ext4, btrfs and XFS: GET_INFO sets MOOB_FLAG_QUERY_REPORT; 19 input, batch and cursor cases as spec §4.8 says (out_flags ignored on input and always written); a paging loop reusing each reply read the whole answer with the bit set; $qr_checks replies of QUERY2, QUERY2_BATCH and QUERY3 (uid 1001 and root, flagged, unflagged and scoped) set MOOB_QUERY2_OUT_UNEVALUATED exactly while the domain held a file failing the homogeneity rule: chmod, a named-user ACL, chown, a second hard link, a rename across domains, unlink and the removal of the typed attribute, each way; in fallback; at a team domain's first build and after a remount; unflagged replies 0 with the same results; a query naming the unreadable file's value and one naming none replied the same; a scoped caller that may search but not list the domain directory got OUT_UNEVALUATED|OUT_UNREPORTED whatever the domain held"
+echo "QUERYREPORT_PASS: on ext4, btrfs and XFS: GET_INFO sets MOOB_FLAG_QUERY_REPORT; 19 input, batch and cursor cases as spec §4.8 says (out_flags ignored on input and always written); a paging loop reusing each reply read the whole answer with the bit set; $qr_checks replies of QUERY2, QUERY2_BATCH and QUERY3 (uid 1001 and root, flagged, unflagged and scoped) set MOOB_QUERY2_OUT_UNEVALUATED exactly while the domain held a file failing the homogeneity rule: chmod, a named-user ACL, chown, a second hard link, a rename across domains, unlink and the removal of the typed attribute, each way; in fallback; at a team domain's first build and after a remount; unflagged replies 0 with the same results; a query naming the unreadable file's value and one naming none replied the same; a scoped caller that may search but not list the domain directory got OUT_UNEVALUATED|OUT_UNREPORTED whatever the domain held; $qr_links links and renames: across domains, into or out of none, and a name of a two-name file renamed out of its domain refused with EXDEV, within a domain done"
 fi
 if want pylib && ! command -v python3 > /dev/null 2>&1; then
     echo "PYLIB_SKIPPED: no python3 in this guest (the KASAN harness boots the host's root)"

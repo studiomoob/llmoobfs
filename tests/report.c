@@ -17,6 +17,8 @@
  *       Pages through <attr> exists on <dir>, flagged, one result per page, reusing the reply
  *       of each page as the next request (only the cursor the kernel wrote changes): prints
  *       "pages <errno> results=<n> out=<or of out_flags>".
+ *   report link <old> <new> | report rename <old> <new>
+ *       link(2) or rename(2): prints "<link|rename> <errno>" (0 for success).
  *   report info <root>
  *       GET_INFO on the mount root: "report 1" when MOOB_FLAG_QUERY_REPORT is set, else
  *       "report 0".
@@ -51,6 +53,7 @@ static const char *ename(int e)
 	case EAGAIN: return "EAGAIN";
 	case EOPNOTSUPP: return "EOPNOTSUPP";
 	case ENOMEM: return "ENOMEM";
+	case EXDEV: return "EXDEV";
 	default:
 		snprintf(buf, sizeof(buf), "errno-%d", e);
 		return buf;
@@ -359,6 +362,14 @@ int main(int argc, char **argv)
 		return cmd_info(argv[2]);
 	if (argc == 4 && !strcmp(argv[1], "pages"))
 		return cmd_pages(argv[2], argv[3]);
-	fprintf(stderr, "usage: report q [-n] [-s] <dir> <attr> <value> | errors <root> <domain> <attr> | pages <dir> <attr> | info <root>\n");
+	if (argc == 4 && !strcmp(argv[1], "link")) {
+		printf("link %s\n", ename(link(argv[2], argv[3]) ? errno : 0));
+		return 0;
+	}
+	if (argc == 4 && !strcmp(argv[1], "rename")) {
+		printf("rename %s\n", ename(rename(argv[2], argv[3]) ? errno : 0));
+		return 0;
+	}
+	fprintf(stderr, "usage: report q [-n] [-s] <dir> <attr> <value> | errors <root> <domain> <attr> | pages <dir> <attr> | link|rename <old> <new> | info <root>\n");
 	return 64;
 }
