@@ -3485,7 +3485,6 @@ collide. Read on 2026-12-30 through Context7 (`/langchain-ai/langgraph`, the sou
   (Python's `sqlite3`, <https://docs.python.org/3/library/sqlite3.html>, 5 s).
 - Inside the project: `bench/memory-frameworks/openloop.py`'s `revoke_windows()` (journal 0395),
   whose rule (a probe counts only when it ended before the next change) the judge now applies.
-## 127. Agent memory frameworks, phase 2: Letta Code's memfs-v2 on plain ext4 and on MoobFS (ADR-0064, journal 0399)
 ## 131. Agent memory frameworks, phase 2: Letta Code's memfs-v2 on plain ext4 and on MoobFS (ADR-0064, journal 0399)
 
 Numbered 131 because the branches running at the same time take the numbers before it
@@ -3597,7 +3596,11 @@ branches of 2026-12-30. Read on 2026-12-30 in the pinned sources installed on th
   from the configuration, the SQLite history; `add` with `infer=False` storing each message as
   given through `_create_memory`; `search` requiring `user_id`, `agent_id` or `run_id` in
   `filters`, `threshold` 0.1 by default, an over-fetch of `max(4 × top_k, 60)`, then
-  `score_and_rank`; `get`, `get_all`, `update` with `metadata` keeping identity keys, `delete`),
+  `score_and_rank`, skipping a candidate whose payload `data` is empty; `get`, `get_all`,
+  `update` with `metadata` keeping identity keys, `delete`; `_create_memory` and
+  `_update_memory` writing the text as `data`, its MD5 `hash` and `text_lemmatized` into the
+  payload and the history, which is why the hybrid passes the path as mem0's text since the
+  maintainer's decision of 2026-12-30),
   `mem0/vector_stores/qdrant.py` (`_create_filter`: equality, a list as `MatchAny`, operators
   `in`, `nin`, `gt` and others; payload indexes on `user_id`, `agent_id`, `run_id`, `actor_id`
   for a server only; BM25 through fastembed when installed), `mem0/utils/factory.py` (the fixed
