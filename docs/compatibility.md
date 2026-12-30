@@ -184,8 +184,11 @@ feature 1 (journal 0393, 2026-12-29; not on `main` yet), a request flag `MOOB_QU
 moob_query2`, renamed; `reserved` keeps three elements), whether the domain holds files no answer
 evaluated (`MOOB_QUERY2_OUT_UNEVALUATED`, `docs/spec-query-v2.md` §4.8); `GET_INFO` sets
 `MOOB_FLAG_QUERY_REPORT` (0x100). Size, offsets, command numbers and versions are unchanged;
-`out_flags` must still be zero in a request; an unflagged request gets the same answer and an
-`out_flags` of 0. A module older than it refuses the flag with `EINVAL`. Source code that named
+`out_flags` is ignored in a request and written by every reply (since 2026-12-30, review
+finding F3; it had to be zero before), so a reply may be reused for the next page; an
+unflagged request gets the same answer and an `out_flags` of 0. A scoped caller that may not
+list the domain directory gets `MOOB_QUERY2_OUT_UNREPORTED` with `MOOB_QUERY2_OUT_UNEVALUATED`,
+"not known" (review finding F2). A module older than it refuses the flag with `EINVAL`. Source code that named
 `reserved[3]` of `struct moob_query2` no longer compiles. Every
 request carries its version; an unknown version or a reserved field that is not zero returns
 `EINVAL`; an unknown command returns `ENOTTY`. `GET_INFO` reports the versions and a capability

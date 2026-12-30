@@ -49,7 +49,9 @@ silent any more for a client that asks: with `MOOB_QUERY2_F_REPORT` the reply sa
 for the whole domain, that the domain holds such files (spec-query-v2 §4.8). The client then
 completes the answer by a walk as the caller (the Python library's `unevaluated="walk"`, the MCP
 server's `--complete`) or tells its user that the answer may be incomplete. The layout below
-still avoids both. *Kernel; library.*
+still avoids both. *Kernel; library.* The bit goes only to a caller that may list the domain
+directory; a scoped caller that may only search it is told "not known"
+(`MOOB_QUERY2_OUT_UNREPORTED`, since 2026-12-30).
 
 The arrangement that always satisfies the rule, and the one to deploy:
 

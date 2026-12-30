@@ -347,3 +347,12 @@ The maintainer accepted the recommendation of §6, path "B then C" (journal 0394
 3. Options A and E are not taken.
 
 Feature 1 started on 2026-12-29 on its own branch; nothing of it is implemented on `main` yet.
+
+*Note, 2026-12-30 (journal 0393, review findings of pull request 286):* an AI review of the
+branch (Claude Code, step 1 of `docs/ai-review.md`) found that the code reported the bit to
+scoped callers who may only search the domain directory, wider than §B's "a domain the caller
+may already open", and that `out_flags`, refused when nonzero on input, broke a paging loop
+that reuses the reply. The maintainer decided that the code follows this document: a scoped
+caller without `MAY_READ` on the domain directory gets `MOOB_QUERY2_OUT_UNREPORTED` with
+`MOOB_QUERY2_OUT_UNEVALUATED`, "not known", and `out_flags` is ignored on input and always
+written. §B's UAPI line above ("still zero on input") is superseded by spec-query-v2 §4.8.

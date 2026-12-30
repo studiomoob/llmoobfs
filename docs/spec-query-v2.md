@@ -458,6 +458,11 @@ stay zero (`EINVAL`).
 - The field `reserved[0]` of `struct moob_query2` is renamed `out_flags`; `reserved` keeps
   `reserved[1..3]` as `reserved[0..2]`. Size, offsets and command numbers are unchanged.
   `out_flags` must be zero in every request (`EINVAL`), as `reserved[0]` was, flagged or not.
+  *Superseded on 2026-12-30 (review finding F3, journal 0393):* `out_flags` is ignored on
+  input, like `count` and `truncated`, and every successful reply writes it (0 without the
+  flag), so that a client may reuse a reply as the request for the next page. Before, such a
+  loop failed with `EINVAL` on the second page only where the bit was set, which a client
+  following the compatibility rule below would take for a module older than the flag.
 - With the flag, a successful reply sets `MOOB_QUERY2_OUT_UNEVALUATED` (bit 0 of `out_flags`)
   when the domain held, as the call began or as it ended, at least one indexed file in its
   heterogeneous partition (§3): a file that fails the homogeneity rule, has more than one name,
@@ -469,6 +474,17 @@ stay zero (`EINVAL`).
 - The bit depends only on the domain: not on the terms, the order, the cursor, the projection,
   the scope or the caller's credentials. A scoped request may get it when no such file lies
   below its scope. Its cost is one counter read, O(1): no file is walked or checked for it.
+- *Added on 2026-12-30 (review finding F2, journal 0393; the maintainer's decision: the code
+  follows this document's audience).* The domain's state is reported only to a caller that may
+  list the domain directory (`MAY_READ` on it). An unscoped request already needs that (§4.2).
+  A scoped request needs only search permission on the domain directory (§4.7); when its caller
+  lacks `MAY_READ` there, the reply sets `MOOB_QUERY2_OUT_UNREPORTED` (bit 1 of `out_flags`)
+  together with `MOOB_QUERY2_OUT_UNEVALUATED`, whatever the domain holds, and the counter is
+  not read. Both bits together mean "not known": a client that knows bit 1 reports "unknown";
+  one that reads only bit 0 takes the answer as possibly incomplete, the safe reading, and
+  learns nothing about the domain since the reply is constant. The permission is checked only
+  when a request of the call sets the flag, once per call (a batch: once), before the domain
+  is pinned, so that a security module logs no denial for a request that did not ask.
 - Without the flag `out_flags` stays 0 and nothing else changes. In a batch the flag is per
   request (a batch may flag some requests and not others; the scoped flag stays all or none,
   §4.7); each request's reply carries its own bit.
@@ -483,8 +499,8 @@ stay zero (`EINVAL`).
   without the flag. Older clients never set the flag, so they get the same answers, cost,
   cursors and an `out_flags` of 0. Source code that named `reserved[3]` of `struct moob_query2`
   no longer compiles (the array has three elements); binary layout is unchanged.
-- The disclosure accepted by ADR-0063 (option B): a caller that may open the domain directory
-  can poll the bit and learn when the first file of the domain that fails the rule appears or
+- The disclosure accepted by ADR-0063 (option B): a caller that may open (list) the domain
+  directory can poll the bit and learn when the first file of the domain that fails the rule appears or
   the last goes, one bit per call, the kind of write-activity channel recorded as ADR-0011 F1
   and stage-3 exception R2, narrower than both. It says nothing about any file's values.
 - Clients complete or flag the answer; the kernel only reports (ADR-0063 §8). The Python
@@ -492,6 +508,10 @@ stay zero (`EINVAL`).
   answers instead from a walk of the directory as the caller (`moobfs.scan` with
   `rule=False`); `Scope` reports only; the MCP server says `"unevaluated"` in `query`'s reply,
   with a note, and with `--complete` answers from the walk. `find()` does not set the flag.
+  `MOOB_QUERY2_OUT_UNREPORTED` makes `last_unevaluated` `None` and the MCP server's
+  `"unevaluated"` `null`, "not known" (since 2026-12-30). The MCP server keeps one `Domain` per
+  domain directory, made again when the device under it changes, so that a module that refuses
+  the flag is asked once (review finding F4).
 
 **Implementation (2026-12-29, journal 0393), within the text above.** `struct moobl_domain`
 counts the records of its heterogeneous partition (`hetero`), kept under the index lock where a
@@ -500,7 +520,9 @@ record's partition changes (`rec_set_partition()`) or a record is freed
 counts what is placed in no domain. `query2_exec()` reads the count with the domain pinned
 (`query_sem` held for reading) before `query_run()` and after it, since `query_run()` may yield
 `query_sem` between chunks, and sets the bit if either read was nonzero. No lock is added or
-held longer.
+held longer. Since 2026-12-30 `query2_scope()` checks `MAY_READ` on the domain directory of a
+scoped request that sets the flag (`struct moobl_qtarget.unreported`), with no index lock held,
+and `query2_exec()` clears `out_flags` before it writes the reply.
 
 ## 5. Rename across domains
 
