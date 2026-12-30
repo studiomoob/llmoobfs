@@ -40,7 +40,7 @@ documented").
 | a space's members | users holding a grant on the project: `write` for its writers, `read` for the other members; the creator (the space's curator, who writes first) also holds `write` |
 | Q1, Q2 | `memory_query` with the project, the query `memfw` (an empty query answers nothing), `kind`, and `tag` `topic=<topic>` for Q2; the limit is clamped to 100 by the server (Q2's 1000 becomes 100; no answer at S1 is that long) |
 | R | `memory_read_page` |
-| create, update | `memory_write_page` (the seeding uses `memory_write_pages_batch`, at most 100 pages a call) |
+| create, update | `memory_write_page` (the seeding uses `memory_write_pages_batch`, 20 pages a call; the server takes at most 100) |
 | forget | `memory_delete_page` |
 | revoke_member, grant_member | `POST /admin/users/<name>/revoke`, `.../grant` (root) |
 | revoke_item, grant_item, share_item, unshare_item | **nothing**: "No per-page RBAC within a project. This one is deliberate" (`docs/users.md`, Limitations). The events are logged as inexpressible and counted by the policy judgement. |
@@ -73,3 +73,7 @@ the group `all` (2300), since one umask cannot give public pages 0644 and the ot
 - Whether a deployment would rather give each user a workspace grant than per-project grants.
 - Whether `embedding_provider = "none"` is a fair default for a measured run, against the
   local embedder that `init` configures.
+- Whether the mutation rate of 1/s (ADR-0064 §2) suits a server whose write call takes about
+  0.8 s in the test guest (its git checkpoint of the wiki after each write).
+- Whether option C's sidecar should learn grant changes from a notification rather than a
+  poll of `GET /admin/projects/grants` (50 ms here); ai-memory 3.8.4 documents none.

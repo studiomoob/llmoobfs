@@ -282,8 +282,8 @@ def main(argv=None):
         s.add_argument("--seed", type=int, default=1)
         s.add_argument("--agents", type=int, default=8)
         s.add_argument("--rate", type=float, default=5.0)
-        s.add_argument("--mut-rate", type=float, default=2.0)
-        s.add_argument("--duration", type=float, default=20.0)
+        s.add_argument("--mut-rate", type=float, default=1.0)
+        s.add_argument("--duration", type=float, default=60.0)
         if name == "plan":
             s.add_argument("--dry-run", action="store_true")
             continue
