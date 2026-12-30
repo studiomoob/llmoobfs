@@ -30,6 +30,7 @@ exploratory.
 | `letta_run.py` | `plan --dry-run`, `run` (the open loop of `openloop.py` with Letta's back ends and the watcher), `repolicy`. |
 | `config-letta.md` | The Letta Code configuration page: the pin, the layout, the shared-directory choice, one watcher per writing user, and the document behind each choice. |
 | `test_letta.py`, `letta_host_smoke.sh`, `letta_guest_smoke.sh` | Offline tests of the Letta series; its guest smoke, both back ends in one guest. |
+| `aimemory_run.py`, `aimemory_backends.py`, `aimemory_client.py`, `aimemory_helper.py`, `aimemory_sidecar.py`, `aimemory-host.sh`, `aimemory-guest.sh`, `test_aimemory.py`, `config-aimemory.md` | Phase 3 (journal 0398): ai-memory's own server, unchanged, with its default back end, option C (writes through the server; a grant sidecar mirrors project grants into groups and ACLs and page fields into typed attributes; agents read through `moobfs.mcp`'s tool code as their uids) and option A once (the server's wiki on the mount, a transparency check). `config-aimemory.md` is its configuration page. |
 
 ## Running
 

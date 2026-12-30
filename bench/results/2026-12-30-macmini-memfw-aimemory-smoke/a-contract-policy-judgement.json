@@ -1,0 +1,103 @@
+{
+ "agents": 8,
+ "calls": 2359,
+ "exploratory": true,
+ "gate_differences": null,
+ "latency": {
+  "Q1": {
+   "errors": {
+    "EACCES": 133
+   },
+   "latency_from_schedule": {
+    "max_us": 216303.98,
+    "n": 953,
+    "p50_us": 23649.376,
+    "p95_us": 70548.3398,
+    "p99_us": 116742.58964
+   },
+   "service": {
+    "max_us": 83145.718,
+    "n": 953,
+    "p50_us": 22751.008,
+    "p95_us": 65043.4598,
+    "p99_us": 72307.34028
+   }
+  },
+  "Q2": {
+   "errors": {
+    "EACCES": 51
+   },
+   "latency_from_schedule": {
+    "max_us": 156496.083,
+    "n": 519,
+    "p50_us": 23625.03,
+    "p95_us": 65356.6781,
+    "p99_us": 94973.16462000011
+   },
+   "service": {
+    "max_us": 83630.869,
+    "n": 519,
+    "p50_us": 22611.891,
+    "p95_us": 62739.6313,
+    "p99_us": 70802.85344
+   }
+  },
+  "R": {
+   "errors": {
+    "no-target": 5
+   },
+   "latency_from_schedule": {
+    "max_us": 86723.611,
+    "n": 698,
+    "p50_us": 7517.97,
+    "p95_us": 30100.890849999996,
+    "p99_us": 61271.127129999884
+   },
+   "service": {
+    "max_us": 35676.757,
+    "n": 698,
+    "p50_us": 6829.1765,
+    "p95_us": 23519.938549999995,
+    "p99_us": 28290.296169999954
+   }
+  }
+ },
+ "leaks": 40,
+ "misses": 0,
+ "misses_after_change": 0,
+ "misses_by_refusal": 0,
+ "misses_static": 0,
+ "mutation_errors": 0,
+ "mutation_lateness_max_ms": 6377.3979,
+ "mutations": 53,
+ "probes": 6425,
+ "resources": null,
+ "scale": "S1",
+ "system": "aimemory-app-on-mount",
+ "windows": {
+  "fresh": {
+   "censored": 0,
+   "events": 39,
+   "first_probe_delay_median_us": 1826.99,
+   "max_us": 92787.462,
+   "median_us": 1826.99,
+   "unprobed": 0
+  },
+  "grant": {
+   "censored": 0,
+   "events": 42,
+   "first_probe_delay_median_us": 1886.5639999999999,
+   "max_us": 123942.437,
+   "median_us": 1886.5639999999999,
+   "unprobed": 0
+  },
+  "revoke": {
+   "censored": 0,
+   "events": 74,
+   "first_probe_delay_median_us": 171873.51,
+   "max_us": 0,
+   "median_us": 0.0,
+   "unprobed": 0
+  }
+ }
+}

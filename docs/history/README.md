@@ -412,4 +412,5 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0396 — The comparisons page and site brought up to phases 1 to 4 of the harness and phase 1 of the memory frameworks](0396-comparisons-harness-phases.md)
 - [0397 — The judge leaves out probes that straddle the next change; LangGraph's stores (`langgraph-sqlite`, `langgraph-postgres`, `langgraph-moobfs`) as systems of the comparison harness, offline tests only](0397-judge-straddling-probes-and-langgraph-in-the-harness.md)
 - [0399 — Agent memory frameworks, phase 2: Letta Code's memfs-v2 read from v0.34.130, the adapter extended, a watcher, plain ext4 against MoobFS in one guest, no leak](0399-memory-frameworks-phase2-letta-code.md)
+- [0398 — Agent memory frameworks, phase 3: ai-memory's own server by option C (a grant sidecar, reads through `moobfs.mcp` as each uid) and option A once, a guest smoke](0398-memory-frameworks-phase3-aimemory.md)
 - [0391 — Phase 4 of the comparison harness: the `qdrant` back end (sync agent, broker, collection), the correctness gate passed in both series after one fix, exploratory smoke](0391-compare-harness-phase-4-qdrant.md)
