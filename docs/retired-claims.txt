@@ -899,3 +899,15 @@ implementation in pull request 283 (journal 0392), open
 phase 1, the harness skeleton, started on a branch
 phase 2, the SQLite back ends, on a branch
 phase 4, the Qdrant back end, on a branch
+# 2026-12-30 (journal 0396): phases 1 to 4 of the comparison harness are on main, with exploratory smokes of Qdrant and FUSE; the comparisons page no longer describes phase 1 only
+Phase 1 builds the harness itself
+Coming: the use-driven comparison harness (planned)
+Em breve: o arcabouço de comparação guiado pelo uso (planejado)
+Phase 1, the harness skeleton with the floor and MoobFS, started
+A fase 1, o esqueleto do arcabouço com o piso e o MoobFS, começou
+(Qdrant, pgvector): not measured
+(Qdrant, pgvector): não medidos
+(Qdrant, pgvector with row-level
+and the coming comparison harness
+o arcabouço de comparação que vem aí
+the coming harness.

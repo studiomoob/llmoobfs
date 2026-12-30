@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Comparisons page brought up to the harness's phases 1 to 4** (journal 0396; documentation
+  only). `docs/comparisons.md` and the site's comparisons page, in English and Portuguese, now
+  list the seven systems of `bench/compare-mcp/` on `main` (floor, MoobFS, two SQL, two FUSE,
+  Qdrant), what is not built yet, and what the exploratory smokes (S1, one repetition) show:
+  no leak anywhere; MoobFS the only system failing the correctness gate in the realistic series
+  (its homogeneity rule, ADR-0063), and missing files made heterogeneous during the load; the
+  phase-1 memory-framework result. Nothing is a measured comparison. Retired claims updated.
+
 - **Kernel correction: errors while a query checks its results** (ADR-0065 option E, issue
   [#269](https://github.com/studiomoob/llmoobfs/issues/269), journal 0392): the per-result check
   of `QUERY`, `QUERY2`, `QUERY2_BATCH` and `QUERY3` no longer turns every error but `ENOMEM` into
