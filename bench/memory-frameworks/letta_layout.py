@@ -21,6 +21,12 @@ The multi-user part: agents of u1..u4 each with a private memory directory, and 
 reference directory per group (team, ops), which the agents of its members list in their own
 MEMORY.md, as Letta's shared memory between cloud agents is described without a permission
 model; revocation is the same chmod or ACL as the LangGraph series. Standard library only.
+
+Note of 2026-12-30 (journal 0399): phase 2 read memfs-v2 at letta-code v0.34.130 and found this
+phase-0 layout wrong in two places: MEMORY.md files take no front matter, and only root files
+are core memory (reference/ is a deferred directory only when it has its own MEMORY.md). The
+series now uses letta_backends.py and letta_select.py; this module is kept for memfw.py
+letta-plan and its tests.
 """
 import os
 import random
