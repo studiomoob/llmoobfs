@@ -3544,3 +3544,45 @@ Numbered 131 because the branches running at the same time take the numbers befo
   letta-code `fdd5a40`), extended here; `bench/memory-frameworks/openloop.py` (journal 0395),
   whose agents, probers and events the Letta driver reuses; `bench/compare-mcp/judge.py`,
   unchanged from `main` at `aef9086d`.
+
+## 128. Agent memory frameworks, phase 3: ai-memory by option C and option A (ADR-0064, journal 0398)
+
+Numbered 128 because §124, §125 and §127 are taken on other open branches on 2026-12-30 and
+§126 may be taken by the Letta Code branch (journal 0399); renumber on rebase if two branches
+collide. Read on 2026-12-30 from the pinned release, its tag's sources and the binary run on the
+test host.
+
+- ai-memory, <https://github.com/akitaonrails/ai-memory> (MIT), release
+  [v3.8.4](https://github.com/akitaonrails/ai-memory/releases/tag/v3.8.4), commit
+  `24e7e530eda0de3d43f074a70299aa71b1a61a5a`; the asset `ai-memory-linux-x86_64.tar.gz`, SHA-256
+  `9c48ab632bf1525ff3dd9dbcfd4317542c17767c140389cf85a2715c1886fcb2`, its binary SHA-256
+  `2bb10c8acc8b070d94ac11cbf3e5537fe764d389d7f0ac5c83f543513715e0dd`. Read at that tag:
+  `docs/users.md` (the four resolution rungs, human users and `aim_` API keys, "Per-project
+  access": `restricted` projects, `read` and `write` grants, the creator, workspace grants,
+  "Gates entry, never rows", and the limitation "No per-page RBAC within a project. This one is
+  deliberate"), `docs/design-per-project-authz.md` (the `authorize_project` choke point,
+  `project_grants`, `access_mode`, the `readable_repository_sql` filter before `LIMIT`),
+  `crates/ai-memory-cli/templates/config.default.toml` (`embedding_provider = "none"`,
+  `[maintenance]`, `[auth] new_projects_restricted`), `crates/ai-memory-mcp/src/server.rs`
+  (`QueryArgs`, `WritePageArgs`, `memory_write_pages_batch` and its limit of 100, the limit of
+  `memory_query` clamped to 1..100, its optional `kind` and `tag` filters),
+  `crates/ai-memory-store/src/reader.rs` (`search_pages`: FTS5 `MATCH`, an empty query answers
+  nothing) and `crates/ai-memory-wiki/src/atomic.rs` (`write_atomic`: a `tempfile` in the same
+  directory, then a rename over the page).
+- The `tempfile` crate, <https://docs.rs/tempfile> (MIT or Apache-2.0): `NamedTempFile` creates
+  its file with mode 0600 on Unix, which is why every page that ai-memory writes is 0600 whatever
+  its umask, and why the sidecar sets the space's mode after each write.
+- The Model Context Protocol, Streamable HTTP transport,
+  <https://modelcontextprotocol.io/specification/2025-06-18/basic/transports> (session header
+  `Mcp-Session-Id`, JSON or server-sent events in answer to a POST); ai-memory 3.8.4 runs it
+  stateless (`stateful=false` in its log), so `aimemory_client.py` sends `tools/call` alone.
+- Linux `inotify(7)` (`IN_CLOSE_WRITE`, `IN_MOVED_TO`, `IN_CREATE`, `IN_Q_OVERFLOW`),
+  `acl(5)` and `setfacl(1)` (`--set`, `-b`; acl 2.3.2 on the test host), and `setpriv(1)`
+  (util-linux 2.41, `--reuid`, `--regid`, `--clear-groups`), used by the sidecar and the guest
+  script.
+- Inside the project: `bench/client/aimem-sidecar.py` and `aimem-workload.py` (journals 0063 and
+  0071: the live front-matter mirror and the MCP writes this series extends to grants and
+  several users); `python/src/moobfs/mcp.py` (`Memory`, the tool code of ADR-0024's server,
+  called in process); `bench/memory-frameworks/openloop.py` (journal 0395: `Prober`, `Agent`,
+  `events`), `memfw.py` (`plan`, `judge_op`, `typed_attrs`, `repolicy`) and
+  `bench/compare-mcp/judge.py`, all used unchanged from `main` at `aef9086d`.
