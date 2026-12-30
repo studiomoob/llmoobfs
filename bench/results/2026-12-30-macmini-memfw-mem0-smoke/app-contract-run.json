@@ -35,8 +35,8 @@
  "series": "contract",
  "store": "mem0.Memory (Qdrant)",
  "system": "mem0-app",
- "t0": 126321581595,
- "t_end": 147008196714,
+ "t0": 104781598788,
+ "t_end": 124957153472,
  "thread_errors": {},
  "uname": "Linux virtme-ng 7.3.4-virtme #1 SMP PREEMPT_DYNAMIC Thu Dec 17 20:15:15 -03 2026 x86_64",
  "users": [

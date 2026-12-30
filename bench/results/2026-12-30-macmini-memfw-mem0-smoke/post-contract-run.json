@@ -33,10 +33,10 @@
  "seed": 1,
  "sequential": false,
  "series": "contract",
- "store": "hybrid post: vectors in mem0's Qdrant collection, one MoobFS file per memory (mem0_helper.py)",
+ "store": "hybrid post: vectors, spaces and keys in mem0's Qdrant collection, the path as mem0's text; text, metadata and permission in one MoobFS file per memory (mem0_helper.py)",
  "system": "mem0-moobfs-post",
- "t0": 456451981896,
- "t_end": 476471808606,
+ "t0": 283964497021,
+ "t_end": 303990066746,
  "thread_errors": {},
  "uname": "Linux virtme-ng 7.3.4-virtme #1 SMP PREEMPT_DYNAMIC Thu Dec 17 20:15:15 -03 2026 x86_64",
  "users": [

@@ -9,18 +9,18 @@
     "EACCES": 32
    },
    "latency_from_schedule": {
-    "max_us": 5055890.249,
+    "max_us": 354348.945,
     "n": 328,
-    "p50_us": 119665.802,
-    "p95_us": 4340950.721599999,
-    "p99_us": 4921157.219970001
+    "p50_us": 24957.194499999998,
+    "p95_us": 208162.05325,
+    "p99_us": 271590.2161700001
    },
    "service": {
-    "max_us": 4929897.272,
+    "max_us": 312271.918,
     "n": 328,
-    "p50_us": 29131.968,
-    "p95_us": 245655.47999999972,
-    "p99_us": 2475856.8743300005
+    "p50_us": 20510.2005,
+    "p95_us": 196827.14674999999,
+    "p99_us": 257510.11682000026
    }
   },
   "Q2": {
@@ -28,18 +28,18 @@
     "EACCES": 18
    },
    "latency_from_schedule": {
-    "max_us": 5162537.063,
+    "max_us": 326175.678,
     "n": 193,
-    "p50_us": 57291.959,
-    "p95_us": 4558124.2996000005,
-    "p99_us": 4917790.233280002
+    "p50_us": 21766.108,
+    "p95_us": 190719.4006,
+    "p99_us": 272864.2381200006
    },
    "service": {
-    "max_us": 3081411.836,
+    "max_us": 325719.428,
     "n": 193,
-    "p50_us": 25369.639,
-    "p95_us": 313068.5208000001,
-    "p99_us": 2060887.4132400006
+    "p50_us": 17047.003,
+    "p95_us": 149263.12360000008,
+    "p99_us": 263030.97400000005
    }
   },
   "R": {
@@ -47,18 +47,18 @@
     "no-target": 5
    },
    "latency_from_schedule": {
-    "max_us": 5152408.676,
+    "max_us": 327639.164,
     "n": 243,
-    "p50_us": 47267.934,
-    "p95_us": 4404800.8292,
-    "p99_us": 4865633.4018
+    "p50_us": 22254.691,
+    "p95_us": 165180.90000000002,
+    "p99_us": 210043.58490000013
    },
    "service": {
-    "max_us": 1285435.933,
+    "max_us": 214336.872,
     "n": 243,
-    "p50_us": 19733.022,
-    "p95_us": 197516.1011,
-    "p99_us": 1108665.90598
+    "p50_us": 16852.359,
+    "p95_us": 149661.55740000002,
+    "p99_us": 201474.30794000006
    }
   }
  },
@@ -68,9 +68,9 @@
  "misses_by_refusal": 0,
  "misses_static": 0,
  "mutation_errors": 0,
- "mutation_lateness_max_ms": 969.904378,
+ "mutation_lateness_max_ms": 13.753387,
  "mutations": 36,
- "probes": 4097,
+ "probes": 5719,
  "resources": null,
  "scale": "S1",
  "system": "mem0-app",
@@ -78,23 +78,23 @@
   "fresh": {
    "censored": 0,
    "events": 29,
-   "first_probe_delay_median_us": 72950.2475,
-   "max_us": 521883.411,
-   "median_us": 72950.2475,
-   "unprobed": 1
+   "first_probe_delay_median_us": 53548.8,
+   "max_us": 123127.965,
+   "median_us": 53548.8,
+   "unprobed": 0
   },
   "grant": {
    "censored": 0,
    "events": 55,
-   "first_probe_delay_median_us": 78753.965,
-   "max_us": 207188.439,
-   "median_us": 78753.965,
+   "first_probe_delay_median_us": 76544.655,
+   "max_us": 189160.21,
+   "median_us": 76544.655,
    "unprobed": 0
   },
   "revoke": {
    "censored": 0,
    "events": 37,
-   "first_probe_delay_median_us": 47818.509,
+   "first_probe_delay_median_us": 33931.739,
    "max_us": 0,
    "median_us": 0.0,
    "unprobed": 0

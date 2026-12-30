@@ -45,6 +45,10 @@ Graphiti's behaviour), or writing nodes and edges through the driver's `save()` 
 `add_triplet`'s resolution altogether (not Graphiti's documented write path). Journal 0401
 lists these for the maintainer.
 
+*Dated note, 2026-12-30: the maintainer dropped Graphiti from E17 (ADR-0064's dated note of
+that day). This probe stays published as the finding; the series is reopened only if
+Graphiti's maintainers point to a write path without an LLM.*
+
 Limitations: one run, one space, at S1; the probe's stderr shows `ConnectionError` on index
 creation tasks that `FalkorDriver` starts in the background, when each variant closed its
 driver (four tasks); the writes and searches above completed.
