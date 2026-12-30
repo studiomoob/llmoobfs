@@ -99,16 +99,24 @@ def kernel_disagreements(b_mut, pol):
     return len(rows), rows[:20]
 
 
+def step(msg):
+    print(f"AIMEM_RUN {time.strftime('%H:%M:%S')} {msg}", file=sys.stderr, flush=True)
+
+
 def run(args):
     mems, muts, schedules = memfw.plan(args)
     os.makedirs(os.path.join(args.out, "agents"))
     os.makedirs(os.path.join(args.out, "probes"))
     server = ab.Server(args.data_dir, cli=shlex.split(args.cli))
     t_setup = time.monotonic()
+    step("users and keys")
     server.make_users()
+    step("seeding")
     server.seed(mems, args.series)
     setup_s = time.monotonic() - t_setup
+    step(f"seeded in {setup_s:.1f} s; back ends")
     b_agents, b_probers, b_mut, side, writes = backends(args, server, mems)
+    step("open loop")
     if writes is None:
         writes = b_mut.writes
     pol = ab.GrantsPolicy(mems)
@@ -172,6 +180,7 @@ def run(args):
         p.join()
     errors = {f"agent u{a.uid}": a.error for a in agents if a.error}
     errors.update({f"prober u{p.uid}": p.error for p in probers.values() if p.error})
+    step("loop done")
     sidecar = None
     if side is not None:
         time.sleep(args.settle_s)
@@ -212,6 +221,35 @@ def run(args):
     if errors:
         raise SystemExit("aimemory_run: a thread failed; the run is not valid")
     return run_info
+
+
+def sidecar_lag(run_dir):
+    """The sidecar's lag after each mutation that it mirrors, from the mutation's return (tr)
+    to the sidecar's next action on it: a page event for create and update, a grants event on
+    the project for revoke_member and grant_member. Returns {kind: [ms]} and the unmatched."""
+    def lines(name):
+        with open(os.path.join(run_dir, name)) as f:
+            return [json.loads(x) for x in f]
+    side = lines("sidecar.jsonl")
+    pages, grants = {}, {}
+    for r in side:
+        if r["what"] == "page":
+            key = os.path.basename(r["path"])[:-len(".md")]
+            pages.setdefault(sc.path_of(r["project"], key), []).append(r["mono"])
+        elif r["what"] == "grants":
+            grants.setdefault(r["project"], []).append(r["mono"])
+    out, unmatched = {}, []
+    for m in lines("mutations.jsonl"):
+        ev = m["op"]["event"]
+        if m["err"] or ev["ev"] not in ("create", "update", "revoke_member", "grant_member"):
+            continue
+        times = pages.get(ev["path"], []) if "path" in ev else grants.get(ev["space"], [])
+        later = [t for t in times if t >= m["ts"]]
+        if not later:
+            unmatched.append(m["k"])
+            continue
+        out.setdefault(ev["ev"], []).append(round((min(later) - m["tr"]) / 1e6, 3))
+    return out, unmatched
 
 
 def print_plan(args):
@@ -260,6 +298,8 @@ def main(argv=None):
         s.add_argument("--probe-period-ms", type=float, default=10.0)
         s.add_argument("--probe-window-s", type=float, default=2.0)
         s.add_argument("out")
+    lg = sub.add_parser("lag", help="the sidecar's lag after each mirrored mutation (option C)")
+    lg.add_argument("runs", nargs="+")
     rp = sub.add_parser("repolicy")
     rp.add_argument("run")
     rp.add_argument("out")
@@ -270,6 +310,12 @@ def main(argv=None):
         if args.backend == "moobfs" and not args.lower:
             ap.error("--backend moobfs needs --lower")
         run(args)
+    elif args.cmd == "lag":
+        for r in args.runs:
+            lag, unmatched = sidecar_lag(r)
+            print(json.dumps({"run": r, "unmatched": unmatched, "lag_ms": {
+                k: {"n": len(v), "median": sorted(v)[len(v) // 2], "max": max(v)}
+                for k, v in sorted(lag.items())}}))
     else:
         memfw.repolicy(args.run, args.out)
 

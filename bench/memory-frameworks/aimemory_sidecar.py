@@ -237,8 +237,8 @@ class Sidecar:
             if d is None:
                 continue
             want = acl_plan(spec["members"], granted.get(project, set()) | everywhere)
-            if self.applied.get(project, ((), ())) == (tuple(want[0]), tuple(want[1])):
-                continue
+            if self.applied.get(project) == (tuple(want[0]), tuple(want[1])):
+                continue                # the first poll sets every project once
             deny, allow = want
             if not deny and not allow:
                 _setfacl(["-b", d])

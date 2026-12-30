@@ -138,14 +138,18 @@ class Server:
 
     def make_users(self):
         env = dict(os.environ, AI_MEMORY_AUTH_TOKEN=self.root.token)
+
+        def cli(*args):
+            r = subprocess.run(self.cli + list(args), env=env, capture_output=True, text=True,
+                               stdin=subprocess.DEVNULL, timeout=120)
+            if r.returncode:
+                raise RuntimeError(f"ai-memory {args[:2]}: {r.returncode}: {r.stderr[-500:]}")
+            return r.stdout
         for uid in sc.UIDS:
             name = sc.name_of(uid)
-            subprocess.run(self.cli + ["user", "add-human", "--username", name], env=env,
-                           check=True, capture_output=True)
-            out = subprocess.run(self.cli + ["api-key", "add", "--username", name, "--label",
-                                             "memfw", "--json"], env=env, check=True,
-                                 capture_output=True, text=True).stdout
-            self.keys[uid] = json.loads(out)["token"]
+            cli("user", "add-human", "--username", name)
+            self.keys[uid] = json.loads(cli("api-key", "add", "--username", name, "--label",
+                                            "memfw", "--json"))["token"]
 
     def client(self, uid):
         return Client(self.url, self.keys[uid])
