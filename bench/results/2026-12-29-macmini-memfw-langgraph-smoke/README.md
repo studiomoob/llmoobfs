@@ -68,3 +68,16 @@ A first guest run of the same day, before the driver waited for its helper proce
 had Q2 latencies from schedule of several seconds at p95 and 1850 misses in the realistic series,
 from requests queued while 25 helpers imported their modules. It is superseded by the rows
 above, was not judged further, and is not published.
+
+## Dated note, 2026-12-30: the judge's window rule changed (journal 0397)
+
+`bench/compare-mcp/judge.py` now leaves out of a window every probe, and every agent's search,
+that ended after the memory's next change started, and counts them as `straddling`. The
+numbers above are kept as the judge of 2026-12-29 computed them. Judged again, the "judge's
+max window" of the three contract runs (SqliteStore 1 498.9 ms, PostgresStore 1 482.9 ms,
+MoobFS 1 499.4 ms) would be the 0 that `memfw.py revoke-windows` gives, and their censored
+revoke events (9, 7 and 1 in `*-contract-judgement.json`) would fall with them; the grant and
+freshness columns may change as well (an event whose last probe straddled the next change is
+no longer censored by it). Not recomputed here: the raw run directories (probes included)
+stayed on the test host (`~/memfw1/smoke/`) and are not published; judging them again with the
+new judge gives the corrected numbers.
