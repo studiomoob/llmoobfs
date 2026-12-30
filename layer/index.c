@@ -4823,6 +4823,7 @@ struct moobl_qtarget {
 	u64 domain;
 	unsigned int depth;	/* the descriptor's: leading names stripped from mount-relative paths */
 	bool below;		/* the descriptor is a directory below the domain directory (§4.7) */
+	bool unreported;	/* F_REPORT from a caller that may not list ddir (§4.8) */
 	struct dentry *ddir;	/* the domain directory, referenced: the descriptor's, or above it */
 };
 
@@ -4839,6 +4840,7 @@ static long query2_target(struct super_block *sb, struct file *file, struct moob
 	unsigned int k;
 
 	qt->ddir = NULL;
+	qt->unreported = false;
 	if (!ix->enabled || !ix->domain_depth)
 		return -EOPNOTSUPP;	/* noindex (ENOSYS until journal 0050) or domains off */
 	if (!d_is_dir(file->f_path.dentry) ||
@@ -4915,8 +4917,14 @@ static long query2_between(struct file *file, const struct moobl_qtarget *qt)
  * (ENOTTY without it, as on a module that predates the flag), and is authorized only then:
  * the scope, the domain directory, and the directories between them. A scope already removed
  * gets ENOENT: every lookup from it would fail.
+ *
+ * With report (some request sets MOOB_QUERY2_F_REPORT), the domain's state goes only to a caller
+ * that may list the domain directory (§4.8, ADR-0063 §B, review finding F2 of 2026-12-30): a
+ * scoped caller needs only search permission on it, and is told "unreported" instead. An
+ * unscoped caller passed MAY_READ on it in query2_authorize(). Checked only when asked, so that
+ * a security module logs no denial for a request that did not ask.
  */
-static long query2_scope(struct file *file, const struct moobl_qtarget *qt, bool scoped)
+static long query2_scope(struct file *file, struct moobl_qtarget *qt, bool scoped, bool report)
 {
 	long err;
 
@@ -4927,7 +4935,11 @@ static long query2_scope(struct file *file, const struct moobl_qtarget *qt, bool
 	if (!qt->below)
 		return 0;
 	err = query2_authorize(file, qt);
-	return err ? err : query2_between(file, qt);
+	if (!err)
+		err = query2_between(file, qt);
+	if (!err && report)
+		qt->unreported = inode_permission(&nop_mnt_idmap, d_inode(qt->ddir), MAY_READ) != 0;
+	return err;
 }
 
 static long query2_validate(const struct moob_query2 *q, u32 version)
@@ -4937,7 +4949,7 @@ static long query2_validate(const struct moob_query2 *q, u32 version)
 
 	if (q->version != version || q->nterms > MOOB_QUERY_MAX_TERMS ||
 	    !q->limit || q->limit > MOOB_QUERY_MAX_LIMIT ||
-	    (q->flags & ~(MOOB_QUERY2_F_SCOPED | MOOB_QUERY2_F_REPORT)) || q->out_flags ||
+	    (q->flags & ~(MOOB_QUERY2_F_SCOPED | MOOB_QUERY2_F_REPORT)) ||
 	    !all_zero(q->pad, sizeof(q->pad)) || !all_zero(q->reserved, sizeof(q->reserved)))
 		return -EINVAL;
 	err = order_check(q);
@@ -4992,7 +5004,7 @@ static long query2_exec(struct super_block *sb, struct file *file, struct moob_q
 	struct moobl_resume *start = NULL, *last = NULL;
 	struct moob_query_term *t = NULL;
 	char *dbuf = NULL;
-	bool unevaluated;
+	bool unevaluated, report;
 	u64 qhash;
 	u32 i;
 	long err;
@@ -5058,15 +5070,20 @@ static long query2_exec(struct super_block *sb, struct file *file, struct moob_q
 	/*
 	 * Sampled as the call begins and as it ends: query_run() may yield query_sem and the index
 	 * lock between chunks, and a file that left the heterogeneous partition meanwhile may have
-	 * been passed over by the scan.
+	 * been passed over by the scan. out_flags is ignored on input, like count and truncated,
+	 * so that a reply can be reused for the next page (review finding F3 of 2026-12-30).
 	 */
-	unevaluated = (q->flags & MOOB_QUERY2_F_REPORT) && domain_unevaluated(ix, domain);
+	report = (q->flags & MOOB_QUERY2_F_REPORT) && !qt->unreported;
+	q->out_flags = 0;
+	unevaluated = report && domain_unevaluated(ix, domain);
 	err = query_run(sb, file, t, q->nterms, q->limit, kres, vo, &sc, start, last,
 			&q->count, &q->truncated);
 	if (err)
 		goto out;
-	if ((q->flags & MOOB_QUERY2_F_REPORT) && (unevaluated || domain_unevaluated(ix, domain)))
+	if (report && (unevaluated || domain_unevaluated(ix, domain)))
 		q->out_flags = MOOB_QUERY2_OUT_UNEVALUATED;
+	else if ((q->flags & MOOB_QUERY2_F_REPORT) && qt->unreported)
+		q->out_flags = MOOB_QUERY2_OUT_UNEVALUATED | MOOB_QUERY2_OUT_UNREPORTED;
 	memset(q->cursor, 0, sizeof(q->cursor));
 	if (q->truncated && last->valid)
 		cursor_encode(ix, q->cursor, last, qhash);
@@ -5117,7 +5134,8 @@ static long do_query2(struct super_block *sb, struct file *file, void __user *ar
 		err = PTR_ERR(q);
 		goto out_put;
 	}
-	err = query2_scope(file, &qt, q->flags & MOOB_QUERY2_F_SCOPED);
+	err = query2_scope(file, &qt, q->flags & MOOB_QUERY2_F_SCOPED,
+			   q->flags & MOOB_QUERY2_F_REPORT);
 	if (!err)
 		err = query2_validate(q, MOOB_QUERY2_VERSION);
 	if (!err)
@@ -5138,6 +5156,7 @@ static long do_query2_batch(struct super_block *sb, struct file *file, void __us
 	struct moobl_qtarget qt;
 	void __user *uq;
 	u32 i, nscoped = 0;
+	bool report = false;
 	long err;
 
 	err = query2_target(sb, file, &qt);
@@ -5165,10 +5184,14 @@ static long do_query2_batch(struct super_block *sb, struct file *file, void __us
 		goto out;
 	}
 	/* every request scoped or none (§4.7): a mixed batch is refused before anything runs */
-	for (i = 0; i < b.nqueries; i++)
+	for (i = 0; i < b.nqueries; i++) {
 		if (qs[i].flags & MOOB_QUERY2_F_SCOPED)
 			nscoped++;
-	err = nscoped && nscoped != b.nqueries ? -EINVAL : query2_scope(file, &qt, nscoped);
+		if (qs[i].flags & MOOB_QUERY2_F_REPORT)
+			report = true;
+	}
+	err = nscoped && nscoped != b.nqueries ? -EINVAL :
+	      query2_scope(file, &qt, nscoped, report);
 	for (i = 0; i < b.nqueries && !err; i++)
 		err = query2_validate(&qs[i], MOOB_QUERY2_VERSION);
 	for (i = 0; i < b.nqueries && !err; i++)
@@ -5242,7 +5265,8 @@ static long do_query3(struct super_block *sb, struct file *file, void __user *ar
 		dput(qt.ddir);
 		return PTR_ERR(q);
 	}
-	err = query2_scope(file, &qt, q->base.flags & MOOB_QUERY2_F_SCOPED);
+	err = query2_scope(file, &qt, q->base.flags & MOOB_QUERY2_F_SCOPED,
+			   q->base.flags & MOOB_QUERY2_F_REPORT);
 	if (!err)
 		err = query3_validate(q);
 	if (err)
