@@ -54,7 +54,7 @@ for run in "$@"; do
     PYTHONPATH="$SRC/python/src" timeout "${AIMEM_TIMEOUT:-900}" python3 -s -B "$HERE/aimemory_run.py" run \
         $opts --series "$series" --data-dir "$R/data" --cli "$AS $AIM" ${AIMEM_ARGS:-} "$OUT/run-$run"
     echo "AIMEM_STEP $run rc=$? end $(date -u +%T)"
-    ls -la "$R/data/wiki" | head -5 > "$OUT/$run-wiki.txt"
+    find "$R/data/wiki" -maxdepth 1 -printf "%M %u %g %p\n" > "$OUT/$run-wiki.txt"
     find "$R/data/wiki" -path '*/notes/*' -name '*.md' | head -3 | xargs -r stat -c '%a %u:%g %n' >> "$OUT/$run-wiki.txt"
     kill "$SRV"; wait "$SRV" 2>/dev/null
     [ "$backend" = app ] || umount "$R/data/wiki"
