@@ -925,3 +925,5 @@ then mem0 and Graphiti (hybrids
 (LangGraph's store, Letta, ai-memory, mem0, Graphiti)
 # 2026-12-30 (journal 0401): the memory-framework series ran other clients
 Only ai-memory has been run.
+# 2026-12-30 (journal 0401): mem0's phase merged
+phase 4 for mem0 implemented on a branch
