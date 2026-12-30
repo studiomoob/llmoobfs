@@ -41,6 +41,7 @@
   (`bench/results/2026-12-30-macmini-compare-langgraph-smoke/`). The phase 1 smoke judged
   again gives the published numbers; the SQL, FUSE, Qdrant and journal 0395 smokes could not
   be judged again (their raw runs were deleted).
+
 - **Kernel feature: a query can be told that files were not evaluated** (ADR-0063 feature 1,
   roadmap E16, issue [#272](https://github.com/studiomoob/llmoobfs/issues/272), journal 0393; on
   a branch, not merged). A request flag `MOOB_QUERY2_F_REPORT` of `QUERY2`, `QUERY2_BATCH` and

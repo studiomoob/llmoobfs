@@ -3664,7 +3664,6 @@ three rounds of journal 0402 rest on, read on the test host in the KASAN pins' t
   `moobl_permission()` that is the lower directory's answer, which is the first of the two
   guards the isolating creation round removes.
 - Journals 0332, 0334, 0335 and 0358 for E5's count and cost; no new source.
-
 ## 124. Reporting files a query did not evaluate (ADR-0063 feature 1, journal 0393)
 
 Read on 2026-12-29 in the sources of the kernels the suite builds for (Linux 6.12.116 and
