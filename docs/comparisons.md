@@ -176,8 +176,13 @@ Stated so that no comparison is read into silence.
   no store leaked; `MoobStore` on MoobFS missed what the homogeneity rule leaves out: 6 answers
   after a change in the contract series and 1 309 static misses in the realistic one, the group
   spaces written by several members ([ADR-0063](decisions/0063-heterogeneous-files-in-query-answers.md)'s
-  case). The application stores missed nothing. Phase 3's smoke of ai-memory is exploratory too
-  ([journal 0398](history/0398-memory-frameworks-phase3-aimemory.md)).
+  case). The application stores missed nothing. In phase 3's smoke of ai-memory (S1, one
+  repetition, [bench/results/2026-12-30-macmini-memfw-aimemory-smoke/](../bench/results/2026-12-30-macmini-memfw-aimemory-smoke/README.md),
+  [journal 0398](history/0398-memory-frameworks-phase3-aimemory.md)), its own server writing
+  onto MoobFS through a grant sidecar, nothing leaked by ai-memory's grants and nothing was
+  missed; removing a member took up to 62 ms to reach MoobFS's answers (the sidecar's 50 ms
+  poll), against 0 on ai-memory's own store. ai-memory has no permission on one page, so the
+  scenario's item rules are lost on both back ends.
 - **Permission changes under load.** No series has measured how long a `chmod` or an ACL change
   takes to reach the answers, on MoobFS or on any alternative. The harness's smokes record
   revocation and grant windows (below), exploratory only, with a resolution of several

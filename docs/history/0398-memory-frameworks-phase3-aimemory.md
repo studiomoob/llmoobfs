@@ -1,14 +1,16 @@
 # 0398 — Agent memory frameworks, phase 3: ai-memory's own server by option C (a grant sidecar, reads through `moobfs.mcp` as each uid) and option A once, a guest smoke
 
-Started: 2026-12-30, 06:57 Brasília time. Ended: 2026-12-30, 08:38 Brasília time (both read from
-`TZ=America/Sao_Paulo date`). Recorded: calendar time of one session, about 1 h 40 min, of which about
-1 h 10 min were runs on the test host or waits for its shared VM lock (the S1 guest run waited
-about 25 min for it); that is calendar
-time, not effort. The estimate of phase 3 (ADR-0064 §8) is M (one to three days); this session
-did the adapter, the sidecar, the offline tests and one exploratory smoke, not the campaign.
+Started: 2026-12-30, 06:57 Brasília time. First report: 08:38. Resumed after the maintainer's
+decisions: 08:40. Ended: 2026-12-30, 10:08 Brasília time (all read from `TZ=America/Sao_Paulo
+date`). Recorded: calendar time, about 1 h 40 min for the first part and 1 h 30 min for the
+second, of which about 2 h 30 min were runs on the test host or waits for its shared VM lock (the two
+S1 guest runs waited about 25 min and 1 h for it); that is calendar time, not effort.
+The estimate of phase 3 (ADR-0064 §8) is M (one to three days); this work did the adapter, the
+sidecar, the offline tests and an exploratory smoke run twice, not the campaign.
 
 Status: **implemented on a local branch, not pushed, no pull request**. Branch
-`claudiofp/memfw-aimemory`, from `origin/main` `aef9086d`. Every result is exploratory (one
+`claudiofp/memfw-aimemory`, from `origin/main` `aef9086d`, rebased on 2026-12-30 onto
+`91561155`. Every result is exploratory (one
 repetition, S1, not ADR-0061 §7's method).
 
 Written by Claude Code, an AI assistant working as a subagent of the maintainer's coordinating
@@ -148,6 +150,13 @@ above where they differ, and the rerun below follows them.
 - `config-aimemory.md` (new): the configuration page; `README.md`: one row.
 - `bench/results/2026-12-30-macmini-memfw-aimemory-smoke/`; `bench/results/README.md`.
 - `docs/references.md` §128; ROADMAP E17; `docs/comparisons.md`; CHANGELOG; the history index.
+- After the maintainer's decisions of 2026-12-30: the branch rebased on `main` `91561155` (pull
+  request 289; conflicts only in shared documents, both sides kept); `aimemory_backends.py`
+  sets `org` open (`Server.set_open`, `is_open`, `inexpressible`), `aimemory_sidecar.py` gives
+  an open project no ACL, `aimemory_run.py` passes `"open"` in the sidecar's configuration;
+  the stand-in of the tests knows open projects; `config-aimemory.md` records the decisions;
+  ADR-0064 has a dated note on the rate; the smoke was rerun and its results replaced; `docs/comparisons.md` and the site's
+  comparisons page (`scripts/site-journey.py`, both languages) state phase 3's smoke.
 
 Nothing in `layer/`, `include/`, the UAPI, `judge.py` or the LangGraph files changed.
 
@@ -165,28 +174,42 @@ S0 for 5 s: 225 calls, no leak, no miss.
 
 Guest runs (`bench/results/2026-12-30-macmini-memfw-aimemory-smoke/README.md` has the table and
 the settings). Two S0 runs of 5 s brought the scripts up (option C end to end: no leak, no miss,
-the kernel agreeing with the grants before and after). The S1 run, 60 s, 1 mutation/s, both
-series for the app back end and option C, the contract series for option A:
+the kernel agreeing with the grants before and after).
+
+**First S1 run** (superseded, raw logs kept on the test host as `~/aimem/smoke/s1`): 60 s, 1
+mutation/s, every space restricted, judged with the judge of `aef9086d`. By ai-memory's grants
+no leak and no miss on any back end; option C's membership revocation had non-zero windows,
+max 89.2 / 47.4 ms (contract / realistic), against 0 on the app back end; a write took about
+0.8 s; by the full policy the back ends leaked 46 to 157 answers.
+
+**Rerun after the maintainer's decisions** (published; `~/aimem/smoke/s2`), finished at 10:04
+Brasília time: `org` open, grants per project, judged by `bench/compare-mcp/judge.py` of `main`
+at `91561155`, the same settings otherwise. A host run of the app back end at S0 for 5 s first
+checked the open project against the real server (225 calls, no leak, no miss).
 
 - By ai-memory's grants, **no leak and no miss** on any back end; option C's lower kernel agreed
   with the grants at the start and at the end (0 and 0 disagreements); the sidecar mirrored 478
   and 458 page writes and 8 ACL changes, no error, no inotify overflow.
-- **The loss of option C is the membership revocation**: 0 ms on the app back end, median 71.7
-  / 29.8 ms and max 89.2 / 47.4 ms on option C (contract / realistic), the sidecar's 50 ms poll
-  plus the ACL change; also by `memfw.py revoke-windows`. Unlinks close at 0 everywhere.
-- By the scenario's full policy every back end leaks (46 to 157 answers) and the realistic
-  series misses 57: the item events ai-memory does not express (15 of 53 and 36 of 60
+- **The loss of option C is the membership revocation**: 0 ms on the app back end (the admin
+  call returns in 5 to 9 ms), on option C median 27.3 / 34.5 ms and max 62.1 / 56.3 ms
+  (contract / realistic), non-zero for 43 of 58 and 59 of 59 (event, user) pairs: the sidecar's
+  50 ms poll plus the ACL change (its log: 66 and 60 ms after the call started). `memfw.py
+  revoke-windows` agrees. Unlinks close at 0 everywhere.
+- By the scenario's full policy every back end leaks (40 to 157 answers) and the realistic
+  series misses 56 and 57: the item events ai-memory does not express (15 of 53 and 36 of 60
   mutations).
 - No static miss on option C in the realistic series: one server owns every file, so a group
   space written by several members meets the homogeneity rule (LangGraph's `MoobStore` had
   1309, journal 0395).
-- A write through ai-memory takes about 0.8 s (median 743 to 900 ms, max 1.8 to 3.6 s); the
-  sidecar mirrors the page about 0.7 s before the call returns (the git checkpoint follows the
-  rename).
-- Option A ran without error or leak, with the same refusal counts as the app back end on
-  ext4: ai-memory runs unchanged on the mount.
-- Q1/Q2 p50 about 27 ms through ai-memory's server and about 2 ms through `moobfs.mcp`'s tool
-  code; not a comparison (different paths, one repetition).
+- A write through ai-memory took median 1.2 to 1.5 s (max 3.0 to 4.2 s) in this run, about 0.8 s
+  in the first; the host was shared with other agents' runs. The mutator fell behind by up to
+  10 s on the app back end. The sidecar mirrors a page about 1.1 s before the call returns (the
+  git checkpoint follows the rename).
+- Option A ran without error or leak; its refusals differ from the app run's by one Q1 to
+  `team` by the member removed from it (u4), whose order against the revocation depends on the
+  run's timing: ai-memory runs unchanged on the mount.
+- Q1/Q2 p50 about 23 to 29 ms through ai-memory's server and about 2 ms through `moobfs.mcp`'s
+  tool code; not a comparison (different paths, one repetition).
 
 Errors met and fixed on the way: the server's user could not reach the binary in the host's
 home directory (copied into the guest); `memory_write_pages_batch` needs an existing project and
@@ -203,30 +226,29 @@ that called them milliseconds were corrected before any table was written.
 - One repetition at S1, in one guest, sharing the test host with other agents' work; nothing here
   is ADR-0061 §7's method.
 - The item events have no realization in ai-memory, so this series cannot say how option C
-  would hold a per-page rule; a sidecar convention for it would be MoobFS enforcing what the
-  framework does not.
+  would hold a per-page rule; by the maintainer's decision the sidecar adds no convention for
+  one.
 - The reads use `moobfs.mcp`'s tool code in process, not its MCP server over stdio.
 - The grant mirror polls; its period (50 ms) sets the revocation window of option C, and a
   shorter one costs root CPU on the server's admin route.
-- The sidecar runs as root, with the server's root bearer; a deployment would want it to hold
-  only the grant listing.
-- `org` uses group `all` and mode 0640: a reader outside that group cannot read public pages, as
-  in ai-memory, where the project is restricted to its granted users.
+- The sidecar runs as root and holds the server's root bearer: ai-memory 3.8.4's grant listing
+  is root-only, with no read-only tier (the maintainer asked for the listing alone where the
+  API allows it; it does not).
+- `org` is an open project in ai-memory (every authenticated user) and group `all` with mode
+  0640 on the mount (every test user): the same set here, but a Unix user outside `all` would
+  be refused by MoobFS where any ai-memory user is admitted.
+- Which projects are open comes from the sidecar's configuration, not from ai-memory: its
+  project listing does not carry the access mode.
 - Prebuilt binary for x86_64 only; no build from source, no s390x.
-- Files to rebase: `bench/compare-mcp/judge.py` moves or changes on
-  `claudiofp/compare-judge-memfw` (journal 0397); `aimemory_run.py` imports `openloop` and
-  `memfw` and copies `openloop.run`'s loop, so a change to either needs a look; the shared
-  `README.md`, `ROADMAP.md` (E17), `CHANGELOG.md`, `docs/history/README.md`,
-  `docs/comparisons.md`, `bench/results/README.md` and `docs/references.md` (§128; §126 may be
-  the Letta branch's, journal 0399) are edited by the other E17 branches too.
+- Rebased on 2026-12-30 onto `main` `91561155` (pull request 289, journal 0397). The Letta
+  branch (pull request 290, references §131) edits the same shared documents (`ROADMAP.md`
+  E17, `CHANGELOG.md`, `docs/history/README.md`, `docs/comparisons.md`,
+  `bench/results/README.md`, `docs/references.md`); whichever merges second rebases.
 
 ## Next steps
 
-- The maintainer's review of `config-aimemory.md` ("For review") and the open questions: a
-  per-page convention or none; `open` against `restricted` for the public space; workspace
-  grants; embeddings off; the MCP framing over stdio; the mutation rate for a slow writer; a
-  notification instead of the poll.
-- Rebase on the judge branch and rerun the judgement with its rule for grant and freshness
-  windows (the maintainer accepted on 2026-12-29 that probes crossing the next change leave
-  those windows too).
-- ADR-0064's campaign with ADR-0061 §7's method, after phase 4 (mem0 and Graphiti).
+- The MCP framing over stdio, with a pinned `mcp` SDK, for option C's reads in the measured
+  campaign (the maintainer's decision; not added in this phase).
+- The point still open on `config-aimemory.md` ("For review"): a notification of grant changes
+  instead of the poll.
+- ADR-0064's campaign with ADR-0061 §7's method, after phase 4 (mem0).
