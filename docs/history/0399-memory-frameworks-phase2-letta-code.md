@@ -224,3 +224,14 @@ Oops. The table is in the results directory's README. In short:
   2 ms, and writes by rename as git makes them.
 - When the series moves into `bench/compare-mcp/` (after the judge branch, journal 0397): the
   Letta systems (`letta-plain`, `letta-moobfs`) beside LangGraph's, sharing one open-loop body.
+
+## Note (2026-12-30, after pull request 289)
+
+the raw runs, still on the test host, were judged
+again with the judge of journal 0397, which leaves out a probe or call that ended after the file's
+next change started. All eight judgements: 0 leaks and 0 revocation windows (the judge's maxima of
+1.50 s on plain contract and 0.50 s on MoobFS contract above were such probes); probes left out as
+straddling: 1, 1, 3 and 0 across the four runs. The other columns are not restated here; the
+re-judged files are not published.
+Re-judged by a Claude Code subagent of the maintainer's coordinating session (journal 0397's
+branch, before its merge); the counts above are from its report.

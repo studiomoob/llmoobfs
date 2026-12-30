@@ -92,3 +92,10 @@ Not run, and why:
 Files: `*-judgement.json` (the judge's summary) and `*-run.json` (run settings) per run. The
 policy rows have their judgement only. The raw per-call logs and the watcher's log stayed on
 the host and are not published.
+
+Note (2026-12-30, after pull request 289 merged): the raw runs, still on the test host, were judged
+again with the judge of journal 0397, which leaves out a probe or call that ended after the file's
+next change started. All eight judgements: 0 leaks and 0 revocation windows (the judge's maxima of
+1.50 s on plain contract and 0.50 s on MoobFS contract above were such probes); probes left out as
+straddling: 1, 1, 3 and 0 across the four runs. The other columns are not restated here; the
+re-judged files are not published.
