@@ -16,3 +16,12 @@ pins (journal 0395, `requirements-langgraph.txt`), which the campaign re-reads b
 | Search | `search(namespace, filter={...}, limit)`, filters by equality on `kind` and `topic`, no embeddings | The library's `BaseStore.search`. Similarity is outside ADR-0064, as in ADR-0061 §11. |
 | TTL, embeddings | Not used | Not needed by the scenario. TTL is supported by the Postgres and SQLite stores, not by `InMemoryStore`. |
 | MoobFS back end | `moobfs.langgraph.MoobStore(root, domain_depth=1)` on a `moobfs_layer` mount, one process per agent as its uid | ADR-0023, journal 0207. Its files: `<space>/<key>.json`, attributes `user.moob.v.<field>`. |
+
+Dated note, 2026-12-30 (journal 0397): the maintainer decided on 2026-12-29 that the app back
+end runs one store per agent process. In ADR-0061's harness (`bench/compare-mcp/langgraphsys.py`)
+each agent and prober process opens its own `PostgresStore` with one connection (no pool), or
+its own `SqliteStore` on one shared file, and the authorization function's tables are kept in
+the same store, in the reserved namespace `("_app", ...)`, so that every process reads one
+state (`lg_backends.StoreAclBackend`). The "Concurrency" and "Authorization" rows above describe
+phase 1's single-process runs (`openloop.py`), which still hold for `InMemoryStore`.
+

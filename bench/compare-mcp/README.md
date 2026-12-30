@@ -1,4 +1,4 @@
-# Use-driven comparison harness (ADR-0061), phases 1 to 4
+# Use-driven comparison harness (ADR-0061), phases 1 to 4, and ADR-0064's LangGraph series
 
 The harness of [ADR-0061](../../docs/decisions/0061-use-driven-comparison-harness.md): agents
 reaching one tree as several Unix users while a mutator changes permissions and attributes,
@@ -12,7 +12,10 @@ SQLite with a follower (ADR-0061 §6 (a)). Phase 3 (journal
 (ADR-0061 §12.2) it runs before E10's outside review of that opponent, so its results stay
 exploratory until that review. Phase 4 (journal
 [0391](../../docs/history/0391-compare-harness-phase-4-qdrant.md)) adds `qdrant` (ADR-0061
-§6 (c)). Every result so far is exploratory: one repetition, no claimed difference. Standard
+§6 (c)). The memory-framework series of ADR-0064 runs here too (journal
+[0397](../../docs/history/0397-judge-straddling-probes-and-langgraph-in-the-harness.md), ADR-0064
+§6): `langgraph-sqlite`, `langgraph-postgres` and `langgraph-moobfs`, with the scenario of
+`bench/memory-frameworks/`. Every result so far is exploratory: one repetition, no claimed difference. Standard
 library only (with `sqlite3` and `ctypes`), plus the project's Python library (`python/src`) for
 `moobfs` and the Qdrant server for `qdrant`.
 
@@ -32,6 +35,8 @@ library only (with `sqlite3` and `ctypes`), plus the project's Python library (`
 | `collector.py` | CPU, RSS and PSS per process (a daemon with its descendants), slab totals, and the module's `GET_INFO` index counters, every second |
 | `judge.py` | the readability timeline; leaks, misses, revocation, grant and freshness windows; latency per operation; the export to `bench/compare.py` |
 | `test_harness.py` | offline tests: overlay, schedules, mutation plan, encodings, the judge on a synthetic run, the export, `--dry-run`; the POSIX rule against a model, the SQL queries against a reference, the broker's refusal, event parsing; on Linux, the per-user follower on a scratch tree |
+| `langgraphsys.py` | the `langgraph-*` systems (journal 0397): the scenario's memories, events and searches from `bench/memory-frameworks/scenario.py`; one store per agent and prober process (`SqliteStore`, one `PostgresStore` connection each, or `MoobStore` as the agent's uid); the mutator through `lg_backends` (the app's tables in the store, or MoobFS helpers per uid); the gate against the scenario's policy; `judge --policy` |
+| `test_langgraph.py` | offline tests of the `langgraph-*` systems: the app's rule against the policy through the whole plan, refusals, `--dry-run`, and whole runs of `langgraph-standin` (several processes on one standard-library `sqlite3` file, no LangGraph), judged against both oracles |
 | `test_qdrant.py` | offline tests of `qdrant` against a stand-in for Qdrant's REST API: the gate's queries for every user in both overlays against an independent model, ties of Q3's order, paging, refusals, the API key, a negative check without the reader condition; on Linux, the broker's `SO_PEERCRED` and the sync agent on a scratch tree |
 | `host-smoke.sh`, `guest-smoke.sh` | a smoke run at S1 in a virtme-ng guest on the test host |
 
@@ -41,6 +46,7 @@ Offline, anywhere:
 
 ```sh
 python3 -I bench/compare-mcp/test_harness.py
+python3 -I bench/compare-mcp/test_langgraph.py
 cc -O2 -o /tmp/gen bench/gen.c -lm
 python3 -I bench/compare-mcp/harness.py run --system moobfs --scale S1 --gen /tmp/gen \
     --agents 8 --duration 30 --dry-run
@@ -74,6 +80,23 @@ E10FS=BUILD/e10fs LIBFUSE_LIB=DIR/prefix/lib CMCP_ARGS="--agents 4 --rate 20 --d
 as E10); `--fuse-transport uring|dev` io_uring (default) or `/dev/fuse`. For `fuse-user` the
 mutator works on the lower directory, behind the daemons: no per-user daemon can apply root's
 operations or reach the other users' files (journal 0389).
+
+The `langgraph-*` systems (journal 0397) take the scenario's scale (`--scale S0|S1|S2`: 12, 60,
+600 memories per space) and its series (`--overlay contract|realistic`), and no `--gen`. They
+need a Python with `bench/memory-frameworks/requirements-langgraph.txt` (on the test host, not
+on a developer machine). The app back ends run on the host as any user;
+`langgraph-sqlite` keeps its file in `--state NEW_DIR`, `langgraph-postgres` connects to
+`MEMFW_PG` (an empty database per run). The settings of journal 0395's runs:
+
+```sh
+LG="--scale S1 --agents 8 --rate 5 --mut-rate 2 --duration 20 --probe-period-ms 10 --probe-window-s 2"
+VENV/bin/python -I bench/compare-mcp/harness.py run --system langgraph-sqlite $LG --state NEW1 --out RUN1
+MEMFW_PG=postgresql://USER:PASSWORD@127.0.0.1:5432/DB \
+    VENV/bin/python -I bench/compare-mcp/harness.py run --system langgraph-postgres $LG --overlay realistic --out RUN2
+CMCP_PY=VENV/bin/python CMCP_ARGS="$LG --overlay realistic" \
+    sh bench/compare-mcp/host-smoke.sh ~/e13/kcache/linux-7.3.4 ~/cmcp/lg langgraph-moobfs
+python3 -I bench/compare-mcp/harness.py judge --policy POLICY_COPY ~/cmcp/lg/run-langgraph-moobfs
+```
 
 `qdrant` takes `--qdrant BINARY` (the Qdrant server; `CMCP_QDRANT` for `host-smoke.sh`) and
 `--state NEW_DIR`, on another filesystem than `--lower` (`guest-smoke.sh` uses the guest's
@@ -115,6 +138,14 @@ directory).
   `sql-root` go through the broker, which applies the rule to the copied permissions as they
   are in the index at that moment). `backend.json` holds the followers' event, batch,
   overflow and rescan counts.
+- For the `langgraph-*` systems the oracle is the scenario's policy on the app back ends and
+  the lower kernel on `langgraph-moobfs`, where `judge --policy` judges a copy against the
+  policy too (what the kernel allowed or refused against the scenario's intent). The gate
+  compares every user's (space, kind) searches on the unchanged store with the policy; the
+  contract series stops on a difference, the realistic one reports it (its group spaces have
+  several writers, which the homogeneity rule leaves out, ADR-0063). `langgraph-inmemory` is
+  not here: `InMemoryStore` cannot be shared by processes, and stays in
+  `bench/memory-frameworks/openloop.py`.
 - For `qdrant` the windows measure the sync agent's delay from a change's return to Qdrant's
   acknowledgement of the update (`wait=true`); the agents go through the broker, which asks
   Qdrant with the caller's uid in every filter.
