@@ -81,3 +81,9 @@ freshness columns may change as well (an event whose last probe straddled the ne
 no longer censored by it). Not recomputed here: the raw run directories (probes included)
 stayed on the test host (`~/memfw1/smoke/`) and are not published; judging them again with the
 new judge gives the corrected numbers.
+
+Dated note, 2026-12-30, later (journal 0397): the raw run directories (`~/memfw1/smoke/`) were
+deleted from the test host before they could be judged again. The same scenario and settings
+ran again through ADR-0061's harness with the new judge
+(`bench/results/2026-12-30-macmini-compare-langgraph-smoke/`, one store per process, so not
+the same runs): no revocation window in any of its runs.

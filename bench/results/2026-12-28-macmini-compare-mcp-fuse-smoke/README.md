@@ -36,3 +36,7 @@ here are kept as the judge of their day computed them. Judged again, no revocati
 grow, and a zero stays zero; the non-zero ones and the censored grant and freshness counts may
 change. Not recomputed: the raw run directories, with their probes, stayed on the test host and
 are not published.
+
+Dated note, 2026-12-30, later (journal 0397): these raw run directories were deleted from the
+test host before they could be judged again; the numbers above stay as their day's judge
+computed them.

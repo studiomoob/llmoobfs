@@ -29,3 +29,8 @@ here are kept as the judge of their day computed them. Judged again, no revocati
 grow, and a zero stays zero; the non-zero ones and the censored grant and freshness counts may
 change. Not recomputed: the raw run directories, with their probes, stayed on the test host and
 are not published.
+
+Dated note, 2026-12-30 (journal 0397): judged again with the new judge from the raw run
+directories still on the test host (the runs of this README, matched by their calls, probes and
+mutations): every number of `floor-judgement.json` and `moobfs-judgement.json` is unchanged; no
+probe straddled a file's next change in either run.
