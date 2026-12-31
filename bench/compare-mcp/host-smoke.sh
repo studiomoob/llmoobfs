@@ -8,8 +8,10 @@
 # For fuse-kernel and fuse-user (journal 0389): E10FS=PATH names the opponent built by
 # bench/e10/build.sh and LIBFUSE_LIB=DIR the libfuse it links (bench/e10/libfuse-build.sh's
 # prefix/lib); both are copied into OUT/e10 for the guest.
-# CMCP_QDRANT names the Qdrant server's binary for the qdrant system (journal 0391).
-# CMCP_PY names the guest's Python for langgraph-moobfs, one with LangGraph (journal 0397).
+# CMCP_QDRANT names the Qdrant server's binary for the qdrant system (journal 0391) and the
+# mem0-* systems (journal 0407).
+# CMCP_PY names the guest's Python for langgraph-moobfs, one with LangGraph (journal 0397), or
+# for mem0-*, one with mem0 (journal 0407).
 # CMCP_AIM names ai-memory's binary for the aimemory-* systems, CMCP_MCP_SITE the site-packages
 # of a venv with bench/memory-frameworks/requirements-mcp.txt for aimemory-moobfs (journal 0409).
 set -eu

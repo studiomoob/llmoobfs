@@ -15,7 +15,9 @@ disposable guest, as root:
 
 The memory-framework series of ADR-0064 runs here too (journal 0397): --system
 langgraph-sqlite|langgraph-postgres|langgraph-moobfs, with the scenario of
-bench/memory-frameworks in place of bench/gen's tree; see langgraphsys.py.
+bench/memory-frameworks in place of bench/gen's tree; see langgraphsys.py. The mem0 series too
+(journal 0407): --system mem0-app|mem0-moobfs-post|mem0-moobfs-pre, with --qdrant and --state;
+see mem0sys.py.
 Letta Code's memory runs here too (journal 0408): --system letta-plain|letta-moobfs, the same
 scenario as memfs-v2 files; see lettasys.py.
 And ai-memory's (journal 0409): --system aimemory-own|aimemory-moobfs|aimemory-moobfs-inproc
@@ -60,6 +62,7 @@ from backends import FUSE_SYSTEMS, QDRANT_SYSTEMS, SQL_SYSTEMS  # noqa: E402
 from langgraphsys import LG_SYSTEMS  # noqa: E402
 from lettasys import LETTA_SYSTEMS, add_arguments as add_letta_arguments  # noqa: E402
 from aimemorysys import AIM_SYSTEMS  # noqa: E402
+from mem0sys import MEM0_SYSTEMS  # noqa: E402
 from common import UIDS, now_ns, user_name  # noqa: E402
 import overlay as ov  # noqa: E402
 import workload as wl  # noqa: E402
@@ -74,8 +77,8 @@ def parse(argv):
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="one repetition of one system (or --dry-run)")
     r.add_argument("--system", choices=("floor", "moobfs") + SQL_SYSTEMS + FUSE_SYSTEMS
-                   + QDRANT_SYSTEMS + LG_SYSTEMS + LETTA_SYSTEMS + AIM_SYSTEMS,
-                   required=True)
+                   + QDRANT_SYSTEMS + LG_SYSTEMS + LETTA_SYSTEMS + AIM_SYSTEMS
+                   + MEM0_SYSTEMS, required=True)
     r.add_argument("--scale", choices=sorted(set(SCALES) | {"S0", "S2"}), default="S1",
                    help="S1, S3, S6 (bench/gen's files); langgraph-*: the scenario's S0, S1, "
                    "S2 (12, 60, 600 memories per space)")
@@ -108,7 +111,7 @@ def parse(argv):
     r.add_argument("--mount")
     r.add_argument("--state", help="sql-root, sql-user, qdrant: a new directory for the "
                    "back end's state (indexes, collection), on another filesystem than --lower")
-    r.add_argument("--qdrant", help="qdrant: the Qdrant server's binary")
+    r.add_argument("--qdrant", help="qdrant, mem0-*: the Qdrant server's binary")
     r.add_argument("--aim", help="aimemory-*: ai-memory's binary (the pinned release)")
     r.add_argument("--aim-grant-source", choices=("listing", "audit"), default="listing",
                    help="aimemory-moobfs*: the sidecar reads every grant each poll (default, "
@@ -566,6 +569,12 @@ def main(argv=None):
             lettasys.print_plan(args)
             return 0
         return lettasys.run(args)
+    if args.system in MEM0_SYSTEMS:
+        import mem0sys
+        if args.dry_run:
+            mem0sys.print_plan(args)
+            return 0
+        return mem0sys.run(args)
     if args.system in LG_SYSTEMS:
         import langgraphsys
         if args.dry_run:

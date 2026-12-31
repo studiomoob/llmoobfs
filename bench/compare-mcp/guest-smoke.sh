@@ -12,6 +12,8 @@
 # aimemory-* (journal 0409) run ai-memory's server CMCP_AIM with its data in
 # /tmp/c/disk/state-SYSTEM, on the ext4 disk; aimemory-moobfs copies CMCP_MCP_SITE (the pinned
 # mcp SDK) where the test users can read it.
+# mem0-* (journal 0407) start their own Qdrant server, CMCP_QDRANT, with its storage in
+# /tmp/c/state-SYSTEM; CMCP_PY names a Python with bench/memory-frameworks/requirements-mem0.txt.
 set -u
 SRC=$1 OUT=$2; shift 2
 export PATH=/usr/sbin:/sbin:/usr/bin:/bin
@@ -37,7 +39,8 @@ for sys in "$@"; do
     mkdir -p "$L" "$M"
     case $sys in sql-*) ST="--state /tmp/c/state-$sys" ;;
         qdrant) ST="--state /tmp/c/state-$sys --qdrant ${CMCP_QDRANT:-}" ;;
-        aimemory-*) ST="--state /tmp/c/disk/state-$sys --aim ${CMCP_AIM:-} --mcp-site ${CMCP_MCP_SITE:-/nonexistent}" ;; esac
+        aimemory-*) ST="--state /tmp/c/disk/state-$sys --aim ${CMCP_AIM:-} --mcp-site ${CMCP_MCP_SITE:-/nonexistent}" ;;
+        mem0-*) ST="--state /tmp/c/state-$sys --qdrant ${CMCP_QDRANT:-}" ;; esac
     case $sys in fuse-*) XA=$E10ARGS ;; *) XA="" ;; esac
     echo "COMPARE_MCP_STEP $sys start $(date -u +%T)"
     # shellcheck disable=SC2086
