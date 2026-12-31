@@ -9,6 +9,9 @@
 # agent's fanotify mark covers that whole filesystem), and runs the server CMCP_QDRANT.
 # langgraph-moobfs (journal 0397) needs LangGraph: CMCP_PY names a Python whose environment has
 # bench/memory-frameworks/requirements-langgraph.txt (default python3).
+# aimemory-* (journal 0409) run ai-memory's server CMCP_AIM with its data in
+# /tmp/c/disk/state-SYSTEM, on the ext4 disk; aimemory-moobfs copies CMCP_MCP_SITE (the pinned
+# mcp SDK) where the test users can read it.
 set -u
 SRC=$1 OUT=$2; shift 2
 export PATH=/usr/sbin:/sbin:/usr/bin:/bin
@@ -33,7 +36,8 @@ for sys in "$@"; do
     L=/tmp/c/disk/$sys-lower M=/tmp/c/m-$sys ST=
     mkdir -p "$L" "$M"
     case $sys in sql-*) ST="--state /tmp/c/state-$sys" ;;
-        qdrant) ST="--state /tmp/c/state-$sys --qdrant ${CMCP_QDRANT:-}" ;; esac
+        qdrant) ST="--state /tmp/c/state-$sys --qdrant ${CMCP_QDRANT:-}" ;;
+        aimemory-*) ST="--state /tmp/c/disk/state-$sys --aim ${CMCP_AIM:-} --mcp-site ${CMCP_MCP_SITE:-/nonexistent}" ;; esac
     case $sys in fuse-*) XA=$E10ARGS ;; *) XA="" ;; esac
     echo "COMPARE_MCP_STEP $sys start $(date -u +%T)"
     # shellcheck disable=SC2086
