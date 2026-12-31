@@ -43,7 +43,6 @@ import argparse
 import json
 import os
 import secrets
-import select
 import sqlite3
 import subprocess
 import sys
@@ -58,6 +57,7 @@ import langgraphsys as lgs  # noqa: E402
 import lg_backends as lgb  # noqa: E402
 import mem0_backends as mb  # noqa: E402
 import memfw  # noqa: E402
+import readiness  # noqa: E402
 import scenario as sc  # noqa: E402
 from common import JsonLines, become, groups_of, now_ns, sleep_until  # noqa: E402
 
@@ -67,8 +67,9 @@ TEST_SYSTEMS = ("mem0-standin",)
 MEM0_SYSTEMS = APP_SYSTEMS + MOOB_SYSTEMS + TEST_SYSTEMS
 DEFAULT_HYBRID = "mem0-moobfs-post"      # the maintainer's decision of 2026-12-30
 PORT = 6333
-READY_TIMEOUT_S = int(os.environ.get("MEM0FW_READY_TIMEOUT_S", "300"))  # the barrier's limit
+READY_TIMEOUT_S = readiness.READY_TIMEOUT_S   # the barrier's limit (readiness.py)
 TABLES = "mem0fw_app"                    # the application's tables, beside mem0's collection
+FRAMEWORK = "mem0"
 STORES = {
     "mem0-app": "mem0.Memory on Qdrant (one Memory per process) with the LangGraph series' "
                 "authorization; the application's tables in the Qdrant collection " + TABLES,
@@ -417,20 +418,14 @@ def open_backend(system, state, root=None, role="x", uid=None):
 
 
 # ---- children ------------------------------------------------------------------------------
-def signal_ready(ready_fd):
-    os.write(ready_fd, b"r")
-    os.close(ready_fd)
-
-
 def run_agent(system, state, root, uid, schedule, t0_fd, ready_fd, out_path):
     """Forked child: the agent's open-loop schedule (latency from the scheduled start). The
     clock starts only when every child has its Memory: this one says it is ready, then reads
     t0 from t0_fd."""
     log = JsonLines(out_path)
     o = open_backend(system, state, root, f"agent{uid}", None if is_app(system) else uid)
-    signal_ready(ready_fd)
-    t0 = int(os.read(t0_fd, 64).decode())
-    os.close(t0_fd)
+    readiness.signal_ready(ready_fd)
+    t0 = readiness.read_t0(t0_fd)
     seen = []
     try:
         for t_off, req in schedule:
@@ -449,7 +444,7 @@ def run_prober(system, state, root, uid, cmd_fd, ready_fd, out_path, period_ns):
     from agents import probe_loop
     log = JsonLines(out_path)
     o = open_backend(system, state, root, f"prober{uid}", None if is_app(system) else uid)
-    signal_ready(ready_fd)
+    readiness.signal_ready(ready_fd)
     try:
         probe_loop(lambda a: o.backend.query(uid, a["req"]), uid, cmd_fd, log, period_ns)
     finally:
@@ -665,140 +660,23 @@ def run(args):
     return 0
 
 
-def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harness, server):
-    pids, pipes = {}, {}
-    period = int(args.probe_period_ms * 1e6)
-    window = int(args.probe_window_s * 1e9)
-    system = args.system
-    ready_r, ready_w = os.pipe()           # one byte from each child once its Memory is made
-    for u in sc.UIDS:
-        r, w = os.pipe()
-        pid = os.fork()
-        if pid == 0:
-            os.close(w)
-            os.close(ready_r)
-            for _, ww in pipes.values():
-                os.close(ww)
-            harness._child(run_prober, system, state, root, u, r, ready_w,
-                           os.path.join(out, "probes", f"{u}.jsonl"), period)
-        os.close(r)
-        pids[f"prober{u}"] = pid
-        pipes[u] = (pid, w)
-    agent_pids, t0_pipes = {}, {}
-    for u, sched in scheds.items():
-        tr, tw = os.pipe()
-        pid = os.fork()
-        if pid == 0:
-            os.close(tw)
-            os.close(ready_r)
-            for _, ww in pipes.values():
-                os.close(ww)
-            for ww in t0_pipes.values():
-                os.close(ww)
-            harness._child(run_agent, system, state, root, u, sched, tr, ready_w,
-                           os.path.join(out, "agents", f"{u}.jsonl"))
-        os.close(tr)
-        agent_pids[u] = pid
-        pids[f"agent{u}"] = pid
-        t0_pipes[u] = tw
-    os.close(ready_w)
-    pids["mutator"] = os.getpid()
-    if server is not None:
-        pids["daemon-qdrant"] = server.proc.pid
-    cpid = stop_w = None
-    if sys.platform == "linux":
-        from collector import run_collector
-        if mut is not None:
-            for u, h in mut.helpers.items():
-                pids[f"helper{u}"] = h.pid
-        stop_r, stop_w = os.pipe()
-        cpid = os.fork()
-        if cpid == 0:
-            os.close(stop_w)
-            harness._child(run_collector, pids, os.path.join(out, "resources.jsonl"), 1.0,
-                           root, stop_r)
-        os.close(stop_r)
-    mo = open_backend(system, state, None, "mutator") if is_app(system) else None
-    t = now_ns()
-    want, got = len(sc.UIDS) + len(scheds), b""
-    end = t + READY_TIMEOUT_S * 10**9
-    while len(got) < want:
-        left = (end - now_ns()) / 1e9
-        if left <= 0 or not select.select([ready_r], [], [], left)[0]:
-            say(f"children not ready after {READY_TIMEOUT_S} s")
-            break                          # e.g. a child stuck or killed by the OOM killer
-        b = os.read(ready_r, want)
-        if not b:
-            break                          # every child that was not ready has ended
-        got += b
-    os.close(ready_r)
-    ready_s = (now_ns() - t) / 1e9
-    t0 = now_ns() + 10**9
-    for tw in t0_pipes.values():
-        try:
-            os.write(tw, str(t0).encode())
-        except BrokenPipeError:            # that agent has ended
-            pass
-        os.close(tw)
-    if len(got) < want:
-        say(f"only {len(got)} of {want} children became ready; the load runs without the rest")
-    say(f"load starts at t0={t0}: {len(scheds)} agents, {len(muts)} events; children ready "
-        f"{ready_s:.2f} s after the forks")
-    lost = []
+def open_mutator(system, state):
+    """The app systems' mutator back end, for langgraphsys._load (after the forks)."""
+    return open_backend(system, state, None, "mutator")
 
-    def notify(uid, ev):
-        try:
-            os.write(pipes[uid][1], (json.dumps(ev) + "\n").encode())
-        except BrokenPipeError:
-            lost.append(ev["ev"])
-    try:
-        n_events, disagreements = lgs.run_mutator(mo.backend if mo else mut, pol, oracle_all,
-                                                  muts, t0,
-                                                  os.path.join(out, "mutations.jsonl"),
-                                                  notify, window)
-    finally:
-        if mo:
-            mo.close()
-    for u, pid in agent_pids.items():
-        _, status = os.waitpid(pid, 0)
-        if status:
-            say(f"agent {u} exited with status {status}")
-    t_end = now_ns()
-    drain = window if args.drain_s is None else int(args.drain_s * 1e9)
-    for u, (pid, w) in pipes.items():
-        try:
-            os.write(w, (json.dumps({"stop": True, "cut": t_end + drain}) + "\n").encode())
-        except BrokenPipeError:
-            say(f"prober of {u} had already ended")
-    for u, (pid, w) in pipes.items():
-        _, status = os.waitpid(pid, 0)
-        if status:
-            say(f"prober {u} exited with status {status}")
-        os.close(w)
-    if cpid:
-        os.close(stop_w)
-        os.waitpid(cpid, 0)
-    info = {"system": system, "framework": "mem0", "store": STORES[system],
-            "framework_versions": versions(),
-            "embedder": mb.embedder_name() if system not in TEST_SYSTEMS
-            else "none (stand-in)", "ranking": bool(mb.rank_cache()),
-            "llm": "none (NoLLM)", "infer": False,
-            "read_path": None if is_app(system) else mode_of(system),
-            "qdrant": None if server is None else server.info.get("qdrant_version"),
-            "qdrant_api_key": server is not None,
-            "scale": args.scale, "series": args.overlay, "overlay": args.overlay,
-            "seed": args.seed, "agents": len(scheds), "rate_per_agent": args.rate,
-            "closed_loop": False, "open_loop": True, "duration_s": args.duration,
-            "mutation_rate": args.mut_rate, "probe_period_ns": period,
-            "probe_window_ns": window, "t0": t0, "load_end": t_end, "t_end": t_end + drain,
-            "users": sc.UIDS, "agent_uids": list(scheds), "gate": args.gate,
-            "requests": {str(u): len(s) for u, s in scheds.items()},
-            "planned_mutations": len(muts), "probe_events": n_events, "events_lost": lost,
-            "oracle": "policy" if is_app(system) else "lower kernel",
-            "oracle_policy_disagreements": disagreements,
-            "uname": " ".join(os.uname()), "python": sys.version.split()[0],
-            "children_ready_s": ready_s, "children_ready": len(got)}
-    with open(os.path.join(out, "run.json"), "w") as f:
-        json.dump(info, f, indent=1, sort_keys=True)
-    say(f"load ended after {(t_end - t0) / 1e9:.1f} s; probers drained")
-    return info
+
+def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harness, server):
+    """langgraphsys._load with this module's children (readiness barrier, journals 0407 and
+    0412), the Qdrant server among the collector's processes and mem0's fields in run.json."""
+    system = args.system
+    extra = {"framework_versions": versions(),
+             "embedder": mb.embedder_name() if system not in TEST_SYSTEMS
+             else "none (stand-in)", "ranking": bool(mb.rank_cache()),
+             "llm": "none (NoLLM)", "infer": False,
+             "read_path": None if is_app(system) else mode_of(system),
+             "qdrant": None if server is None else server.info.get("qdrant_version"),
+             "qdrant_api_key": server is not None}
+    return lgs._load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harness,
+                     sysmod=sys.modules[__name__],
+                     extra_pids={} if server is None else {"daemon-qdrant": server.proc.pid},
+                     info_extra=extra)

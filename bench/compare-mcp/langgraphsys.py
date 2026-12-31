@@ -50,6 +50,7 @@ if MEMFW not in sys.path:
 import lg_backends as lgb  # noqa: E402
 import memfw  # noqa: E402
 import openloop  # noqa: E402
+import readiness  # noqa: E402
 import scenario as sc  # noqa: E402
 from common import JsonLines, become, now_ns, sleep_until  # noqa: E402
 
@@ -57,6 +58,7 @@ APP_SYSTEMS = ("langgraph-sqlite", "langgraph-postgres")
 MOOB_SYSTEMS = ("langgraph-moobfs",)
 TEST_SYSTEMS = ("langgraph-standin",)
 LG_SYSTEMS = APP_SYSTEMS + MOOB_SYSTEMS + TEST_SYSTEMS
+READY_TIMEOUT_S = readiness.READY_TIMEOUT_S   # the barrier's limit (readiness.py)
 STORES = {"langgraph-sqlite": "langgraph.store.sqlite.SqliteStore",
           "langgraph-postgres": "langgraph.store.postgres.PostgresStore, one connection per "
                                 "process",
@@ -170,13 +172,16 @@ def open_backend(system, state=None, root=None):
 
 
 # ---- children ------------------------------------------------------------------------------
-def run_agent(system, state, root, uid, schedule, t0, out_path):
+def run_agent(system, state, root, uid, schedule, t0_fd, ready_fd, out_path):
     """Forked child: the agent's open-loop schedule (agents.run_agent's rule: latency from the
-    scheduled start), one record per call in the harness's format (memfw.serve_request)."""
+    scheduled start), one record per call in the harness's format (memfw.serve_request). It
+    opens its store, says it is ready, then waits for t0 (readiness.py, journal 0412)."""
     log = JsonLines(out_path)
     if not is_app(system):
         become(uid)
     o = open_backend(system, state, root)
+    readiness.signal_ready(ready_fd)
+    t0 = readiness.read_t0(t0_fd)
     seen = []
     try:
         for t_off, req in schedule:
@@ -189,14 +194,15 @@ def run_agent(system, state, root, uid, schedule, t0, out_path):
         o.close()
 
 
-def run_prober(system, state, root, uid, cmd_fd, out_path, period_ns):
+def run_prober(system, state, root, uid, cmd_fd, ready_fd, out_path, period_ns):
     """Forked child: agents.probe_loop with the scenario's narrowest search for each event
-    (openloop.probe_request: the memory's space, kind and topic)."""
+    (openloop.probe_request: the memory's space, kind and topic), after saying it is ready."""
     from agents import probe_loop
     log = JsonLines(out_path)
     if not is_app(system):
         become(uid)
     o = open_backend(system, state, root)
+    readiness.signal_ready(ready_fd)
     try:
         probe_loop(lambda a: o.backend.query(uid, a["req"]), uid, cmd_fd, log, period_ns)
     finally:
@@ -248,7 +254,15 @@ def gate_differences(uid, reqs, want, got):
 def run_mutator(mut, pol, oracle_all, muts, t0, log_path, notify, window_ns):
     """The scenario's events at their times (openloop.run's mutator in the harness's format):
     the oracle before the call and after it returns, then the revoke, grant and fresh events
-    to the probers. Returns (probe events, oracle-policy disagreements)."""
+    to the probers. Returns (probe events, oracle-policy disagreements).
+
+    An update changes no permission, so its fresh events follow from the oracle before the call
+    alone: the probers are told as soon as the call returns, before the oracle's second sample
+    (the maintainer's decision of 2026-12-31, journal 0412), so the judge sees a watcher's lag
+    shorter than that sample. A permission change keeps the order oracle, then notification:
+    which users gained or lost the memory is known only from the second sample. An update whose
+    second sample nonetheless differs from the first is counted in update_readability_changed
+    of its record."""
     log = JsonLines(log_path)
     n_events = disagreements = 0
     try:
@@ -263,23 +277,34 @@ def run_mutator(mut, pol, oracle_all, muts, t0, log_path, notify, window_ns):
             tr = now_ns()
             if not err:
                 pol.apply(ev)
+            values = dict(before)
+            values.update({p: pol.mems[p]["value"] for p in touched if p in pol.mems})
+            early = not err and ev["ev"] == "update"
+            rows, notified = [], None
+
+            def tell(evs):
+                for i, (u, kind, path, req) in enumerate(evs):
+                    eid = f"{ev['k']}:{u}:{i}"
+                    notify(u, {"ev": eid, "path": path, "req": req, "until": tr + window_ns})
+                    rows.append([u, eid, kind, path])
+                return now_ns()
+            if early:
+                notified = tell(openloop.events(ev, pre, pre, values))
             post = oracle_all(touched)
             sampled = now_ns()
             disagreements += sum(1 for u in sc.UIDS
                                  if post[u] != [pol.readable(u, p) for p in touched])
-            values = dict(before)
-            values.update({p: pol.mems[p]["value"] for p in touched if p in pol.mems})
-            evs = [] if err else openloop.events(ev, pre, post, values)
-            rows = []
-            for i, (u, kind, path, req) in enumerate(evs):
-                eid = f"{ev['k']}:{u}:{i}"
-                notify(u, {"ev": eid, "path": path, "req": req, "until": tr + window_ns})
-                rows.append([u, eid, kind, path])
+            if not err and not early:
+                notified = tell(openloop.events(ev, pre, post, values))
             n_events += len(rows)
-            log.write({"k": ev["k"], "op": memfw.judge_op(ev), "sched": sched, "ts": ts,
-                       "tr": tr, "sampled": sampled, "err": err,
-                       "pre": {str(u): v for u, v in pre.items()},
-                       "post": {str(u): v for u, v in post.items()}, "events": rows})
+            rec = {"k": ev["k"], "op": memfw.judge_op(ev), "sched": sched, "ts": ts,
+                   "tr": tr, "sampled": sampled, "notified": notified, "err": err,
+                   "pre": {str(u): v for u, v in pre.items()},
+                   "post": {str(u): v for u, v in post.items()}, "events": rows}
+            if early:
+                rec["update_readability_changed"] = sum(1 for u in sc.UIDS
+                                                        if post[u] != pre[u])
+            log.write(rec)
     finally:
         log.close()
     return n_events, disagreements
@@ -378,38 +403,54 @@ def run(args):
 
 
 def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harness,
-          sysmod=None):
-    """The load: probers, agents, collector and mutator from one start time. sysmod names the
-    module whose children, stores and back ends a run uses (this one by default; the Letta
-    systems pass lettasys, journal 0408)."""
+          sysmod=None, extra_pids=None, info_extra=None):
+    """The load: probers, agents, collector and mutator from one start time, after every child
+    said it is ready (readiness.py; journal 0407's barrier, common since journal 0412). sysmod
+    names the module whose children, stores and back ends a run uses (this one by default; the
+    Letta systems pass lettasys, journal 0408, the mem0 systems mem0sys). Its children are
+    run_prober(system, state, root, uid, cmd_fd, ready_fd, out_path, period_ns) and
+    run_agent(system, state, root, uid, schedule, t0_fd, ready_fd, out_path); its optional
+    open_mutator(system, state) opens the app systems' mutator back end (open_backend by
+    default), READY_TIMEOUT_S its barrier's limit, EXTRA_PIDS more processes for the collector.
+    extra_pids and info_extra add to the collector's processes and to run.json."""
     m = sysmod or sys.modules[__name__]
-    pids, pipes = {}, {}
+    pids, pipes, t0_pipes = {}, {}, {}
     period = int(args.probe_period_ms * 1e6)
     window = int(args.probe_window_s * 1e9)
     system = args.system
+    ready_r, ready_w = os.pipe()           # one byte from each child once it is ready
+
+    def close_parent_ends():               # in a child: the driver's ends it must not hold
+        os.close(ready_r)
+        for _, ww in pipes.values():
+            os.close(ww)
+        for ww in t0_pipes.values():
+            os.close(ww)
     for u in sc.UIDS:
         r, w = os.pipe()
         pid = os.fork()
         if pid == 0:
             os.close(w)
-            for _, ww in pipes.values():
-                os.close(ww)
-            harness._child(m.run_prober, system, state, root, u, r,
+            close_parent_ends()
+            harness._child(m.run_prober, system, state, root, u, r, ready_w,
                            os.path.join(out, "probes", f"{u}.jsonl"), period)
         os.close(r)
         pids[f"prober{u}"] = pid
         pipes[u] = (pid, w)
-    t0 = now_ns() + 2 * 10**9
     agent_pids = {}
     for u, sched in scheds.items():
+        tr, tw = os.pipe()
         pid = os.fork()
         if pid == 0:
-            for _, ww in pipes.values():
-                os.close(ww)
-            harness._child(m.run_agent, system, state, root, u, sched, t0,
+            os.close(tw)
+            close_parent_ends()
+            harness._child(m.run_agent, system, state, root, u, sched, tr, ready_w,
                            os.path.join(out, "agents", f"{u}.jsonl"))
+        os.close(tr)
         agent_pids[u] = pid
         pids[f"agent{u}"] = pid
+        t0_pipes[u] = tw
+    os.close(ready_w)
     pids["mutator"] = os.getpid()
     cpid = stop_w = None
     if sys.platform == "linux":
@@ -418,6 +459,7 @@ def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harne
             for u, h in mut.helpers.items():
                 pids[f"helper{u}"] = h.pid
         pids.update(getattr(m, "EXTRA_PIDS", {}))
+        pids.update(extra_pids or {})
         stop_r, stop_w = os.pipe()
         cpid = os.fork()
         if cpid == 0:
@@ -425,8 +467,18 @@ def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harne
             harness._child(run_collector, pids, os.path.join(out, "resources.jsonl"), 1.0,
                            root, stop_r)
         os.close(stop_r)
-    mo = m.open_backend(system, state) if m.is_app(system) else None   # after the forks
-    say(f"load starts at t0={t0}: {len(scheds)} agents, {len(muts)} events")
+    mo = None
+    if m.is_app(system):                   # after the forks: no connection crosses one
+        opener = getattr(m, "open_mutator", None)
+        mo = opener(system, state) if opener else m.open_backend(system, state)
+    ready, ready_s = readiness.wait_ready(
+        ready_r, len(sc.UIDS) + len(scheds),
+        getattr(m, "READY_TIMEOUT_S", readiness.READY_TIMEOUT_S), say)
+    os.close(ready_r)
+    t0 = now_ns() + 10**9
+    readiness.release(t0_pipes, t0)
+    say(f"load starts at t0={t0}: {len(scheds)} agents, {len(muts)} events; children ready "
+        f"{ready_s:.2f} s after the forks")
     lost = []
 
     def notify(uid, ev):
@@ -472,7 +524,10 @@ def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harne
             "planned_mutations": len(muts), "probe_events": n_events, "events_lost": lost,
             "oracle": "policy" if m.is_app(system) else "lower kernel",
             "oracle_policy_disagreements": disagreements,
+            "children_ready_s": ready_s, "children_ready": ready,
+            "update_notified": "before the oracle sample",
             "uname": " ".join(os.uname()), "python": sys.version.split()[0]}
+    info.update(info_extra or {})
     with open(os.path.join(out, "run.json"), "w") as f:
         json.dump(info, f, indent=1, sort_keys=True)
     say(f"load ended after {(t_end - t0) / 1e9:.1f} s; probers drained")

@@ -48,7 +48,6 @@ import argparse
 import glob
 import json
 import os
-import select
 import shutil
 import subprocess
 import sys
@@ -63,6 +62,7 @@ if MEMFW not in sys.path:
     sys.path.insert(1, MEMFW)
 import aimemory_backends as ab  # noqa: E402
 import memfw  # noqa: E402
+import readiness  # noqa: E402
 import scenario as sc  # noqa: E402
 from common import JsonLines, become, now_ns, sleep_until  # noqa: E402
 
@@ -290,11 +290,6 @@ def load_modules(system):
 
 
 # ---- children ------------------------------------------------------------------------------
-def _ready(w):
-    os.write(w, b"R")
-    os.close(w)
-
-
 def run_agent(ctx, uid, schedule, ready_w, t0_r, out_path):
     """Forked child: start the read path (and its MCP server), say ready, wait for t0, then the
     open-loop schedule (latency from the scheduled start), one record per call."""
@@ -302,9 +297,8 @@ def run_agent(ctx, uid, schedule, ready_w, t0_r, out_path):
     o = open_reader(ctx, uid)
     seen = []
     try:
-        _ready(ready_w)
-        t0 = int(os.read(t0_r, 64).decode())
-        os.close(t0_r)
+        readiness.signal_ready(ready_w)
+        t0 = readiness.read_t0(t0_r)
         for t_off, req in schedule:
             sched = t0 + t_off
             sleep_until(sched)
@@ -321,7 +315,7 @@ def run_prober(ctx, uid, cmd_fd, ready_w, out_path, period_ns):
     log = JsonLines(out_path)
     o = open_reader(ctx, uid)
     try:
-        _ready(ready_w)
+        readiness.signal_ready(ready_w)
         probe_loop(lambda a: o.query(uid, a["req"]), uid, cmd_fd, log, period_ns)
     finally:
         o.close()
@@ -565,19 +559,6 @@ def run(args, _server=None):
     return 0
 
 
-def _wait_ready(r, n, pids):
-    got, deadline = 0, time.monotonic() + READY_TIMEOUT_S
-    while got < n:
-        left = deadline - time.monotonic()
-        ready, _, _ = select.select([r], [], [], max(0, left))
-        if not ready:
-            raise RuntimeError(f"{n - got} of {n} children not ready in {READY_TIMEOUT_S} s")
-        b = os.read(r, n - got)
-        if not b:
-            raise RuntimeError(f"{n - got} of {n} children ended before they were ready")
-        got += len(b)
-
-
 def _load(args, out, ctx, muts, scheds, pol, writes, oracle_all, say, harness, langgraphsys,
           extra_pids):
     pids, pipes, t0_pipes = {}, {}, {}
@@ -617,10 +598,9 @@ def _load(args, out, ctx, muts, scheds, pol, writes, oracle_all, say, harness, l
         agent_pids[u] = pid
         pids[f"agent{u}"] = pid
     os.close(ready_w)
-    t = now_ns()
-    _wait_ready(ready_r, len(pipes) + len(agent_pids), pids)
+    _, ready_s = readiness.wait_ready(ready_r, len(pipes) + len(agent_pids), READY_TIMEOUT_S,
+                                      strict=True)   # every process, or no load (journal 0409)
     os.close(ready_r)
-    ready_s = (now_ns() - t) / 1e9
     pids["mutator"] = os.getpid()
     pids.update(extra_pids)
     cpid = stop_w = None

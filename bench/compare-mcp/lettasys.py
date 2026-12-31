@@ -48,6 +48,7 @@ import letta_backends as lb  # noqa: E402
 import letta_run  # noqa: E402
 import letta_select as ls  # noqa: E402
 import memfw  # noqa: E402
+import readiness  # noqa: E402
 import scenario as sc  # noqa: E402
 from common import JsonLines, become, now_ns, sleep_until  # noqa: E402
 
@@ -154,11 +155,14 @@ def _as_user(system, uid):
         become(uid)
 
 
-def run_agent(system, state, root, uid, schedule, t0, out_path):
-    """Forked child: the agent's open-loop schedule, one record per call (memfw.serve_request)."""
+def run_agent(system, state, root, uid, schedule, t0_fd, ready_fd, out_path):
+    """Forked child: the agent's open-loop schedule, one record per call (memfw.serve_request),
+    once it said it is ready and was sent t0 (readiness.py, journal 0412)."""
     log = JsonLines(out_path)
     _as_user(system, uid)
     c = open_client(system, state, root)
+    readiness.signal_ready(ready_fd)
+    t0 = readiness.read_t0(t0_fd)
     seen = []
     try:
         for t_off, req in schedule:
@@ -170,11 +174,12 @@ def run_agent(system, state, root, uid, schedule, t0, out_path):
         log.close()
 
 
-def _probe_child(role, system, state, root, uid, fd, out_path, period_ns):
+def _probe_child(role, system, state, root, uid, fd, ready_fd, out_path, period_ns):
     from agents import probe_loop
     log = JsonLines(out_path)
     _as_user(system, uid)
     c = open_client(system, state, root)
+    readiness.signal_ready(ready_fd)
     if role == "search":
         def ask(a):
             return c.query(uid, a["req"])
@@ -191,12 +196,14 @@ def route(msg, updates):
     return "attr" if msg["ev"].split(":", 1)[0] in updates else "search"
 
 
-def run_prober(system, state, root, uid, cmd_fd, out_path, period_ns):
+def run_prober(system, state, root, uid, cmd_fd, ready_fd, out_path, period_ns):
     """Forked child: the user's prober for langgraphsys._load. It forks a search prober and a
     freshness prober (both become uid) and hands each event line to one of them; a stop goes
-    to both. Exits non-zero if either failed."""
+    to both. It says it is ready once both are (readiness.py). Exits non-zero if either
+    failed."""
     import harness
     pipes, kids = {}, []
+    kr, kw = os.pipe()                    # one byte from each probing process once it is ready
     attr_path = out_path[:-len(".jsonl")] + ".attr.jsonl"
     for role, path, period in (("search", out_path, period_ns),
                                ("attr", attr_path, _RUN["fresh_ns"])):
@@ -205,12 +212,21 @@ def run_prober(system, state, root, uid, cmd_fd, out_path, period_ns):
         if pid == 0:
             os.close(w)
             os.close(cmd_fd)
+            os.close(kr)
+            os.close(ready_fd)
             for x in pipes.values():
                 os.close(x)
-            harness._child(_probe_child, role, system, state, root, uid, r, path, period)
+            harness._child(_probe_child, role, system, state, root, uid, r, kw, path, period)
         os.close(r)
         pipes[role] = w
         kids.append(pid)
+    os.close(kw)
+    n, _ = readiness.wait_ready(kr, len(kids))
+    os.close(kr)
+    if n == len(kids):
+        readiness.signal_ready(ready_fd)  # else the driver's limit reports this prober
+    else:
+        os.close(ready_fd)
     updates = _RUN["updates"]
     buf, stopped = b"", False
     try:
