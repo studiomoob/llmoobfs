@@ -101,8 +101,9 @@ operations or reach the other users' files (journal 0389).
 The `langgraph-*` systems (journal 0397) take the scenario's scale (`--scale S0|S1|S2`: 12, 60,
 600 memories per space) and its series (`--overlay contract|realistic`), and no `--gen`. They
 need a Python with `bench/memory-frameworks/requirements-langgraph.txt` (on the test host, not
-on a developer machine). The app back ends run on the host as any user;
-`langgraph-sqlite` keeps its file in `--state NEW_DIR`, `langgraph-postgres` connects to
+on a developer machine). The app back ends run on the host as any user, or in a guest
+(`guest-smoke.sh` gives `langgraph-sqlite` a `--state` on the guest's ext4 disk since journal
+0412); `langgraph-sqlite` keeps its file in `--state NEW_DIR`, `langgraph-postgres` connects to
 `MEMFW_PG` (an empty database per run). The settings of journal 0395's runs:
 
 ```sh

@@ -242,6 +242,17 @@ instead, and improve it where it loses. The plan:
 | 3: FUSE | `fuse-kernel`, `fuse-user` (E10's opponent `e10fs`, libfuse 3.18.3) | [0389](history/0389-compare-harness-phase3-fuse.md), 279 | [compare-mcp-fuse-smoke](../bench/results/2026-12-28-macmini-compare-mcp-fuse-smoke/README.md) |
 | 4: Qdrant | `qdrant` (Qdrant 1.21.0, a root sync agent, a reader list per point, a broker that adds the caller's uid) | [0391](history/0391-compare-harness-phase-4-qdrant.md), 287 | [compare-qdrant-smoke](../bench/results/2026-12-29-macmini-compare-qdrant-smoke/README.md) |
 
+The memory-framework series of [ADR-0064](decisions/0064-memory-frameworks-on-two-back-ends.md)
+run in the same harness and under the same judge, as systems of their own: LangGraph's stores
+since pull request 289 (2026-12-30, [journal 0397](history/0397-judge-straddling-probes-and-langgraph-in-the-harness.md)),
+and Letta Code's memory files, ai-memory and mem0 since 2026-12-31
+([journals 0408](history/0408-letta-in-the-comparison-harness.md),
+[0409](history/0409-aimemory-in-the-harness.md), [0407](history/0407-mem0-in-the-comparison-harness.md)
+and [0412](history/0412-harness-integration-and-shared-changes.md), which merged the three and
+gave them one load body and one readiness barrier). Their smokes are exploratory
+([bench/results/2026-12-31-macmini-harness-integration-smoke/](../bench/results/2026-12-31-macmini-harness-integration-smoke/README.md)):
+no leak in the kernel's judgement; MoobFS's misses after a change as in phase 1.
+
 Not built yet: the common MCP server (every phase runs at the engine level, the agents calling
 the back ends in-process), the C engine client, the calibration of the load, the cold-start,
 XFS and "behind the system" series, and pgvector. The FUSE systems stay exploratory until E10's

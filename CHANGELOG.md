@@ -21,7 +21,10 @@
   `mem0-moobfs-post`): no leak in the kernel's judgement, every child ready before t0, every
   update told before its second sample, the fresh medians lower than in the branches' smokes;
   `langgraph-sqlite` and `aimemory-moobfs` (the MCP servers' count) were not run
-  ([results](bench/results/2026-12-31-macmini-harness-integration-smoke/README.md)).
+  ([results](bench/results/2026-12-31-macmini-harness-integration-smoke/README.md)), and follow
+  as a small results run. `guest-smoke.sh` gives `langgraph-sqlite` a `--state`, so it runs in
+  a guest. ROADMAP E17, `docs/comparisons.md` and the site's comparisons page (both languages)
+  state the frameworks' systems as merged.
 
 - **ai-memory in the comparison harness** (ADR-0064 §6, roadmap E17, journal 0409;
   exploratory). `bench/compare-mcp/aimemorysys.py` adds the systems `aimemory-own` (ai-memory

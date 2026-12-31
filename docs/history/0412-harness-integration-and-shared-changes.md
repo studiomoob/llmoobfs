@@ -1,7 +1,8 @@
 # 0412 — Integrating mem0, Letta and ai-memory into the harness; shared changes
 
 Started: 2026-12-31, 12:11 Brasília time. Ended: 2026-12-31, 14:10 Brasília time (both read
-from `TZ=America/Sao_Paulo date`). Recorded: calendar time of one subagent session, about 2 h, of
+from `TZ=America/Sao_Paulo date`); continued from 14:41 to 14:50 for the maintainer's decisions
+after the smoke (the section of that name). Recorded: calendar time of one subagent session, about 2 h, of
 which about 1 h 25 min went to the test host's shared VM lock (12 min waiting for it before
 the smoke, then 1 h 14 min for a second round that never got it and was cancelled) and 13 min
 to the guest runs; that
@@ -105,6 +106,25 @@ stays true until the merge.
   12 GB guest, reported against `MockEmbeddings` at that same rate. Recorded in both READMEs
   and as a dated note on `bench/results/2026-12-31-macmini-mem0-rank-exploratory/`; not run.
 
+## Maintainer's decisions after the smoke (2026-12-31)
+
+- `guest-smoke.sh` gives the `langgraph-*` app systems a `--state` (on the guest's ext4 disk,
+  `/tmp/c/disk/state-SYSTEM`), so `langgraph-sqlite` runs in a guest; `langgraph-postgres`
+  still needs `MEMFW_PG` and runs on the host. Commit `3ce17141`; checked offline (`sh -n`,
+  `shellcheck --shell=sh`, the script's `case` evaluated for each system, and
+  `langgraphsys.check` and `--dry-run` accepting the `--state` it gives); not run in a guest.
+- ai-memory keeps its own load body (each agent and prober starts its own MCP server or reader,
+  and the run starts ai-memory's server and the grant sidecar) and the strict barrier, through
+  the shared helper.
+- The branch merges now; the two runs cancelled above (`aim2.sh`, `sqlite.sh`) follow as a small
+  results follow-up when the lock is free, not before the merge.
+- Public surfaces state the merge: ROADMAP E17's row (the Letta, ai-memory and mem0 clauses say
+  merged on 2026-12-31 with this integration, and the four frameworks share one load body, one
+  barrier and one judge), `docs/comparisons.md`'s "Where the harness stands" and
+  `site/comparisons.html` and `site/pt/comparisons.html` (from `scripts/site-journey.py`, both
+  languages): the framework series run in the harness under the same judge. The old ROADMAP
+  wording is in `docs/retired-claims.txt`.
+
 Alternatives not taken: a copy of the barrier in each module (the maintainer asked for one
 helper); folding `aimemorysys._load` into the shared one (its children, its server and its
 sidecar differ; the helper is shared instead); sampling the mutator with its descendants (it
@@ -129,6 +149,7 @@ would add the collector and any untracked child of the driver).
 - `bench/compare-mcp/collector.py`: `children_map`, `tree_sample(pid, kids, skip)`,
   `sample_roles`; the counters' error recorded once.
 - `bench/compare-mcp/test_shared_load.py` (new): seven tests (below).
+- `bench/compare-mcp/guest-smoke.sh`: a `--state` for `langgraph-sqlite` and `langgraph-standin`.
 - READMEs, `docs/references.md` §140, `CHANGELOG.md`, this journal and the history index;
   `bench/results/2026-12-31-macmini-harness-integration-smoke/`.
 
@@ -206,9 +227,6 @@ judgements in
   barrier (`langgraph-sqlite`, `langgraph-postgres` not run; `langgraph-standin` runs offline).
 - The barrier test with a late child sleeps 4 s; on a loaded machine its 3 s bound could be
   tight.
-- Public surfaces (`docs/comparisons.md`, the site) were not changed: they describe the
-  framework phases, not the harness branches, and nothing they state changed; E17's row is
-  updated when the branch merges.
 - **Left on the test host**, in `~/hfw/`: `src/` and `src2/` (archives of `2431e7ea` and
   `9f4c86c6`), `neg/` (the collector's negative-round copy), the raw runs `out-lg/`,
   `out-letta/`, `out-aim/`, `out-mem0/`, the policy copies `pol-*` and their logs, `pub/`, the
@@ -217,10 +235,10 @@ judgements in
 
 ## Next steps
 
-- The maintainer reviews and signs the branch; one pull request for the integration.
-- When the lock is free: `aimemory-moobfs` and `aimemory-moobfs-inproc` in one guest (the MCP
-  servers' count, the counters at the wiki) and `langgraph-sqlite` on the host
-  (`~/hfw/aim2.sh` and `~/hfw/sqlite.sh` are ready to run). Optionally `guest-smoke.sh` could
-  give the `langgraph-*` app systems a `--state`.
+- The maintainer rebases, signs and merges the branch (one pull request).
+- A small results follow-up, when the lock is free: `aimemory-moobfs` and
+  `aimemory-moobfs-inproc` in one guest (the MCP servers' count, the counters at the wiki) and
+  `langgraph-sqlite` (`~/hfw/aim2.sh`, `~/hfw/sqlite.sh`; `langgraph-sqlite` can now also run in
+  a guest).
 - The campaign (ADR-0061 §7's method) with the four frameworks, including mem0's ranking series
   at 0.5 requests a second per agent in the 12 GB guest.
