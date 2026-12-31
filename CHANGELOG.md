@@ -2,6 +2,95 @@
 
 ## Unreleased
 
+- **The comparison harness with all four memory frameworks; three shared changes** (ADR-0061,
+  ADR-0064, roadmap E17, journal 0412; exploratory). The Letta, ai-memory and mem0 branches of
+  2026-12-31 integrated on one branch (cherry-picked in that order, every conflict additive).
+  The maintainer's three shared decisions of 2026-12-31 implemented in `bench/compare-mcp/`:
+  one readiness barrier (`readiness.py`, limit `CMCP_READY_TIMEOUT_S`, 300 s) used by every
+  framework system, so the LangGraph and Letta clocks also start only once every agent and
+  prober is ready, and the mem0 systems run on `langgraphsys._load`; the collector samples
+  every role with its descendants (ai-memory's MCP servers, the Letta prober's two processes),
+  the mutator alone, and records a missing layer's counter error once (and reads ai-memory's
+  counters at the wiki, the mount's root); `run_mutator` tells the probers of an update before
+  the oracle's second sample, a permission change after it as before. Offline tests in
+  `test_shared_load.py` with negative rounds. Also the maintainer's decision that the
+  campaign measures mem0's ranking as its own series at about 0.5 requests a second per agent,
+  in the 12 GB guest, against `MockEmbeddings` at that rate (not run). A guest smoke, S1,
+  contract series, one repetition per system
+  (`langgraph-moobfs`, `letta-plain`, `letta-moobfs`, `aimemory-moobfs-inproc`,
+  `mem0-moobfs-post`): no leak in the kernel's judgement, every child ready before t0, every
+  update told before its second sample, the fresh medians lower than in the branches' smokes;
+  `langgraph-sqlite` and `aimemory-moobfs` (the MCP servers' count) were not run
+  ([results](bench/results/2026-12-31-macmini-harness-integration-smoke/README.md)), and follow
+  as a small results run. `guest-smoke.sh` gives `langgraph-sqlite` a `--state`, so it runs in
+  a guest. ROADMAP E17, `docs/comparisons.md` and the site's comparisons page (both languages)
+  state the frameworks' systems as merged.
+
+- **ai-memory in the comparison harness** (ADR-0064 §6, roadmap E17, journal 0409;
+  exploratory). `bench/compare-mcp/aimemorysys.py` adds the systems `aimemory-own` (ai-memory
+  v3.8.4's own server), `aimemory-moobfs` (option C: the server writes onto MoobFS, the grant
+  sidecar mirrors its grants, and every agent and prober reads as its uid through its own
+  `python -m moobfs.mcp` server over stdio, with `mcp` 2.4.1 pinned by SHA-256 in
+  `bench/memory-frameworks/requirements-mcp.txt`) and `aimemory-moobfs-inproc` (the same reads
+  in process, to show the framing's cost); embeddings `none`, one mutation a second (the
+  maintainer's decisions of 2026-12-30). A guest smoke at S1, 60 s, both series, one repetition:
+  no leak and no miss by ai-memory's grants and no gate difference on any system; option C's
+  membership revocation measured in process at a median of 53 ms and at most 64 ms (the
+  sidecar's 50 ms poll), which the probes over MCP, at about 6 ms a search, are too slow to
+  resolve; the MCP framing cost about 5 ms a call in the guest. ai-memory 3.8.4 offers no
+  notification of grant changes that could replace the poll (its sources read; not
+  implemented). By the maintainer's decisions of 2026-12-31, option C's revocation window is
+  measured by `aimemory-moobfs-inproc` only, and the grant sidecar can read only what changed
+  from ai-memory's audit log (`grant_source: audit`, an option; the full grant listing each
+  poll stays the default `listing` until runs alternating both sources show a gain; an idle
+  audit poll asks for the newest row only), with an offline test against the stand-in
+  and a negative round. A rerun of `aimemory-moobfs-inproc` with the audit source
+  (one repetition): no leak or miss; the sidecar's lag after the membership revocation 108 and
+  84 ms against 63 and 69 ms with the listing, the window's median 78 and 69 ms against 51 and
+  51 ms, with the probes themselves later too; not shorter here, cause not separated.
+
+- **Letta Code's memory in the comparison harness** (ADR-0061 and ADR-0064, roadmap E17,
+  journal 0408; exploratory). `bench/compare-mcp/` gains the systems `letta-plain` (memfs-v2
+  files on ext4, searched Letta's way) and `letta-moobfs` (the same files on MoobFS, one
+  `QUERY2` per space), on the open-loop body the LangGraph systems use (`langgraphsys._load`
+  takes the systems' module; `letta_run.py`'s own copy of the open loop and its smoke scripts
+  are removed). The maintainer's decisions of 2026-12-30 are implemented: one
+  `letta_watch.py` per writing user, running as that user and updating only the files it may
+  write; the adapter's Letta parser checked on the watchers' path; and a freshness probe that
+  reads only the changed memory's description every 2 ms (`--fresh-period-ms`; on MoobFS its attribute through
+  the mount). By the maintainer's decision of 2026-12-31 the mutator writes in place, as Letta's
+  tools do (`--letta-write inplace`, the default), with a write by rename (keeping mode and ACL)
+  as a measured variant; telling the freshness prober before the oracle sample is decided and
+  left for the merge of the harness branches. Git's checkout, read in `entry.c`, unlinks and recreates a file rather than
+  renaming one; journal 0399's sentence is corrected. Guest smokes at S1, one repetition per
+  series and write: no leak, no revocation window, MoobFS's misses as in journal 0399, and every update
+  named at its first probe on both back ends (the watchers updated the attributes about 0.5 to
+  0.7 ms after the write returned, before the probers were told). Letta Code itself and Letta
+  Cloud are not run.
+
+- **mem0 in the comparison harness** (ADR-0061, ADR-0064, roadmap E17, journal 0407;
+  exploratory). `bench/compare-mcp/` gains the systems `mem0-app` (one mem0 `Memory` per agent
+  and prober process, the LangGraph series' authorization with the application's tables in a
+  second Qdrant collection), `mem0-moobfs-post` (the hybrid's default read path) and
+  `mem0-moobfs-pre`, each run on a fresh Qdrant 1.21.0 server with a fresh API key, mem0ai 2.2.1
+  from the hashed requirements, `MockEmbeddings` and no LLM; the clock starts once every child
+  has its `Memory`. A guest smoke at S1, one repetition, both series: no leak in ten
+  judgements, revocation windows zero, the hybrids' misses those of journal 0401 to the unit.
+  `test_mem0.py` now checks the hybrid's two-step write: a vector left without its file and a
+  file without its vector are invisible on both read paths. A create retried after a crash
+  named the memory twice; by the maintainer's decision the hybrid now deletes a key's orphan
+  point before `add` and both read paths drop a second point of one file (each half tested
+  alone; an instance of roadmap E23's pattern). mem0's ranking is an option, off by default
+  (`--mem0-rank CACHE`, `mem0_run.py --rank`): fastembed's bge-small embedder, mem0's BM25
+  encoder and spaCy from `requirements-mem0-rank.txt` (hashed) and a model cache whose every
+  file is pinned by SHA-256 (`mem0-rank-models.txt`, fetched by `mem0_rank_fetch.py`), run
+  with `HF_HUB_OFFLINE=1` and checked inside a network namespace with no route out. The smoke,
+  rerun after the fix, keeps no leak and the same misses. A first ranking run of
+  `mem0-moobfs-post` ran out of memory in its 6 GB guest (each process loads the models), and
+  the readiness barrier now gives up after 300 s instead of waiting. Ranking runs now use a
+  12 GB guest (`CMCP_MEM=12G`, other runs keep 6 GB): one run had no leak and no miss, but its
+  load overran 4 vCPUs (Q2 service p50 886 ms).
+
 - **Roadmap: the memory-framework series' gaps, and ADR-0067 proposed** (journal 0406;
   documentation only). `ROADMAP.md` gains seven proposed items from ADR-0064's series: E19, a
   batch check of candidates for hybrid stores ([ADR-0067](docs/decisions/0067-batch-check-of-candidates.md),

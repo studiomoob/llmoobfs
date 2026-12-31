@@ -5,7 +5,8 @@ becomes UID with its groups (scenario.groups_of) unless UID is 0, then answers J
 
     {"do": "search", "space", "filter", "limit"} -> {"names": [...], "err": null|"EACCES"...}
     {"do": "get", "path"}                       -> {"err": ...}   open and read the file
-    {"do": "letta.write", "path", "args"}       -> {"err": ...}   the whole file, in place
+    {"do": "letta.write", "path", "args"}       -> {"err": ...}   the whole file, in place, or
+                                                   by rename when args["how"] is "rename"
     {"do": "letta.delete", "path"}              -> {"err": ...}
     {"do": "chmod"|"setfacl"|"setfacl-x", "path", "args"} -> {"err": ...}
     {"do": "oracle", "paths"}                   -> {"readable": [bool]}, asked of LOWER
@@ -119,6 +120,8 @@ def serve(uid, kind, root, lower, series):
                 with open(os.path.join(root, msg["path"]), "rb") as f:
                     f.read()
                 r = {"err": None}
+            elif do == "letta.write" and msg["args"].get("how") == "rename":
+                lb.write_rename(root, msg["path"], msg["args"]["text"], msg["args"]["mode"])
             elif do == "letta.write":
                 write_file(root, msg["path"], msg["args"]["text"], msg["args"]["mode"])
             elif do == "letta.delete":

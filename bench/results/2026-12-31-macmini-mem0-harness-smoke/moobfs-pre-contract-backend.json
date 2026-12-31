@@ -1,0 +1,20 @@
+{
+ "qdrant_env": {
+  "PATH": "/usr/bin:/bin",
+  "QDRANT__SERVICE__API_KEY": "<secret>",
+  "QDRANT__SERVICE__ENABLE_STATIC_CONTENT": "false",
+  "QDRANT__SERVICE__GRPC_PORT": "6334",
+  "QDRANT__SERVICE__HOST": "127.0.0.1",
+  "QDRANT__SERVICE__HTTP_PORT": "6333",
+  "QDRANT__STORAGE__SNAPSHOTS_PATH": "/tmp/c/state-mem0-moobfs-pre/root/snapshots",
+  "QDRANT__STORAGE__STORAGE_PATH": "/tmp/c/state-mem0-moobfs-pre/root/storage",
+  "QDRANT__TELEMETRY_DISABLED": "true",
+  "RUN_MODE": "production",
+  "TZ": "Etc/UTC"
+ },
+ "qdrant_exit": 0,
+ "qdrant_ready_s": 1.421304492,
+ "qdrant_version": "qdrant 1.21.0",
+ "state": "/tmp/c/state-mem0-moobfs-pre",
+ "system": "mem0"
+}

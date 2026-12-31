@@ -941,3 +941,6 @@ still only when named)
 one batch of three reviewed
 procedure written and tried once
 Not yet run on a batch before its merge
+
+# 2026-12-31 (journal 0412): Letta Code's, ai-memory's and mem0's moves into E15's harness merged with the integration of the three branches
+moved into E15's harness on a branch on 2026-12-31

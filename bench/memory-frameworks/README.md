@@ -25,11 +25,12 @@ exploratory.
 | `host-smoke.sh`, `guest-smoke.sh` | A smoke of the MoobFS back end in a virtme-ng guest. |
 | `config-langgraph.md` | The LangGraph configuration page: versions, and the document behind each choice. |
 | `letta_select.py` | Phase 2 (journal 0399): Letta Code's memfs-v2 selection, read at letta-code v0.34.130 (commit and source hashes in `PIN`) and ported: front matter, the format, what the system prompt reads, the Memory tool's listing, and the scenario's searches done Letta's way. |
-| `letta_backends.py`, `letta_helper.py` | The scenario as memfs-v2 files (`<space>/notes/<key>.md`) and its two back ends, plain ext4 and MoobFS, one helper per uid; an in-process stand-in for the offline tests. |
-| `letta_watch.py` | The watcher that keeps the Letta adapter's attributes (`bench/agent-trials/letta_adapter.py`, extended to memfs-v2) fresh, from inotify, or by polling. |
-| `letta_run.py` | `plan --dry-run`, `run` (the open loop of `openloop.py` with Letta's back ends and the watcher), `repolicy`. |
+| `letta_backends.py`, `letta_helper.py` | The scenario as memfs-v2 files (`<space>/notes/<key>.md`) and its two back ends, plain ext4 and MoobFS: the mutator's helpers, one per uid, writing in place or by rename; the harness's per-process client (`LettaClient`) and its offline stand-in (journal 0408). |
+| `letta_watch.py` | The watcher that keeps the Letta adapter's attributes (`bench/agent-trials/letta_adapter.py`, extended to memfs-v2) fresh, from inotify, or by polling; with `--as-uid`, one per writing user, updating only the files that user may write (journal 0408). |
+| `letta_run.py` | `plan --dry-run` and `repolicy`. Runs are the harness's systems `letta-plain` and `letta-moobfs` since journal 0408 (`bench/compare-mcp/lettasys.py`); its own open loop is gone. |
 | `config-letta.md` | The Letta Code configuration page: the pin, the layout, the shared-directory choice, one watcher per writing user, and the document behind each choice. |
-| `test_letta.py`, `letta_host_smoke.sh`, `letta_guest_smoke.sh` | Offline tests of the Letta series; its guest smoke, both back ends in one guest. |
+| `test_letta.py` | Offline tests of the Letta series. Its guest smoke scripts of journal 0399 were removed in journal 0408; the harness's `host-smoke.sh` runs it. |
+| `requirements-mcp.in`, `requirements-mcp.txt` | The MCP Python SDK (`mcp` 2.4.1) for `python -m moobfs.mcp`, pinned by version and SHA-256, for option C's reads over stdio in the harness (journal 0409); test host and guests only. |
 | `aimemory_run.py`, `aimemory_backends.py`, `aimemory_client.py`, `aimemory_helper.py`, `aimemory_sidecar.py`, `aimemory-host.sh`, `aimemory-guest.sh`, `test_aimemory.py`, `config-aimemory.md` | Phase 3 (journal 0398): ai-memory's own server, unchanged, with its default back end, option C (writes through the server; a grant sidecar mirrors project grants into groups and ACLs and page fields into typed attributes; agents read through `moobfs.mcp`'s tool code as their uids) and option A once (the server's wiki on the mount, a transparency check). `config-aimemory.md` is its configuration page. |
 
 ## Running
@@ -114,6 +115,15 @@ keeps the scenario, the back ends' adapters, the helpers, `InMemoryStore`'s runs
 threads: `openloop.py`) and `repolicy`. `revoke-windows` stays as a cross-check: the judge now
 leaves out probes that end after the next change (journal 0397).
 
+ai-memory's series runs there too since journal
+[0409](../../docs/history/0409-aimemory-in-the-harness.md) (`bench/compare-mcp/aimemorysys.py`):
+`aimemory-own` (ai-memory's server alone), `aimemory-moobfs` (option C, every agent and prober
+reading as its uid through its own `python -m moobfs.mcp` server over stdio, with the SDK
+pinned in `requirements-mcp.txt`) and `aimemory-moobfs-inproc` (option C with journal 0398's
+in-process reads, to show the framing's cost). They reuse this directory's
+`aimemory_backends.py`, `aimemory_sidecar.py`, `aimemory_helper.py` and `aimemory_run.py`'s
+sidecar start; `aimemory_run.py` and its guest scripts stay for options A and the phase-3 runs.
+
 ## Letta Code (phase 2, journal 0399)
 
 Letta Code is not run: its layout and selection are read from the pinned release and ported
@@ -121,11 +131,17 @@ Letta Code is not run: its layout and selection are read from the pinned release
 memory is its user's files. **plain** searches Letta's way (list, open and read every file,
 parse); **moobfs** asks one `QUERY2` per space, on attributes that `letta_watch.py` keeps fresh.
 
+Since journal 0408 the series runs in ADR-0061's harness, systems `letta-plain` and
+`letta-moobfs` (`bench/compare-mcp/lettasys.py`, commands in `bench/compare-mcp/README.md`):
+one process per agent and prober, one watcher per writing user running as that user, the
+mutator writing in place as Letta does (or, as a measured variant, by rename), and a freshness probe that reads only the changed
+memory's description every 2 ms. `letta_run.py run` (journal 0399's threads in one process,
+a copy of `openloop.run`'s body) was removed.
+
 ```sh
 python3 -s -B -m unittest discover -s bench/memory-frameworks -p 'test_letta.py'
 python3 -I bench/memory-frameworks/letta_run.py plan --series realistic --scale S1 --dry-run
-python3 -I bench/memory-frameworks/letta_run.py run --backend inproc-index --root TMP --poll-ms 20 OUT
-sh bench/memory-frameworks/letta_host_smoke.sh ~/e13/kcache/linux-7.3.4 ~/letta/smoke1   # test host
+python3 -I bench/compare-mcp/harness.py run --system letta-moobfs --scale S1 --overlay realistic --dry-run
 python3 -I bench/memory-frameworks/letta_run.py repolicy RUN RUN-policy
 ```
 
@@ -144,7 +160,9 @@ store. The configuration and the document behind each choice are on
 | `mem0_run.py` | The driver: `openloop.run` with this series' back ends. |
 | `mem0-host-smoke.sh`, `mem0-guest-smoke.sh` | One virtme-ng guest per smoke: for each series, the app back end and both hybrids, each on a fresh Qdrant server (the pinned image's binary, run in the guest on loopback). |
 | `requirements-mem0.in`, `requirements-mem0.txt` | mem0 and its dependencies, pinned by version and SHA-256. |
-| `test_mem0.py` | Offline tests on a stand-in for mem0's `Memory`; the hybrid's two read paths and the absence of text and metadata from mem0's points where user extended attributes exist (Linux); the same on mem0 and a Qdrant server when `MEM0FW_QDRANT` (and `MEM0FW_QDRANT_KEY`) name one. |
+| `requirements-mem0-rank.in`, `requirements-mem0-rank.txt`, `mem0-rank-models.txt`, `mem0_rank_fetch.py` | The ranking option (journal 0407, off by default): the same stack plus fastembed, spaCy and `en_core_web_sm`, pinned by version and SHA-256; the model files of `Qdrant/bm25` and `Qdrant/bge-small-en-v1.5-onnx-Q`, each pinned by revision and SHA-256; the script that fetches them file by file into a cache and checks it. |
+| `test_mem0_rank_fetch.py` | Offline tests of the fetch script: the pinned list, a download checked before it takes its name, nothing in place overwritten. |
+| `test_mem0.py` | Offline tests on a stand-in for mem0's `Memory`; the hybrid's two read paths and the absence of text and metadata from mem0's points where user extended attributes exist (Linux); the same on mem0 and a Qdrant server when `MEM0FW_QDRANT` (and `MEM0FW_QDRANT_KEY`) name one; the hybrid's recovery from a two-step write left half done (journal 0407). |
 | `graphiti_probe.py`, `requirements-graphiti.in`, `requirements-graphiti.txt` | Whether Graphiti's `add_triplet` writes without an LLM (journal 0401: it does not, in this scenario; the maintainer dropped Graphiti from E17 on 2026-12-30). |
 
 ```sh
@@ -158,3 +176,49 @@ MEM0FW_PY=$HOME/mem0fw/venv-mem0/bin/python MEM0FW_QDRANT=$HOME/mem0fw/qdrant \
 
 Then judge each `run-<series>-<app|post|pre>` with ADR-0061's judge, and each MoobFS run's
 `memfw.py repolicy` copy too, as for LangGraph.
+
+Since journal [0407](../../docs/history/0407-mem0-in-the-comparison-harness.md) (on a branch,
+2026-12-31) the series also runs in ADR-0061's harness, one process per agent and prober, as
+the systems `mem0-app`, `mem0-moobfs-post` and `mem0-moobfs-pre` of
+`bench/compare-mcp/mem0sys.py` (see [`../compare-mcp/README.md`](../compare-mcp/README.md));
+`mem0_run.py` and its smoke scripts stay as the series' open-loop driver of journal 0401.
+`test_mem0.py`'s `TwoStepRecovery` checks the hybrid's two-step write on a plain directory (with
+`moobfs.publish` and `moobfs.Domain` where user extended attributes exist, stand-ins
+elsewhere): a vector left without its file by a crashed create or forget, and a file whose
+point mem0 lost, are invisible to both read paths' searches and to `get`; a create retried after
+a crash names the memory once (the hybrid deletes the key's orphan point before `add`), and two
+points of one file are named once by both read paths (the maintainer's decision of
+2026-12-31, journal 0407).
+
+**Ranking, an option off by default** (journal 0407). The default embedder is `MockEmbeddings`,
+under which every candidate scores the same. With `MEM0FW_RANK_CACHE` set (`mem0_run.py --rank
+CACHE`, or `harness.py run --mem0-rank CACHE` for the `mem0-*` systems) `make_memory()` uses
+mem0's fastembed embedder with `BAAI/bge-small-en-v1.5` (384 dimensions); mem0 then loads its
+BM25 encoder (`Qdrant/bm25`) and spaCy itself, and `HF_HUB_OFFLINE=1` and
+`FASTEMBED_CACHE_PATH` make a missing file an error instead of a download. No LLM either way.
+On the test host:
+
+```sh
+python3 -m venv ~/m0rank/venv
+~/m0rank/venv/bin/pip install --require-hashes --no-deps \
+    -r bench/memory-frameworks/requirements-mem0-rank.txt      # network, once
+python3 -I bench/memory-frameworks/mem0_rank_fetch.py ~/m0rank/cache       # network, once
+python3 -I bench/memory-frameworks/mem0_rank_fetch.py --check ~/m0rank/cache
+# offline from here; to show that nothing is fetched, run inside a user and network
+# namespace with loopback only (unshare -rn sh -c 'ip link set lo up; ...'):
+CMCP_MEM=12G CMCP_PY=~/m0rank/venv/bin/python CMCP_QDRANT=QDRANT_BIN \
+    CMCP_ARGS="--scale S1 --agents 8 --duration 20 --overlay contract --mem0-rank $HOME/m0rank/cache" \
+    sh bench/compare-mcp/host-smoke.sh ~/e13/kcache/linux-7.3.4 ~/cmcp/m0rank mem0-moobfs-post
+```
+
+The fetch script reads `https://huggingface.co/<repo>/resolve/<revision>/<file>` for each line
+of `mem0-rank-models.txt` (not Hugging Face's listing API), checks each file's SHA-256 before
+it takes its name and overwrites nothing. In the hybrid, mem0's text is the memory's path, and
+only the dense vector is computed from the memory's text (`FileText`): mem0's BM25 half
+therefore scores the path, not the text.
+
+In the campaign, ranking is a series of its own at a lower rate: the same 8 agents at about 0.5
+requests a second each (`--rate 0.5` in `CMCP_ARGS`, in the 12 GB guest), reported against
+`MockEmbeddings` at that same rate, not against the 5-a-second series (the maintainer's
+decision of 2026-12-31, journal 0412; at 5 a second the 4 vCPUs could not keep up, journal
+0407). Not run yet.

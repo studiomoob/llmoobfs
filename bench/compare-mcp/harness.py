@@ -15,7 +15,13 @@ disposable guest, as root:
 
 The memory-framework series of ADR-0064 runs here too (journal 0397): --system
 langgraph-sqlite|langgraph-postgres|langgraph-moobfs, with the scenario of
-bench/memory-frameworks in place of bench/gen's tree; see langgraphsys.py.
+bench/memory-frameworks in place of bench/gen's tree; see langgraphsys.py. The mem0 series too
+(journal 0407): --system mem0-app|mem0-moobfs-post|mem0-moobfs-pre, with --qdrant and --state;
+see mem0sys.py.
+Letta Code's memory runs here too (journal 0408): --system letta-plain|letta-moobfs, the same
+scenario as memfs-v2 files; see lettasys.py.
+And ai-memory's (journal 0409): --system aimemory-own|aimemory-moobfs|aimemory-moobfs-inproc
+--aim BINARY [--mcp-site DIR]; see aimemorysys.py.
 
 --dry-run prints the whole plan (tree, overlay, schedules, mutations, processes, files) and
 exits without writing anything; it runs on any machine, as any user. Without --dry-run the
@@ -54,6 +60,9 @@ sys.path.insert(0, HERE)
 sys.path.insert(1, os.path.join(HERE, "..", "..", "python", "src"))
 from backends import FUSE_SYSTEMS, QDRANT_SYSTEMS, SQL_SYSTEMS  # noqa: E402
 from langgraphsys import LG_SYSTEMS  # noqa: E402
+from lettasys import LETTA_SYSTEMS, add_arguments as add_letta_arguments  # noqa: E402
+from aimemorysys import AIM_SYSTEMS  # noqa: E402
+from mem0sys import MEM0_SYSTEMS  # noqa: E402
 from common import UIDS, now_ns, user_name  # noqa: E402
 import overlay as ov  # noqa: E402
 import workload as wl  # noqa: E402
@@ -68,7 +77,8 @@ def parse(argv):
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="one repetition of one system (or --dry-run)")
     r.add_argument("--system", choices=("floor", "moobfs") + SQL_SYSTEMS + FUSE_SYSTEMS
-                   + QDRANT_SYSTEMS + LG_SYSTEMS, required=True)
+                   + QDRANT_SYSTEMS + LG_SYSTEMS + LETTA_SYSTEMS + AIM_SYSTEMS
+                   + MEM0_SYSTEMS, required=True)
     r.add_argument("--scale", choices=sorted(set(SCALES) | {"S0", "S2"}), default="S1",
                    help="S1, S3, S6 (bench/gen's files); langgraph-*: the scenario's S0, S1, "
                    "S2 (12, 60, 600 memories per space)")
@@ -101,9 +111,19 @@ def parse(argv):
     r.add_argument("--mount")
     r.add_argument("--state", help="sql-root, sql-user, qdrant: a new directory for the "
                    "back end's state (indexes, collection), on another filesystem than --lower")
-    r.add_argument("--qdrant", help="qdrant: the Qdrant server's binary")
+    r.add_argument("--qdrant", help="qdrant, mem0-*: the Qdrant server's binary")
+    r.add_argument("--aim", help="aimemory-*: ai-memory's binary (the pinned release)")
+    r.add_argument("--aim-grant-source", choices=("listing", "audit"), default="listing",
+                   help="aimemory-moobfs*: the sidecar reads every grant each poll (default, "
+                   "journal 0398) or only what ai-memory's audit log says changed (journal 0409; "
+                   "the default until measured runs show a gain)")
+    r.add_argument("--mcp-site", help="aimemory-moobfs: a site-packages directory with "
+                   "bench/memory-frameworks/requirements-mcp.txt installed")
+    r.add_argument("--mem0-rank", metavar="CACHE",
+                   help="mem0-*: the ranking option (journal 0407), models from CACHE")
     r.add_argument("--out")
     r.add_argument("--dry-run", action="store_true")
+    add_letta_arguments(r)
     j = sub.add_parser("judge", help="judge a run directory offline")
     j.add_argument("--policy", metavar="NEW_DIR",
                    help="langgraph-*: copy the run to NEW_DIR with the scenario's policy as "
@@ -524,12 +544,20 @@ def _load(args, out, root, entries, scheds, muts, oracle, run_mutator, say, extr
     say(f"load ended after {(t_end - t0) / 1e9:.1f} s; probers drained")
 
 
+def lettasys_run(run_dir):
+    import lettasys
+    return lettasys.is_letta_run(run_dir)
+
+
 def main(argv=None):
     args = parse(argv if argv is not None else sys.argv[1:])
     if args.cmd == "run" and args.gate is None:
         args.gate = "stop" if args.overlay == "contract" else "report"
     if args.cmd == "judge":
-        if args.policy:
+        if args.policy and lettasys_run(args.run_dir):
+            import lettasys
+            s = lettasys.judge_policy(args.run_dir, args.policy)
+        elif args.policy:
             import langgraphsys
             s = langgraphsys.judge_policy(args.run_dir, args.policy)
         else:
@@ -537,12 +565,30 @@ def main(argv=None):
             s = judge(args.run_dir)
         print(json.dumps(s, indent=1, sort_keys=True))
         return 0
+    if args.system in LETTA_SYSTEMS:
+        import lettasys
+        if args.dry_run:
+            lettasys.print_plan(args)
+            return 0
+        return lettasys.run(args)
+    if args.system in MEM0_SYSTEMS:
+        import mem0sys
+        if args.dry_run:
+            mem0sys.print_plan(args)
+            return 0
+        return mem0sys.run(args)
     if args.system in LG_SYSTEMS:
         import langgraphsys
         if args.dry_run:
             langgraphsys.print_plan(args)
             return 0
         return langgraphsys.run(args)
+    if args.system in AIM_SYSTEMS:
+        import aimemorysys
+        if args.dry_run:
+            aimemorysys.print_plan(args)
+            return 0
+        return aimemorysys.run(args)
     if args.scale not in SCALES or not (args.gen or args.manifest):
         raise SystemExit(f"{args.system}: --scale is one of {sorted(SCALES)} and --gen or "
                          "--manifest is required")

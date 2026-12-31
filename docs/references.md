@@ -3704,3 +3704,153 @@ was not re-read for this ADR.
   (the operator comparison at lines 579 to 590), read in `langgraph-checkpoint` 4.3.0 on the test host; the series pins
   4.4.2, which was not re-read. The documentation of `BaseStore.search`:
   https://docs.langchain.com/oss/python/langgraph/stores (through Context7).
+
+## 138. Letta Code's memory in the comparison harness: per-user watchers, writes by rename, a freshness probe of one attribute (ADR-0061, ADR-0064, journal 0408)
+
+Numbered 138 because the branches running at the same time take the numbers before it;
+renumber at rebase if needed. Read on 2026-12-31.
+
+- Git, <https://github.com/git/git>, `entry.c` at `master` `b8df996a24bc06948c56486b388fbc1434fcb18b`
+  (GPL-2.0): `checkout_entry_ca` unlinks an existing file ("We unlink the old file, to get the
+  new one with the right permissions"), then `create_file` opens the path with
+  `O_WRONLY | O_CREAT | O_EXCL` and mode 0666 or 0777 (less the umask); only `to_tempfile`
+  (`.merge_file_XXXXXX`, for diff tools) writes elsewhere. So a checkout or `git pull` does not
+  write by rename, as journal 0399 had said: it removes the name and creates a new inode, which
+  drops a per-file ACL. Why journal 0408 corrects that sentence and keeps the mode and ACL in its
+  write by rename.
+- rename(2), <https://man7.org/linux/man-pages/man2/rename.2.html>: replacing `newpath`
+  atomically, so no process sees it missing; the write-a-temporary-file-then-rename pattern of
+  atomic writers. inotify(7) (§131) reports it as `IN_MOVED_TO` on the target directory, which
+  `letta_watch.py` already handled.
+- acl(5), <https://man7.org/linux/man-pages/man5/acl.5.html>, and the guest kernel's
+  `fs/posix_acl.c` (Linux 7.3.4): an access ACL is the `system.posix_acl_access` attribute, which
+  an owner may copy onto another file with `setxattr`; how the write by rename keeps a shared
+  item's ACL.
+- Linux `xattr_permission` (`fs/xattr.c`, §131): reading a `user.*` attribute needs read
+  permission on the file, so the freshness probe, run as the agent's uid, also fails as soon as
+  the agent may not read the memory; writing one needs write permission, why each watcher skips
+  (and counts) the files its user may not write. `access(2)`,
+  <https://man7.org/linux/man-pages/man2/access.2.html>, for that check (real and effective
+  uid are the same after the watcher's `setuid`).
+- Python's `os.setgroups`, `os.setgid`, `os.setuid`, `os.getxattr`, `os.setxattr`,
+  <https://docs.python.org/3/library/os.html>: the watcher's change of user after its imports
+  (the test users cannot read the checkout), and the probe's and the write's attribute calls.
+- Inside the project: `bench/compare-mcp/langgraphsys.py` (journal 0397), whose `_load` and
+  `run_mutator` are the open-loop body the Letta systems share, `agents.probe_loop`, and
+  `judge.py` with the straddling rule of journal 0397; `bench/memory-frameworks/letta_watch.py`,
+  `letta_backends.py`, `letta_helper.py` and `letta_select.py` (journal 0399).
+
+## 139. ai-memory in the comparison harness: MCP over stdio, and grant notifications (ADR-0061, ADR-0064, journal 0409)
+
+Numbered 139 on 2026-12-31: the sections before it belong to other open branches. Read on
+2026-12-31.
+
+- The Model Context Protocol, stdio transport,
+  <https://modelcontextprotocol.io/specification/2025-06-18/basic/transports> (read through
+  Context7, `/websites/modelcontextprotocol_io_specification_2025-06-18`): the client launches
+  the server as a subprocess; newline-delimited JSON-RPC messages that must not contain
+  embedded newlines; the server may log on standard error. `aimemorysys.StdioMcp` speaks it
+  (`initialize`, `notifications/initialized`, `tools/call`) with the standard library;
+  protocol version `2025-06-18`, which the SDK below accepted.
+- The MCP Python SDK, `mcp` 2.4.1 (MIT), <https://pypi.org/project/mcp/>, the newest release on
+  2026-12-31 (`pip index versions mcp` in the image below): `mcp.server.MCPServer`, which
+  `python/src/moobfs/mcp.py`'s `build_server` uses, and its stdio transport. Pinned with its 27
+  dependencies in `bench/memory-frameworks/requirements-mcp.txt`.
+- pip-tools 7.7.0, <https://github.com/jazzband/pip-tools> (BSD-3-Clause), and the image
+  `python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f`, as
+  for §125 and §133.
+- ai-memory v3.8.4 (§128), read again at commit `24e7e530eda0de3d43f074a70299aa71b1a61a5a` for a
+  notification of grant changes: `docs/admission-webhooks.md` and
+  `crates/ai-memory-wiki/src/admission.rs` (`AdmissionOp`: `write_page`, `consolidate`,
+  `delete`, `delete_event_ledger`, the purges, the moves, the handoff and message operations;
+  no grant or access operation); `crates/ai-memory-store/src/grants.rs` (every grant, revocation
+  and access-mode change is a row of `audit_log`: `grant_access`, `revoke_access`,
+  `set_project_access` and the workspace ones); `crates/ai-memory-mcp/src/admin.rs`
+  (`GET /admin/audit-log`: filters `workspace`, `project`, `op`, a keyset cursor `before_id`,
+  newest first, at most 200 rows; behind `require_root_for_multiuser_admin` like every
+  `/admin/*` route); `crates/ai-memory-wiki/src/watcher.rs` (the `notify` crate watching the
+  wiki for ai-memory's own reindexing, inbound only). A search of `crates/ai-memory-mcp/src`
+  found no MCP notification (`notifications/`, `listChanged`, subscriptions).
+  For the sidecar's audit-log source (the maintainer's decision of 2026-12-31): the same
+  `admin.rs`, `handle_list_project_grants` (`GET /admin/projects/grants?workspace=&project=`:
+  one project's grants and its workspace's, `require_root`), and the rows' shape on the test
+  host's server (`id`, `at`, `op`, `workspace`, `project`, `page_path`, `author_username`,
+  `detail`; the user's id, not its name, in `detail`).
+
+## 137. mem0 in the comparison harness, its hybrid's two-step write, and ranking without a network (ADR-0061, ADR-0064, journal 0407)
+
+Number 137 was given to this branch so that it does not collide with the sections of the other
+branches of 2026-12-31. mem0 and Qdrant are §133's and §122's (same pins); read on 2026-12-31 in
+the packages installed on the test host from `requirements-mem0.txt` unless a link says
+otherwise.
+
+- mem0, `mem0ai` 2.2.1, `mem0/memory/main.py`: `Memory.search` (filters with equality, `in` and
+  the other operators; at least one of `user_id`, `agent_id`, `run_id`), `get_all`, `update`
+  (`text`, `metadata`, `data`), `close` (the SQLite history). Behind `Mem0AppStore`, which finds a
+  memory's mem0 id by a search on its space and key instead of a map in one process.
+- mem0 2.2.1, `mem0/vector_stores/qdrant.py`: `create_col` (a dense and a BM25 sparse slot) and
+  `_get_bm25_encoder` (`fastembed.SparseTextEmbedding("Qdrant/bm25")`, no cache directory, so
+  fastembed's default or `FASTEMBED_CACHE_PATH`); `mem0/embeddings/fastembed.py`
+  (`TextEmbedding(model_name)`, the default `thenlper/gte-large`); `mem0/utils/spacy_models.py`
+  (`_ensure_model_available` calls `spacy.cli.download("en_core_web_sm")` at run time when the
+  model package is absent, which the ranking proposal avoids by installing the model's wheel).
+  mem0's `extras` extra also pulls `sentence-transformers` and `transformers` (its METADATA), so
+  the proposal names `fastembed` alone, not the extra.
+- Qdrant's REST API (<https://api.qdrant.tech/api-reference>), as `qdrantsys.Rest` already
+  calls it (§122): create a collection, a keyword payload index, upsert points with `wait=true`,
+  retrieve a point by id (404 when absent), delete points by id, scroll with a filter and
+  `next_page_offset`. Behind `QdrantTables`, the application's tables of `mem0-app` in a second
+  collection of the run's server.
+- Python's `uuid.uuid5` (<https://docs.python.org/3/library/uuid.html>): the tables' point ids,
+  made from the namespace and the key, so that every process names a row the same way.
+- FastEmbed, `fastembed` 0.10.1, <https://github.com/qdrant/fastembed> (Apache-2.0), through
+  Context7 (`/qdrant/fastembed`: `cache_dir`, `FASTEMBED_CACHE_PATH`, `local_files_only`,
+  `HF_HUB_OFFLINE=1` forcing it, and the Bm25 model downloaded like any other) and in the
+  installed package, `fastembed/common/model_management.py`
+  (`download_files_from_huggingface`: offline, `snapshot_download(local_files_only=True)` on
+  the Hugging Face cache layout, `files_metadata.json` optional); the models `Qdrant/bm25`
+  (revision `22b8d2af71a76161e18dd432d2cee0eefa66e412`, Apache-2.0) and
+  `Qdrant/bge-small-en-v1.5-onnx-Q` (revision `aa8f8b060edb00e03bfdd08813a2949946c8ba55`,
+  MIT), fetched file by file from `https://huggingface.co/<repo>/resolve/<revision>/<file>`.
+- The Hugging Face cache layout (`models--<org>--<name>/refs/main`,
+  `snapshots/<revision>/<file>`), huggingface_hub 2.9.0
+  (<https://huggingface.co/docs/huggingface_hub/guides/manage-cache>), read through fastembed's
+  code, not further.
+- spaCy 3.8.21 (<https://github.com/explosion/spaCy>, MIT) and its model `en_core_web_sm` 3.8.0
+  (<https://github.com/explosion/spacy-models/releases/tag/en_core_web_sm-3.8.0>, MIT), the
+  wheel from that release; onnxruntime 1.32.0 (MIT), fastembed's runtime.
+- util-linux `unshare(1)` (`-r -n`: a user and a network namespace, loopback only), to run the
+  ranking probe with no route outside the host.
+- mem0 2.2.1, `mem0/memory/main.py` (`lemmatize_for_bm25` on the text given to `add` and on the
+  query, stored as `text_lemmatized`) and `mem0/vector_stores/qdrant.py` (`_encode_bm25` at
+  insert): mem0's BM25 half scores the text passed to `add`, which in the hybrid is the
+  memory's path (read in the ranking venv on 2026-12-31). Behind the README's note that only the
+  hybrid's dense half sees the memory's text.
+- pip-tools 7.7.0 `pip-compile --generate-hashes` (<https://github.com/jazzband/pip-tools>,
+  BSD-3-Clause) and pip's hash-checking mode (`pip install --require-hashes --no-deps`,
+  <https://pip.pypa.io/en/stable/topics/secure-installs/>), as for `requirements-mem0.txt`
+  (§133): `requirements-mem0-rank.txt`, compiled in the same `python:3.13-slim` image by
+  digest, with `openai` and `posthog` held at `requirements-mem0.txt`'s versions so that both
+  venvs run the same mem0 stack. Python's `hashlib.sha256` and `urllib.request` for
+  `mem0_rank_fetch.py`, which checks each model file before it takes its name.
+
+## 140. The harness's shared changes: a start barrier, descendants in the resource samples, an update's early notification (ADR-0061, ADR-0064, journal 0412)
+
+Numbered 140 after the three branches' 137 to 139. Read on 2026-12-31.
+
+- A start barrier: every participant reports ready, the coordinator then releases all of them
+  with one start time, as `pthread_barrier_wait(3p)` does for threads
+  (<https://man7.org/linux/man-pages/man3/pthread_barrier_wait.3p.html>) and as load
+  generators that start the clock only after warm-up do. `bench/compare-mcp/readiness.py` is the
+  process form of journal 0407's barrier in `mem0sys.py`, over `pipe(2)` (one byte per child;
+  end of file once every writer has closed its end, <https://man7.org/linux/man-pages/man2/pipe.2.html>)
+  and `select(2)` with a time limit (<https://man7.org/linux/man-pages/man2/select.2.html>);
+  a write to a pipe whose reader has gone fails with `EPIPE` (`BrokenPipeError`), which a late
+  child ignores.
+- proc_pid_stat(5) (<https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html>): field 4
+  `ppid`, fields 14 to 17 `utime`, `stime`, `cutime`, `cstime` (the reaped children's times),
+  which `collector.py` already summed for the `daemon-*` roles (journal 0388) and now sums for
+  every role but the mutator, stopping at the other roles' processes.
+- Inside the project: `langgraphsys._load` and `run_mutator` (journal 0397), `mem0sys.py`'s
+  barrier (journal 0407), `aimemorysys.py`'s (journal 0409), `lettasys.py`'s two probing
+  processes (journal 0408), `openloop.events` (journal 0395), `judge.py`'s first-probe delay.

@@ -235,3 +235,16 @@ straddling: 1, 1, 3 and 0 across the four runs. The other columns are not restat
 re-judged files are not published.
 Re-judged by a Claude Code subagent of the maintainer's coordinating session (journal 0397's
 branch, before its merge); the counts above are from its report.
+
+## Note (2026-12-31, journal 0408)
+
+Under Limitations, "a checkout or `git pull` (writes by rename)" is wrong: git's checkout unlinks
+the old file and creates the new one with `O_EXCL` (`entry.c`, `checkout_entry_ca` and
+`create_file`; `docs/references.md` §138), so a new file reaches the watcher as `IN_CREATE` and
+`IN_CLOSE_WRITE`, which it handles as well; a rename (an atomic writer's) reaches it as
+`IN_MOVED_TO`. The maintainer's three decisions above are implemented in ADR-0061's harness
+(systems `letta-plain` and `letta-moobfs`, journal 0408): one watcher per writing user, the
+adapter's parser checked on the watchers' path, and a freshness probe of one memory's
+description every 2 ms with the mutator writing by rename. `letta_run.run`,
+`letta_host_smoke.sh` and `letta_guest_smoke.sh`, which made this journal's smoke, were removed
+there; the smoke stays as recorded.

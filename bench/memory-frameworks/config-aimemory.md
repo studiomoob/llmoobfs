@@ -57,9 +57,12 @@ documented").
   attributes (`kind` and the `name=value` tags); it polls `GET /admin/projects/grants` every
   50 ms and mirrors a member without a grant as an ACL entry `u:<uid>:---` on the project
   directory; the open project gets no ACL. The grant listing is root-only in 3.8.4, so the
-  sidecar holds the root bearer. The agents read and query with moobfs.mcp's tool code (`moobfs.mcp.Memory`,
-  read-only) in one process per uid. The MCP framing over stdio is not exercised (the `mcp`
-  SDK is not installed on the test host).
+  sidecar holds the root bearer. In phase 3's runs (journal 0398) the agents read and query
+  with moobfs.mcp's tool code (`moobfs.mcp.Memory`, read-only) in one process per uid, without
+  the MCP framing. In the harness (journal 0409) every agent and prober process starts its own
+  `python -m moobfs.mcp --root WORKSPACE --read-only` as its uid and talks MCP to it over
+  stdio, with `mcp` 2.4.1 pinned in `requirements-mcp.txt` (`aimemory-moobfs`); the in-process
+  reads stay as `aimemory-moobfs-inproc`, to show the framing's cost.
 - **Option A** (`aimemory-app-on-mount`, once): the default back end with the wiki on a
   MoobFS mount. A transparency check of the layer under ai-memory's own reads and writes, not
   a permission measurement.
@@ -79,10 +82,47 @@ others 0640, and the group gives the open project's pages to every user.
   allows it; 3.8.4 does not (the listing is root-only), so it is a limitation.
 - One mutation a second for ai-memory, a deviation from ADR-0064 §2 (its 10/s is out of reach
   for a server whose write takes about 0.8 s).
-- The MCP framing over stdio is to be exercised in the campaign, with a pinned version.
+- The MCP framing over stdio is to be exercised in the campaign, with a pinned version
+  (done in the harness on 2026-12-31, journal 0409: `mcp` 2.4.1, one server per agent process).
+
+## In the harness (journal 0409, 2026-12-31)
+
+The systems `aimemory-own`, `aimemory-moobfs` and `aimemory-moobfs-inproc` of
+`bench/compare-mcp/` (`aimemorysys.py`) run this page's configuration unchanged: the server as
+uid 2900 from a copy of the pinned binary, `AI_MEMORY_EMBEDDING_PROVIDER=none`,
+`AI_MEMORY_AUTH__NEW_PROJECTS_RESTRICTED=true`, `[maintenance] enabled = false`, umask 027, the
+public space open and the others restricted, the sidecar polling every 50 ms; one mutation a
+second (other rates are refused).
+
+## Decided by the maintainer on 2026-12-31 (journal 0409)
+
+- Option C's revocation window is measured by `aimemory-moobfs-inproc`; `aimemory-moobfs`
+  (MCP on stdio) measures latency and the protocol's cost only.
+- The sidecar can read only what changed: `grant_source: audit` polls
+  `GET /admin/audit-log?workspace=memfw&limit=1` every 50 ms; when that newest row is new it
+  pages back with `before_id` to the last row seen, and reads again the grants of each project a grant row names
+  (`GET /admin/projects/grants?workspace=&project=`); a workspace grant row reads the whole
+  listing. `grant_source: listing` (journal 0398's, `aimemory_run.py`'s default) reads every
+  grant each poll. Both routes are root-only in 3.8.4, so neither changes the earlier
+  limitation (the sidecar holds the root bearer; there is no read-only path to keep).
+- Measure before choosing (the maintainer's decision of 2026-12-31, after one rerun in which
+  the audit source's window was longer, with the guest's probes late too): the campaign runs both sources several times, alternated (`listing`, `audit`, `listing`,
+  `audit`, ...), on the same guest settings, so that the source's own cost is separated from the
+  guest's load; `listing` stays the default until those numbers show a gain for `audit`.
+- A notification of grant changes is asked of ai-memory upstream (drafted outside the
+  repository; the maintainer publishes it).
+- Runs of 60 s at one mutation a second.
 
 ## For review
 
 - Whether option C's sidecar should learn grant changes from a notification rather than a
-  poll of `GET /admin/projects/grants` (50 ms here); the documents read for this series
-  (references §128) name no such notification.
+  poll of `GET /admin/projects/grants` (50 ms here). Read on 2026-12-31 at the tag (references
+  §139): **ai-memory 3.8.4 offers none.** Its admission webhooks fire on page writes, deletes,
+  purges, moves, handoffs and messages, never on a grant or an access change
+  (`AdmissionOp`); its MCP server sends no notification; its wiki watcher is inbound. Every
+  grant change is a row of `audit_log` (`grant_access`, `revoke_access`,
+  `set_project_access`), readable through the root-only `GET /admin/audit-log`, newest first
+  with a `before_id` cursor: that would make each poll cheaper (one row, compared with the last
+  seen id) but it is still a poll, so it does not shorten the window. Watching ai-memory's
+  SQLite files with inotify as a doorbell for a poll would, but it couples the sidecar to an
+  internal file and wakes it on every page write too. Neither was implemented.

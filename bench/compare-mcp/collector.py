@@ -7,6 +7,13 @@ read it. CPU per answered query is computed by the judge from the first and last
 A role named daemon-* (the SQL back ends' daemons, journal 0388) is sampled with its descendants:
 utime and stime are then the sums, over the process and every live descendant, of their own
 and their reaped children's times (the broker's per-connection children), RSS and PSS the sums.
+Since journal 0412 every role is sampled that way, so the processes an agent or prober starts
+are counted with it (ai-memory's MCP servers over stdio, the Letta prober's search and
+freshness processes); a descendant that is itself a tracked role, or the collector, is left
+out of the others' sums, so nothing is counted twice. The role "mutator" is the driver's own
+process, whose children are the load's, so it is sampled alone, as before. When the first read of
+the index's counters fails and none has succeeded (no layer at --mount: letta-plain), the error
+is recorded once and the counters are not asked for again.
 """
 import os
 import time
@@ -39,8 +46,8 @@ def _stat_fields(pid):
         return f.read().rsplit(")", 1)[1].split()
 
 
-def tree_sample(pid):
-    """proc_sample of pid and all its live descendants, summed (module docstring)."""
+def children_map():
+    """{parent pid: [child pids]} of every live process, read once per sample."""
     kids = {}
     for name in os.listdir("/proc"):
         if name.isdigit():
@@ -48,6 +55,14 @@ def tree_sample(pid):
                 kids.setdefault(int(_stat_fields(name)[1]), []).append(int(name))
             except (OSError, IndexError, ValueError):
                 continue
+    return kids
+
+
+def tree_sample(pid, kids=None, skip=()):
+    """proc_sample of pid and all its live descendants, summed (module docstring); a
+    descendant in skip, and its own descendants, are left out."""
+    if kids is None:
+        kids = children_map()
     out = {"utime": 0, "stime": 0, "rss_kb": 0, "pss_kb": 0, "procs": 0}
     stack, found = [pid], False
     while stack:
@@ -63,8 +78,25 @@ def tree_sample(pid):
         s = proc_sample(p) or {}
         out["rss_kb"] += s.get("rss_kb", 0)
         out["pss_kb"] += s.get("pss_kb", 0)
-        stack.extend(kids.get(p, ()))
+        stack.extend(c for c in kids.get(p, ()) if c not in skip)
     return out if found else None
+
+
+def sample_roles(pids, kids=None):
+    """{role: tree_sample} for every role still alive; each role's tree stops at the other
+    roles' processes."""
+    if kids is None:
+        kids = children_map()
+    tracked = set(pids.values()) | {os.getpid()}
+    out = {}
+    for role, pid in pids.items():
+        if role == "mutator":
+            s = proc_sample(pid)
+        else:
+            s = tree_sample(pid, kids, tracked - {pid})
+        if s:
+            out[role] = s
+    return out
 
 
 def meminfo():
@@ -87,20 +119,21 @@ def run_collector(pids, out_path, period_s=1.0, mount=None, stop_fd=None):
         except ImportError:
             get_info = None
     log = JsonLines(out_path)
+    counters_read = False
     try:
         while True:
-            rec = {"t": now_ns(), "mem": meminfo(), "procs": {}}
-            for role, pid in pids.items():
-                s = tree_sample(pid) if role.startswith("daemon") else proc_sample(pid)
-                if s:
-                    rec["procs"][role] = s
+            rec = {"t": now_ns(), "mem": meminfo(), "procs": sample_roles(pids)}
             if get_info:
                 try:
                     info = get_info(mount)
                     keep = ("index_", "domain", "fallback", "heterogeneous")
                     rec["moobfs"] = {k: v for k, v in info.items() if k.startswith(keep)}
+                    counters_read = True
                 except OSError as e:
                     rec["moobfs"] = {"err": e.errno}
+                    if not counters_read:          # no layer there: say so once
+                        rec["moobfs"]["counters"] = "not read again: no layer at the mount"
+                        get_info = None
             log.write(rec)
             if stop_fd is not None:
                 r, _, _ = select.select([stop_fd], [], [], period_s)

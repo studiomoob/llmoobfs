@@ -89,6 +89,13 @@ class FileText:
         return getattr(self.inner, name)
 
 
+def unique(paths):
+    """paths without repeats, in order: two mem0 points can name one file (an orphan left by
+    a crashed write, journal 0407), and a search names each file once."""
+    seen = set()
+    return [p for p in paths if not (p in seen or seen.add(p))]
+
+
 def matches(value, flt):
     return all(value.get(k) == v for k, v in flt.items())
 
@@ -127,9 +134,22 @@ class Hybrid:
         finally:
             self.texts.pop(path, None)
 
+    def _points_of(self, space, key):
+        """mem0's points that name key in space (normally none before a create)."""
+        r = self.m.search(key, filters={"user_id": space, "key": key}, top_k=100,
+                          threshold=0.0)
+        return [x["id"] for x in r["results"]]
+
     def create(self, path, value):
+        """mem0 first, the file last. A point already naming this key is normally an orphan of
+        a create that crashed between the two steps (or of a forget that crashed after removing
+        the file); it is deleted before the new point is added, so that a retried create leaves
+        one point per key (the maintainer's decision of 2026-12-31, journal 0407). A live key's
+        point is replaced the same way, and the file, written last, names the new one."""
         space, key = split(path)
         text = value.get("text") or key
+        for mid in self._points_of(space, key):
+            self.m.delete(mid)
         r = self._vector(path, text, lambda: self.m.add(
             path, user_id=space, metadata={"key": key}, infer=False))
         meta = dict(mb.metadata(key, value), text=text, mem0_id=r["results"][0]["id"])
@@ -160,9 +180,14 @@ class Hybrid:
                     keys.append(rel[:-len(".json")])
             if not keys:
                 return []
-            r = self.m.search(mb.query_text(flt), filters={"user_id": space, "key": keys},
-                              top_k=limit, threshold=0.0)
-            return [sc.path_of(space, x["metadata"]["key"]) for x in r["results"]]
+            want, top = min(limit, len(keys)), limit
+            while True:
+                r = self.m.search(mb.query_text(flt), filters={"user_id": space, "key": keys},
+                                  top_k=top, threshold=0.0)
+                out = unique([sc.path_of(space, x["metadata"]["key"]) for x in r["results"]])
+                if len(out) >= want or len(r["results"]) < top or top >= mb.QUERY_TOP:
+                    return out[:limit]
+                top = min(top * 2, mb.QUERY_TOP)      # duplicates took places: ask for more
         fd = os.open(d, os.O_RDONLY | os.O_DIRECTORY)    # EACCES for a space the caller
         os.close(fd)                                     # may not enter, as QUERY2
         r = self.m.search(mb.query_text(flt), filters={"user_id": space},
@@ -170,6 +195,8 @@ class Hybrid:
         out = []
         for x in r["results"]:
             p = sc.path_of(space, x["metadata"]["key"])
+            if p in out:                                 # a second point for one file
+                continue
             try:
                 doc = self._read(p)                      # opened as the caller
             except (OSError, ValueError):

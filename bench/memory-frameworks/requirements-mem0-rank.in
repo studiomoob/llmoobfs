@@ -1,0 +1,12 @@
+# ADR-0064, mem0 with ranking (journal 0407, the maintainer's decision of 2026-12-31: an option,
+# off by default): mem0ai 2.2.1 as in requirements-mem0.in, plus fastembed (mem0's BM25 encoder
+# and the bge-small ONNX embedder) and spaCy with its en_core_web_sm model, installed from the
+# model's release wheel so that mem0 never downloads it at run time. Not mem0's `extras` extra,
+# which also pulls sentence-transformers and transformers. Compiled to requirements-mem0-rank.txt.
+mem0ai==2.2.1
+fastembed==0.10.1
+spacy==3.8.21
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+# held at requirements-mem0.txt's versions, so that both venvs run the same mem0 stack
+openai==3.76.1
+posthog==8.21.0

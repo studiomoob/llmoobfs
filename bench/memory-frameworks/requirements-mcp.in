@@ -1,0 +1,4 @@
+# ADR-0064 phase 3 in the harness (journal 0409): the MCP Python SDK that `python -m moobfs.mcp`
+# needs (python/pyproject.toml, extra "mcp"), pinned for option C's reads over the MCP framing
+# on stdio. The newest release on 2026-12-31. Compiled to requirements-mcp.txt.
+mcp==2.4.1

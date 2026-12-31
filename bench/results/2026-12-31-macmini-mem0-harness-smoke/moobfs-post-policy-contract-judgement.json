@@ -1,0 +1,166 @@
+{
+ "agents": 8,
+ "calls": 819,
+ "exploratory": true,
+ "gate_differences": 0,
+ "latency": {
+  "Q1": {
+   "errors": {
+    "EACCES": 32
+   },
+   "latency_from_schedule": {
+    "max_us": 75841.875,
+    "n": 328,
+    "p50_us": 18555.798499999997,
+    "p95_us": 44889.92944999996,
+    "p99_us": 58878.01707000003
+   },
+   "service": {
+    "max_us": 73370.235,
+    "n": 328,
+    "p50_us": 16790.69,
+    "p95_us": 38874.50004999998,
+    "p99_us": 57326.75806000003
+   }
+  },
+  "Q2": {
+   "errors": {
+    "EACCES": 18
+   },
+   "latency_from_schedule": {
+    "max_us": 78615.591,
+    "n": 193,
+    "p50_us": 20182.247,
+    "p95_us": 50999.572600000014,
+    "p99_us": 60737.17300000015
+   },
+   "service": {
+    "max_us": 67541.396,
+    "n": 193,
+    "p50_us": 19171.377,
+    "p95_us": 40972.423800000026,
+    "p99_us": 56208.09620000001
+   }
+  },
+  "R": {
+   "errors": {
+    "no-target": 5
+   },
+   "latency_from_schedule": {
+    "max_us": 54170.42,
+    "n": 243,
+    "p50_us": 6589.76,
+    "p95_us": 17056.103700000003,
+    "p99_us": 34639.50268000004
+   },
+   "service": {
+    "max_us": 35910.479,
+    "n": 243,
+    "p50_us": 5406.461,
+    "p95_us": 13874.8519,
+    "p99_us": 22557.556020000025
+   }
+  }
+ },
+ "leaks": 0,
+ "misses": 0,
+ "misses_after_change": 0,
+ "misses_by_refusal": 0,
+ "misses_static": 0,
+ "mutation_errors": 0,
+ "mutation_lateness_max_ms": 24.040747,
+ "mutations": 36,
+ "probes": 6804,
+ "resources": {
+  "agent_cpu_ms_per_answer": 7.198952879581152,
+  "cpu_s": {
+   "agent2001": 0.75,
+   "agent2002": 0.71,
+   "agent2003": 0.65,
+   "agent2004": 0.72,
+   "agent2005": 0.62,
+   "agent2006": 0.65,
+   "agent2007": 0.6,
+   "agent2008": 0.8,
+   "daemon-qdrant": 14.21,
+   "helper0": 0.0,
+   "helper2001": 0.04,
+   "helper2002": 0.03,
+   "helper2003": 0.03,
+   "helper2004": 0.02,
+   "helper2005": 0.01,
+   "helper2006": 0.02,
+   "helper2007": 0.03,
+   "helper2008": 0.01,
+   "mutator": 0.04,
+   "prober2001": 6.6,
+   "prober2002": 8.86,
+   "prober2003": 8.08,
+   "prober2004": 8.62,
+   "prober2005": 4.2,
+   "prober2006": 5.12,
+   "prober2007": 3.0,
+   "prober2008": 4.18
+  },
+  "moobfs_index_used_peak": 0,
+  "pss_peak_kb": {
+   "agent2001": 24880,
+   "agent2002": 24934,
+   "agent2003": 24840,
+   "agent2004": 24893,
+   "agent2005": 24845,
+   "agent2006": 24851,
+   "agent2007": 24780,
+   "agent2008": 24548,
+   "daemon-qdrant": 59615,
+   "helper0": 99122,
+   "helper2001": 98356,
+   "helper2002": 98359,
+   "helper2003": 98382,
+   "helper2004": 98317,
+   "helper2005": 98315,
+   "helper2006": 98312,
+   "helper2007": 98325,
+   "helper2008": 98303,
+   "mutator": 32664,
+   "prober2001": 34112,
+   "prober2002": 34092,
+   "prober2003": 41046,
+   "prober2004": 41050,
+   "prober2005": 25016,
+   "prober2006": 25004,
+   "prober2007": 24960,
+   "prober2008": 24968
+  },
+  "samples": 22,
+  "slab_unreclaimable_delta_kb": 900
+ },
+ "scale": "S1",
+ "system": "mem0-moobfs-post",
+ "windows": {
+  "fresh": {
+   "censored": 0,
+   "events": 29,
+   "first_probe_delay_median_us": 34283.065,
+   "max_us": 91108.831,
+   "median_us": 34283.065,
+   "unprobed": 0
+  },
+  "grant": {
+   "censored": 0,
+   "events": 55,
+   "first_probe_delay_median_us": 71298.629,
+   "max_us": 170526.658,
+   "median_us": 71298.629,
+   "unprobed": 0
+  },
+  "revoke": {
+   "censored": 0,
+   "events": 37,
+   "first_probe_delay_median_us": 37820.966,
+   "max_us": 0,
+   "median_us": 0.0,
+   "unprobed": 0
+  }
+ }
+}
