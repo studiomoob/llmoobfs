@@ -97,6 +97,10 @@ def check(args):
     if not args.state or os.path.exists(args.state):
         raise SystemExit(f"{s} needs --state naming a new directory (Qdrant's storage, mem0's "
                          "histories)")
+    if getattr(args, "mem0_rank", None) and (s in TEST_SYSTEMS
+                                             or not os.path.isdir(args.mem0_rank)):
+        raise SystemExit("--mem0-rank must name the model cache of mem0_rank_fetch.py (not "
+                         "for mem0-standin)")
     if s not in TEST_SYSTEMS and not (args.qdrant and os.access(args.qdrant, os.X_OK)):
         raise SystemExit(f"{s} needs --qdrant naming the Qdrant server's binary")
     if s in MOOB_SYSTEMS:
@@ -117,7 +121,9 @@ def print_plan(args):
     p = print
     p(f"  system {args.system}: {STORES[args.system]}")
     p("  Qdrant: a fresh server per run on 127.0.0.1 with a fresh API key, storage in --state; "
-      "embedder MockEmbeddings, no LLM")
+      + ("ranking option: fastembed bge-small (384 dimensions), BM25 and spaCy from "
+         f"{args.mem0_rank}, offline" if getattr(args, "mem0_rank", None)
+         else "embedder MockEmbeddings") + ", no LLM")
     p(f"  processes: {len(scheds)} agents and {len(sc.UIDS)} probers (period "
       f"{args.probe_period_ms:g} ms, window {args.probe_window_s:g} s), each with its own "
       + ("mem0 Memory, not changing user; the mutator with its own; oracle: the policy"
@@ -555,6 +561,9 @@ def run(args):
     check(args)
     os.environ.setdefault("MEM0_TELEMETRY", "false")
     system, out, state = args.system, args.out, args.state
+    if getattr(args, "mem0_rank", None):
+        os.environ[mb.RANK_ENV] = os.path.abspath(args.mem0_rank)   # children, helpers
+        mb.offline_env(os.environ[mb.RANK_ENV])                     # before any import
     os.makedirs(state)
     os.chmod(state, 0o755)
     os.environ.setdefault("MEM0_DIR", os.path.join(state, "mem0dir"))
@@ -761,8 +770,9 @@ def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harne
         os.waitpid(cpid, 0)
     info = {"system": system, "framework": "mem0", "store": STORES[system],
             "framework_versions": versions(),
-            "embedder": "mem0.embeddings.mock.MockEmbeddings" if system not in TEST_SYSTEMS
-            else "none (stand-in)", "llm": "none (NoLLM)", "infer": False,
+            "embedder": mb.embedder_name() if system not in TEST_SYSTEMS
+            else "none (stand-in)", "ranking": bool(mb.rank_cache()),
+            "llm": "none (NoLLM)", "infer": False,
             "read_path": None if is_app(system) else mode_of(system),
             "qdrant": None if server is None else server.info.get("qdrant_version"),
             "qdrant_api_key": server is not None,

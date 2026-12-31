@@ -119,6 +119,8 @@ def parse(argv):
                    "the default until measured runs show a gain)")
     r.add_argument("--mcp-site", help="aimemory-moobfs: a site-packages directory with "
                    "bench/memory-frameworks/requirements-mcp.txt installed")
+    r.add_argument("--mem0-rank", metavar="CACHE",
+                   help="mem0-*: the ranking option (journal 0407), models from CACHE")
     r.add_argument("--out")
     r.add_argument("--dry-run", action="store_true")
     add_letta_arguments(r)

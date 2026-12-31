@@ -66,8 +66,17 @@ def versions():
     return out
 
 
+def mb_embedder():
+    import mem0_backends as mb
+    return mb.embedder_name()
+
+
 def run(args):
     args.framework = "mem0"
+    if args.rank:
+        import mem0_backends as mb
+        os.environ[mb.RANK_ENV] = os.path.abspath(args.rank)    # helpers inherit it
+        mb.offline_env(os.environ[mb.RANK_ENV])
     args.store = "mem0.Memory (Qdrant)"
     if args.backend == "moobfs":
         os.makedirs(args.histdir, exist_ok=True)
@@ -87,7 +96,7 @@ def run(args):
         info["system"] = "mem0-app"
     info.update(framework_versions=versions(), qdrant=args.qdrant,
                 qdrant_api_key=bool(os.environ.get("MEM0FW_QDRANT_KEY")),
-                embedder="mem0.embeddings.mock.MockEmbeddings", llm="none (NoLLM)",
+                embedder=mb_embedder(), llm="none (NoLLM)",
                 infer=False)
     with open(os.path.join(args.out, "run.json"), "w") as f:
         json.dump(info, f, indent=1, sort_keys=True)
@@ -111,6 +120,9 @@ def main(argv=None):
     ap.add_argument("--duration", type=float, default=20.0)
     ap.add_argument("--probe-period-ms", type=float, default=10.0)
     ap.add_argument("--probe-window-s", type=float, default=2.0)
+    ap.add_argument("--rank", metavar="CACHE",
+                    help="ranking option (journal 0407): fastembed and spaCy from a venv of "
+                    "requirements-mem0-rank.txt, models from CACHE (mem0_rank_fetch.py)")
     ap.add_argument("out")
     args = ap.parse_args(argv)
     if args.backend == "moobfs" and not (args.root and args.lower and args.histdir):

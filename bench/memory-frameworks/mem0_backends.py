@@ -26,6 +26,13 @@ of lg_backends (apply, query, get, readable, readable_all, ready, close):
   Writes go to mem0 first and the file last, and a forget removes the file first, so that the
   file, which carries the permission, is the last to appear and the first to go.
 
+Ranking (journal 0407, the maintainer's decision of 2026-12-31: an option, off by default):
+with RANK_ENV naming a model cache made by mem0_rank_fetch.py, and a venv from
+requirements-mem0-rank.txt, make_memory() uses mem0's fastembed embedder with BAAI/bge-small-
+en-v1.5 (384 dimensions) instead of MockEmbeddings, mem0 loads its BM25 encoder (fastembed
+Qdrant/bm25) and spaCy (lemmatization and entity boosts) itself, and FASTEMBED_CACHE_PATH and
+HF_HUB_OFFLINE=1 are set, so that no model is downloaded: a missing file is an error.
+
 No LLM is used or configured to reach one: `add(..., infer=False)` stores the text as given,
 search needs embeddings only, and the embedder is mem0's own MockEmbeddings (a constant
 10-dimensional vector: similarity is outside ADR-0064, as in ADR-0061 section 11). mem0's
@@ -45,6 +52,27 @@ QUERY_TOP = 10000          # mem0 top_k for an unlimited search (the app filters
 FIELDS = ("kind", "topic", "importance", "writer")
 COLLECTION = "mem0fw"
 DIMS = 10                  # MockEmbeddings' dimension
+RANK_ENV = "MEM0FW_RANK_CACHE"         # the ranking option's model cache (module docstring)
+RANK_MODEL = "BAAI/bge-small-en-v1.5"
+RANK_DIMS = 384
+
+
+def rank_cache():
+    """The ranking option's cache directory, or None (the default: MockEmbeddings)."""
+    return os.environ.get(RANK_ENV) or None
+
+
+def offline_env(cache):
+    """The environment of an offline ranking run; set before fastembed or huggingface_hub is
+    imported (huggingface_hub reads HF_HUB_OFFLINE at import)."""
+    os.environ["FASTEMBED_CACHE_PATH"] = cache
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+
+
+def embedder_name():
+    return (f"fastembed {RANK_MODEL} ({RANK_DIMS} dimensions), BM25 Qdrant/bm25, spaCy"
+            if rank_cache() else "mem0.embeddings.mock.MockEmbeddings")
 
 
 class NoLLM:
@@ -58,21 +86,28 @@ def make_memory(qdrant, history, api_key=None):
     """A mem0 Memory on the Qdrant server at qdrant ("host:port"), with history in the SQLite
     file history, MockEmbeddings and NoLLM (module docstring)."""
     os.environ.setdefault("MEM0_TELEMETRY", "false")
+    rank = rank_cache()
+    if rank:
+        offline_env(rank)
     from mem0 import Memory
     from mem0.embeddings.mock import MockEmbeddings
     host, port = qdrant.rsplit(":", 1)
     vs = {"collection_name": COLLECTION, "host": host, "port": int(port),
-          "embedding_model_dims": DIMS, "https": False}
+          "embedding_model_dims": RANK_DIMS if rank else DIMS, "https": False}
     if api_key:
         vs["api_key"] = api_key
     inert = {"lmstudio_base_url": "http://127.0.0.1:9/v1"}
+    emb = ({"provider": "fastembed", "config": {"model": RANK_MODEL,
+                                                "embedding_dims": RANK_DIMS}}
+           if rank else {"provider": "lmstudio", "config": dict(inert)})
     m = Memory.from_config({
         "vector_store": {"provider": "qdrant", "config": vs},
-        "embedder": {"provider": "lmstudio", "config": dict(inert)},
+        "embedder": emb,
         "llm": {"provider": "lmstudio", "config": dict(inert)},
         "history_db_path": history,
     })
-    m.embedding_model = MockEmbeddings()
+    if not rank:
+        m.embedding_model = MockEmbeddings()
     m.llm = NoLLM()
     return m
 
