@@ -13,6 +13,20 @@
   hosts; E25, one convention for content-derived attributes. The kernel items each need an
   accepted ADR, one at a time (ADR-0042). Nothing is implemented or measured.
 
+- **Sign-off record** (journal 0411). 65 of the maintainer's commits merged on 2026-12-30 and
+  2026-12-31 (pull requests 287 to 293) carry dependabot's `Signed-off-by:` through an error of
+  the signing step; the maintainer certifies the DCO for them in journal 0411, `main` is not
+  rewritten. `scripts/check-signoff.sh` now refuses an accepted bot's sign-off on a commit the
+  bot did not author, and runs in `make lint` and in CI's sign-off step on every pull request.
+
+- **AI review pass, second batch** (roadmap E2, journal 0400; documentation only). The verifier
+  (step 2) read the code of pull request 286 at the commit step 1 reviewed and confirmed its
+  four findings (F1 medium, links across domains; F2 and F3 low; F4 a nit), no false positive;
+  it checked their fixes on the pull request's branch and found no new defect; an independent
+  pass over pull request 287 (the Qdrant back end) agrees it has no finding. One related path
+  (renames of a multi-name file across domains) was missed by both steps and found while
+  fixing F1. E2 has two batches of three; `ROADMAP.md` and `docs/ai-review.md` say so.
+
 - **Memory frameworks, phase 4: mem0, and Graphiti dropped** (ADR-0064, roadmap E17, journal
   0401; exploratory). `bench/memory-frameworks/mem0_run.py` runs mem0 (`mem0ai` 2.2.1, Qdrant
   1.21.0, `MockEmbeddings`, `infer=False`, no LLM or API key) in the LangGraph series' scenario,

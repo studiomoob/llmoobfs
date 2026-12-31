@@ -936,3 +936,8 @@ left: the count of reproduced findings and the cost of reproduction recorded
 # 2026-12-30 (journal 0402): stackcverm joins stackcve
 still only when named)
 `stackcverm` still runs only when named
+
+# 2026-12-31 (journal 0400): E2's second batch reviewed (pull requests 286 and 287)
+one batch of three reviewed
+procedure written and tried once
+Not yet run on a batch before its merge

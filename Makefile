@@ -163,6 +163,7 @@ lint:
 	sh scripts/check-spdx.sh
 	sh scripts/test-steps-filter.sh
 	sh scripts/check-requirements.sh
+	if git rev-parse -q --verify origin/main >/dev/null; then sh scripts/check-signoff.sh origin/main..HEAD; fi
 # Manual pages of the tools (issue #8): mandoc must report nothing at warning level.
 man-lint:
 	mandoc -Tlint -Wwarning man/*

@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# Proposed in journal 0333 (roadmap E6); not part of `make lint` or CI until the maintainer
-# decides. Only a person certifies the Developer Certificate of Origin (CONTRIBUTING.md, the
+# Proposed in journal 0333 (roadmap E6); part of `make lint` and of CI's sign-off step since
+# journal 0411 (the maintainer's decision of 2026-12-31). Only a person certifies the Developer Certificate of Origin (CONTRIBUTING.md, the
 # kernel's coding-assistants.rst). This check refuses the one case a commit can show reliably:
 # a Signed-off-by: whose name or address is an AI agent's or a bot's own identity. It cannot see
 # an agent that signs off with a person's identity, nor markers a tool was configured to omit;
@@ -36,8 +36,16 @@ for c in $(git rev-list --no-merges "$range"); do
 	short=$(git log -1 --format=%h "$c")
 	# One trailer value per line; unfolded so a wrapped trailer is read whole.
 	sobs=$(git log -1 --format='%(trailers:key=Signed-off-by,valueonly,unfold)' "$c")
+	author=$(git log -1 --format='%an <%ae>' "$c")
 	echo "$sobs" | while IFS= read -r who; do
 		[ -n "$who" ] || continue
+		# An accepted bot's sign-off counts only on the bot's own commits (journal 0411: on
+		# 2026-12-30 a copied dependabot sign-off reached 65 of the maintainer's commits).
+		if printf '%s\n' "$who" | grep -Eiq "^[[:space:]]*($allowed_bots)[[:space:]]*<" &&
+			! printf '%s\n' "$author" | grep -Eiq "^[[:space:]]*($allowed_bots)[[:space:]]*<"; then
+			echo "FAIL $short: a bot's Signed-off-by on a commit the bot did not author: ${who%%<*}"
+			exit 1
+		fi
 		if is_agent "$who"; then
 			echo "FAIL $short: Signed-off-by from an agent or bot identity: ${who%%<*}"
 			exit 1

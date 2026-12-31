@@ -1,8 +1,9 @@
 # AI review pass on each pull request
 
-Roadmap item E2. Status: **procedure written and tried once** (journal 0329), on the diff of
-batch b54 (`main...claudiofp/b54-dkms-matrix`). Not yet run on a batch before its merge; the
-roadmap's acceptance asks for three batches reviewed and counted.
+Roadmap item E2. Status: **run on two batches** of the three the roadmap's acceptance asks
+for: b54 (journal 0329, `main...claudiofp/b54-dkms-matrix`), and pull requests 286 and 287
+(journal 0400; 286 before its merge, 287 after it). Counts so far: 8 findings, 8 real, 0 false
+positives, 0 unresolved.
 
 An AI review pass is one more reader of a change, beside `make checkpatch`, shellcheck, the
 static analysers and the VM suite. It never blocks a merge and never replaces a person's
