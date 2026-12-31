@@ -124,7 +124,7 @@ parse); **moobfs** asks one `QUERY2` per space, on attributes that `letta_watch.
 Since journal 0408 the series runs in ADR-0061's harness, systems `letta-plain` and
 `letta-moobfs` (`bench/compare-mcp/lettasys.py`, commands in `bench/compare-mcp/README.md`):
 one process per agent and prober, one watcher per writing user running as that user, the
-mutator writing by rename (or in place), and a freshness probe that reads only the changed
+mutator writing in place as Letta does (or, as a measured variant, by rename), and a freshness probe that reads only the changed
 memory's description every 2 ms. `letta_run.py run` (journal 0399's threads in one process,
 a copy of `openloop.run`'s body) was removed.
 

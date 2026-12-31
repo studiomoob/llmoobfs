@@ -1,9 +1,10 @@
-# 0408 — Letta Code's memory in the comparison harness: `letta-plain` and `letta-moobfs`, one watcher per writing user, writes by rename, a freshness probe of one attribute
+# 0408 — Letta Code's memory in the comparison harness: `letta-plain` and `letta-moobfs`, one watcher per writing user, writes in place and by rename, a freshness probe of one attribute
 
-Started: 2026-12-31, 08:41 Brasília time. Ended: 2026-12-31, 10:47 Brasília time (both read from
+Started: 2026-12-31, 08:41 Brasília time. Ended: 2026-12-31, 10:47 Brasília time; the
+follow-up on the maintainer's decisions of 2026-12-31 ran from 11:19 to 12:10 (all read from
 `TZ=America/Sao_Paulo date`). Recorded: calendar time of one subagent session (about 2 h 6
-min), of which about 1 h 25 min waiting for the test host's shared VM lock (other agents' runs)
-and about 2.5 min of guest runs. That is calendar
+min, then about 51 min), of which about 1 h 25 min and then about 45 min waiting for the test
+host's shared VM lock (other agents' runs) and about 2.5 min of guest runs each time. That is calendar
 time, not effort. Estimate: part of ADR-0064's "Letta Code M" of roadmap E17 (the move into the
 harness and the maintainer's three decisions of 2026-12-30).
 
@@ -75,7 +76,8 @@ harness's open-loop body, and `letta_run.run`, the copy of `openloop.run`'s body
   hidden names), given the old file's mode and access ACL, renamed over the name. Copying mode
   and ACL keeps permission the scenario's, so the oracle and the policy agree and the
   freshness cost is isolated; git's own way would also change permission. `--letta-write
-  rename` is the harness's default; `inplace` (Letta's Write tool, journal 0399) stays.
+  rename` was the harness's default in the first smoke; the maintainer's decision of 2026-12-31
+  (below) made `inplace` the default and kept `rename` as a measured variant.
 - **The freshness probe (decision 3).** Each user's prober is a router that forks a search
   prober and a freshness prober (both become the user). Events of an update go to the freshness
   prober, every `--fresh-period-ms` (2 by default): it reads only that memory's description as
@@ -83,6 +85,20 @@ harness's open-loop body, and `letta_run.run`, the copy of `openloop.run`'s body
   mount), on plain the file's front matter, and names the memory when the description starts
   with the narrowest search's prefix. Revocations and grants keep the narrowest search, every
   `--probe-period-ms`. The judge is unchanged: it reads both files of `probes/`.
+
+## Maintainer's decisions (2026-12-31)
+
+After this journal's first report the maintainer decided:
+
+1. **The campaign writes Letta's memories in place**, as Letta's own Write and Edit tools do:
+   `--letta-write` defaults to `inplace`; `rename` stays as a measured variant; no third,
+   git-like mode (unlink and `O_EXCL` create). The offline tests, `config-letta.md`, the
+   READMEs and this journal follow; the smoke was run again with the new default, and the
+   first smoke's results are kept as the rename variant.
+2. **The freshness prober of an update is told before the mutator's oracle sample** (an update
+   changes no permission), so that the judge can see a watcher's lag below the sample's delay.
+   Decided and **pending**: it changes `run_mutator`, shared with the LangGraph systems, and the
+   maintainer's session will make it when it merges the three harness branches.
 
 ## Changes
 
@@ -93,6 +109,9 @@ harness's open-loop body, and `letta_run.run`, the copy of `openloop.run`'s body
 - `bench/compare-mcp/harness.py`: the Letta systems, `--letta-write`, `--fresh-period-ms`,
   the `judge --policy` dispatch, a docstring sentence.
 - `bench/compare-mcp/test_letta_harness.py` (new, 7 tests).
+- After the maintainer's decisions of 2026-12-31: `lettasys.py` defaults to `--letta-write
+  inplace`; the dry-run test, `config-letta.md`, both READMEs, the results and this journal
+  follow.
 - `bench/memory-frameworks/letta_watch.py`: `--as-uid`, `become`, `SKIP` and the skipped count,
   the scan's duration in the ready line; the docstring's sentence on git corrected.
 - `bench/memory-frameworks/letta_backends.py`: `write_rename`, `LettaBackend(write=...)`,
@@ -103,7 +122,8 @@ harness's open-loop body, and `letta_run.run`, the copy of `openloop.run`'s body
   stand-in runs replace it); `test_watcher_sync_uses_letta_parser` added.
 - `bench/memory-frameworks/letta_host_smoke.sh`, `letta_guest_smoke.sh`: removed.
 - `bench/memory-frameworks/config-letta.md`, `README.md`; `bench/compare-mcp/README.md`.
-- `bench/results/2026-12-31-macmini-letta-harness-smoke/` (README, judgements, run settings);
+- `bench/results/2026-12-31-macmini-letta-harness-smoke/` (README, judgements, run settings of
+  both writes, `inplace-*` and `rename-*`);
   `bench/results/README.md` (a row).
 - Journal 0399 (a dated note); `docs/references.md` §138; `CHANGELOG.md`; ROADMAP E17 (the
   Letta clause); the history index.
@@ -130,7 +150,8 @@ as `fact: storage; importance 2`).
 `nohup` shell without virtme-ng on its `PATH` (`vng: not found`), after the layer had been
 built; nothing booted. `run.sh` gained the host's `PATH` for virtme-ng and was launched again.
 
-**Guest smoke** (`bench/results/2026-12-31-macmini-letta-harness-smoke/`, table there), both
+**Guest smoke, by rename** (the first run, now the measured variant;
+`bench/results/2026-12-31-macmini-letta-harness-smoke/`, table there, files `rename-*`), both
 series, one guest per series under the host's shared VM lock, on CPUs 0 to 3, through the
 harness's `host-smoke.sh` unchanged, with `--scale S1 --agents 8 --rate 5 --mut-rate 2
 --duration 20 --probe-period-ms 10 --probe-window-s 2 --fresh-period-ms 2 --letta-write rename
@@ -160,6 +181,30 @@ then `judge --policy`:
 - **Latency** (Q2 from schedule, p50 / p95): plain 3.3 / 7.9 and 2.7 / 5.9 ms, MoobFS 0.9 / 1.9
   and 0.8 / 2.4 ms. Same guest and plumbing, one repetition; not a comparison.
 
+**Guest smoke, in place** (after the maintainer's decision of 2026-12-31; files `inplace-*`,
+first table there), from a `git archive` of `3e7eb88b` in `~/h-letta/src2`, the same settings
+with `--letta-write inplace`, one guest per series again:
+
+- Every run ended, exit 0, the same calls and mutations, no mutation error, no lost probe
+  event; dmesg without BUG, WARNING or Oops.
+- **0 leaks in all eight judgements; no revocation window**; straddling probes 3, 1, 0, 0.
+- **Misses as by rename**: plain 0 and 1, MoobFS 6 and 1 390 (1 309 static; gate 24
+  differences). By the policy the realistic plain run has 8 (rename: 2): u4's searches of `team`
+  after its removal, while it still owns memories there, refused by the kernel; how many fall
+  in a run depends on its timing, not on the write.
+- **Freshness**: every fresh event again named at its first probe; fresh windows 3.6 and 2.9 ms
+  at the median on plain, 3.1 and 2.7 ms on MoobFS (maxima 11.1, 13.5, 5.0, 6.9 ms), the first
+  probe's delay. The watchers' first sync after a write: median 0.72 and 0.55 ms, maximum 2.66
+  and 6.86 ms. An in-place write keeps the inode and its old attributes until the watcher
+  updates them (a stale description rather than a missing one); no probe saw it in this smoke.
+- **Watchers**: first scans 55 to 106 ms, the same syncs and skips as by rename, no error, no
+  overflow.
+- **Latency** (Q2 from schedule, p50 / p95): plain 2.9 / 7.0 and 3.3 / 7.1 ms, MoobFS 0.9 / 2.5
+  and 0.9 / 1.9 ms.
+
+Offline after the change of default: `test_letta_harness` 7 tests, OK (the dry run now prints
+`writes: inplace`; the stand-in runs cover both writes).
+
 Before commit: `make lint` passed; `sh scripts/check-retired-claims.sh` printed
 `RETIRED_CLAIMS_OK`; `git diff --check origin/main HEAD` was clean.
 
@@ -172,24 +217,22 @@ Before commit: `make lint` passed; `sh scripts/check-retired-claims.sh` printed
 - The fresh window the judge reports cannot go below the first probe's delay: probers learn of a
   change only after the mutator's second oracle sample (ADR-0061's design), which took 1.5 to 3.3 ms at the median.
   In this smoke the watchers had already set the attribute by then, so the window is that delay
-  on both back ends; the watchers' own logs give their lag. Open question below.
+  on both back ends; the watchers' own logs give their lag. The maintainer's decision 2 of
+  2026-12-31 (above) removes this limit; pending the merge of the harness branches.
 - The write by rename copies mode and ACL; git's checkout does not. Neither git's own way nor a
   git repository was run.
 - The router's two probing processes are not in the collector's process list (only the router
   is), so the probers' CPU is under-counted in `resources.jsonl`; on `letta-plain` the
   collector asks the lower for the layer's counters every second and records the error.
-- **Left on the test host**, in `~/h-letta/`: the archive of this branch (`src/`), the raw runs
-  (`out-contract/`, `out-realistic/`, with probes, agents, mutations and watcher logs), the
-  policy copies (`pol-*`), `run.sh`, `run.log`, `lsum.py` and `xt/` (the xattr test's directory).
+- **Left on the test host**, in `~/h-letta/`: the archives of this branch (`src/`, `src2/`), the raw runs
+  (`out-*/` by rename and `inplace-out-*/` in place, with probes, agents, mutations and watcher
+  logs), the policy copies (`pol-*`, `inplace-pol-*`), `run.sh`, `run2.sh` and their logs and pid
+  files, `lsum.py` and `xt/` (the xattr test's directory).
   To be deleted when the maintainer agrees.
 
 ## Next steps
 
-- The maintainer's answers to the open questions of the report: whether the campaign tells the
-  freshness prober of an update before the mutator's oracle sample (an update changes no
-  permission; a change to `run_mutator`, shared with LangGraph); whether git's own write
-  (unlink and `O_EXCL` create, which also changes permission) is wanted as a third write mode;
-  and whether rename stays the default write in the campaign, Letta's own tools writing in
-  place.
+- When the three harness branches merge: tell the freshness prober of an update before the
+  oracle sample in `run_mutator` (the maintainer's decision 2 of 2026-12-31).
 - The campaign (ADR-0061 §7's method) with the four frameworks in one harness, after the three
   branches merge.

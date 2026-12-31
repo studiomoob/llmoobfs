@@ -107,12 +107,13 @@ The `letta-*` systems (journal 0408) take the same scale and series as `langgrap
 standard library's Python (Letta Code is not run: its layout and selection are ported,
 `bench/memory-frameworks/letta_select.py`). Both need root on Linux; `letta-plain` writes its
 tree on `--lower` and searches it Letta's way, `letta-moobfs` mounts the layer on `--mount`.
-`--letta-write rename|inplace` (default rename, the maintainer's decision for the campaign) and
-`--fresh-period-ms` (default 2) are theirs. The smoke of journal 0408:
+`--letta-write inplace|rename` (default inplace, as Letta's tools write: the maintainer's
+decision of 2026-12-31; rename is a measured variant) and `--fresh-period-ms` (default 2) are
+theirs. The smoke of journal 0408 (run with `inplace` and, as the variant, with `rename`):
 
 ```sh
 LT="--agents 8 --rate 5 --mut-rate 2 --duration 20 --probe-period-ms 10 --probe-window-s 2 \
-    --fresh-period-ms 2 --letta-write rename --gate report"
+    --fresh-period-ms 2 --letta-write inplace --gate report"
 CMCP_ARGS="$LT --overlay contract" \
     sh bench/compare-mcp/host-smoke.sh ~/e13/kcache/linux-7.3.4 ~/h-letta/out-contract letta-plain letta-moobfs
 python3 -I bench/compare-mcp/harness.py judge --policy POLICY_COPY ~/h-letta/out-contract/run-letta-moobfs
@@ -173,7 +174,8 @@ directory).
   mount, on plain the file's front matter), every `--fresh-period-ms`, in
   `probes/<uid>.attr.jsonl`: its fresh window is the watcher's delay plus the probe's period.
   On MoobFS the attributes are kept by one watcher per writing user, running as that user
-  (`watchers/<uid>.jsonl`, counts in `run.json`); a write by rename gives the file a new inode
+  (`watchers/<uid>.jsonl`, counts in `run.json`); a write in place keeps the inode and its
+  stale attributes until the watcher updates them, a write by rename gives the file a new inode
   without attributes until its writer's watcher sets them.
 - For `qdrant` the windows measure the sync agent's delay from a change's return to Qdrant's
   acknowledgement of the update (`wait=true`); the agents go through the broker, which asks

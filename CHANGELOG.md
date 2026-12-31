@@ -9,14 +9,16 @@
   takes the systems' module; `letta_run.py`'s own copy of the open loop and its smoke scripts
   are removed). The maintainer's decisions of 2026-12-30 are implemented: one
   `letta_watch.py` per writing user, running as that user and updating only the files it may
-  write; the adapter's Letta parser checked on the watchers' path; the mutator writing by
-  rename (`--letta-write`, keeping mode and ACL), and a freshness probe that reads only the
-  changed memory's description every 2 ms (`--fresh-period-ms`; on MoobFS its attribute through
-  the mount). Git's checkout, read in `entry.c`, unlinks and recreates a file rather than
-  renaming one; journal 0399's sentence is corrected. A guest smoke at S1, one repetition per
-  series: no leak, no revocation window, MoobFS's misses as in journal 0399, and every update
-  named at its first probe on both back ends (the watchers set the new inode's attributes about
-  0.5 ms after the write returned, before the probers were told). Letta Code itself and Letta
+  write; the adapter's Letta parser checked on the watchers' path; and a freshness probe that
+  reads only the changed memory's description every 2 ms (`--fresh-period-ms`; on MoobFS its attribute through
+  the mount). By the maintainer's decision of 2026-12-31 the mutator writes in place, as Letta's
+  tools do (`--letta-write inplace`, the default), with a write by rename (keeping mode and ACL)
+  as a measured variant; telling the freshness prober before the oracle sample is decided and
+  left for the merge of the harness branches. Git's checkout, read in `entry.c`, unlinks and recreates a file rather than
+  renaming one; journal 0399's sentence is corrected. Guest smokes at S1, one repetition per
+  series and write: no leak, no revocation window, MoobFS's misses as in journal 0399, and every update
+  named at its first probe on both back ends (the watchers updated the attributes about 0.5 to
+  0.7 ms after the write returned, before the probers were told). Letta Code itself and Letta
   Cloud are not run.
 
 - **Roadmap: the memory-framework series' gaps, and ADR-0067 proposed** (journal 0406;
