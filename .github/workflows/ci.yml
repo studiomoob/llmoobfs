@@ -125,6 +125,8 @@ jobs:
             fi
           done
           [ "$bad" -eq 0 ]
+          # No agent's or bot's sign-off, and an accepted bot's only on its own commits (journal 0411).
+          sh scripts/check-signoff.sh "origin/$BASE_REF..HEAD"
   native:
     name: Native Linux VM
     runs-on: ubuntu-24.04

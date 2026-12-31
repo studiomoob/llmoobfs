@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# Proposed in journal 0333 (roadmap E6); not part of `make lint` or CI until the maintainer
-# decides. Only a person certifies the Developer Certificate of Origin (CONTRIBUTING.md, the
+# Proposed in journal 0333 (roadmap E6); part of `make lint` and of CI's sign-off step since
+# journal 0411 (the maintainer's decision of 2026-12-31). Only a person certifies the Developer Certificate of Origin (CONTRIBUTING.md, the
 # kernel's coding-assistants.rst). This check refuses the one case a commit can show reliably:
 # a Signed-off-by: whose name or address is an AI agent's or a bot's own identity. It cannot see
 # an agent that signs off with a person's identity, nor markers a tool was configured to omit;

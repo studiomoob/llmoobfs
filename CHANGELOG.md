@@ -17,7 +17,7 @@
   2026-12-31 (pull requests 287 to 293) carry dependabot's `Signed-off-by:` through an error of
   the signing step; the maintainer certifies the DCO for them in journal 0411, `main` is not
   rewritten. `scripts/check-signoff.sh` now refuses an accepted bot's sign-off on a commit the
-  bot did not author.
+  bot did not author, and runs in `make lint` and in CI's sign-off step on every pull request.
 
 - **AI review pass, second batch** (roadmap E2, journal 0400; documentation only). The verifier
   (step 2) read the code of pull request 286 at the commit step 1 reviewed and confirmed its

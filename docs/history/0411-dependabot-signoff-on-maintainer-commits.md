@@ -52,6 +52,8 @@ requests 286 and 294, and the private branches of two corrections in preparation
 
 ## Limitations and next steps
 
-- `check-signoff.sh` is still outside `make lint` and CI (journal 0333's proposal); putting it in
-  CI would have caught this. That is a separate decision of the maintainer.
+- The maintainer decided the same day to run `check-signoff.sh` in `make lint` (when
+  `origin/main` exists) and in CI's sign-off step on every pull request's range, which would
+  have caught this; journal 0333's proposal is thereby adopted. It checks only the commits of a
+  range, so the 65 commits above, already on `main`, are not re-checked.
 - The tags are not affected: `v0.8.0-experimental` predates 2026-12-30.
