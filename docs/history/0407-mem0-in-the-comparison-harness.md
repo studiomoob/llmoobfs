@@ -228,7 +228,7 @@ download. So mem0's ranking can be exercised offline with every file pinned by h
 
 **After the maintainer's decisions** (second round, same day):
 
-- Offline, developer machine: `bench/compare-mcp`, 55 tests, OK, 4 skipped;
+- Offline, developer machine: `bench/compare-mcp`, 56 tests (with `ReadyTimeout`), OK, 4 skipped;
   `bench/memory-frameworks` (`test_memfw test_mem0 test_letta test_aimemory
   test_mem0_rank_fetch`), 64 tests, OK, 4 skipped, no expected failure left.
 - Test host, CPython 3.13.5, the mem0 venv, `moobfs.publish` and `moobfs.Domain` real:
