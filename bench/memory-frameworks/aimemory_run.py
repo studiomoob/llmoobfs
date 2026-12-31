@@ -47,6 +47,7 @@ def sidecar_config(args, server):
     return {"wiki": os.path.join(args.data_dir, "wiki"), "workspace": ab.WORKSPACE,
             "url": server.url, "token_file": os.path.join(args.data_dir, "auth-token"),
             "poll_ms": args.poll_ms, "file_mode": "0640", "dir_mode": "02750",
+            "grant_source": getattr(args, "grant_source", "listing"),
             "users": {sc.name_of(u): u for u in sc.UIDS}, "projects": projects}
 
 
@@ -296,6 +297,9 @@ def main(argv=None):
                        help="label an app run whose wiki is on MoobFS (option A)")
         s.add_argument("--lower", help="the mount's lower directory (option C)")
         s.add_argument("--poll-ms", type=float, default=50.0)
+        s.add_argument("--grant-source", choices=["listing", "audit"], default="listing",
+                       help="the sidecar reads every grant each poll, or only what the audit "
+                       "log says changed (journal 0409)")
         s.add_argument("--settle-s", type=float, default=2.0)
         s.add_argument("--probe-period-ms", type=float, default=10.0)
         s.add_argument("--probe-window-s", type=float, default=2.0)

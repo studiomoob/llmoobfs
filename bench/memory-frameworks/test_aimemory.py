@@ -19,6 +19,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -56,6 +57,7 @@ class FakeAiMemory:
     def __init__(self):
         self.projects = {}
         self.keys = {f"key-{sc.name_of(u)}": sc.name_of(u) for u in sc.UIDS}
+        self.audit = []                 # rows of the audit log, oldest first (journal 0409)
         self.lock = threading.Lock()
         fake = self
 
@@ -74,9 +76,17 @@ class FakeAiMemory:
             def do_GET(self):
                 if self._token() != ROOT:
                     return self._send(403, {"error": "root only"})
+                path, _, query = self.path.partition("?")
+                q = dict(urllib.parse.parse_qsl(query))
                 with fake.lock:
+                    if path == "/admin/audit-log":
+                        rows = [r for r in reversed(fake.audit)
+                                if r["workspace"] == q.get("workspace", r["workspace"])
+                                and r["id"] < int(q.get("before_id", 1 << 62))]
+                        return self._send(200, {"events": rows[:int(q.get("limit", 50))]})
                     rows = [{"username": u, "workspace": ws, "project": p, "level": lv}
                             for (ws, p), pr in sorted(fake.projects.items())
+                            if "project" not in q or (ws, p) == (q["workspace"], q["project"])
                             for u, lv in sorted(pr["grants"].items())]
                 self._send(200, {"grants": rows, "workspace_grants": []})
 
@@ -103,6 +113,7 @@ class FakeAiMemory:
                             pr["grants"][user] = body["level"]
                         else:
                             pr["grants"].pop(user, None)
+                        fake.log(action + "_access", body["workspace"], body["project"])
                     return self._send(200, {"ok": True})
                 user = fake.keys.get(tok)
                 if user is None:
@@ -123,6 +134,13 @@ class FakeAiMemory:
         self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
         self.url = "http://127.0.0.1:%d" % self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def log(self, op, ws, project):
+        """One audit row, as ai-memory writes one per grant change and per page write
+        (crates/ai-memory-store/src/grants.rs, ops.rs); the caller holds the lock."""
+        self.audit.append({"id": len(self.audit) + 1, "op": op, "workspace": ws,
+                           "project": project, "page_path": None, "author_username": None,
+                           "detail": "{}"})
 
     def _project(self, user, ws, project, need):
         with self.lock:
@@ -148,6 +166,8 @@ class FakeAiMemory:
             return {"written": len(a["pages"])}
         if name == "memory_write_page":
             pr = self._project(user, a["workspace"], a["project"], "write")
+            with self.lock:
+                self.log("create_page", a["workspace"], a["project"])
             pr["pages"][a["path"]] = (a.get("kind"), list(a.get("tags", [])), a["body"])
             return {"path": a["path"]}
         if name == "memory_delete_page":
@@ -224,6 +244,50 @@ class Mapping(unittest.TestCase):
         full.apply(ev)
         self.assertFalse(pol.readable(2004, p))      # a member removed loses their own pages
         self.assertTrue(full.readable(2004, p))      # the scenario keeps them the owner's
+
+
+class GrantSources(unittest.TestCase):
+    """The sidecar's audit-log source (journal 0409) against the stand-in: after every grant
+    change, among page writes enough to need several pages of the log, it holds what the whole
+    listing holds."""
+
+    def test_audit_source_follows_the_listing(self):
+        from aimemory_client import Client
+        fake = FakeAiMemory()
+        self.addCleanup(fake.close)
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, "auth-token"), "w") as f:
+            f.write(ROOT)
+        srv = FakeServer(d, url=fake.url)
+        srv.make_users()
+        srv.seed(sc.memories(1, "S0", "contract"), "contract")
+        users = {sc.name_of(u): u for u in sc.UIDS}
+        root = Client(fake.url, ROOT)
+        audit = side.AuditSource(root, ab.WORKSPACE, users, page=3)
+        listing = side.ListingSource(root, ab.WORKSPACE, users)
+        self.assertEqual(audit.read(), listing.read())
+        self.assertIsNone(audit.read())                   # nothing changed
+        steps = [("revoke", 2004, "team"), ("grant", 2007, "ops"), ("revoke", 2002, "team"),
+                 ("grant", 2004, "team"), ("revoke", 2006, "ops"), ("grant", 2002, "team")]
+        writer = srv.client(2001)
+        for i, (what, uid, space) in enumerate(steps):
+            if what == "grant":
+                srv.grant(uid, space, "read")
+            else:
+                srv.revoke(uid, space)
+            for k in range(4 + i):        # page writes after the change, past one page of rows
+                writer.tool("memory_write_page", dict(
+                    ab.page_entry(sc.path_of("team", f"x{i}{k}"), {"kind": "fact"}),
+                    workspace=ab.WORKSPACE, project="team"))
+            got = audit.read()
+            self.assertIsNotNone(got, (what, uid, space))
+            want = listing.read()
+            self.assertEqual({p: g for p, g in got[0].items() if g},
+                             {p: g for p, g in want[0].items() if g}, (what, uid, space))
+            self.assertIsNone(audit.read())
+        self.assertGreater(audit.counts["audit_reads"], 2 * len(steps))   # it paged
+        self.assertEqual(audit.counts["project_reads"], len(steps))
+        self.assertEqual(audit.counts["listing_reads"], 1)
 
 
 class SidecarPure(unittest.TestCase):

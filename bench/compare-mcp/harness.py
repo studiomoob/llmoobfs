@@ -110,6 +110,9 @@ def parse(argv):
                    "back end's state (indexes, collection), on another filesystem than --lower")
     r.add_argument("--qdrant", help="qdrant: the Qdrant server's binary")
     r.add_argument("--aim", help="aimemory-*: ai-memory's binary (the pinned release)")
+    r.add_argument("--aim-grant-source", choices=("audit", "listing"), default="audit",
+                   help="aimemory-moobfs*: the sidecar reads only what ai-memory's audit log "
+                   "says changed (default, journal 0409) or every grant each poll (journal 0398)")
     r.add_argument("--mcp-site", help="aimemory-moobfs: a site-packages directory with "
                    "bench/memory-frameworks/requirements-mcp.txt installed")
     r.add_argument("--out")

@@ -134,7 +134,8 @@ def print_plan(args):
       "none, maintenance off; " + ("its data directory in --state"
                                   if not is_moob(args.system) else
                                   "its wiki a MoobFS mount over --lower (domain_depth=2), the "
-                                  f"grant sidecar polling every {SIDECAR_POLL_MS:g} ms"))
+                                  f"grant sidecar polling every {SIDECAR_POLL_MS:g} ms, "
+                                  f"from the {args.aim_grant_source} route"))
     p(f"  reads: {READS[args.system]}")
     p(f"  processes: {args.agents} agents and {len(sc.UIDS)} probers (period "
       f"{args.probe_period_ms:g} ms, window {args.probe_window_s:g} s)"
@@ -472,7 +473,8 @@ def run(args, _server=None):
         if is_moob(system):
             os.environ["PYTHONPATH"] = os.pathsep.join(
                 [SRC] + [x for x in [os.environ.get("PYTHONPATH")] if x])
-            ns = types.SimpleNamespace(out=out, data_dir=aim.data, poll_ms=SIDECAR_POLL_MS)
+            ns = types.SimpleNamespace(out=out, data_dir=aim.data, poll_ms=SIDECAR_POLL_MS,
+                                       grant_source=args.aim_grant_source)
             side = aimemory_run.start_sidecar(ns, ctx.server)
             ctx.ws, ctx.projects = aimemory_run.project_dirs(ns)
             lower_ws = os.path.join(args.lower, os.path.basename(ctx.ws))
@@ -673,6 +675,7 @@ def _load(args, out, ctx, muts, scheds, pol, writes, oracle_all, say, harness, l
             "reads": READS[system], "embedding_provider": "none",
             "mcp_sdk": mcp_sdk_version(args.mcp_site) if uses_mcp(system) else None,
             "sidecar_poll_ms": SIDECAR_POLL_MS if is_moob(system) else None,
+            "sidecar_grant_source": args.aim_grant_source if is_moob(system) else None,
             "scale": args.scale, "series": args.overlay, "overlay": args.overlay,
             "seed": args.seed, "agents": len(scheds), "rate_per_agent": args.rate,
             "closed_loop": False, "open_loop": True, "duration_s": args.duration,

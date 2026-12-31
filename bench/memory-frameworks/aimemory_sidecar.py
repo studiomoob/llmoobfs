@@ -27,6 +27,10 @@ their own uids:
   `u:<uid>:r--` on each page (ACLs break the homogeneity rule: MoobFS leaves those files out of
   answers until they are gone). When the deny and allow sets are empty again the directory's
   ACL is removed (`setfacl -b`).
+  With `"grant_source": "audit"` (journal 0409) each poll reads only the audit-log rows newer
+  than the last one seen and, for each project a grant row names, that project's grants
+  (AuditSource); the default, `"listing"`, reads every grant each poll. Both are root-only in
+  3.8.4.
 
 Its lag after each write and each grant is a window charged to MoobFS (ADR-0064 section 4).
 Every action is logged as a JSON line with CLOCK_MONOTONIC and CLOCK_REALTIME stamps.
@@ -34,7 +38,8 @@ Every action is logged as a JSON line with CLOCK_MONOTONIC and CLOCK_REALTIME st
     aimemory_sidecar.py CONFIG.json LOG.jsonl
 
 CONFIG: {"wiki", "workspace", "url", "token_file", "poll_ms", "file_mode", "dir_mode",
-"users": {name: uid}, "projects": {name: {"gid": gid, "members": [uid...], "open": bool}}}
+"users": {name: uid}, "projects": {name: {"gid": gid, "members": [uid...], "open": bool}},
+"grant_source": "listing"|"audit"}
 
 On start it waits until every configured project has its directory, mirrors everything once,
 prints "SIDECAR ready" and then follows inotify events and the grants until SIGTERM. Linux,
@@ -137,6 +142,105 @@ def granted_by_project(listing, workspace, users):
         if g.get("workspace") == workspace and g.get("username") in users:
             everywhere.add(users[g["username"]])
     return out, everywhere
+
+
+# ---- where the grants come from -----------------------------------------------------------------
+GRANT_OPS = ("grant_access", "revoke_access", "set_project_access")
+WORKSPACE_GRANT_OPS = ("grant_workspace_access", "revoke_workspace_access")
+AUDIT_PAGE = 50                   # rows a request; ai-memory clamps to 1..200
+
+
+class ListingSource:
+    """Every poll reads the whole grant listing, GET /admin/projects/grants (journal 0398)."""
+
+    name = "listing"
+
+    def __init__(self, client, workspace, users):
+        self.c, self.ws, self.users = client, workspace, users
+        self.counts = {"listing_reads": 0}
+
+    def read(self):
+        """(granted {project: {uid}}, everywhere {uid}), or None when nothing changed."""
+        self.counts["listing_reads"] += 1
+        return granted_by_project(self.c.admin("GET", "/admin/projects/grants"), self.ws,
+                                  self.users)
+
+
+class AuditSource:
+    """Every poll reads only what changed (the maintainer's decision of 2026-12-31, journal
+    0409): the rows of ai-memory's audit log newer than the last one seen,
+    GET /admin/audit-log?workspace=W (newest first, a before_id cursor; every grant, revocation
+    and access change writes a row, crates/ai-memory-store/src/grants.rs), then the grants of
+    each project that a grant row names (GET /admin/projects/grants?workspace=W&project=P); a
+    workspace grant row, or the first poll, reads the whole listing. The rows carry the
+    project's name but the user's id, not its name, which is why the project's grants are read
+    again rather than applied from the row. Root-only, like the listing."""
+
+    name = "audit"
+
+    def __init__(self, client, workspace, users, page=AUDIT_PAGE):
+        self.c, self.ws, self.users, self.page = client, workspace, users, page
+        self.last = None                  # the newest audit row id applied
+        self.granted, self.everywhere = {}, set()
+        self.counts = {"listing_reads": 0, "audit_reads": 0, "audit_rows": 0,
+                       "project_reads": 0}
+
+    def _rows_after(self, last):
+        """The audit rows with id > last, newest first, paging with before_id."""
+        out, before = [], None
+        while True:
+            q = f"/admin/audit-log?workspace={_q(self.ws)}&limit={self.page}"
+            if before is not None:
+                q += f"&before_id={before}"
+            self.counts["audit_reads"] += 1
+            rows = self.c.admin("GET", q).get("events", [])
+            new = [r for r in rows if last is None or r["id"] > last]
+            out += new
+            if last is None or len(new) < len(rows) or len(rows) < self.page:
+                return out
+            before = rows[-1]["id"]
+
+    def read(self):
+        if self.last is None:
+            head = self._rows_after(None)[:1]     # the newest row before the listing
+            self.counts["listing_reads"] += 1
+            self.granted, self.everywhere = granted_by_project(
+                self.c.admin("GET", "/admin/projects/grants"), self.ws, self.users)
+            self.last = head[0]["id"] if head else 0
+            return self.granted, self.everywhere
+        rows = self._rows_after(self.last)
+        if not rows:
+            return None
+        self.counts["audit_rows"] += len(rows)
+        self.last = max(r["id"] for r in rows)
+        ops = {r["op"] for r in rows}
+        if ops & set(WORKSPACE_GRANT_OPS):
+            self.counts["listing_reads"] += 1
+            self.granted, self.everywhere = granted_by_project(
+                self.c.admin("GET", "/admin/projects/grants"), self.ws, self.users)
+            return self.granted, self.everywhere
+        changed = sorted({r["project"] for r in rows
+                          if r["op"] in GRANT_OPS and r.get("project")})
+        if not changed:
+            return None
+        for project in changed:
+            self.counts["project_reads"] += 1
+            g, _ = granted_by_project(self.c.admin(
+                "GET", f"/admin/projects/grants?workspace={_q(self.ws)}&project={_q(project)}"),
+                self.ws, self.users)
+            self.granted[project] = g.get(project, set())
+        return self.granted, self.everywhere
+
+
+def _q(v):
+    import urllib.parse
+    return urllib.parse.quote(v, safe="")
+
+
+def grant_source(cfg, client):
+    kind = cfg.get("grant_source", "listing")
+    cls = {"listing": ListingSource, "audit": AuditSource}[kind]
+    return cls(client, cfg["workspace"], cfg["users"])
 
 
 # ---- the sidecar -------------------------------------------------------------------------------
@@ -267,12 +371,13 @@ class Sidecar:
         with open(self.cfg["token_file"]) as f:
             root = Client(self.cfg["url"], f.read().strip(), timeout=10)
         period = self.cfg.get("poll_ms", 50) / 1000.0
+        self.source = grant_source(self.cfg, root)
         while not self.stop:
             t = time.monotonic()
             try:
-                listing = root.admin("GET", "/admin/projects/grants")
-                self.apply_grants(*granted_by_project(listing, self.cfg["workspace"],
-                                                      self.users))
+                got = self.source.read()
+                if got is not None:
+                    self.apply_grants(*got)
                 self.counts["polls"] += 1
             except Exception as e:      # counted and logged; the next poll retries
                 self.counts["poll_errors"] += 1
@@ -353,6 +458,9 @@ class Sidecar:
                     self.counts["page_errors"] += 1   # replaced or removed before we got to it
         self.stop = True
         poller.join(timeout=2)
+        src = getattr(self, "source", None)
+        if src is not None:
+            self.counts.update(src.counts, grant_source=src.name)
         print("SIDECAR " + json.dumps(self.counts), flush=True)
 
 
