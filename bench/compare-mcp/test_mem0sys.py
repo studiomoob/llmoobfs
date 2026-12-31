@@ -225,6 +225,7 @@ class StandinRun(unittest.TestCase):
                 self.assertEqual(info["framework"], "mem0")
                 self.assertEqual(info["oracle_policy_disagreements"], 0)
                 self.assertEqual(info["events_lost"], [])
+                self.assertEqual(info["children_ready"], len(sc.UIDS) + 4)   # probers, agents
                 self.assertEqual((s["leaks"], s["misses"]), (0, 0), series)
                 self.assertGreater(s["calls"], 0)
                 self.assertGreater(s["probes"], 0)

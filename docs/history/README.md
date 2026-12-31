@@ -422,5 +422,6 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0400 — E2, second batch: the AI review pass on pull requests 286 and 287; the verifier confirms F1 to F4 and checks their fixes; 287 has no finding](0400-e2-batch2-pr286-pr287.md)
 - [0411 — Sixty-five commits merged with dependabot's sign-off instead of the maintainer's; the maintainer certifies them; check-signoff refuses a bot's sign-off on others' commits](0411-dependabot-signoff-on-maintainer-commits.md)
 
+- [0407 — mem0 in the comparison harness: `mem0-app`, `mem0-moobfs-post` (default) and `mem0-moobfs-pre`, one process per agent, a fresh Qdrant server per run, a guest smoke; the hybrid's two-step write tested; mem0's ranking run offline with pinned models](0407-mem0-in-the-comparison-harness.md)
 - [0408 — Letta Code's memory in the comparison harness: `letta-plain` and `letta-moobfs` on the shared open-loop body, one watcher per writing user, writes by rename, a freshness probe of one memory's description; a guest smoke](0408-letta-in-the-comparison-harness.md)
 - [0409 — ai-memory in the comparison harness: `aimemory-own`, `aimemory-moobfs` (option C, reads over MCP on stdio with a pinned SDK) and `aimemory-moobfs-inproc`; a guest smoke with no leak; no grant notification in ai-memory 3.8.4](0409-aimemory-in-the-harness.md)

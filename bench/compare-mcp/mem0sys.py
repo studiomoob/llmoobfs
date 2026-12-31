@@ -409,10 +409,20 @@ def open_backend(system, state, root=None, role="x", uid=None):
 
 
 # ---- children ------------------------------------------------------------------------------
-def run_agent(system, state, root, uid, schedule, t0, out_path):
-    """Forked child: the agent's open-loop schedule (latency from the scheduled start)."""
+def signal_ready(ready_fd):
+    os.write(ready_fd, b"r")
+    os.close(ready_fd)
+
+
+def run_agent(system, state, root, uid, schedule, t0_fd, ready_fd, out_path):
+    """Forked child: the agent's open-loop schedule (latency from the scheduled start). The
+    clock starts only when every child has its Memory: this one says it is ready, then reads
+    t0 from t0_fd."""
     log = JsonLines(out_path)
     o = open_backend(system, state, root, f"agent{uid}", None if is_app(system) else uid)
+    signal_ready(ready_fd)
+    t0 = int(os.read(t0_fd, 64).decode())
+    os.close(t0_fd)
     seen = []
     try:
         for t_off, req in schedule:
@@ -425,11 +435,13 @@ def run_agent(system, state, root, uid, schedule, t0, out_path):
         o.close()
 
 
-def run_prober(system, state, root, uid, cmd_fd, out_path, period_ns):
-    """Forked child: agents.probe_loop with the scenario's narrowest search for each event."""
+def run_prober(system, state, root, uid, cmd_fd, ready_fd, out_path, period_ns):
+    """Forked child: agents.probe_loop with the scenario's narrowest search for each event,
+    after saying it is ready (its Memory made)."""
     from agents import probe_loop
     log = JsonLines(out_path)
     o = open_backend(system, state, root, f"prober{uid}", None if is_app(system) else uid)
+    signal_ready(ready_fd)
     try:
         probe_loop(lambda a: o.backend.query(uid, a["req"]), uid, cmd_fd, log, period_ns)
     finally:
@@ -450,12 +462,20 @@ def gate_as(system, state, root, uid, reqs):
         o.close()
 
 
-def _first_memory(system, state):
-    """Forked child, as root: make one Memory, which creates mem0's collection (and its
-    payload indexes) once, before many processes would race to; then the app's setup."""
-    o = open_backend(system, state, None, "setup")
+def first_memory(system, state):
+    """In the harness's process, as root, before any fork: make one Memory, which creates
+    mem0's collection (and its payload indexes) once, before many processes would race to, and
+    imports what mem0 imports only when a Memory is made (its providers, the OpenAI and Qdrant
+    clients): in the guest the checkout and the venv are read over the host's shared
+    filesystem, and a child importing them itself took seconds (journal 0407). Then its
+    clients are closed, so no connection crosses a fork."""
+    o = open_backend(system, state, None, "setup")         # make_memory, then a search
     o.close()
-    return True
+    client = getattr(getattr(o.store, "vector_store", None), "client", None)
+    if client is None and hasattr(o.store, "m"):
+        client = getattr(getattr(o.store.m, "vector_store", None), "client", None)
+    if client is not None:
+        client.close()
 
 
 def _app_setup(system, state, mems):
@@ -559,7 +579,7 @@ def run(args):
         if system not in TEST_SYSTEMS:
             server = Server(args.qdrant, state, say)
             t = now_ns()
-            harness.fork_json(_first_memory, system, state)
+            first_memory(system, state)
             say(f"mem0's collection made in {(now_ns() - t) / 1e9:.2f} s")
         if is_app(system):
             t = now_ns()
@@ -639,29 +659,38 @@ def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harne
     period = int(args.probe_period_ms * 1e6)
     window = int(args.probe_window_s * 1e9)
     system = args.system
+    ready_r, ready_w = os.pipe()           # one byte from each child once its Memory is made
     for u in sc.UIDS:
         r, w = os.pipe()
         pid = os.fork()
         if pid == 0:
             os.close(w)
+            os.close(ready_r)
             for _, ww in pipes.values():
                 os.close(ww)
-            harness._child(run_prober, system, state, root, u, r,
+            harness._child(run_prober, system, state, root, u, r, ready_w,
                            os.path.join(out, "probes", f"{u}.jsonl"), period)
         os.close(r)
         pids[f"prober{u}"] = pid
         pipes[u] = (pid, w)
-    t0 = now_ns() + 2 * 10**9
-    agent_pids = {}
+    agent_pids, t0_pipes = {}, {}
     for u, sched in scheds.items():
+        tr, tw = os.pipe()
         pid = os.fork()
         if pid == 0:
+            os.close(tw)
+            os.close(ready_r)
             for _, ww in pipes.values():
                 os.close(ww)
-            harness._child(run_agent, system, state, root, u, sched, t0,
+            for ww in t0_pipes.values():
+                os.close(ww)
+            harness._child(run_agent, system, state, root, u, sched, tr, ready_w,
                            os.path.join(out, "agents", f"{u}.jsonl"))
+        os.close(tr)
         agent_pids[u] = pid
         pids[f"agent{u}"] = pid
+        t0_pipes[u] = tw
+    os.close(ready_w)
     pids["mutator"] = os.getpid()
     if server is not None:
         pids["daemon-qdrant"] = server.proc.pid
@@ -679,7 +708,23 @@ def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harne
                            root, stop_r)
         os.close(stop_r)
     mo = open_backend(system, state, None, "mutator") if is_app(system) else None
-    say(f"load starts at t0={t0}: {len(scheds)} agents, {len(muts)} events")
+    t = now_ns()
+    want, got = len(sc.UIDS) + len(scheds), b""
+    while len(got) < want:
+        b = os.read(ready_r, want)
+        if not b:
+            break                          # a child ended before it was ready
+        got += b
+    os.close(ready_r)
+    ready_s = (now_ns() - t) / 1e9
+    t0 = now_ns() + 10**9
+    for tw in t0_pipes.values():
+        os.write(tw, str(t0).encode())
+        os.close(tw)
+    if len(got) < want:
+        say(f"only {len(got)} of {want} children became ready; the load runs without the rest")
+    say(f"load starts at t0={t0}: {len(scheds)} agents, {len(muts)} events; children ready "
+        f"{ready_s:.2f} s after the forks")
     lost = []
 
     def notify(uid, ev):
@@ -731,7 +776,8 @@ def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harne
             "planned_mutations": len(muts), "probe_events": n_events, "events_lost": lost,
             "oracle": "policy" if is_app(system) else "lower kernel",
             "oracle_policy_disagreements": disagreements,
-            "uname": " ".join(os.uname()), "python": sys.version.split()[0]}
+            "uname": " ".join(os.uname()), "python": sys.version.split()[0],
+            "children_ready_s": ready_s, "children_ready": len(got)}
     with open(os.path.join(out, "run.json"), "w") as f:
         json.dump(info, f, indent=1, sort_keys=True)
     say(f"load ended after {(t_end - t0) / 1e9:.1f} s; probers drained")
