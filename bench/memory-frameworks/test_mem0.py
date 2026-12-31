@@ -218,6 +218,151 @@ class HybridOnADirectory(unittest.TestCase):
         self.assertEqual(h.search("team", {"kind": "fact"}, 10), [])
 
 
+class _Match:
+    def __init__(self, path):
+        self.path = path
+
+
+class PlainDomain:
+    """Stands in for moobfs.Domain on a plain directory, where user extended attributes may not
+    exist (macOS): query(*terms) names the files whose JSON value matches every v.<field> ==
+    term. The hybrid's logic only; permission is the guest smoke's."""
+
+    def __init__(self, d):
+        self.d = d
+
+    def query(self, *terms):
+        for name in sorted(os.listdir(self.d)):
+            with open(os.path.join(self.d, name)) as f:
+                v = json.load(f)["value"]
+            if all(v.get(t[0][len("v."):]) == t[2] for t in terms):
+                yield _Match(name)
+
+
+def plain_publish(d, name, data, attrs, domain=None, replace=False):
+    with open(os.path.join(d, name), "wb") as f:
+        f.write(data)
+
+
+@contextlib.contextmanager
+def file_layer(real):
+    """The hybrid's file side: moobfs.publish and moobfs.Domain where user extended attributes
+    work (real), plain files and PlainDomain elsewhere."""
+    if real:
+        yield
+        return
+    saved = (mh.publish, getattr(mh, "Domain", None), getattr(mh, "Term", None))
+    mh.publish, mh.Domain, mh.Term = plain_publish, PlainDomain, lambda *a: a
+    try:
+        yield
+    finally:
+        mh.publish, mh.Domain, mh.Term = saved
+
+
+class Crash(Exception):
+    pass
+
+
+class TwoStepRecovery(unittest.TestCase):
+    """The hybrid's write is two steps, mem0 then the file (a forget: the file, then mem0), and
+    not atomic (journal 0401, Limitations). A crash between them, or a point lost by mem0,
+    leaves a vector without a file or a file without a vector; both must be invisible on both
+    read paths, to search and to get (journal 0407). Tests only: no change to the hybrid."""
+
+    V = {"kind": "fact", "topic": "storage", "importance": 2, "writer": "u1"}
+
+    def layers(self):
+        out = [False]
+        if xattrs_work() and mh.IMPORT_ERROR is None:
+            out.append(True)
+        return out
+
+    def setup_space(self, real):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        os.mkdir(os.path.join(root, "team"))
+        m = FakeMemory()
+        with file_layer(real):
+            mh.Hybrid(root, "post", m).create("team/m0002.json", dict(self.V, text="control"))
+        return root, m
+
+    def assert_invisible(self, root, m, real, path="team/m0001.json"):
+        with file_layer(real):
+            for mode in ("post", "pre"):
+                h = mh.Hybrid(root, mode, m)
+                self.assertEqual(h.search("team", {"kind": "fact"}, 10), ["team/m0002.json"],
+                                 (mode, real))
+                self.assertEqual(h.search("team", {"kind": "fact", "topic": "storage"}, 10),
+                                 ["team/m0002.json"], (mode, real))
+                self.assertEqual(h.get(path), "ENOENT", (mode, real))
+                self.assertIsNone(h.get("team/m0002.json"), (mode, real))
+
+    def test_vector_without_file_after_a_crashed_create(self):
+        for real in self.layers():
+            root, m = self.setup_space(real)
+
+            def crash(*a, **k):
+                raise Crash()
+            with file_layer(real):
+                saved, mh.publish = mh.publish, crash
+                try:
+                    with self.assertRaises(Crash):
+                        mh.Hybrid(root, "post", m).create("team/m0001.json",
+                                                          dict(self.V, text="lost"))
+                finally:
+                    mh.publish = saved
+            self.assertEqual(len(m.points), 2)                    # the point stayed
+            self.assertFalse(os.path.exists(os.path.join(root, "team", "m0001.json")))
+            self.assert_invisible(root, m, real)
+
+    def test_vector_without_file_after_a_crashed_forget(self):
+        for real in self.layers():
+            root, m = self.setup_space(real)
+            with file_layer(real):
+                h = mh.Hybrid(root, "post", m)
+                h.create("team/m0001.json", dict(self.V, text="gone"))
+
+                def crash(mid):
+                    raise Crash()
+                saved, m.delete = m.delete, crash
+                try:
+                    with self.assertRaises(Crash):
+                        h.forget("team/m0001.json")
+                finally:
+                    m.delete = saved
+            self.assertEqual(len(m.points), 2)
+            self.assert_invisible(root, m, real)
+
+    def test_file_without_vector(self):
+        for real in self.layers():
+            root, m = self.setup_space(real)
+            with file_layer(real):
+                meta = mh.Hybrid(root, "post", m).create("team/m0001.json",
+                                                         dict(self.V, text="orphan"))
+            del m.points[meta["mem0_id"]]                         # mem0 lost the point
+            self.assertTrue(os.path.exists(os.path.join(root, "team", "m0001.json")))
+            self.assert_invisible(root, m, real)
+
+    @unittest.expectedFailure
+    def test_retry_after_a_crashed_create_names_the_memory_once(self):
+        """Known defect (journal 0407): the orphan point of a crashed create keeps its key, so
+        after the create is retried mem0 returns two points for one file and both read paths
+        name it twice. Expected to fail until the hybrid removes or ignores the orphan."""
+        root, m = self.setup_space(False)
+        with file_layer(False):
+            saved, mh.publish = mh.publish, lambda *a, **k: (_ for _ in ()).throw(Crash())
+            try:
+                with self.assertRaises(Crash):
+                    mh.Hybrid(root, "post", m).create("team/m0001.json",
+                                                      dict(self.V, text="x"))
+            finally:
+                mh.publish = saved
+            mh.Hybrid(root, "post", m).create("team/m0001.json", dict(self.V, text="x"))
+            for mode in ("post", "pre"):
+                got = mh.Hybrid(root, mode, m).search("team", {"kind": "fact"}, 10)
+                self.assertEqual(sorted(got), ["team/m0001.json", "team/m0002.json"], mode)
+
+
 @unittest.skipUnless(os.environ.get("MEM0FW_QDRANT") and xattrs_work()
                      and mh.IMPORT_ERROR is None,
                      "needs mem0, a Qdrant server (MEM0FW_QDRANT=host:port, MEM0FW_QDRANT_KEY)"
