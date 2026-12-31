@@ -146,7 +146,8 @@ def print_plan(args):
     p("  would write: aim-init.log aim-serve.log attrs.json initial.json gate.json run.json "
       "agents/<uid>.jsonl probes/<uid>.jsonl mutations.jsonl judgement.json leaks.jsonl "
       "misses.jsonl windows.jsonl rec/<system>/ resources.jsonl"
-      + (" sidecar.json sidecar.jsonl sidecar.out mcp/ (aimemory-moobfs)" if is_moob(args.system) else ""))
+      + (" sidecar.json sidecar.jsonl sidecar.out mcp/ (aimemory-moobfs)"
+         if is_moob(args.system) else ""))
     p("  dry run: nothing written, nothing mounted, no process started")
 
 
