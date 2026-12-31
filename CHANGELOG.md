@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **Letta Code's memory in the comparison harness** (ADR-0061 and ADR-0064, roadmap E17,
+  journal 0408; exploratory). `bench/compare-mcp/` gains the systems `letta-plain` (memfs-v2
+  files on ext4, searched Letta's way) and `letta-moobfs` (the same files on MoobFS, one
+  `QUERY2` per space), on the open-loop body the LangGraph systems use (`langgraphsys._load`
+  takes the systems' module; `letta_run.py`'s own copy of the open loop and its smoke scripts
+  are removed). The maintainer's decisions of 2026-12-30 are implemented: one
+  `letta_watch.py` per writing user, running as that user and updating only the files it may
+  write; the adapter's Letta parser checked on the watchers' path; the mutator writing by
+  rename (`--letta-write`, keeping mode and ACL), and a freshness probe that reads only the
+  changed memory's description every 2 ms (`--fresh-period-ms`; on MoobFS its attribute through
+  the mount). Git's checkout, read in `entry.c`, unlinks and recreates a file rather than
+  renaming one; journal 0399's sentence is corrected. A guest smoke at S1, one repetition per
+  series: no leak, no revocation window, MoobFS's misses as in journal 0399, and every update
+  named at its first probe on both back ends (the watchers set the new inode's attributes about
+  0.5 ms after the write returned, before the probers were told). Letta Code itself and Letta
+  Cloud are not run.
+
 - **Roadmap: the memory-framework series' gaps, and ADR-0067 proposed** (journal 0406;
   documentation only). `ROADMAP.md` gains seven proposed items from ADR-0064's series: E19, a
   batch check of candidates for hybrid stores ([ADR-0067](docs/decisions/0067-batch-check-of-candidates.md),

@@ -15,7 +15,9 @@ exploratory until that review. Phase 4 (journal
 §6 (c)). The memory-framework series of ADR-0064 runs here too (journal
 [0397](../../docs/history/0397-judge-straddling-probes-and-langgraph-in-the-harness.md), ADR-0064
 §6): `langgraph-sqlite`, `langgraph-postgres` and `langgraph-moobfs`, with the scenario of
-`bench/memory-frameworks/`. Every result so far is exploratory: one repetition, no claimed difference. Standard
+`bench/memory-frameworks/`. Letta Code's memory joins them (journal
+[0408](../../docs/history/0408-letta-in-the-comparison-harness.md)): `letta-plain` and
+`letta-moobfs`. Every result so far is exploratory: one repetition, no claimed difference. Standard
 library only (with `sqlite3` and `ctypes`), plus the project's Python library (`python/src`) for
 `moobfs` and the Qdrant server for `qdrant`.
 
@@ -37,6 +39,8 @@ library only (with `sqlite3` and `ctypes`), plus the project's Python library (`
 | `test_harness.py` | offline tests: overlay, schedules, mutation plan, encodings, the judge on a synthetic run, the export, `--dry-run`; the POSIX rule against a model, the SQL queries against a reference, the broker's refusal, event parsing; on Linux, the per-user follower on a scratch tree |
 | `langgraphsys.py` | the `langgraph-*` systems (journal 0397): the scenario's memories, events and searches from `bench/memory-frameworks/scenario.py`; one store per agent and prober process (`SqliteStore`, one `PostgresStore` connection each, or `MoobStore` as the agent's uid); the mutator through `lg_backends` (the app's tables in the store, or MoobFS helpers per uid); the gate against the scenario's policy; `judge --policy` |
 | `test_langgraph.py` | offline tests of the `langgraph-*` systems: the app's rule against the policy through the whole plan, refusals, `--dry-run`, and whole runs of `langgraph-standin` (several processes on one standard-library `sqlite3` file, no LangGraph), judged against both oracles |
+| `lettasys.py` | the `letta-*` systems (journal 0408): the scenario as Letta Code memfs-v2 files (`bench/memory-frameworks/letta_backends.py`); each agent and prober a process of its uid (`LettaClient`: Letta's walk on plain, `QUERY2` on MoobFS); per user a search prober and a freshness prober (one memory's description); one `letta_watch.py` per writing user on MoobFS; writes by rename or in place; the open-loop body of `langgraphsys.py` (`_load`, `run_mutator`); `judge --policy` |
+| `test_letta_harness.py` | offline tests of the `letta-*` systems: the routing of events, the stand-in's policy snapshot through the whole plan, the write by rename, the watcher's skip of files it may not write, refusals, `--dry-run`, and whole runs of `letta-standin` in both series and both write modes, judged against both oracles |
 | `test_qdrant.py` | offline tests of `qdrant` against a stand-in for Qdrant's REST API: the gate's queries for every user in both overlays against an independent model, ties of Q3's order, paging, refusals, the API key, a negative check without the reader condition; on Linux, the broker's `SO_PEERCRED` and the sync agent on a scratch tree |
 | `host-smoke.sh`, `guest-smoke.sh` | a smoke run at S1 in a virtme-ng guest on the test host |
 
@@ -47,6 +51,7 @@ Offline, anywhere:
 ```sh
 python3 -I bench/compare-mcp/test_harness.py
 python3 -I bench/compare-mcp/test_langgraph.py
+python3 -I bench/compare-mcp/test_letta_harness.py
 cc -O2 -o /tmp/gen bench/gen.c -lm
 python3 -I bench/compare-mcp/harness.py run --system moobfs --scale S1 --gen /tmp/gen \
     --agents 8 --duration 30 --dry-run
@@ -98,6 +103,21 @@ CMCP_PY=VENV/bin/python CMCP_ARGS="$LG --overlay realistic" \
 python3 -I bench/compare-mcp/harness.py judge --policy POLICY_COPY ~/cmcp/lg/run-langgraph-moobfs
 ```
 
+The `letta-*` systems (journal 0408) take the same scale and series as `langgraph-*`, and the
+standard library's Python (Letta Code is not run: its layout and selection are ported,
+`bench/memory-frameworks/letta_select.py`). Both need root on Linux; `letta-plain` writes its
+tree on `--lower` and searches it Letta's way, `letta-moobfs` mounts the layer on `--mount`.
+`--letta-write rename|inplace` (default rename, the maintainer's decision for the campaign) and
+`--fresh-period-ms` (default 2) are theirs. The smoke of journal 0408:
+
+```sh
+LT="--agents 8 --rate 5 --mut-rate 2 --duration 20 --probe-period-ms 10 --probe-window-s 2 \
+    --fresh-period-ms 2 --letta-write rename --gate report"
+CMCP_ARGS="$LT --overlay contract" \
+    sh bench/compare-mcp/host-smoke.sh ~/e13/kcache/linux-7.3.4 ~/h-letta/out-contract letta-plain letta-moobfs
+python3 -I bench/compare-mcp/harness.py judge --policy POLICY_COPY ~/h-letta/out-contract/run-letta-moobfs
+```
+
 `qdrant` takes `--qdrant BINARY` (the Qdrant server; `CMCP_QDRANT` for `host-smoke.sh`) and
 `--state NEW_DIR`, on another filesystem than `--lower` (`guest-smoke.sh` uses the guest's
 `/tmp`), and needs `CONFIG_FANOTIFY=y` in the guest kernel; its counters go to `backend.json`.
@@ -146,6 +166,15 @@ directory).
   several writers, which the homogeneity rule leaves out, ADR-0063). `langgraph-inmemory` is
   not here: `InMemoryStore` cannot be shared by processes, and stays in
   `bench/memory-frameworks/openloop.py`.
+- For the `letta-*` systems the oracle is the lower kernel on both (a local Letta agent's
+  memory is its user's files), and `judge --policy` judges a copy against the scenario's policy.
+  Revocations and grants are probed with the narrowest search; an update is probed by reading
+  only that memory's description as the user (on MoobFS the adapter's attribute through the
+  mount, on plain the file's front matter), every `--fresh-period-ms`, in
+  `probes/<uid>.attr.jsonl`: its fresh window is the watcher's delay plus the probe's period.
+  On MoobFS the attributes are kept by one watcher per writing user, running as that user
+  (`watchers/<uid>.jsonl`, counts in `run.json`); a write by rename gives the file a new inode
+  without attributes until its writer's watcher sets them.
 - For `qdrant` the windows measure the sync agent's delay from a change's return to Qdrant's
   acknowledgement of the update (`wait=true`); the agents go through the broker, which asks
   Qdrant with the caller's uid in every filter.

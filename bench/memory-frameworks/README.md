@@ -25,11 +25,11 @@ exploratory.
 | `host-smoke.sh`, `guest-smoke.sh` | A smoke of the MoobFS back end in a virtme-ng guest. |
 | `config-langgraph.md` | The LangGraph configuration page: versions, and the document behind each choice. |
 | `letta_select.py` | Phase 2 (journal 0399): Letta Code's memfs-v2 selection, read at letta-code v0.34.130 (commit and source hashes in `PIN`) and ported: front matter, the format, what the system prompt reads, the Memory tool's listing, and the scenario's searches done Letta's way. |
-| `letta_backends.py`, `letta_helper.py` | The scenario as memfs-v2 files (`<space>/notes/<key>.md`) and its two back ends, plain ext4 and MoobFS, one helper per uid; an in-process stand-in for the offline tests. |
-| `letta_watch.py` | The watcher that keeps the Letta adapter's attributes (`bench/agent-trials/letta_adapter.py`, extended to memfs-v2) fresh, from inotify, or by polling. |
-| `letta_run.py` | `plan --dry-run`, `run` (the open loop of `openloop.py` with Letta's back ends and the watcher), `repolicy`. |
+| `letta_backends.py`, `letta_helper.py` | The scenario as memfs-v2 files (`<space>/notes/<key>.md`) and its two back ends, plain ext4 and MoobFS: the mutator's helpers, one per uid, writing in place or by rename; the harness's per-process client (`LettaClient`) and its offline stand-in (journal 0408). |
+| `letta_watch.py` | The watcher that keeps the Letta adapter's attributes (`bench/agent-trials/letta_adapter.py`, extended to memfs-v2) fresh, from inotify, or by polling; with `--as-uid`, one per writing user, updating only the files that user may write (journal 0408). |
+| `letta_run.py` | `plan --dry-run` and `repolicy`. Runs are the harness's systems `letta-plain` and `letta-moobfs` since journal 0408 (`bench/compare-mcp/lettasys.py`); its own open loop is gone. |
 | `config-letta.md` | The Letta Code configuration page: the pin, the layout, the shared-directory choice, one watcher per writing user, and the document behind each choice. |
-| `test_letta.py`, `letta_host_smoke.sh`, `letta_guest_smoke.sh` | Offline tests of the Letta series; its guest smoke, both back ends in one guest. |
+| `test_letta.py` | Offline tests of the Letta series. Its guest smoke scripts of journal 0399 were removed in journal 0408; the harness's `host-smoke.sh` runs it. |
 | `aimemory_run.py`, `aimemory_backends.py`, `aimemory_client.py`, `aimemory_helper.py`, `aimemory_sidecar.py`, `aimemory-host.sh`, `aimemory-guest.sh`, `test_aimemory.py`, `config-aimemory.md` | Phase 3 (journal 0398): ai-memory's own server, unchanged, with its default back end, option C (writes through the server; a grant sidecar mirrors project grants into groups and ACLs and page fields into typed attributes; agents read through `moobfs.mcp`'s tool code as their uids) and option A once (the server's wiki on the mount, a transparency check). `config-aimemory.md` is its configuration page. |
 
 ## Running
@@ -121,11 +121,17 @@ Letta Code is not run: its layout and selection are read from the pinned release
 memory is its user's files. **plain** searches Letta's way (list, open and read every file,
 parse); **moobfs** asks one `QUERY2` per space, on attributes that `letta_watch.py` keeps fresh.
 
+Since journal 0408 the series runs in ADR-0061's harness, systems `letta-plain` and
+`letta-moobfs` (`bench/compare-mcp/lettasys.py`, commands in `bench/compare-mcp/README.md`):
+one process per agent and prober, one watcher per writing user running as that user, the
+mutator writing by rename (or in place), and a freshness probe that reads only the changed
+memory's description every 2 ms. `letta_run.py run` (journal 0399's threads in one process,
+a copy of `openloop.run`'s body) was removed.
+
 ```sh
 python3 -s -B -m unittest discover -s bench/memory-frameworks -p 'test_letta.py'
 python3 -I bench/memory-frameworks/letta_run.py plan --series realistic --scale S1 --dry-run
-python3 -I bench/memory-frameworks/letta_run.py run --backend inproc-index --root TMP --poll-ms 20 OUT
-sh bench/memory-frameworks/letta_host_smoke.sh ~/e13/kcache/linux-7.3.4 ~/letta/smoke1   # test host
+python3 -I bench/compare-mcp/harness.py run --system letta-moobfs --scale S1 --overlay realistic --dry-run
 python3 -I bench/memory-frameworks/letta_run.py repolicy RUN RUN-policy
 ```
 

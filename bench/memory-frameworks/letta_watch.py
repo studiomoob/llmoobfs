@@ -3,7 +3,9 @@
 """A watcher that keeps the Letta adapter's attributes fresh (ADR-0064 phase 2, journal 0399).
 
 Letta Code writes its memory files in place (writeUtf8Text: fs.writeFile, at letta-code
-v0.34.130) and git writes a checkout by rename. Either way the file's typed attributes, set by
+v0.34.130), atomic writers rename a temporary file over the name, and git's checkout unlinks the
+old file and creates a new one (entry.c; journal 0399 said "by rename", corrected in journal
+0408). Either way the file's typed attributes, set by
 bench/agent-trials/letta_adapter.py from its front matter, are stale until someone sets them
 again. This watcher does that from inotify(7): one watch per directory below ROOT, and on
 IN_CLOSE_WRITE or IN_MOVED_TO of a .md file it calls the adapter's sync_file() for it. A new

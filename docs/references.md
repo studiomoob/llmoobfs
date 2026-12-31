@@ -3704,3 +3704,38 @@ was not re-read for this ADR.
   (the operator comparison at lines 579 to 590), read in `langgraph-checkpoint` 4.3.0 on the test host; the series pins
   4.4.2, which was not re-read. The documentation of `BaseStore.search`:
   https://docs.langchain.com/oss/python/langgraph/stores (through Context7).
+
+## 138. Letta Code's memory in the comparison harness: per-user watchers, writes by rename, a freshness probe of one attribute (ADR-0061, ADR-0064, journal 0408)
+
+Numbered 138 because the branches running at the same time take the numbers before it;
+renumber at rebase if needed. Read on 2026-12-31.
+
+- Git, <https://github.com/git/git>, `entry.c` at `master` `b8df996a24bc06948c56486b388fbc1434fcb18b`
+  (GPL-2.0): `checkout_entry_ca` unlinks an existing file ("We unlink the old file, to get the
+  new one with the right permissions"), then `create_file` opens the path with
+  `O_WRONLY | O_CREAT | O_EXCL` and mode 0666 or 0777 (less the umask); only `to_tempfile`
+  (`.merge_file_XXXXXX`, for diff tools) writes elsewhere. So a checkout or `git pull` does not
+  write by rename, as journal 0399 had said: it removes the name and creates a new inode, which
+  drops a per-file ACL. Why journal 0408 corrects that sentence and keeps the mode and ACL in its
+  write by rename.
+- rename(2), <https://man7.org/linux/man-pages/man2/rename.2.html>: replacing `newpath`
+  atomically, so no process sees it missing; the write-a-temporary-file-then-rename pattern of
+  atomic writers. inotify(7) (§131) reports it as `IN_MOVED_TO` on the target directory, which
+  `letta_watch.py` already handled.
+- acl(5), <https://man7.org/linux/man-pages/man5/acl.5.html>, and the guest kernel's
+  `fs/posix_acl.c` (Linux 7.3.4): an access ACL is the `system.posix_acl_access` attribute, which
+  an owner may copy onto another file with `setxattr`; how the write by rename keeps a shared
+  item's ACL.
+- Linux `xattr_permission` (`fs/xattr.c`, §131): reading a `user.*` attribute needs read
+  permission on the file, so the freshness probe, run as the agent's uid, also fails as soon as
+  the agent may not read the memory; writing one needs write permission, why each watcher skips
+  (and counts) the files its user may not write. `access(2)`,
+  <https://man7.org/linux/man-pages/man2/access.2.html>, for that check (real and effective
+  uid are the same after the watcher's `setuid`).
+- Python's `os.setgroups`, `os.setgid`, `os.setuid`, `os.getxattr`, `os.setxattr`,
+  <https://docs.python.org/3/library/os.html>: the watcher's change of user after its imports
+  (the test users cannot read the checkout), and the probe's and the write's attribute calls.
+- Inside the project: `bench/compare-mcp/langgraphsys.py` (journal 0397), whose `_load` and
+  `run_mutator` are the open-loop body the Letta systems share, `agents.probe_loop`, and
+  `judge.py` with the straddling rule of journal 0397; `bench/memory-frameworks/letta_watch.py`,
+  `letta_backends.py`, `letta_helper.py` and `letta_select.py` (journal 0399).
