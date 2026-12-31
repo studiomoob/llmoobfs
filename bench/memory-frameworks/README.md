@@ -206,7 +206,7 @@ python3 -I bench/memory-frameworks/mem0_rank_fetch.py ~/m0rank/cache       # net
 python3 -I bench/memory-frameworks/mem0_rank_fetch.py --check ~/m0rank/cache
 # offline from here; to show that nothing is fetched, run inside a user and network
 # namespace with loopback only (unshare -rn sh -c 'ip link set lo up; ...'):
-CMCP_PY=~/m0rank/venv/bin/python CMCP_QDRANT=QDRANT_BIN \
+CMCP_MEM=12G CMCP_PY=~/m0rank/venv/bin/python CMCP_QDRANT=QDRANT_BIN \
     CMCP_ARGS="--scale S1 --agents 8 --duration 20 --overlay contract --mem0-rank $HOME/m0rank/cache" \
     sh bench/compare-mcp/host-smoke.sh ~/e13/kcache/linux-7.3.4 ~/cmcp/m0rank mem0-moobfs-post
 ```

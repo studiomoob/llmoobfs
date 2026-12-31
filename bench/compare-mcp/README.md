@@ -162,7 +162,9 @@ needs a Python with `bench/memory-frameworks/requirements-mem0-rank.txt` and a c
 `mem0_rank_fetch.py` (see [`../memory-frameworks/README.md`](../memory-frameworks/README.md));
 `run.json` names the embedder and `ranking: true`. Each process then holds the models
 (about 390 MB resident), so 8 agents need about 10 GB in the guest; a 6 GB guest ran out of
-memory (journal 0407). The clock waits at most `MEM0FW_READY_TIMEOUT_S` (300 s) for the
+memory (journal 0407). Ranking runs therefore set `CMCP_MEM=12G` for `host-smoke.sh` (the
+maintainer's decision of 2026-12-31; the host has 15 GB, so start one only when no other guest
+is up); every other run keeps the default 6 GB. The clock waits at most `MEM0FW_READY_TIMEOUT_S` (300 s) for the
 children; `run.json`'s `children_ready` counts those that were ready:
 
 ```sh
