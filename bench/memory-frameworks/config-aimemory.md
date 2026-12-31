@@ -94,6 +94,21 @@ uid 2900 from a copy of the pinned binary, `AI_MEMORY_EMBEDDING_PROVIDER=none`,
 public space open and the others restricted, the sidecar polling every 50 ms; one mutation a
 second (other rates are refused).
 
+## Decided by the maintainer on 2026-12-31 (journal 0409)
+
+- Option C's revocation window is measured by `aimemory-moobfs-inproc`; `aimemory-moobfs`
+  (MCP on stdio) measures latency and the protocol's cost only.
+- The sidecar reads only what changed: `grant_source: audit` (the harness's default) polls
+  `GET /admin/audit-log?workspace=memfw` every 50 ms for rows newer than the last one seen, and
+  reads again the grants of each project a grant row names
+  (`GET /admin/projects/grants?workspace=&project=`); a workspace grant row reads the whole
+  listing. `grant_source: listing` (journal 0398's, `aimemory_run.py`'s default) reads every
+  grant each poll. Both routes are root-only in 3.8.4, so neither changes the earlier
+  limitation (the sidecar holds the root bearer; there is no read-only path to keep).
+- A notification of grant changes is asked of ai-memory upstream (drafted outside the
+  repository; the maintainer publishes it).
+- Runs of 60 s at one mutation a second.
+
 ## For review
 
 - Whether option C's sidecar should learn grant changes from a notification rather than a

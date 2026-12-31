@@ -359,6 +359,23 @@ scenario. The maintainer decided on 2026-12-30:
 
 The text above is left as accepted; this note supersedes the parts on Graphiti.
 
+## Dated note (2026-12-31): ai-memory in the campaign
+
+Journal [0409](../history/0409-aimemory-in-the-harness.md) moved ai-memory into ADR-0061's
+harness. The maintainer decided on 2026-12-31, for phase 5's campaign:
+
+1. Option C's revocation window is measured by `aimemory-moobfs-inproc` (reads through
+   `moobfs.mcp`'s tool code in process). `aimemory-moobfs` (reads over MCP on stdio) measures
+   latency and the protocol's cost only: its probes, about 6 ms each, come too late after a
+   revocation to resolve the window.
+2. The grant sidecar reads only what changed, from ai-memory's audit log, keeping the 50 ms
+   period (`grant_source: audit`); a notification is asked of ai-memory upstream (published by
+   the maintainer).
+3. ai-memory's runs last 60 s at one mutation a second, so that both series hold a membership
+   revocation.
+
+The text above is unchanged.
+
 ## Consequences
 
 - Accepted on 2026-12-29: roadmap item E17 moves from proposed to planned; phase 1 is next

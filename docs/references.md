@@ -3771,3 +3771,8 @@ Numbered 139 on 2026-12-31: the sections before it belong to other open branches
   `/admin/*` route); `crates/ai-memory-wiki/src/watcher.rs` (the `notify` crate watching the
   wiki for ai-memory's own reindexing, inbound only). A search of `crates/ai-memory-mcp/src`
   found no MCP notification (`notifications/`, `listChanged`, subscriptions).
+  For the sidecar's audit-log source (the maintainer's decision of 2026-12-31): the same
+  `admin.rs`, `handle_list_project_grants` (`GET /admin/projects/grants?workspace=&project=`:
+  one project's grants and its workspace's, `require_root`), and the rows' shape on the test
+  host's server (`id`, `at`, `op`, `workspace`, `project`, `page_path`, `author_username`,
+  `detail`; the user's id, not its name, in `detail`).

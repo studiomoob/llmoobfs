@@ -43,6 +43,10 @@ aimemory-moobfs-inproc`. The tree was the branch `claudiofp/aimemory-harness` at
 | realistic | `aimemory-moobfs` (MCP stdio) | 2359 | 16659 | 60 (36) | 0 | 0 | 0 | 59, **28**, **99.3**; **105** | 15, 0 | 0.9 / 15.1; 1.9 / 14.0 | 7.0 / 10.7; 6.6 | 0, 0 | 161, 57 |
 | realistic | `aimemory-moobfs-inproc` | 2359 | 27274 | 60 (36) | 0 | 0 | 0 | 59, **59**, **64.3** (median 53.8); 28 | 15, 0 | 2.1 / 10.5; 2.6 / 11.2 | 1.4 / 1.8; 1.2 | 0, 0 | 156, 57 |
 
+By the maintainer's decision of 2026-12-31 (journal 0409), **option C's revocation window is
+measured by `aimemory-moobfs-inproc`**; `aimemory-moobfs` measures latency and the cost of the
+MCP protocol only.
+
 Losses first:
 
 - **Option C's membership revocation is still the sidecar's poll.** When root revokes a member

@@ -15,7 +15,14 @@
   sidecar's 50 ms poll), which the probes over MCP, at about 6 ms a search, are too slow to
   resolve; the MCP framing cost about 5 ms a call in the guest. ai-memory 3.8.4 offers no
   notification of grant changes that could replace the poll (its sources read; not
-  implemented).
+  implemented). By the maintainer's decisions of 2026-12-31, option C's revocation window is
+  measured by `aimemory-moobfs-inproc` only, and the grant sidecar can read only what changed
+  from ai-memory's audit log (`grant_source: audit`, the harness's default; the full grant
+  listing each poll stays the option `listing`), with an offline test against the stand-in
+  and a negative round. A rerun of `aimemory-moobfs-inproc` with the audit source
+  (one repetition): no leak or miss; the sidecar's lag after the membership revocation 108 and
+  84 ms against 63 and 69 ms with the listing, the window's median 78 and 69 ms against 51 and
+  51 ms, with the probes themselves later too; not shorter here, cause not separated.
 
 - **Letta Code's memory in the comparison harness** (ADR-0061 and ADR-0064, roadmap E17,
   journal 0408; exploratory). `bench/compare-mcp/` gains the systems `letta-plain` (memfs-v2

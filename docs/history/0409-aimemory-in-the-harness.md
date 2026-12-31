@@ -1,7 +1,9 @@
 # 0409 — ai-memory in the comparison harness: `aimemory-own` and `aimemory-moobfs` (option C, reads over MCP on stdio with a pinned SDK), a guest smoke
 
 Started: 2026-12-31, 08:41 Brasília time. Ended: 2026-12-31, 10:46 Brasília time (both read from
-`TZ=America/Sao_Paulo date`). Recorded: calendar time of one subagent session, about 2 h 05 min, of
+`TZ=America/Sao_Paulo date`); continued after the maintainer's decisions from 11:00 to 11:44
+(the dated section below: about 44 min calendar time, of which 11 min the guest runs and
+about 9 min the wait for the lock). Recorded: calendar time of one subagent session, about 2 h 05 min, of
 which about 1 h 10 min were waits for the test host's shared VM lock and 36 min the guest runs; that
 is calendar time, not effort. Estimate: the move of a framework into E15's harness is part of
 ADR-0064's phase 5 preparation, M (one to three days); this work did the systems, the offline
@@ -198,6 +200,77 @@ find a leak in a 4 s run failed (no request fell in such an interval) and was re
 check that the inexpressible events change the policy's samples; the stdio client left its
 standard output open (closed in `close`).
 
+## Maintainer's decisions (2026-12-31)
+
+Taken on this journal's first report; recorded as a dated note in ADR-0064 and in
+`config-aimemory.md`.
+
+1. **Option C's revocation window in the campaign is measured by `aimemory-moobfs-inproc`.**
+   `aimemory-moobfs` (MCP on stdio) measures latency and the protocol's cost only. No new probe
+   code.
+2. **The sidecar reads only what changed**, from ai-memory's audit log, keeping the 50 ms
+   period; a notification is asked of ai-memory upstream (a draft written outside the
+   repository; the maintainer publishes it). The decision of 2026-12-30 (journal 0398), "the
+   sidecar reads only the grant listing, without the root bearer, if the API allows it",
+   does not conflict: the grant listing is root-only too, so there is no non-root path to
+   keep; the audit path becomes the harness's default and the listing stays an option
+   (`aimemory_run.py`'s default, so that journal 0398's runs keep their meaning).
+3. **60 s runs** for ai-memory at one mutation a second are accepted.
+4. The collector's counting of the MCP servers is the maintainer's, when the three harness
+   branches merge; not done here.
+
+## Dated section, 2026-12-31: the sidecar reads the audit log
+
+Continued at 11:00 Brasília time after the decisions above.
+
+- `aimemory_sidecar.py` gains two grant sources, chosen by the configuration's
+  `grant_source`. `ListingSource` is journal 0398's poll (every grant, each time).
+  `AuditSource` polls `GET /admin/audit-log?workspace=memfw&limit=50` and pages back with
+  `before_id` until it reaches the last row it applied; when a new row is a project grant
+  operation (`grant_access`, `revoke_access`, `set_project_access`) it reads that project's
+  grants again (`GET /admin/projects/grants?workspace=&project=`, which also returns the
+  workspace's grants); a workspace grant row, or the first poll, reads the whole listing. The
+  rows name the project but carry the user's id, not the user name, so the project's grants
+  are read again rather than applied from the row. When nothing changed, a poll is one request
+  that returns no new row. Its counters (`audit_reads`, `audit_rows`, `project_reads`,
+  `listing_reads`) go to the sidecar's summary.
+- `aimemory_run.py --grant-source listing|audit` (default `listing`); `harness.py
+  --aim-grant-source audit|listing` (default `audit`), recorded in `run.json`
+  (`sidecar_grant_source`).
+- `test_aimemory.py`: the stand-in serves the audit log (a row per grant change and per page
+  write, newest first, `before_id`, `limit`) and the grants of one project; the new test
+  `GrantSources` makes six grant changes, each followed by more page writes than one page of
+  rows (a page of 3 in the test), and checks after each that the audit source holds what the
+  whole listing holds, that it paged, and that an idle poll returns nothing.
+- **Negative rounds** (scratch copies, never committed): without the paging, and without
+  `revoke_access` among the grant operations, the test fails at the first change
+  (`AssertionError: unexpectedly None : ('revoke', 2004, 'team')`); with the code, it passes.
+  The first version of the test wrote the pages before each change, and the paging round
+  passed (the grant row was always on the first page); the test now writes them after.
+- **Against the real server**, on the test host outside a guest (ai-memory v3.8.4 as the
+  unprivileged user, S0 seeded): the audit log's rows are as read in the source (`id`, `op`,
+  `workspace`, `project`, `page_path`, `author_username`, `detail`; the access change's detail
+  is `{"previous":"restricted","mode":"open"}`); after a revocation, a grant and a revocation,
+  each followed by four page writes, the audit source equalled the listing (`HOSTCHK OK`). An
+  idle poll took 3.0 ms through the audit log against 2.0 ms for the whole listing of seven
+  projects; a poll that finds a change, 12.5 to 13.6 ms (with a page of 3; 50 in the sidecar).
+  At this scenario's size, reading only what changed is not cheaper per poll; it bounds the
+  work by the changes rather than by the number of grants.
+
+- **The rerun** ([`bench/results/2026-12-31-macmini-aimemory-audit-sidecar/`](../../bench/results/2026-12-31-macmini-aimemory-audit-sidecar/README.md)):
+  `aimemory-moobfs-inproc`, both series, the same settings as the first smoke with
+  `--aim-grant-source audit`, tree `2ffb707d`, under the shared VM lock from 11:31 to 11:42
+  Brasília time. No leak, no miss, no gate difference, no disagreement between the kernel and
+  the grants, no console BUG/WARNING/Oops. The sidecar's lag after the membership revocation
+  was 108 ms (contract) and 84 ms (realistic), against 63 and 69 ms with the listing; the
+  revocation window's median 78.2 and 68.7 ms (max 100.8 and 81.2), against 50.7 and 50.6 ms
+  (judged medians of the first smoke). The first probe after a revocation also came later
+  (median 37.1 and 27.7 ms, against 18.3 and 23.2), so the guest's load explains at least part
+  of it; with one revocation per series and one repetition, the source's own cost is not
+  separated from it. The audit source **did not shorten the window here**; its benefit is that
+  a poll's work follows the changes rather than the number of grants, which at this scenario's
+  size (about twenty grants) does not pay.
+
 ## Limitations
 
 - One repetition at S1, two guests, on a test host shared with other agents' work; nothing here
@@ -208,7 +281,8 @@ standard output open (closed in `close`).
   the in-process system can. Shorter windows would need more probers per user, or probes
   grouped by space (one search answers every event of that space), neither done here.
 - The collector does not count the MCP servers (children of the agents and probers): their CPU
-  and memory are missing from `resources`.
+  and memory are missing from `resources` (the maintainer adds the count when merging the three
+  harness branches, decision 4 above).
 - The runs last 60 s, not 20 s, so that both series hold a membership revocation at one
   mutation a second.
 - The gate starts one MCP server per user in turn (about 4.5 s each): the gate is slow over MCP,
@@ -223,8 +297,10 @@ standard output open (closed in `close`).
 
 - The maintainer's merge of the three framework branches of 2026-12-31 (additive conflicts in
   `harness.py`, the smoke scripts, the READMEs, ROADMAP E17 and the CHANGELOG).
-- Phase 5's campaign with ADR-0061 §7's method, all frameworks in this harness: for ai-memory,
-  how option C's window is measured over MCP (the prober's resolution, above) is to be decided
-  first.
-- The questions of the investigation (a doorbell on ai-memory's database files, or a request
-  upstream for a grant notification), for the maintainer.
+- Phase 5's campaign with ADR-0061 §7's method, all frameworks in this harness; for ai-memory,
+  option C's window by `aimemory-moobfs-inproc` (the maintainer's decision 1 above).
+- The request upstream for a grant notification: the maintainer publishes the draft (outside
+  the repository, in English and Portuguese).
+- Open: whether the audit source's idle poll should ask for the newest row only (`limit=1`)
+  and page only when it is new, and whether the campaign repeats the `audit`/`listing` pair
+  enough times to separate their windows from the guest's load.
