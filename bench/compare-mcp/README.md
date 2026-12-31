@@ -154,7 +154,13 @@ key and stops it after the load (`backend.json`); the clock starts only once eve
 prober has made its mem0 `Memory` (`run.json`'s `children_ready_s`). They need a Python with
 `bench/memory-frameworks/requirements-mem0.txt` (`CMCP_PY`). `mem0-moobfs-post` is the
 hybrid's default read path (the maintainer's decision of 2026-12-30), `mem0-moobfs-pre` the
-measured alternative; both need root and the module, so the smoke runs all three in a guest:
+measured alternative; both need root and the module, so the smoke runs all three in a guest.
+`--mem0-rank CACHE` (off by default; the maintainer's decision of 2026-12-31) replaces
+`MockEmbeddings` with mem0's ranking: fastembed's `BAAI/bge-small-en-v1.5` embedder (384
+dimensions), mem0's BM25 encoder and spaCy, all read from CACHE with `HF_HUB_OFFLINE=1`; it
+needs a Python with `bench/memory-frameworks/requirements-mem0-rank.txt` and a cache made by
+`mem0_rank_fetch.py` (see [`../memory-frameworks/README.md`](../memory-frameworks/README.md));
+`run.json` names the embedder and `ranking: true`:
 
 ```sh
 CMCP_PY=VENV/bin/python CMCP_QDRANT=QDRANT_BIN CMCP_ARGS="$LG --overlay contract" \

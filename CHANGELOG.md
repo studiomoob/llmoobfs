@@ -53,9 +53,14 @@
   has its `Memory`. A guest smoke at S1, one repetition, both series: no leak in ten
   judgements, revocation windows zero, the hybrids' misses those of journal 0401 to the unit.
   `test_mem0.py` now checks the hybrid's two-step write: a vector left without its file and a
-  file without its vector are invisible on both read paths; a create retried after a crash
-  names the memory twice (an expected failure, an open question). mem0's ranking was run with
-  no network, fastembed's and spaCy's models pinned by hash and cached; proposed, not enabled.
+  file without its vector are invisible on both read paths. A create retried after a crash
+  named the memory twice; by the maintainer's decision the hybrid now deletes a key's orphan
+  point before `add` and both read paths drop a second point of one file (each half tested
+  alone; an instance of roadmap E23's pattern). mem0's ranking is an option, off by default
+  (`--mem0-rank CACHE`, `mem0_run.py --rank`): fastembed's bge-small embedder, mem0's BM25
+  encoder and spaCy from `requirements-mem0-rank.txt` (hashed) and a model cache whose every
+  file is pinned by SHA-256 (`mem0-rank-models.txt`, fetched by `mem0_rank_fetch.py`), run
+  with `HF_HUB_OFFLINE=1` and checked inside a network namespace with no route out.
 
 - **Roadmap: the memory-framework series' gaps, and ADR-0067 proposed** (journal 0406;
   documentation only). `ROADMAP.md` gains seven proposed items from ADR-0064's series: E19, a

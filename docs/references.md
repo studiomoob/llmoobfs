@@ -3821,3 +3821,15 @@ otherwise.
   wheel from that release; onnxruntime 1.32.0 (MIT), fastembed's runtime.
 - util-linux `unshare(1)` (`-r -n`: a user and a network namespace, loopback only), to run the
   ranking probe with no route outside the host.
+- mem0 2.2.1, `mem0/memory/main.py` (`lemmatize_for_bm25` on the text given to `add` and on the
+  query, stored as `text_lemmatized`) and `mem0/vector_stores/qdrant.py` (`_encode_bm25` at
+  insert): mem0's BM25 half scores the text passed to `add`, which in the hybrid is the
+  memory's path (read in the ranking venv on 2026-12-31). Behind the README's note that only the
+  hybrid's dense half sees the memory's text.
+- pip-tools 7.7.0 `pip-compile --generate-hashes` (<https://github.com/jazzband/pip-tools>,
+  BSD-3-Clause) and pip's hash-checking mode (`pip install --require-hashes --no-deps`,
+  <https://pip.pypa.io/en/stable/topics/secure-installs/>), as for `requirements-mem0.txt`
+  (§133): `requirements-mem0-rank.txt`, compiled in the same `python:3.13-slim` image by
+  digest, with `openai` and `posthog` held at `requirements-mem0.txt`'s versions so that both
+  venvs run the same mem0 stack. Python's `hashlib.sha256` and `urllib.request` for
+  `mem0_rank_fetch.py`, which checks each model file before it takes its name.

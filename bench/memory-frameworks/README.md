@@ -160,6 +160,8 @@ store. The configuration and the document behind each choice are on
 | `mem0_run.py` | The driver: `openloop.run` with this series' back ends. |
 | `mem0-host-smoke.sh`, `mem0-guest-smoke.sh` | One virtme-ng guest per smoke: for each series, the app back end and both hybrids, each on a fresh Qdrant server (the pinned image's binary, run in the guest on loopback). |
 | `requirements-mem0.in`, `requirements-mem0.txt` | mem0 and its dependencies, pinned by version and SHA-256. |
+| `requirements-mem0-rank.in`, `requirements-mem0-rank.txt`, `mem0-rank-models.txt`, `mem0_rank_fetch.py` | The ranking option (journal 0407, off by default): the same stack plus fastembed, spaCy and `en_core_web_sm`, pinned by version and SHA-256; the model files of `Qdrant/bm25` and `Qdrant/bge-small-en-v1.5-onnx-Q`, each pinned by revision and SHA-256; the script that fetches them file by file into a cache and checks it. |
+| `test_mem0_rank_fetch.py` | Offline tests of the fetch script: the pinned list, a download checked before it takes its name, nothing in place overwritten. |
 | `test_mem0.py` | Offline tests on a stand-in for mem0's `Memory`; the hybrid's two read paths and the absence of text and metadata from mem0's points where user extended attributes exist (Linux); the same on mem0 and a Qdrant server when `MEM0FW_QDRANT` (and `MEM0FW_QDRANT_KEY`) name one; the hybrid's recovery from a two-step write left half done (journal 0407). |
 | `graphiti_probe.py`, `requirements-graphiti.in`, `requirements-graphiti.txt` | Whether Graphiti's `add_triplet` writes without an LLM (journal 0401: it does not, in this scenario; the maintainer dropped Graphiti from E17 on 2026-12-30). |
 
@@ -184,4 +186,33 @@ the systems `mem0-app`, `mem0-moobfs-post` and `mem0-moobfs-pre` of
 `moobfs.publish` and `moobfs.Domain` where user extended attributes exist, stand-ins
 elsewhere): a vector left without its file by a crashed create or forget, and a file whose
 point mem0 lost, are invisible to both read paths' searches and to `get`; a create retried after
-a crash names the memory twice (an expected failure, journal 0407).
+a crash names the memory once (the hybrid deletes the key's orphan point before `add`), and two
+points of one file are named once by both read paths (the maintainer's decision of
+2026-12-31, journal 0407).
+
+**Ranking, an option off by default** (journal 0407). The default embedder is `MockEmbeddings`,
+under which every candidate scores the same. With `MEM0FW_RANK_CACHE` set (`mem0_run.py --rank
+CACHE`, or `harness.py run --mem0-rank CACHE` for the `mem0-*` systems) `make_memory()` uses
+mem0's fastembed embedder with `BAAI/bge-small-en-v1.5` (384 dimensions); mem0 then loads its
+BM25 encoder (`Qdrant/bm25`) and spaCy itself, and `HF_HUB_OFFLINE=1` and
+`FASTEMBED_CACHE_PATH` make a missing file an error instead of a download. No LLM either way.
+On the test host:
+
+```sh
+python3 -m venv ~/m0rank/venv
+~/m0rank/venv/bin/pip install --require-hashes --no-deps \
+    -r bench/memory-frameworks/requirements-mem0-rank.txt      # network, once
+python3 -I bench/memory-frameworks/mem0_rank_fetch.py ~/m0rank/cache       # network, once
+python3 -I bench/memory-frameworks/mem0_rank_fetch.py --check ~/m0rank/cache
+# offline from here; to show that nothing is fetched, run inside a user and network
+# namespace with loopback only (unshare -rn sh -c 'ip link set lo up; ...'):
+CMCP_PY=~/m0rank/venv/bin/python CMCP_QDRANT=QDRANT_BIN \
+    CMCP_ARGS="--scale S1 --agents 8 --duration 20 --overlay contract --mem0-rank $HOME/m0rank/cache" \
+    sh bench/compare-mcp/host-smoke.sh ~/e13/kcache/linux-7.3.4 ~/cmcp/m0rank mem0-moobfs-post
+```
+
+The fetch script reads `https://huggingface.co/<repo>/resolve/<revision>/<file>` for each line
+of `mem0-rank-models.txt` (not Hugging Face's listing API), checks each file's SHA-256 before
+it takes its name and overwrites nothing. In the hybrid, mem0's text is the memory's path, and
+only the dense vector is computed from the memory's text (`FileText`): mem0's BM25 half
+therefore scores the path, not the text.
