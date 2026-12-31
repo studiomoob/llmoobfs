@@ -13,6 +13,12 @@
   hosts; E25, one convention for content-derived attributes. The kernel items each need an
   accepted ADR, one at a time (ADR-0042). Nothing is implemented or measured.
 
+- **Sign-off record** (journal 0411). 65 of the maintainer's commits merged on 2026-12-30 and
+  2026-12-31 (pull requests 287 to 293) carry dependabot's `Signed-off-by:` through an error of
+  the signing step; the maintainer certifies the DCO for them in journal 0411, `main` is not
+  rewritten. `scripts/check-signoff.sh` now refuses an accepted bot's sign-off on a commit the
+  bot did not author.
+
 - **AI review pass, second batch** (roadmap E2, journal 0400; documentation only). The verifier
   (step 2) read the code of pull request 286 at the commit step 1 reviewed and confirmed its
   four findings (F1 medium, links across domains; F2 and F3 low; F4 a nit), no false positive;
