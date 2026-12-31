@@ -377,7 +377,12 @@ def run(args):
     return 0
 
 
-def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harness):
+def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harness,
+          sysmod=None):
+    """The load: probers, agents, collector and mutator from one start time. sysmod names the
+    module whose children, stores and back ends a run uses (this one by default; the Letta
+    systems pass lettasys, journal 0408)."""
+    m = sysmod or sys.modules[__name__]
     pids, pipes = {}, {}
     period = int(args.probe_period_ms * 1e6)
     window = int(args.probe_window_s * 1e9)
@@ -389,7 +394,7 @@ def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harne
             os.close(w)
             for _, ww in pipes.values():
                 os.close(ww)
-            harness._child(run_prober, system, state, root, u, r,
+            harness._child(m.run_prober, system, state, root, u, r,
                            os.path.join(out, "probes", f"{u}.jsonl"), period)
         os.close(r)
         pids[f"prober{u}"] = pid
@@ -401,7 +406,7 @@ def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harne
         if pid == 0:
             for _, ww in pipes.values():
                 os.close(ww)
-            harness._child(run_agent, system, state, root, u, sched, t0,
+            harness._child(m.run_agent, system, state, root, u, sched, t0,
                            os.path.join(out, "agents", f"{u}.jsonl"))
         agent_pids[u] = pid
         pids[f"agent{u}"] = pid
@@ -412,6 +417,7 @@ def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harne
         if mut is not None:
             for u, h in mut.helpers.items():
                 pids[f"helper{u}"] = h.pid
+        pids.update(getattr(m, "EXTRA_PIDS", {}))
         stop_r, stop_w = os.pipe()
         cpid = os.fork()
         if cpid == 0:
@@ -419,7 +425,7 @@ def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harne
             harness._child(run_collector, pids, os.path.join(out, "resources.jsonl"), 1.0,
                            root, stop_r)
         os.close(stop_r)
-    mo = open_backend(system, state) if is_app(system) else None   # after the forks
+    mo = m.open_backend(system, state) if m.is_app(system) else None   # after the forks
     say(f"load starts at t0={t0}: {len(scheds)} agents, {len(muts)} events")
     lost = []
 
@@ -454,7 +460,8 @@ def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harne
     if cpid:
         os.close(stop_w)
         os.waitpid(cpid, 0)
-    info = {"system": system, "framework": "langgraph", "store": STORES[system],
+    info = {"system": system, "framework": getattr(m, "FRAMEWORK", "langgraph"),
+            "store": m.STORES[system],
             "scale": args.scale, "series": args.overlay, "overlay": args.overlay,
             "seed": args.seed, "agents": len(scheds), "rate_per_agent": args.rate,
             "closed_loop": False, "open_loop": True, "duration_s": args.duration,
@@ -463,7 +470,7 @@ def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harne
             "users": sc.UIDS, "agent_uids": list(scheds), "gate": args.gate,
             "requests": {str(u): len(s) for u, s in scheds.items()},
             "planned_mutations": len(muts), "probe_events": n_events, "events_lost": lost,
-            "oracle": "policy" if is_app(system) else "lower kernel",
+            "oracle": "policy" if m.is_app(system) else "lower kernel",
             "oracle_policy_disagreements": disagreements,
             "uname": " ".join(os.uname()), "python": sys.version.split()[0]}
     with open(os.path.join(out, "run.json"), "w") as f:
