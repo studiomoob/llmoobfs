@@ -265,7 +265,7 @@ int main(int argc, char **argv)
 		Q2BAD(q2.limit = 0);
 		Q2BAD(q2.limit = MOOB_QUERY_MAX_LIMIT + 1);
 		/* bit 0 is MOOB_QUERY2_F_SCOPED since journal 0354 (spec §4.7); other bits stay refused */
-		Q2BAD(q2.flags = 2);
+		Q2BAD(q2.flags = 4);					/* 2 is MOOB_QUERY2_F_REPORT since ADR-0063 */
 		Q2BAD(q2.flags = MOOB_QUERY2_F_SCOPED | 0x80000000U);
 		Q2BAD(q2.order = MOOB_ORDER_ASC);			/* order without order_by */
 		Q2BAD(q2.order_type = MOOB_T_INT64);
@@ -277,7 +277,7 @@ int main(int argc, char **argv)
 		Q2BAD(strcpy(q2.order_by, "Created"); q2.order = MOOB_ORDER_ASC; q2.order_type = MOOB_T_TIME);
 		Q2BAD(memset(q2.order_by, 'a', sizeof q2.order_by); q2.order = MOOB_ORDER_ASC; q2.order_type = MOOB_T_TIME);
 		Q2BAD(q2.pad[3] = 1);
-		Q2BAD(q2.reserved[3] = 1);
+		Q2BAD(q2.reserved[2] = 1);			/* reserved[3] until ADR-0063 */
 		Q2BAD(q2.terms[0].flags = 2);				/* unknown term flag */
 		Q2BAD(q2.terms[0].flags = MOOB_TERM_MISSING_OK);	/* EXISTS cannot be "or missing" */
 		Q2BAD(q2.terms[0].op = MOOB_OP_EQ; q2.terms[0].type = MOOB_T_STRING; q2.terms[0].len = 1;
@@ -342,6 +342,9 @@ int main(int argc, char **argv)
 		      q2.terms[1].pad[3] = 1);
 		Q2BAD(q2.pad[0] = 1);
 		Q2BAD(q2.reserved[0] = 1);
+		/* out only, ignored on input and written back (ADR-0063, review finding F3) */
+		Q2OK(q2.out_flags = MOOB_QUERY2_OUT_UNEVALUATED);
+		CHECK(q2.out_flags == 0);
 		Q2BAD(q2.nterms = 2; strcpy(q2.terms[1].name, "Kind"); q2.terms[1].op = MOOB_OP_EXISTS);	/* second term */
 		Q2BAD(q2.nterms = 2; strcpy(q2.terms[1].name, "kind"); q2.terms[1].op = 42);
 		Q2OK(q2.nterms = 2; strcpy(q2.terms[1].name, "kind"); q2.terms[1].op = MOOB_OP_EXISTS);

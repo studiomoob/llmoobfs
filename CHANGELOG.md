@@ -42,6 +42,32 @@
   again gives the published numbers; the SQL, FUSE, Qdrant and journal 0395 smokes could not
   be judged again (their raw runs were deleted).
 
+- **Kernel feature: a query can be told that files were not evaluated** (ADR-0063 feature 1,
+  roadmap E16, issue [#272](https://github.com/studiomoob/llmoobfs/issues/272), journal 0393; on
+  a branch, not merged). A request flag `MOOB_QUERY2_F_REPORT` of `QUERY2`, `QUERY2_BATCH` and
+  `QUERY3` makes the reply set `MOOB_QUERY2_OUT_UNEVALUATED` in `out_flags` (formerly
+  `reserved[0]` of `struct moob_query2`) when the domain holds files that fail the homogeneity
+  rule, which no answer evaluates; O(1), from a per-domain count, independent of the terms, the
+  scope and the caller. `GET_INFO` sets `MOOB_FLAG_QUERY_REPORT`. An addition: sizes, offsets,
+  command numbers and versions are unchanged, unflagged requests answer as before, older
+  modules refuse the flag with `EINVAL`; source that named `reserved[3]` of `struct moob_query2`
+  must use `reserved[2]`. The Python library's `Domain` and `Scope` report it
+  (`last_unevaluated`), `Domain(unevaluated="walk")` answers a reported query from a walk as the
+  caller, and the MCP server says `"unevaluated"` in `query`'s reply (`--complete` walks).
+  `docs/spec-query-v2.md` §4.8. Tests: VM suite step `queryreport` (ext4, btrfs, XFS) with
+  negative rounds, `python/tests/test_report.py`, and `python/tests/report_mounted.py` in step
+  `pylib`.
+  After an AI review of the branch (2026-12-30, journal 0393): the bit goes only to a caller
+  that may list the domain directory, and a scoped caller that may only search it gets
+  `MOOB_QUERY2_OUT_UNEVALUATED | MOOB_QUERY2_OUT_UNREPORTED` ("not known"; the library says
+  `None`, the MCP server `null`); `out_flags` is ignored on input and always written, so a reply
+  can be reused for the next page (it was `EINVAL` when nonzero); the MCP server keeps one
+  `Domain` per domain directory, so a module that refuses the flag is asked once; a hard link
+  across domains (or between a domain and no domain), and a rename of a name of a file with
+  more than one name into another domain, return `EXDEV` through the layer, since a file's one
+  record counted in one of the two domains only (spec-query-v2 §5; a link made on the lower
+  stays a documented silent miss).
+
 - **Roadmap E3 and E5 closed** (journal 0402). E3: the last negative rounds of step `stackcve`
   ran on Debian 6.12.111 and 7.3.4, each a throwaway change to the layer kept outside the tree:
   the lower ACL and file-flag calls run as the mounter fail only the ACL case and only the

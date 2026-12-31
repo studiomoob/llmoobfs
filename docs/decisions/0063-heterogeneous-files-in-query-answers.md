@@ -2,7 +2,7 @@
 
 Date: 2026-12-28. Status: **accepted** (note of 2026-12-29: accepted by the maintainer on
 2026-12-29, path "B then C", §10, journal [0394](../history/0394-adr-0063-0064-0065-accepted.md));
-feature 1 in progress, not implemented. Proposed on 2026-12-28 (journal
+feature 1 implemented (journal [0393](../history/0393-adr0063-feature1-unevaluated-signal.md)); feature 2 not started. Proposed on 2026-12-28 (journal
 [0385](../history/0385-heterogeneous-files-adr.md)); the text below is the proposal as accepted,
 with the decision of §10. This ADR itself changes nothing: `layer/`, `kernel/`, the UAPI and the
 tools are as they were. Issue [#272](https://github.com/studiomoob/llmoobfs/issues/272).
@@ -347,3 +347,15 @@ The maintainer accepted the recommendation of §6, path "B then C" (journal 0394
 3. Options A and E are not taken.
 
 Feature 1 started on 2026-12-29 on its own branch; nothing of it is implemented on `main` yet.
+
+*Note, 2026-12-30 (journal 0393, review findings of pull request 286):* an AI review of the
+branch (Claude Code, step 1 of `docs/ai-review.md`) found that the code reported the bit to
+scoped callers who may only search the domain directory, wider than §B's "a domain the caller
+may already open", and that `out_flags`, refused when nonzero on input, broke a paging loop
+that reuses the reply. The maintainer decided that the code follows this document: a scoped
+caller without `MAY_READ` on the domain directory gets `MOOB_QUERY2_OUT_UNREPORTED` with
+`MOOB_QUERY2_OUT_UNEVALUATED`, "not known", and `out_flags` is ignored on input and always
+written. §B's UAPI line above ("still zero on input") is superseded by spec-query-v2 §4.8.
+The review also found that a file hard-linked into two domains through the layer counted in one
+of them only, so the other answered without it and without the bit; the maintainer decided
+that such links, and renames that would make such names, return `EXDEV` (spec-query-v2 §5).

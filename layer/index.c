@@ -208,6 +208,27 @@ static void part_sub(struct moobl_index *ix, u64 domain, size_t bytes)
 	}
 }
 
+/*
+ * One record joins (add) or leaves the heterogeneous partition of domain: the count that
+ * MOOB_QUERY2_F_REPORT reads in O(1) (ADR-0063 feature 1, spec-query-v2 §4.8). A record of the
+ * outside part (key 0: a file that could not be placed, or that kept moving) counts there and
+ * in no domain.
+ */
+static void part_hetero(struct moobl_index *ix, u64 domain, bool add)
+{
+	struct moobl_domain *dom = part_rec(ix, domain);
+
+	if (!dom)
+		return;
+	if (add) {
+		WRITE_ONCE(dom->hetero, dom->hetero + 1);
+	} else {
+		WARN_ON_ONCE(!dom->hetero);
+		if (dom->hetero)
+			WRITE_ONCE(dom->hetero, dom->hetero - 1);
+	}
+}
+
 /* Bytes for the partition domain: the mount's budget, and the partition's own count. */
 static int charge(struct moobl_index *ix, u64 domain, size_t bytes)
 {
@@ -387,8 +408,10 @@ static void inode_rec_put_if_empty(struct moobl_index *ix, struct moobl_ix_inode
 {
 	if (!list_empty(&rec->entries))
 		return;
-	if (rec->hetero)
+	if (rec->hetero) {
 		ix->hetero_count--;
+		part_hetero(ix, rec->domain, false);
+	}
 	xa_erase(&ix->inodes, rec->ino);
 	uncharge(ix, rec->domain, rec_bytes(rec));
 	kfree(rec->path);
@@ -499,6 +522,10 @@ static int rec_set_partition(struct moobl_index *ix, struct moobl_ix_inode *rec,
 		nm->count++;
 		name_put_if_empty(ix, old);
 	}
+	if (rec->hetero)
+		part_hetero(ix, rec->domain, false);
+	if (pl->hetero)
+		part_hetero(ix, pl->domain, true);
 	if (rec->hetero != pl->hetero) {
 		if (pl->hetero)
 			ix->hetero_count++;
@@ -1235,6 +1262,7 @@ static void domain_drop(struct moobl_index *ix, u64 domain)
 	}
 	dom = domain ? xa_load(&ix->domains, (unsigned long)domain) : &ix->outside;
 	WARN_ON_ONCE(dom && dom->used);		/* every byte of a partition is in it (ADR-0027) */
+	WARN_ON_ONCE(dom && dom->hetero);	/* and every heterogeneous record (ADR-0063) */
 }
 
 /*
@@ -3219,6 +3247,39 @@ bool moobl_rename_crosses_domain(struct super_block *sb, struct dentry *old_dent
 }
 
 /*
+ * The domain a name of a non-directory is placed in (place_dentry_above()): 0 above every
+ * domain, at the domain depth itself, or too deep to place.
+ */
+static u64 name_domain(struct moobl_index *ix, struct dentry *dentry)
+{
+	unsigned int k;
+	u64 dom;
+
+	if (!depth_and_domain(ix, dentry, &k, &dom) || k <= ix->domain_depth)
+		return 0;
+	return dom;
+}
+
+/*
+ * A file has one record, placed in the domain of the name the last change came through: with a
+ * name in each of two domains (or in a domain and in none) it would count in one of them only,
+ * and the other would answer without it and without MOOB_QUERY2_OUT_UNEVALUATED (review
+ * finding F1 of 2026-12-30, journal 0393). The caller refuses with EXDEV a hard link whose new
+ * name is in another domain than the existing one, and a rename that would carry a name of a
+ * file with more than one name into another domain (docs/spec-query-v2.md §5), as XFS and ext4
+ * refuse a link or rename across project-quota trees (fs/xfs/xfs_inode.c, xfs_link()).
+ */
+bool moobl_link_crosses_domain(struct super_block *sb, struct dentry *old_dentry,
+			       struct dentry *new_dentry)
+{
+	struct moobl_index *ix = IX(sb);
+
+	if (!ix->enabled || !ix->domain_depth)
+		return false;
+	return name_domain(ix, old_dentry) != name_domain(ix, new_dentry);
+}
+
+/*
  * Instantiation takes the index lock only to drop a removed file's record, and eviction never
  * takes it (issue #117, ADR-0038): a record holds no pointer to the layer inode, which
  * result_path() finds by number in the inode cache when a result needs a name.
@@ -4795,6 +4856,7 @@ struct moobl_qtarget {
 	u64 domain;
 	unsigned int depth;	/* the descriptor's: leading names stripped from mount-relative paths */
 	bool below;		/* the descriptor is a directory below the domain directory (§4.7) */
+	bool unreported;	/* F_REPORT from a caller that may not list ddir (§4.8) */
 	struct dentry *ddir;	/* the domain directory, referenced: the descriptor's, or above it */
 };
 
@@ -4811,6 +4873,7 @@ static long query2_target(struct super_block *sb, struct file *file, struct moob
 	unsigned int k;
 
 	qt->ddir = NULL;
+	qt->unreported = false;
 	if (!ix->enabled || !ix->domain_depth)
 		return -EOPNOTSUPP;	/* noindex (ENOSYS until journal 0050) or domains off */
 	if (!d_is_dir(file->f_path.dentry) ||
@@ -4887,8 +4950,14 @@ static long query2_between(struct file *file, const struct moobl_qtarget *qt)
  * (ENOTTY without it, as on a module that predates the flag), and is authorized only then:
  * the scope, the domain directory, and the directories between them. A scope already removed
  * gets ENOENT: every lookup from it would fail.
+ *
+ * With report (some request sets MOOB_QUERY2_F_REPORT), the domain's state goes only to a caller
+ * that may list the domain directory (§4.8, ADR-0063 §B, review finding F2 of 2026-12-30): a
+ * scoped caller needs only search permission on it, and is told "unreported" instead. An
+ * unscoped caller passed MAY_READ on it in query2_authorize(). Checked only when asked, so that
+ * a security module logs no denial for a request that did not ask.
  */
-static long query2_scope(struct file *file, const struct moobl_qtarget *qt, bool scoped)
+static long query2_scope(struct file *file, struct moobl_qtarget *qt, bool scoped, bool report)
 {
 	long err;
 
@@ -4899,7 +4968,11 @@ static long query2_scope(struct file *file, const struct moobl_qtarget *qt, bool
 	if (!qt->below)
 		return 0;
 	err = query2_authorize(file, qt);
-	return err ? err : query2_between(file, qt);
+	if (!err)
+		err = query2_between(file, qt);
+	if (!err && report)
+		qt->unreported = inode_permission(&nop_mnt_idmap, d_inode(qt->ddir), MAY_READ) != 0;
+	return err;
 }
 
 static long query2_validate(const struct moob_query2 *q, u32 version)
@@ -4908,7 +4981,8 @@ static long query2_validate(const struct moob_query2 *q, u32 version)
 	long err;
 
 	if (q->version != version || q->nterms > MOOB_QUERY_MAX_TERMS ||
-	    !q->limit || q->limit > MOOB_QUERY_MAX_LIMIT || (q->flags & ~MOOB_QUERY2_F_SCOPED) ||
+	    !q->limit || q->limit > MOOB_QUERY_MAX_LIMIT ||
+	    (q->flags & ~(MOOB_QUERY2_F_SCOPED | MOOB_QUERY2_F_REPORT)) ||
 	    !all_zero(q->pad, sizeof(q->pad)) || !all_zero(q->reserved, sizeof(q->reserved)))
 		return -EINVAL;
 	err = order_check(q);
@@ -4936,6 +5010,20 @@ static bool lsm_labels(struct super_block *sb)
 }
 
 /*
+ * MOOB_QUERY2_F_REPORT (spec-query-v2 §4.8, ADR-0063 feature 1): whether the domain holds
+ * records in its heterogeneous partition, which no query scans. One counter read, whatever the
+ * terms, the scope or the caller: nothing about a file's values or about who may read it. Called
+ * with query_sem held for reading on a built domain, which therefore cannot be taken down.
+ */
+static bool domain_unevaluated(struct moobl_index *ix, u64 domain)
+{
+	struct moobl_domain *dom = xa_load(&ix->domains, (unsigned long)domain);
+
+	lockdep_assert_held_read(&ix->query_sem);
+	return dom && READ_ONCE(dom->hetero);
+}
+
+/*
  * Runs a validated request (kernel copy) and fills its count, truncated and cursor. QUERY2
  * fills kres; QUERY3 passes its request as q3 (q is &q3->base) and fills vo instead.
  */
@@ -4949,6 +5037,7 @@ static long query2_exec(struct super_block *sb, struct file *file, struct moob_q
 	struct moobl_resume *start = NULL, *last = NULL;
 	struct moob_query_term *t = NULL;
 	char *dbuf = NULL;
+	bool unevaluated, report;
 	u64 qhash;
 	u32 i;
 	long err;
@@ -5011,10 +5100,23 @@ static long query2_exec(struct super_block *sb, struct file *file, struct moob_q
 		if (err)
 			goto out;
 	}
+	/*
+	 * Sampled as the call begins and as it ends: query_run() may yield query_sem and the index
+	 * lock between chunks, and a file that left the heterogeneous partition meanwhile may have
+	 * been passed over by the scan. out_flags is ignored on input, like count and truncated,
+	 * so that a reply can be reused for the next page (review finding F3 of 2026-12-30).
+	 */
+	report = (q->flags & MOOB_QUERY2_F_REPORT) && !qt->unreported;
+	q->out_flags = 0;
+	unevaluated = report && domain_unevaluated(ix, domain);
 	err = query_run(sb, file, t, q->nterms, q->limit, kres, vo, &sc, start, last,
 			&q->count, &q->truncated);
 	if (err)
 		goto out;
+	if (report && (unevaluated || domain_unevaluated(ix, domain)))
+		q->out_flags = MOOB_QUERY2_OUT_UNEVALUATED;
+	else if ((q->flags & MOOB_QUERY2_F_REPORT) && qt->unreported)
+		q->out_flags = MOOB_QUERY2_OUT_UNEVALUATED | MOOB_QUERY2_OUT_UNREPORTED;
 	memset(q->cursor, 0, sizeof(q->cursor));
 	if (q->truncated && last->valid)
 		cursor_encode(ix, q->cursor, last, qhash);
@@ -5065,7 +5167,8 @@ static long do_query2(struct super_block *sb, struct file *file, void __user *ar
 		err = PTR_ERR(q);
 		goto out_put;
 	}
-	err = query2_scope(file, &qt, q->flags & MOOB_QUERY2_F_SCOPED);
+	err = query2_scope(file, &qt, q->flags & MOOB_QUERY2_F_SCOPED,
+			   q->flags & MOOB_QUERY2_F_REPORT);
 	if (!err)
 		err = query2_validate(q, MOOB_QUERY2_VERSION);
 	if (!err)
@@ -5086,6 +5189,7 @@ static long do_query2_batch(struct super_block *sb, struct file *file, void __us
 	struct moobl_qtarget qt;
 	void __user *uq;
 	u32 i, nscoped = 0;
+	bool report = false;
 	long err;
 
 	err = query2_target(sb, file, &qt);
@@ -5113,10 +5217,14 @@ static long do_query2_batch(struct super_block *sb, struct file *file, void __us
 		goto out;
 	}
 	/* every request scoped or none (§4.7): a mixed batch is refused before anything runs */
-	for (i = 0; i < b.nqueries; i++)
+	for (i = 0; i < b.nqueries; i++) {
 		if (qs[i].flags & MOOB_QUERY2_F_SCOPED)
 			nscoped++;
-	err = nscoped && nscoped != b.nqueries ? -EINVAL : query2_scope(file, &qt, nscoped);
+		if (qs[i].flags & MOOB_QUERY2_F_REPORT)
+			report = true;
+	}
+	err = nscoped && nscoped != b.nqueries ? -EINVAL :
+	      query2_scope(file, &qt, nscoped, report);
 	for (i = 0; i < b.nqueries && !err; i++)
 		err = query2_validate(&qs[i], MOOB_QUERY2_VERSION);
 	for (i = 0; i < b.nqueries && !err; i++)
@@ -5190,7 +5298,8 @@ static long do_query3(struct super_block *sb, struct file *file, void __user *ar
 		dput(qt.ddir);
 		return PTR_ERR(q);
 	}
-	err = query2_scope(file, &qt, q->base.flags & MOOB_QUERY2_F_SCOPED);
+	err = query2_scope(file, &qt, q->base.flags & MOOB_QUERY2_F_SCOPED,
+			   q->base.flags & MOOB_QUERY2_F_REPORT);
 	if (!err)
 		err = query3_validate(q);
 	if (err)
@@ -5279,7 +5388,7 @@ static long do_get_info(struct super_block *sb, void __user *arg)
 		info.flags |= MOOB_FLAG_DOMAINS;
 	/* the request flag is accepted wherever QUERY2 is (spec-query-v2 §4.7) */
 	if (ix->enabled && ix->domain_depth)
-		info.flags |= MOOB_FLAG_QUERY_SCOPED;
+		info.flags |= MOOB_FLAG_QUERY_SCOPED | MOOB_FLAG_QUERY_REPORT;
 	/* The counters sum every user's memories: administrators only (ADR-0011, F1). */
 	if (admin) {
 		info.flags |= MOOB_FLAG_COUNTERS;

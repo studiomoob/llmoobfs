@@ -142,6 +142,11 @@
 #                       EIO where the caller is entitled (a scoped query on a homogeneous
 #                       domain), left out with a root-only tracepoint elsewhere, the same reply
 #                       for a value the caller may not see and for none; stale paths stay silent
+#   queryreport         ADR-0063 feature 1 (journal 0393): MOOB_QUERY2_F_REPORT on ext4, btrfs and
+#                       XFS: invalid inputs, and MOOB_QUERY2_OUT_UNEVALUATED set exactly while the
+#                       domain holds a file that fails the homogeneity rule, across chmod, ACLs,
+#                       chown, hard links, renames, unlink, attribute removal, fallback and a
+#                       remount; the same reply for a value the caller may not read and for none
 #   crossmachine        only when named: lower trees and an M1 image written on another machine
 #                       (vm/cross-machine.sh, MOOB_CROSS in vm/run.sh) read the same here
 #                       (journal 0280); never part of the full suite
@@ -166,7 +171,7 @@ want() {
     return 1
 }
 for step in ${MOOB_ONLY:-}; do
-    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|sandboxquery|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro|e5p1|e5p2|setflcopy|walkname|behindchange|pathlsm|hidingmount|scopedquery|longpath|checkerror) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
+    case "$step" in ext4|btrfs|xfs|demo|clients|powerloss|ioerror|reserve|casefold|faults|buildrace|hookrace|deeptree|samedir|attrlist|release|sqlext|permmatrix|permchurn|selfcheck|permgaps|rootpath|overbudget|memcg|buildcost|buildcostlarge|builddenial|buildclient|buildcostevict|buildlimit|buildwork|buildtime|buildmoved|walklatency|stall|dirstall|lowerro|bigdir|xattrread|domainrecs|domainreuse|minacl|pylib|ixlock|dcname|fairshare|limits|diag|mountscale|landlock|sandboxquery|crossmachine|fallbackfault|mounthide|paramperm|renamewin|stalebit|refusedrecs|fbchunk|ixyield|fuseflush|multimode|stackcve|stackcverm|e5repro|e5p1|e5p2|setflcopy|walkname|behindchange|pathlsm|hidingmount|scopedquery|longpath|checkerror|queryreport) ;; *) fail "unknown MOOB_ONLY step $step" ;; esac
 done
 LOWER=${LOWER:-/lower}
 LAYER=${LAYER:-/mnt/layer}
@@ -4700,6 +4705,206 @@ done
 rm -rf "$ce_bin" /tmp/ce-*.txt
 echo "CHECKERROR_PASS:$ce_btrfs on $ce_where, with caches dropped: a scoped query on a homogeneous domain failed with EIO (QUERY2 paged and not, QUERY2_BATCH, QUERY3) and its control answered; in fallback the call succeeded without the files it could not check, unflagged and scoped, and the mount-wide QUERY as root left them out (on ext4 also a file whose ACL could not be read, stage permission); the tracepoint moobfs_query_check_error said which; a query naming another uid's value in a closed directory and one naming no value replied the same, with and without the fault; on ext4, btrfs and XFS, ELOOP, EXDEV and ENOENT stayed silent omissions (ADR-0065 cases 1 to 5)"
 fi
+if want queryreport; then
+# ADR-0063 feature 1 (journal 0393), docs/spec-query-v2.md §4.8: MOOB_QUERY2_F_REPORT asks
+# whether the domain holds files that fail the homogeneity rule, which no answer evaluates; the
+# reply's out_flags carries MOOB_QUERY2_OUT_UNEVALUATED. On ext4, btrfs and XFS, through
+# tests/report.c (QUERY2, a QUERY2_BATCH of a flagged and an unflagged request, QUERY3), with a
+# root-owned 0755 domain dom (f0..f5 and sub/s0, 0644, kind=note; f1 also secret=xyz), a second
+# domain dom2 and a team domain team (root:1001 0750, files of uid 1002 group 1001 mode 0640):
+# (1) GET_INFO sets MOOB_FLAG_QUERY_REPORT; out_flags set on input is ignored and overwritten
+#     (with and without the flag, in QUERY2, QUERY3 and both requests of a batch; review
+#     finding F3 of 2026-12-30); invalid inputs (a reserved field, an unknown bit with the flag,
+#     the flag on the mount root) give EINVAL or ENOTTY; a batch may flag one request and not
+#     another; a cursor continues across the flag; a paging loop that reuses each reply as the
+#     next request reads the whole answer while the bit is set;
+# (2) the bit, as uid 1001 and as root, flagged and scoped (dom/sub), is clear while every file
+#     passes and set, for the same answer, while one does not, for each way in and out: a chmod
+#     600 and back, a named-user ACL and its removal, a chown with mode 0640 and a mode 0644, a
+#     second hard link (removed, then a chmod), a rename into dom2 (dom clears, dom2 sets), an
+#     unlink, the removal of the file's typed attribute; an unflagged request always replies
+#     0 with the same results, and the file that fails stays out of root's answer too;
+# (3) no disclosure: with f1 at 0600, uid 1001 asks secret=xyz (f1's value) and secret=none: the
+#     replies are identical;
+# (4) the team domain: set at its first build, and t0, t1 in no answer;
+# (5) a domain in fallback (dom/sub closed through the layer) sets and clears the bit the same;
+# (6) after a remount, a domain built with f1 at 0600 sets the bit at its build;
+# (8) review finding F1 of 2026-12-30: a hard link whose new name is in another domain, or in a
+#     domain and in none either way, and a rename of a name of a file with two names into
+#     another domain, fail with EXDEV and leave no name; a link within the domain, into a
+#     subdirectory, and a rename of that name within the domain, succeed and set the bit;
+# (7) review finding F2 of 2026-12-30: a domain priv (root 0711, p0 0600 fails the rule) with a
+#     scope priv/open (0755, o0 0644): uid 1001, who may search priv but not list it, gets
+#     OUT_UNEVALUATED | OUT_UNREPORTED (3) on a flagged scoped request whatever priv holds, and
+#     the same answer; root, who may list it, gets the domain's bit.
+qr_bin=/tmp/qr-bin
+rm -rf "$qr_bin" && mkdir -m 755 "$qr_bin" && cp "$BIN/report" "$qr_bin/" || fail qr-bin
+qr_errors='q2-out-in-report 0 out=0|q2-out-in-plain 0 out=0|q2-reserved EINVAL|q2-unknown-bit EINVAL|q2-report-unknown-bit EINVAL|q2-report 0|q2-report-scoped 0|q2-report-root ENOTTY|q2-plain 0 out=0|q3-out-in 0 out=0|q3-report-unknown-bit EINVAL|batch-out-in 0|batch-out-in-written 0 0|batch-mixed 0|batch-mixed-plain-out 0|cursor-report-page1 0 truncated=1|cursor-report-to-plain 0|cursor-plain-page1 0 truncated=1|cursor-plain-to-report 0|'
+qr_checks=0
+qr_links=0
+# qrq <tag> <uid|root> <report q args...>: the helper's output in /tmp/qr-<tag>.txt
+qrq() {
+    t=$1; u=$2; shift 2
+    if [ "$u" = root ]; then "$qr_bin/report" q "$@" > "/tmp/qr-$t.txt" 2> /tmp/qr-e.txt
+    else "$BIN/asuid" "$u" "$qr_bin/report" q "$@" > "/tmp/qr-$t.txt" 2> /tmp/qr-e.txt; fi ||
+        { cat /tmp/qr-e.txt; fail "qr-$fs-$t-run"; }
+}
+# qrbit <tag> <0|1>: QUERY2, the flagged batch request and QUERY3 replied out=<n>, the
+# unflagged batch request out=0, and nothing failed
+qrbit() {
+    for i in q2 batch0 q3; do
+        grep -q "^$i out=$2 " "/tmp/qr-$1.txt" || { cat "/tmp/qr-$1.txt"; fail "qr-$fs-$1-$i (want out=$2)"; }
+    done
+    grep -q '^batch1 out=0 ' "/tmp/qr-$1.txt" || { cat "/tmp/qr-$1.txt"; fail "qr-$fs-$1-batch1-unflagged"; }
+    ! grep -q ' error \|^open ' "/tmp/qr-$1.txt" || { cat "/tmp/qr-$1.txt"; fail "qr-$fs-$1-error"; }
+    qr_checks=$((qr_checks + 1))
+}
+# qrpaths <tag>: the paths QUERY2 answered, on one line
+qrpaths() { sed -n 's/^q2 out=[0-9]* count=[0-9]* truncated=[0-9]* *//p' "/tmp/qr-$1.txt"; }
+# qrall <what> <0|1> [domain] [noscope]: as uid 1001 and as root, flagged, the bit is <n>; as
+# uid 1001 unflagged, 0 with the same results; and, on dom unless noscope, scoped on dom/sub
+qrall() {
+    d=${3:-dom}
+    qrq "$1-u" 1001 "$LAYER/$d" kind note && qrbit "$1-u" "$2"
+    qrq "$1-r" root "$LAYER/$d" kind note && qrbit "$1-r" "$2"
+    qrq "$1-n" 1001 -n "$LAYER/$d" kind note && qrbit "$1-n" 0
+    [ "$(sed 's/ out=[0-9]*//' "/tmp/qr-$1-u.txt")" = "$(sed 's/ out=[0-9]*//' "/tmp/qr-$1-n.txt")" ] ||
+        { cat "/tmp/qr-$1-u.txt" "/tmp/qr-$1-n.txt"; fail "qr-$fs-$1-answer-differs"; }
+    if [ "$d" = dom ] && [ -z "${4:-}" ]; then
+        qrq "$1-s" 1001 -s "$LAYER/dom/sub" kind note && qrbit "$1-s" "$2"
+    fi
+}
+# qrpages <tag> <want>: report pages on dom as uid 1001 printed <want>
+qrpages() {
+    "$BIN/asuid" 1001 "$qr_bin/report" pages "$LAYER/dom" kind > "/tmp/qr-$1.txt" 2> /tmp/qr-e.txt ||
+        { cat /tmp/qr-e.txt; fail "qr-$fs-$1-run"; }
+    [ "$(cat "/tmp/qr-$1.txt")" = "$2" ] || { cat "/tmp/qr-$1.txt"; fail "qr-$fs-$1 (want $2)"; }
+}
+# qrlink <tag> <errno|0> <link|rename> <old> <new>: the call, under $LAYER, gave <errno|0>
+qrlink() {
+    t=$1; w=$2; shift 2
+    g=$("$qr_bin/report" "$1" "$LAYER/$2" "$LAYER/$3") || fail "qr-$fs-$t-run"
+    [ "$g" = "$1 $w" ] || { echo "$g"; fail "qr-$fs-$t (want $w)"; }
+    qr_links=$((qr_links + 1))
+}
+# qrin <tag> <path> / qrout <tag> <path>: QUERY2 named, or did not name, <path>
+qrin() { qrpaths "$1" | tr ' ' '\n' | grep -qx "$2" || { cat "/tmp/qr-$1.txt"; fail "qr-$fs-$1-missing-$2"; }; }
+qrout() { ! qrpaths "$1" | tr ' ' '\n' | grep -qx "$2" || { cat "/tmp/qr-$1.txt"; fail "qr-$fs-$1-named-$2"; }; }
+# qrfile <path> <owner:group> <mode> [secret]: a file of the lower tree, kind=note
+qrfile() {
+    echo "$1" > "$qr_l/$1" && chown "$2" "$qr_l/$1" && chmod "$3" "$qr_l/$1" &&
+        "$BIN/moobfs-attr" set "$qr_l/$1" kind string note > /dev/null || return 1
+    if [ -n "${4:-}" ]; then "$BIN/moobfs-attr" set "$qr_l/$1" secret string "$4" > /dev/null || return 1; fi
+}
+qr_l=$LOWER/qr
+for fs in ext4 btrfs xfs; do
+    case $fs in ext4) dev=$DEV_EXT4 ;; btrfs) dev=$DEV_BTRFS ;; xfs) dev=$DEV_XFS ;; esac
+    mount -t "$fs" "$dev" "$LOWER" || fail "qr-$fs-lower-mount"
+    rm -rf "$qr_l" && mkdir -p "$qr_l/dom/sub" "$qr_l/dom2" "$qr_l/team" "$qr_l/priv/open" &&
+        chmod 755 "$qr_l" "$qr_l/dom" "$qr_l/dom/sub" "$qr_l/dom2" "$qr_l/priv/open" &&
+        chmod 711 "$qr_l/priv" || fail "qr-$fs-mkdir"
+    qrfile priv/open/o0 0:0 644 && qrfile priv/p0 0:0 600 || fail "qr-$fs-priv"
+    for f in f0 f2 f3 f4 f5 sub/s0; do qrfile "dom/$f" 0:0 644 || fail "qr-$fs-files"; done
+    qrfile dom/f1 0:0 644 xyz && qrfile dom2/g0 0:0 644 || fail "qr-$fs-files"
+    chown 0:1001 "$qr_l/team" && chmod 750 "$qr_l/team" &&
+        qrfile team/t0 1002:1001 640 && qrfile team/t1 1002:1001 640 || fail "qr-$fs-team"
+    mount -t moobfs_layer -o lower="$qr_l",domain_depth=1 none "$LAYER" || fail "qr-$fs-mount"
+    # (1)
+    [ "$("$qr_bin/report" info "$LAYER")" = "report 1" ] || fail "qr-$fs-info"
+    "$BIN/asuid" 1001 "$qr_bin/report" errors "$LAYER" "$LAYER/dom" kind > /tmp/qr-errors.txt 2> /tmp/qr-e.txt ||
+        { cat /tmp/qr-e.txt; fail "qr-$fs-errors-run"; }
+    [ "$(tr '\n' '|' < /tmp/qr-errors.txt)" = "$qr_errors" ] || { cat /tmp/qr-errors.txt; fail "qr-$fs-errors"; }
+    # (2) and (3)
+    qrall clean 0
+    qrin clean-u f1
+    qrpages pages-clean "pages 0 results=7 out=0"
+    chmod 600 "$LAYER/dom/f1" || fail "qr-$fs-chmod"
+    qrall chmod 1
+    qrpages pages-chmod "pages 0 results=6 out=1"
+    qrout chmod-u f1; qrout chmod-r f1
+    qrq secret-xyz 1001 "$LAYER/dom" secret xyz && qrq secret-none 1001 "$LAYER/dom" secret none
+    cmp -s /tmp/qr-secret-xyz.txt /tmp/qr-secret-none.txt && grep -q '^q2 out=1 count=0 ' /tmp/qr-secret-xyz.txt ||
+        { cat /tmp/qr-secret-xyz.txt /tmp/qr-secret-none.txt; fail "qr-$fs-secret"; }
+    chmod 644 "$LAYER/dom/f1" || fail "qr-$fs-chmod-back"
+    qrall chmod-back 0
+    qrin chmod-back-u f1; qrin chmod-back-r f1
+    "$TOOLS/setfacl" -m u:1002:r "$LAYER/dom/f2" || fail "qr-$fs-setfacl"
+    qrall acl 1
+    qrout acl-r f2
+    "$TOOLS/setfacl" -b "$LAYER/dom/f2" || fail "qr-$fs-setfacl-b"
+    qrall acl-gone 0
+    chown 1002:1002 "$LAYER/dom/f3" && chmod 640 "$LAYER/dom/f3" || fail "qr-$fs-chown"
+    qrall chown 1
+    chmod 644 "$LAYER/dom/f3" || fail "qr-$fs-chown-644"
+    qrall chown-644 0
+    qrin chown-644-u f3
+    ln "$LAYER/dom/f4" "$LAYER/dom/f4b" || fail "qr-$fs-link"
+    qrall link 1
+    # (8)
+    echo top > "$LAYER/top0" || fail "qr-$fs-top0"
+    qrlink across EXDEV link dom/f3 dom2/f3x
+    qrlink into-none EXDEV link dom/f3 f3x
+    qrlink from-none EXDEV link top0 dom/top0
+    qrlink rename-two-names EXDEV rename dom/f4b dom2/f4b
+    qrlink rename-two-names-none EXDEV rename dom/f4b f4b
+    [ ! -e "$LAYER/dom2/f3x" ] && [ ! -e "$LAYER/f3x" ] && [ ! -e "$LAYER/dom/top0" ] &&
+        [ ! -e "$LAYER/dom2/f4b" ] && [ ! -e "$LAYER/f4b" ] && [ -f "$LAYER/dom/f4b" ] &&
+        [ "$(stat -c %h "$LAYER/dom/f3")" = 1 ] || fail "qr-$fs-exdev-left-a-name"
+    qrlink within-sub 0 link dom/f4 dom/sub/f4s
+    qrall link-sub 1
+    qrlink rename-within 0 rename dom/sub/f4s dom/f4s
+    qrall link-renamed 1
+    rm "$LAYER/dom/f4s" "$LAYER/top0" || fail "qr-$fs-link-cleanup"
+    rm "$LAYER/dom/f4b" && chmod 644 "$LAYER/dom/f4" || fail "qr-$fs-unlink-second"
+    qrall link-gone 0
+    qrall dom2-built 0 dom2
+    chmod 600 "$LAYER/dom/f5" || fail "qr-$fs-chmod-f5"
+    qrall move-before 1
+    mv "$LAYER/dom/f5" "$LAYER/dom2/f5" || fail "qr-$fs-mv"
+    qrall move-dom 0
+    qrall move-dom2 1 dom2
+    chmod 644 "$LAYER/dom2/f5" || fail "qr-$fs-chmod-dom2"
+    qrall move-dom2-644 0 dom2
+    qrin move-dom2-644-u f5
+    chmod 600 "$LAYER/dom/f0" || fail "qr-$fs-chmod-f0"
+    qrall unlink-before 1
+    rm "$LAYER/dom/f0" || fail "qr-$fs-rm"
+    qrall unlink 0
+    chmod 600 "$LAYER/dom/f2" || fail "qr-$fs-chmod-f2"
+    qrall attr-before 1
+    "$BIN/moobfs-attr" rm "$LAYER/dom/f2" kind > /dev/null || fail "qr-$fs-attr-rm"
+    qrall attr-gone 0
+    # (4)
+    qrall team 1 team
+    [ -z "$(qrpaths team-u)" ] && [ -z "$(qrpaths team-r)" ] || fail "qr-$fs-team-answered"
+    # (5) dom/sub closed through the layer: dom answers with per-result checks
+    chmod 750 "$LAYER/dom/sub" || fail "qr-$fs-chmod-sub"
+    qrall fallback 0 dom noscope
+    qrout fallback-u sub/s0; qrin fallback-r sub/s0
+    chmod 600 "$LAYER/dom/f1" || fail "qr-$fs-chmod-fallback"
+    qrall fallback-set 1 dom noscope
+    chmod 644 "$LAYER/dom/f1" || fail "qr-$fs-chmod-fallback-back"
+    qrall fallback-clear 0 dom noscope
+    # (6) sub open again (else s0 fails the rule at the next build), f1 closed
+    chmod 755 "$LAYER/dom/sub" && chmod 600 "$LAYER/dom/f1" || fail "qr-$fs-chmod-remount"
+    umount "$LAYER" && mount -t moobfs_layer -o lower="$qr_l",domain_depth=1 none "$LAYER" || fail "qr-$fs-remount"
+    qrall rebuilt 1
+    chmod 644 "$LAYER/dom/f1" || fail "qr-$fs-chmod-rebuilt"
+    qrall rebuilt-clear 0
+    # (7)
+    qrq priv-u 1001 -s "$LAYER/priv/open" kind note && qrbit priv-u 3
+    qrq priv-r root -s "$LAYER/priv/open" kind note && qrbit priv-r 1
+    qrq priv-n 1001 -n -s "$LAYER/priv/open" kind note && qrbit priv-n 0
+    [ "$(qrpaths priv-u)" = o0 ] && [ "$(qrpaths priv-r)" = o0 ] && [ "$(qrpaths priv-n)" = o0 ] ||
+        { cat /tmp/qr-priv-u.txt /tmp/qr-priv-r.txt /tmp/qr-priv-n.txt; fail "qr-$fs-priv-answer"; }
+    chmod 644 "$LAYER/priv/p0" || fail "qr-$fs-chmod-p0"
+    qrq priv-u2 1001 -s "$LAYER/priv/open" kind note && qrbit priv-u2 3
+    qrq priv-r2 root -s "$LAYER/priv/open" kind note && qrbit priv-r2 0
+    umount "$LAYER" && rm -rf "$qr_l" && umount "$LOWER" || fail "qr-$fs-cleanup"
+done
+rm -rf "$qr_bin" /tmp/qr-*.txt
+echo "QUERYREPORT_PASS: on ext4, btrfs and XFS: GET_INFO sets MOOB_FLAG_QUERY_REPORT; 19 input, batch and cursor cases as spec §4.8 says (out_flags ignored on input and always written); a paging loop reusing each reply read the whole answer with the bit set; $qr_checks replies of QUERY2, QUERY2_BATCH and QUERY3 (uid 1001 and root, flagged, unflagged and scoped) set MOOB_QUERY2_OUT_UNEVALUATED exactly while the domain held a file failing the homogeneity rule: chmod, a named-user ACL, chown, a second hard link, a rename across domains, unlink and the removal of the typed attribute, each way; in fallback; at a team domain's first build and after a remount; unflagged replies 0 with the same results; a query naming the unreadable file's value and one naming none replied the same; a scoped caller that may search but not list the domain directory got OUT_UNEVALUATED|OUT_UNREPORTED whatever the domain held; $qr_links links and renames: across domains, into or out of none, and a name of a two-name file renamed out of its domain refused with EXDEV, within a domain done"
+fi
 if want pylib && ! command -v python3 > /dev/null 2>&1; then
     echo "PYLIB_SKIPPED: no python3 in this guest (the KASAN harness boots the host's root)"
 elif want pylib; then
@@ -4724,6 +4929,11 @@ if [ -z "$forms_mode" ] && [ -n "${SAN:-}" ]; then forms_mode=reduced; fi
 MOOBFS_FORMS_MODE=$forms_mode python3 -B "${REPO:-.}/python/tests/forms_equal.py" "$LAYER" "$LOWER/py" > /tmp/pyforms.txt 2>&1; rc=$?
 cat /tmp/pyforms.txt
 grep -q '^MOOBFS_FORMS_PASS:' /tmp/pyforms.txt && [ $rc -eq 0 ] || fail "pylib (python/tests/forms_equal.py)"
+# ADR-0063 feature 1 (journal 0393): MOOB_QUERY2_F_REPORT through Domain, Scope and the MCP
+# server, and the completion walk as the caller.
+python3 -B "${REPO:-.}/python/tests/report_mounted.py" "$LAYER" > /tmp/pyreport.txt 2>&1; rc=$?
+cat /tmp/pyreport.txt
+grep -q '^MOOBFS_REPORT_PYLIB_PASS:' /tmp/pyreport.txt && [ $rc -eq 0 ] || fail "pylib (python/tests/report_mounted.py)"
 # Journal 0387: publish(replace=True) through the layer keeps a narrower mode, owner and access
 # ACL, and the user they exclude neither opens the file nor gets it from QUERY2. The MoobStore
 # case needs langgraph: MOOB_PYTHON may name an interpreter that has it (else it is reported as

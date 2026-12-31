@@ -60,6 +60,11 @@ struct moobl_domain {
 	u32 built_uid;			/* init-ns fsuid of the last successful build */
 	u8 has_builder;			/* built_uid is set while the domain is built */
 	u64 used;			/* bytes charged to its partition (ADR-0027; index lock) */
+	/*
+	 * Records in its heterogeneous partition, which no query evaluates (ADR-0063 feature 1):
+	 * written under the index lock, read by MOOB_QUERY2_F_REPORT under query_sem.
+	 */
+	u32 hetero;
 };
 
 struct moobl_index {
@@ -169,6 +174,8 @@ void moobl_index_linked(struct super_block *sb, struct dentry *new_dentry);
 void moobl_index_inode_cached(struct super_block *sb, struct inode *inode);
 long moobl_root_ioctl(struct file *file, unsigned int cmd, unsigned long arg);
 void moobl_index_perm_changed(struct super_block *sb, struct dentry *dentry);
+bool moobl_link_crosses_domain(struct super_block *sb, struct dentry *old_dentry,
+			       struct dentry *new_dentry);
 bool moobl_rename_crosses_domain(struct super_block *sb, struct dentry *old_dentry,
 				 struct dentry *new_dentry);
 extern bool moobl_selfcheck;

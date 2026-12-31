@@ -72,6 +72,11 @@ of the index. A change of mode, owner, group or ACL of `D` itself marks the part
 re-evaluate"; the next query to that partition re-evaluates all entries before answering
 (cost linear in the size of the domain, paid once per change).
 
+*Note, 2026-12-29 (ADR-0063 feature 1, journal 0393; implemented on a branch and tested in the
+VM suite, step `queryreport`):* a heterogeneous file still appears in no v2 answer, but a
+request with `MOOB_QUERY2_F_REPORT` is told, by `MOOB_QUERY2_OUT_UNEVALUATED`, that its domain
+holds such files (§4.8). Without the flag the absence stays silent, as above.
+
 **Q2a implementation (2026-10-11, journal 0035), differences from the text above.** The
 proposal remains recorded as above; the implemented behavior is this:
 
@@ -368,7 +373,8 @@ when the feature was implemented (2026-12-18, journal 0354). Accepted on 2026-12
 tested, and where, is recorded in journal 0354.
 
 `QUERY2`, `QUERY2_BATCH` and `QUERY3` requests may set `MOOB_QUERY2_F_SCOPED` (bit 0 of `flags`;
-`base.flags` in `QUERY3`). Other bits of `flags` stay zero (`EINVAL`).
+`base.flags` in `QUERY3`). Other bits of `flags` stay zero (`EINVAL`). (*Note, 2026-12-29,
+journal 0393:* bit 1, `MOOB_QUERY2_F_REPORT`, is defined since, §4.8; it may go with this flag.)
 
 - With the flag, the descriptor may be the domain directory `D` or a directory `S` below it, in
   the same domain. A descriptor that is neither, or a directory above the domain depth, gets
@@ -438,12 +444,114 @@ tested, and where, is recorded in journal 0354.
 - *Candidates the pre-filter refuses* take no room in a chunk when they hold no inode or dentry
   reference to drop; they do not count toward `limit` or `truncated`.
 
+### 4.8 Reporting files no answer evaluated (ADR-0063 feature 1)
+
+Accepted by the maintainer on 2026-12-29 (ADR-0063 option B first, as feature 1; option C,
+partitions by permission signature, only after this feature's evidence). Written with the
+code, the same day, on the branch `claudiofp/adr0063-feature1` (journal 0393), not yet on
+`main`; what was tested, and where, is recorded in journal 0393.
+
+`QUERY2`, `QUERY2_BATCH` and `QUERY3` requests may set `MOOB_QUERY2_F_REPORT` (bit 1 of
+`flags`; `base.flags` in `QUERY3`), alone or with `MOOB_QUERY2_F_SCOPED`. Other bits of `flags`
+stay zero (`EINVAL`).
+
+- The field `reserved[0]` of `struct moob_query2` is renamed `out_flags`; `reserved` keeps
+  `reserved[1..3]` as `reserved[0..2]`. Size, offsets and command numbers are unchanged.
+  `out_flags` must be zero in every request (`EINVAL`), as `reserved[0]` was, flagged or not.
+  *Superseded on 2026-12-30 (review finding F3, journal 0393):* `out_flags` is ignored on
+  input, like `count` and `truncated`, and every successful reply writes it (0 without the
+  flag), so that a client may reuse a reply as the request for the next page. Before, such a
+  loop failed with `EINVAL` on the second page only where the bit was set, which a client
+  following the compatibility rule below would take for a module older than the flag.
+- With the flag, a successful reply sets `MOOB_QUERY2_OUT_UNEVALUATED` (bit 0 of `out_flags`)
+  when the domain held, as the call began or as it ended, at least one indexed file in its
+  heterogeneous partition (§3): a file that fails the homogeneity rule, has more than one name,
+  or holds a record left there until its next change (§3, Q2a notes). Such files are in no
+  answer, homogeneous or in fallback, and no query evaluated them for the caller. The bit means
+  "the answer may lack files the caller could read"; it is not set because of files the caller
+  cannot read that the rule admits (fallback's per-result checks), and it does not say whether
+  the caller could read the files it covers.
+- The bit depends only on the domain: not on the terms, the order, the cursor, the projection,
+  the scope or the caller's credentials. A scoped request may get it when no such file lies
+  below its scope. Its cost is one counter read, O(1): no file is walked or checked for it.
+- *Added on 2026-12-30 (review finding F2, journal 0393; the maintainer's decision: the code
+  follows this document's audience).* The domain's state is reported only to a caller that may
+  list the domain directory (`MAY_READ` on it). An unscoped request already needs that (§4.2).
+  A scoped request needs only search permission on the domain directory (§4.7); when its caller
+  lacks `MAY_READ` there, the reply sets `MOOB_QUERY2_OUT_UNREPORTED` (bit 1 of `out_flags`)
+  together with `MOOB_QUERY2_OUT_UNEVALUATED`, whatever the domain holds, and the counter is
+  not read. Both bits together mean "not known": a client that knows bit 1 reports "unknown";
+  one that reads only bit 0 takes the answer as possibly incomplete, the safe reading, and
+  learns nothing about the domain since the reply is constant. The permission is checked only
+  when a request of the call sets the flag, once per call (a batch: once), before the domain
+  is pinned, so that a security module logs no denial for a request that did not ask.
+- Without the flag `out_flags` stays 0 and nothing else changes. In a batch the flag is per
+  request (a batch may flag some requests and not others; the scoped flag stays all or none,
+  §4.7); each request's reply carries its own bit.
+- The cursor digest does not cover the flag: a cursor from a flagged request continues an
+  unflagged one and the reverse, since the results are the same.
+- A file outside every domain's partition (one that could not be placed, kept moving, or lies
+  above every domain; §3) is counted in no domain and does not set the bit.
+- A file with names in two domains has one record, counted in one of them (review finding F1,
+  2026-12-30). Through the layer such names cannot be made since that date (§5: links and
+  renames that would make them return `EXDEV`); a link made on the lower, behind the layer or
+  before the mount, still can, and then the other domain answers without the file and without
+  the bit.
+- `GET_INFO` sets `MOOB_FLAG_QUERY_REPORT` (0x100) wherever it sets `MOOB_FLAG_QUERY_SCOPED`.
+- Compatibility: an addition. A module older than this feature refuses the flag with `EINVAL`
+  (an unknown bit of `flags`), on the domain directory and, with the scoped flag, below it; a
+  client tells that apart from an invalid request by `GET_INFO` or by sending the same request
+  without the flag. Older clients never set the flag, so they get the same answers, cost,
+  cursors and an `out_flags` of 0. Source code that named `reserved[3]` of `struct moob_query2`
+  no longer compiles (the array has three elements); binary layout is unchanged.
+- The disclosure accepted by ADR-0063 (option B): a caller that may open (list) the domain
+  directory can poll the bit and learn when the first file of the domain that fails the rule appears or
+  the last goes, one bit per call, the kind of write-activity channel recorded as ADR-0011 F1
+  and stage-3 exception R2, narrower than both. It says nothing about any file's values.
+- Clients complete or flag the answer; the kernel only reports (ADR-0063 §8). The Python
+  library's `Domain(unevaluated=...)` reports the bit (`last_unevaluated`) or, with `"walk"`,
+  answers instead from a walk of the directory as the caller (`moobfs.scan` with
+  `rule=False`); `Scope` reports only; the MCP server says `"unevaluated"` in `query`'s reply,
+  with a note, and with `--complete` answers from the walk. `find()` does not set the flag.
+  `MOOB_QUERY2_OUT_UNREPORTED` makes `last_unevaluated` `None` and the MCP server's
+  `"unevaluated"` `null`, "not known" (since 2026-12-30). The MCP server keeps one `Domain` per
+  domain directory, made again when the device under it changes, so that a module that refuses
+  the flag is asked once (review finding F4).
+
+**Implementation (2026-12-29, journal 0393), within the text above.** `struct moobl_domain`
+counts the records of its heterogeneous partition (`hetero`), kept under the index lock where a
+record's partition changes (`rec_set_partition()`) or a record is freed
+(`inode_rec_put_if_empty()`), beside the mount-wide `hetero_count`; the outside part's record
+counts what is placed in no domain. `query2_exec()` reads the count with the domain pinned
+(`query_sem` held for reading) before `query_run()` and after it, since `query_run()` may yield
+`query_sem` between chunks, and sets the bit if either read was nonzero. No lock is added or
+held longer. Since 2026-12-30 `query2_scope()` checks `MAY_READ` on the domain directory of a
+scoped request that sets the flag (`struct moobl_qtarget.unreported`), with no index lock held,
+and `query2_exec()` clears `out_flags` before it writes the reply.
+
 ## 5. Rename across domains
 
 A file renamed into another domain: its entries change partition in the same call, and the homogeneity
 rule is re-evaluated at the destination. A **directory** renamed into another domain: returns
 `EXDEV`, as across filesystems; `mv` then copies and deletes. **[accepted decision]** Avoids moving
 whole subtrees between partitions inside a `rename`.
+
+*Added on 2026-12-30 (review finding F1 of pull request 286, journal 0393; the maintainer's
+decision; on a branch).* A **hard link** whose new name is in another domain than the existing
+name returns `EXDEV`, and so does a **rename** that would carry a name of a file with more than
+one name (`nlink > 1`; either name of `RENAME_EXCHANGE`) into another domain. "Another domain"
+includes none: a name above every domain, at the domain depth itself, or too deep to place
+(§3) is in no domain, and a link or such a rename between no domain and a domain is refused
+too. Links and renames within one domain, and within no domain, are unchanged; a file with one
+name still moves across domains (above). Reason: a file has one record, placed in the domain of
+the name the last change came through (§3); with names in two domains it counted in one only,
+so the other domain answered without it and without `MOOB_QUERY2_OUT_UNEVALUATED` (§4.8), the
+silent miss the bit exists to end. XFS and ext4 refuse links and renames across project-quota
+trees with `EXDEV` for the same kind of reason (`xfs_link()`, `xfs_rename()`, `ext4_link()`).
+`ln` then fails and `mv` copies, which gives the destination a separate file. Compatibility: a
+change of behavior through the layer only; the lower is unchanged, and a link made on the lower,
+behind the layer or before the mount, can still give a file names in two domains: that case
+remains a silent miss in one of them (stated in §4.8).
 
 ## 6. Tools
 
@@ -467,6 +575,8 @@ whole subtrees between partitions inside a `rename`.
    when another domain goes from 0 to 20 000 files that match the predicate.
 5. Isolation: a user without access to the domain directory cannot open it or query.
 6. Rename: a file across domains changes partition; a directory across domains returns `EXDEV`.
+   Since 2026-12-30 (§5): a hard link across domains, and a rename of a name of a file with
+   more than one name across domains, return `EXDEV` (step `queryreport`).
 7. Ordering and cursor: "N most recent" equal to the ordered oracle; full pagination by cursor
    returns the same set as the query without a limit.
 8. Concurrency: the race test of journal 0020 applied to v2, including `chmod` on the domain

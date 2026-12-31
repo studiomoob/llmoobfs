@@ -29,7 +29,10 @@ Sources: [spec-m2](spec-m2.md), [spec-m3](spec-m3.md) §2, [spec-query-v2](spec-
   are paths relative to it. *Kernel.*
 - Files above depth `N` belong to no domain and are not returned by `QUERY2`. *Kernel.*
 - Moving a **file** to another domain moves its entries. Moving a **directory** across domains
-  fails with `EXDEV`, as across filesystems; copy and delete instead. *Kernel.*
+  fails with `EXDEV`, as across filesystems; copy and delete instead. *Kernel.* Since
+  2026-12-30 (spec-query-v2 §5, on a branch), a hard link across domains (or between a domain
+  and no domain) fails with `EXDEV` too, and so does moving one name of a file that has
+  several into another domain. *Kernel.*
 - `domain_depth=0` turns domains off: only the older `QUERY` on the mount root exists, with a
   permission check per result. It is an administrator's choice with a documented timing channel
   (ADR-0011) and not the mode this contract describes.
@@ -43,6 +46,15 @@ A file is in its domain's partition only if every process that can enter the dom
 also read the file and list every directory on the way to it (the homogeneity rule,
 spec-query-v2 §3; directories since journal 0215). A file that fails it is silently absent from
 answers. *Kernel.*
+
+*Note, 2026-12-29 (ADR-0063 feature 1, journal 0393; on a branch, tested in the VM suite):* not
+silent any more for a client that asks: with `MOOB_QUERY2_F_REPORT` the reply says, by one bit
+for the whole domain, that the domain holds such files (spec-query-v2 §4.8). The client then
+completes the answer by a walk as the caller (the Python library's `unevaluated="walk"`, the MCP
+server's `--complete`) or tells its user that the answer may be incomplete. The layout below
+still avoids both. *Kernel; library.* The bit goes only to a caller that may list the domain
+directory; a scoped caller that may only search it is told "not known"
+(`MOOB_QUERY2_OUT_UNREPORTED`, since 2026-12-30).
 
 The arrangement that always satisfies the rule, and the one to deploy:
 

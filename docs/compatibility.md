@@ -178,7 +178,18 @@ below the domain directory; `GET_INFO` sets `MOOB_FLAG_QUERY_SCOPED` (0x80) when
 serves it. No structure, size, offset, command number or version number changed, and unflagged
 requests mean what they meant. A module older than E14 refuses the flag: `ENOTTY` on a directory
 below the domain (as any query there), `EINVAL` on the domain directory (a non-zero reserved
-field). Clients tell the two apart by `GET_INFO`, not by the error. Every
+field). Clients tell the two apart by `GET_INFO`, not by the error. On the branch of ADR-0063
+feature 1 (journal 0393, 2026-12-29; not on `main` yet), a request flag `MOOB_QUERY2_F_REPORT`
+(bit 1 of `flags`) asks the reply to say, in `out_flags` (the field `reserved[0]` of `struct
+moob_query2`, renamed; `reserved` keeps three elements), whether the domain holds files no answer
+evaluated (`MOOB_QUERY2_OUT_UNEVALUATED`, `docs/spec-query-v2.md` §4.8); `GET_INFO` sets
+`MOOB_FLAG_QUERY_REPORT` (0x100). Size, offsets, command numbers and versions are unchanged;
+`out_flags` is ignored in a request and written by every reply (since 2026-12-30, review
+finding F3; it had to be zero before), so a reply may be reused for the next page; an
+unflagged request gets the same answer and an `out_flags` of 0. A scoped caller that may not
+list the domain directory gets `MOOB_QUERY2_OUT_UNREPORTED` with `MOOB_QUERY2_OUT_UNEVALUATED`,
+"not known" (review finding F2). A module older than it refuses the flag with `EINVAL`. Source code that named
+`reserved[3]` of `struct moob_query2` no longer compiles. Every
 request carries its version; an unknown version or a reserved field that is not zero returns
 `EINVAL`; an unknown command returns `ENOTTY`. `GET_INFO` reports the versions and a capability
 mask.

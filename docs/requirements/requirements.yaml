@@ -87,7 +87,7 @@ requirements:
 
   - id: REQ-DOMAIN-001
     title: Renames across domains
-    statement: A file renamed into another domain changes partition in the same call. A directory renamed into another domain fails with EXDEV; inside its domain it succeeds.
+    statement: A file renamed into another domain changes partition in the same call. A directory renamed into another domain fails with EXDEV; inside its domain it succeeds. A hard link whose new name is in another domain (no domain counting as one), and a rename of a name of a file with more than one name into another domain, fail with EXDEV (since 2026-12-30, review finding F1, journal 0393).
     rationale: Avoids moving whole subtrees between partitions inside a rename.
     source:
       - docs/spec-query-v2.md section 5
@@ -95,8 +95,10 @@ requirements:
     stability: testing
     verified_by:
       - QUERY2_PASS
+      - QUERYREPORT_PASS
     not_covered:
       - concurrency of renames with queries (see REQ-QUERY-003)
+      - links made on the lower, behind the layer or before the mount
 
   - id: REQ-PERM-001
     title: The homogeneity rule
@@ -180,6 +182,21 @@ requirements:
       - QUERY2_MISSING_BATCH_PASS
     not_covered:
       - inputs the tests do not construct (syzkaller covers part)
+
+  - id: REQ-QUERY-005
+    title: A query can be told that files of its domain were not evaluated
+    statement: With MOOB_QUERY2_F_REPORT, a successful QUERY2, each request of QUERY2_BATCH and QUERY3 set MOOB_QUERY2_OUT_UNEVALUATED in out_flags exactly when the domain held, as the call began or ended, an indexed file in its heterogeneous partition (one that fails the homogeneity rule or has more than one name); the bit does not depend on the terms, the scope or, for a caller that may list the domain directory, the caller, costs O(1), and changes no result. Without the flag out_flags is 0. out_flags is ignored on input and written by every successful reply (since 2026-12-30, review finding F3; it was EINVAL before); a scoped caller without read permission on the domain directory gets MOOB_QUERY2_OUT_UNEVALUATED | MOOB_QUERY2_OUT_UNREPORTED whatever the domain holds (review finding F2); GET_INFO advertises the flag with MOOB_FLAG_QUERY_REPORT (ADR-0063 feature 1, journal 0393).
+    rationale: The homogeneity rule leaves files out of every answer; without a signal an agent cannot tell a complete answer from a short one (ADR-0063).
+    source:
+      - docs/spec-query-v2.md section 4.8
+      - include/moobfs_ioctl.h
+    stability: testing
+    verified_by:
+      - QUERYREPORT_PASS
+    not_covered:
+      - files placed in no domain (they set no domain's bit, by the specification)
+      - an inode-labelling LSM (the bit is the same; not run under one)
+      - the timing of concurrent changes within one call (sampled at its start and end)
 
   - id: REQ-BATCH-001
     title: QUERY2_BATCH validates first and has no partial success
@@ -759,7 +776,7 @@ requirements:
 
   - id: REQ-PASS-001
     title: Operations through the layer give the lower's answers
-    statement: Creates, writes, renames, links, unlinks, chmod, chown, truncation, shared mmap writes, readdir and the extended attributes of every namespace other than user.moob. pass through to the lower filesystem, so that the same operations give the same results, errno values and final tree through the layer as on the lower directly, over ext4, btrfs and XFS. The differences are the ones other requirements and documents state - user.moob. validation (REQ-ATTR-001, REQ-ATTR-002), directory renames across domains (REQ-DOMAIN-001) and no mknod or O_TMPFILE (journals 0075 and 0155) - and, over a read-only lower, those refusals coming before the lower's EROFS.
+    statement: Creates, writes, renames, links, unlinks, chmod, chown, truncation, shared mmap writes, readdir and the extended attributes of every namespace other than user.moob. pass through to the lower filesystem, so that the same operations give the same results, errno values and final tree through the layer as on the lower directly, over ext4, btrfs and XFS. The differences are the ones other requirements and documents state - user.moob. validation (REQ-ATTR-001, REQ-ATTR-002), directory renames across domains and hard links across domains (REQ-DOMAIN-001) and no mknod or O_TMPFILE (journals 0075 and 0155) - and, over a read-only lower, those refusals coming before the lower's EROFS.
     rationale: The layer adds an index; it is not meant to change what a program sees of the files.
     source:
       - docs/spec-m2.md section 2

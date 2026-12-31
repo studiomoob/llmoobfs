@@ -46,6 +46,16 @@ and query evidence (journals [0088](history/0088-m4-report.md) and
 
 ## 3. When MoobFS is probably not worth it
 
+- **Shared trees: files that fail the homogeneity rule are not answered** (ADR-0063 option D,
+  issue #272). A team domain where each member owns its files, a `0600` file in a `0755`
+  domain, a file with an extended ACL or a second hard link is in no `QUERY2`, `QUERY2_BATCH`
+  or `QUERY3` answer, even to a caller who can read it; a team domain cannot be made to satisfy
+  the rule by layout, since the rule needs one owner. The first harness smoke (exploratory,
+  ADR-0063 §1) lost 16 767 call × file answers on such a tree with no leak. Since ADR-0063
+  feature 1 (journal 0393, on a branch) a client can ask whether its answer missed such files
+  (`MOOB_QUERY2_F_REPORT`) and complete it by a walk as the caller, at the walk's cost;
+  `moobfs-check` lists the files left out. Feature 2 (answering them from the kernel) is not
+  done.
 - **Deep trees with domains.** Nothing more than 64 components below the mount root is indexed
   or answered by `QUERY2`; the files themselves still work (finding F14, journal 0156). A memory
   store laid out deeper than that gets no queries for those files.

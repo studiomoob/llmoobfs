@@ -542,6 +542,7 @@ struct expect {
 #define SRC_VALUE "REQ-ATTR-002 (docs/client-contract.md section 4): a value without a valid type byte and payload is refused with EINVAL through the layer"
 #define SRC_RESERVED "REQ-ATTR-001: user.moob.format is reserved, EPERM through the layer"
 #define SRC_DOMAIN "REQ-DOMAIN-001 (docs/client-contract.md section 2): a directory renamed into another domain fails with EXDEV (default domain_depth=1)"
+#define SRC_LINK "REQ-DOMAIN-001 (docs/spec-query-v2.md section 5, journal 0393): a hard link into another domain fails with EXDEV"
 #define SRC_MKNOD "journals 0075 and 0155: the layer offers no mknod/mkfifo (no .mknod, EPERM)"
 #define SRC_TMPFILE "journal 0075: the layer offers no O_TMPFILE (no .tmpfile, EOPNOTSUPP)"
 #define SRC_RO "R-LOWER-4 (docs/research-stacked-fs-kernel-rules.md): the layer's own mount is not read-only; the lower refuses the write, after the checks the VFS and the layer make first"
@@ -557,6 +558,8 @@ static const struct expect expected[] = {
 	{ "B17", "rw", "ok", "ENODATA", "follows B16: the refused value never reached the lower" },
 	{ "B32", "rw", "ok", "EXDEV", SRC_DOMAIN },
 	{ "B33", "rw", "ok", "ENOENT", "follows B32: the directory did not move" },
+	{ "B42", "rw", "ok", "EXDEV", SRC_LINK },
+	{ "B43", "rw", "ok", "ENOENT", "follows B42: the second name was not made" },
 	{ "B64", "rw", "ok", "EPERM", SRC_MKNOD },
 	{ "B65", "rw", "ok", "ENOENT", "follows B64: no FIFO was made" },
 	{ "B66", "rw", "ok", "EOPNOTSUPP", SRC_TMPFILE },
@@ -568,6 +571,7 @@ static const struct expect expected[] = {
 	{ "B15", "ro", "EROFS", "EPERM", SRC_RESERVED "; " SRC_RO },
 	{ "B16", "ro", "EROFS", "EINVAL", SRC_VALUE "; " SRC_RO },
 	{ "B32", "ro", "EROFS", "EXDEV", SRC_DOMAIN "; " SRC_RO },
+	{ "B42", "ro", "EROFS", "EXDEV", SRC_LINK "; " SRC_RO },
 	{ "B64", "ro", "EROFS", "EPERM", SRC_MKNOD "; " SRC_RO },
 	{ "B66", "ro", "EROFS", "EOPNOTSUPP", SRC_TMPFILE "; " SRC_RO },
 	/* a lookup or type check the VFS makes on the layer's writable mount, before the lower */
