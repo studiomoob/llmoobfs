@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- **The comparison harness with all four memory frameworks; three shared changes** (ADR-0061,
+  ADR-0064, roadmap E17, journal 0412; exploratory). The Letta, ai-memory and mem0 branches of
+  2026-12-31 integrated on one branch (cherry-picked in that order, every conflict additive).
+  The maintainer's three shared decisions of 2026-12-31 implemented in `bench/compare-mcp/`:
+  one readiness barrier (`readiness.py`, limit `CMCP_READY_TIMEOUT_S`, 300 s) used by every
+  framework system, so the LangGraph and Letta clocks also start only once every agent and
+  prober is ready, and the mem0 systems run on `langgraphsys._load`; the collector samples
+  every role with its descendants (ai-memory's MCP servers, the Letta prober's two processes),
+  the mutator alone, and records a missing layer's counter error once (and reads ai-memory's
+  counters at the wiki, the mount's root); `run_mutator` tells the probers of an update before
+  the oracle's second sample, a permission change after it as before. Offline tests in
+  `test_shared_load.py` with negative rounds. Also the maintainer's decision that the
+  campaign measures mem0's ranking as its own series at about 0.5 requests a second per agent,
+  in the 12 GB guest, against `MockEmbeddings` at that rate (not run). A guest smoke, S1,
+  contract series, one repetition per system
+  (`langgraph-moobfs`, `letta-plain`, `letta-moobfs`, `aimemory-moobfs-inproc`,
+  `mem0-moobfs-post`): no leak in the kernel's judgement, every child ready before t0, every
+  update told before its second sample, the fresh medians lower than in the branches' smokes;
+  `langgraph-sqlite` and `aimemory-moobfs` (the MCP servers' count) were not run
+  ([results](bench/results/2026-12-31-macmini-harness-integration-smoke/README.md)).
+
 - **ai-memory in the comparison harness** (ADR-0064 §6, roadmap E17, journal 0409;
   exploratory). `bench/compare-mcp/aimemorysys.py` adds the systems `aimemory-own` (ai-memory
   v3.8.4's own server), `aimemory-moobfs` (option C: the server writes onto MoobFS, the grant

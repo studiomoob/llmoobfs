@@ -216,3 +216,9 @@ of `mem0-rank-models.txt` (not Hugging Face's listing API), checks each file's S
 it takes its name and overwrites nothing. In the hybrid, mem0's text is the memory's path, and
 only the dense vector is computed from the memory's text (`FileText`): mem0's BM25 half
 therefore scores the path, not the text.
+
+In the campaign, ranking is a series of its own at a lower rate: the same 8 agents at about 0.5
+requests a second each (`--rate 0.5` in `CMCP_ARGS`, in the 12 GB guest), reported against
+`MockEmbeddings` at that same rate, not against the 5-a-second series (the maintainer's
+decision of 2026-12-31, journal 0412; at 5 a second the 4 vCPUs could not keep up, journal
+0407). Not run yet.

@@ -39,6 +39,11 @@ Reading:
 For a measured ranking series, the scenario would need a lower rate or fewer agents per vCPU;
 that is a campaign decision (journal 0407).
 
+Dated note, 2026-12-31 (journal 0412): the maintainer decided that the campaign measures
+ranking as a series of its own at a lower rate, the same 8 agents at about 0.5 requests a
+second each, in the 12 GB guest, and reports ranking against `MockEmbeddings` at that same
+rate. That series has not been run.
+
 | File | What it is |
 | --- | --- |
 | `moobfs-post-rank-contract-judgement.json` | `judge.py`'s summary; `moobfs-post-rank-policy-contract-judgement.json` the copy judged against the scenario's policy |

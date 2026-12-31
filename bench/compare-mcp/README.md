@@ -39,7 +39,9 @@ library only (with `sqlite3` and `ctypes`), plus the project's Python library (`
 | `qdrantsys.py` | the `qdrant` back end: Qdrant's REST API through `http.client`, the collection (one point per file and directory, payload indexes), the kernel's POSIX rule that fills each file's `readers`, the root sync agent (fanotify, filesystem mark), the broker (`SO_PEERCRED`; `must: readers = <peer uid>` in every request), the agents' client, start and stop |
 | `agents.py` | the agents (one process per user, open loop, latency from the scheduled start) and the probers (one per user, the narrowest query naming a changed file, every period) |
 | `mutator.py` | the oracle (one helper per user asking the lower kernel) and the mutator (root, logs start and return of every call, samples readability before and after) |
-| `collector.py` | CPU, RSS and PSS per process (a daemon with its descendants), slab totals, and the module's `GET_INFO` index counters, every second |
+| `collector.py` | CPU, RSS and PSS per process with its descendants (since journal 0412: an agent's MCP server, the Letta prober's two probing processes; the mutator alone), slab totals, and the module's `GET_INFO` index counters, every second (a failed first read, no layer, recorded once) |
+| `readiness.py` | the readiness barrier of the framework systems (journal 0412): each child says it is ready, the clock starts when all are, within `CMCP_READY_TIMEOUT_S` |
+| `test_shared_load.py` | offline tests of journal 0412's shared changes: an update told before the oracle's second sample, a permission change after it; the barrier (all ready before t0, a late child does not hold the load); on Linux, the collector's descendants and its single counter error |
 | `judge.py` | the readability timeline; leaks, misses, revocation, grant and freshness windows; latency per operation; the export to `bench/compare.py` |
 | `test_harness.py` | offline tests: overlay, schedules, mutation plan, encodings, the judge on a synthetic run, the export, `--dry-run`; the POSIX rule against a model, the SQL queries against a reference, the broker's refusal, event parsing; on Linux, the per-user follower on a scratch tree |
 | `langgraphsys.py` | the `langgraph-*` systems (journal 0397): the scenario's memories, events and searches from `bench/memory-frameworks/scenario.py`; one store per agent and prober process (`SqliteStore`, one `PostgresStore` connection each, or `MoobStore` as the agent's uid); the mutator through `lg_backends` (the app's tables in the store, or MoobFS helpers per uid); the gate against the scenario's policy; `judge --policy` |
@@ -164,8 +166,13 @@ needs a Python with `bench/memory-frameworks/requirements-mem0-rank.txt` and a c
 (about 390 MB resident), so 8 agents need about 10 GB in the guest; a 6 GB guest ran out of
 memory (journal 0407). Ranking runs therefore set `CMCP_MEM=12G` for `host-smoke.sh` (the
 maintainer's decision of 2026-12-31; the host has 15 GB, so start one only when no other guest
-is up); every other run keeps the default 6 GB. The clock waits at most `MEM0FW_READY_TIMEOUT_S` (300 s) for the
-children; `run.json`'s `children_ready` counts those that were ready:
+is up); every other run keeps the default 6 GB. The campaign measures ranking as a series of
+its own at a lower rate: the same 8 agents at about 0.5 requests a second each (`--rate 0.5`),
+in the 12 GB guest, reported against `MockEmbeddings` at that same rate (the maintainer's
+decision of 2026-12-31, journal 0412: at 5 a second each search took 886 ms at the median and
+the 20 s load 57 s to drain). The clock waits at most `CMCP_READY_TIMEOUT_S` (300 s;
+`MEM0FW_READY_TIMEOUT_S` is still read) for the children; `run.json`'s `children_ready` counts
+those that were ready:
 
 ```sh
 CMCP_PY=VENV/bin/python CMCP_QDRANT=QDRANT_BIN CMCP_ARGS="$LG --overlay contract" \
@@ -197,7 +204,13 @@ directory).
   returned, judged only for complete answers (Q2, Q4, and Q1 or Q3 shorter than their limit).
   Q6 is not judged for leaks (readdir names what the caller may not read, on every system).
 - Windows are measured from the return of the mutator's call; `first_probe_delay_us` bounds
-  their resolution, since probers are told after the oracle's sample. A probe, or an agent's
+  their resolution, since probers are told after the oracle's sample. On the framework
+  systems (`langgraphsys.run_mutator`, since journal 0412) an update, which changes no
+  permission, is told to the probers as soon as its call returns, before the oracle's second
+  sample, so a watcher's lag shorter than that sample shows; a permission change is still told
+  after it (`mutations.jsonl` records `notified` beside `sampled`). On those systems the clock
+  starts only once every agent and prober is ready (`readiness.py`; `run.json`'s
+  `children_ready`, `children_ready_s`). A probe, or an agent's
   call, that ended after the file's next change started is left out of the window (it may have
   answered from the state after that change) and counted in `straddling` (journal 0397; until
   then the judge kept every probe that started before the next change).

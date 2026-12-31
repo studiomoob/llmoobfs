@@ -3833,3 +3833,24 @@ otherwise.
   digest, with `openai` and `posthog` held at `requirements-mem0.txt`'s versions so that both
   venvs run the same mem0 stack. Python's `hashlib.sha256` and `urllib.request` for
   `mem0_rank_fetch.py`, which checks each model file before it takes its name.
+
+## 140. The harness's shared changes: a start barrier, descendants in the resource samples, an update's early notification (ADR-0061, ADR-0064, journal 0412)
+
+Numbered 140 after the three branches' 137 to 139. Read on 2026-12-31.
+
+- A start barrier: every participant reports ready, the coordinator then releases all of them
+  with one start time, as `pthread_barrier_wait(3p)` does for threads
+  (<https://man7.org/linux/man-pages/man3/pthread_barrier_wait.3p.html>) and as load
+  generators that start the clock only after warm-up do. `bench/compare-mcp/readiness.py` is the
+  process form of journal 0407's barrier in `mem0sys.py`, over `pipe(2)` (one byte per child;
+  end of file once every writer has closed its end, <https://man7.org/linux/man-pages/man2/pipe.2.html>)
+  and `select(2)` with a time limit (<https://man7.org/linux/man-pages/man2/select.2.html>);
+  a write to a pipe whose reader has gone fails with `EPIPE` (`BrokenPipeError`), which a late
+  child ignores.
+- proc_pid_stat(5) (<https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html>): field 4
+  `ppid`, fields 14 to 17 `utime`, `stime`, `cutime`, `cstime` (the reaped children's times),
+  which `collector.py` already summed for the `daemon-*` roles (journal 0388) and now sums for
+  every role but the mutator, stopping at the other roles' processes.
+- Inside the project: `langgraphsys._load` and `run_mutator` (journal 0397), `mem0sys.py`'s
+  barrier (journal 0407), `aimemorysys.py`'s (journal 0409), `lettasys.py`'s two probing
+  processes (journal 0408), `openloop.events` (journal 0395), `judge.py`'s first-probe delay.
