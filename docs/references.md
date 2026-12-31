@@ -3739,3 +3739,35 @@ renumber at rebase if needed. Read on 2026-12-31.
   `run_mutator` are the open-loop body the Letta systems share, `agents.probe_loop`, and
   `judge.py` with the straddling rule of journal 0397; `bench/memory-frameworks/letta_watch.py`,
   `letta_backends.py`, `letta_helper.py` and `letta_select.py` (journal 0399).
+
+## 139. ai-memory in the comparison harness: MCP over stdio, and grant notifications (ADR-0061, ADR-0064, journal 0409)
+
+Numbered 139 on 2026-12-31: the sections before it belong to other open branches. Read on
+2026-12-31.
+
+- The Model Context Protocol, stdio transport,
+  <https://modelcontextprotocol.io/specification/2025-06-18/basic/transports> (read through
+  Context7, `/websites/modelcontextprotocol_io_specification_2025-06-18`): the client launches
+  the server as a subprocess; newline-delimited JSON-RPC messages that must not contain
+  embedded newlines; the server may log on standard error. `aimemorysys.StdioMcp` speaks it
+  (`initialize`, `notifications/initialized`, `tools/call`) with the standard library;
+  protocol version `2025-06-18`, which the SDK below accepted.
+- The MCP Python SDK, `mcp` 2.4.1 (MIT), <https://pypi.org/project/mcp/>, the newest release on
+  2026-12-31 (`pip index versions mcp` in the image below): `mcp.server.MCPServer`, which
+  `python/src/moobfs/mcp.py`'s `build_server` uses, and its stdio transport. Pinned with its 27
+  dependencies in `bench/memory-frameworks/requirements-mcp.txt`.
+- pip-tools 7.7.0, <https://github.com/jazzband/pip-tools> (BSD-3-Clause), and the image
+  `python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f`, as
+  for §125 and §133.
+- ai-memory v3.8.4 (§128), read again at commit `24e7e530eda0de3d43f074a70299aa71b1a61a5a` for a
+  notification of grant changes: `docs/admission-webhooks.md` and
+  `crates/ai-memory-wiki/src/admission.rs` (`AdmissionOp`: `write_page`, `consolidate`,
+  `delete`, `delete_event_ledger`, the purges, the moves, the handoff and message operations;
+  no grant or access operation); `crates/ai-memory-store/src/grants.rs` (every grant, revocation
+  and access-mode change is a row of `audit_log`: `grant_access`, `revoke_access`,
+  `set_project_access` and the workspace ones); `crates/ai-memory-mcp/src/admin.rs`
+  (`GET /admin/audit-log`: filters `workspace`, `project`, `op`, a keyset cursor `before_id`,
+  newest first, at most 200 rows; behind `require_root_for_multiuser_admin` like every
+  `/admin/*` route); `crates/ai-memory-wiki/src/watcher.rs` (the `notify` crate watching the
+  wiki for ai-memory's own reindexing, inbound only). A search of `crates/ai-memory-mcp/src`
+  found no MCP notification (`notifications/`, `listChanged`, subscriptions).

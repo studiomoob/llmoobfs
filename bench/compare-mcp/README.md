@@ -17,7 +17,10 @@ exploratory until that review. Phase 4 (journal
 §6): `langgraph-sqlite`, `langgraph-postgres` and `langgraph-moobfs`, with the scenario of
 `bench/memory-frameworks/`. Letta Code's memory joins them (journal
 [0408](../../docs/history/0408-letta-in-the-comparison-harness.md)): `letta-plain` and
-`letta-moobfs`. Every result so far is exploratory: one repetition, no claimed difference. Standard
+`letta-moobfs`; and ai-memory's (journal
+[0409](../../docs/history/0409-aimemory-in-the-harness.md)): `aimemory-own`, `aimemory-moobfs`
+(option C, reads over MCP on stdio) and `aimemory-moobfs-inproc` (the same, reads in process).
+Every result so far is exploratory: one repetition, no claimed difference. Standard
 library only (with `sqlite3` and `ctypes`), plus the project's Python library (`python/src`) for
 `moobfs` and the Qdrant server for `qdrant`.
 
@@ -38,6 +41,8 @@ library only (with `sqlite3` and `ctypes`), plus the project's Python library (`
 | `judge.py` | the readability timeline; leaks, misses, revocation, grant and freshness windows; latency per operation; the export to `bench/compare.py` |
 | `test_harness.py` | offline tests: overlay, schedules, mutation plan, encodings, the judge on a synthetic run, the export, `--dry-run`; the POSIX rule against a model, the SQL queries against a reference, the broker's refusal, event parsing; on Linux, the per-user follower on a scratch tree |
 | `langgraphsys.py` | the `langgraph-*` systems (journal 0397): the scenario's memories, events and searches from `bench/memory-frameworks/scenario.py`; one store per agent and prober process (`SqliteStore`, one `PostgresStore` connection each, or `MoobStore` as the agent's uid); the mutator through `lg_backends` (the app's tables in the store, or MoobFS helpers per uid); the gate against the scenario's policy; `judge --policy` |
+| `aimemorysys.py` | the `aimemory-*` systems (journal 0409): ai-memory's server (`--aim`, the pinned v3.8.4) started as uid 2900 on `--state`, with embeddings `none`; the scenario's memories, events and searches; the mutator through ai-memory's tools and `/admin` routes (`bench/memory-frameworks/aimemory_backends.py`), one mutation a second; on option C the wiki on a MoobFS mount over `--lower` and the grant sidecar; the agents and probers through ai-memory's tools with their keys, or as their uids through `moobfs.mcp` over stdio (`StdioMcp`, one MCP server per process, the SDK from `--mcp-site`) or in process; the gate against ai-memory's grants |
+| `test_aimemory_harness.py` | offline tests of the `aimemory-*` systems: `--dry-run`, refusals, the stdio client against a stand-in MCP server, whole runs of `aimemory-own` against `test_aimemory.py`'s stand-in of ai-memory's server, judged against both oracles |
 | `test_langgraph.py` | offline tests of the `langgraph-*` systems: the app's rule against the policy through the whole plan, refusals, `--dry-run`, and whole runs of `langgraph-standin` (several processes on one standard-library `sqlite3` file, no LangGraph), judged against both oracles |
 | `lettasys.py` | the `letta-*` systems (journal 0408): the scenario as Letta Code memfs-v2 files (`bench/memory-frameworks/letta_backends.py`); each agent and prober a process of its uid (`LettaClient`: Letta's walk on plain, `QUERY2` on MoobFS); per user a search prober and a freshness prober (one memory's description); one `letta_watch.py` per writing user on MoobFS; writes by rename or in place; the open-loop body of `langgraphsys.py` (`_load`, `run_mutator`); `judge --policy` |
 | `test_letta_harness.py` | offline tests of the `letta-*` systems: the routing of events, the stand-in's policy snapshot through the whole plan, the write by rename, the watcher's skip of files it may not write, refusals, `--dry-run`, and whole runs of `letta-standin` in both series and both write modes, judged against both oracles |
@@ -119,6 +124,23 @@ CMCP_ARGS="$LT --overlay contract" \
 python3 -I bench/compare-mcp/harness.py judge --policy POLICY_COPY ~/h-letta/out-contract/run-letta-moobfs
 ```
 
+The `aimemory-*` systems (journal 0409) take the scenario's scales and series as the
+`langgraph-*` ones, `--aim BINARY` (ai-memory v3.8.4's release binary,
+`bench/memory-frameworks/config-aimemory.md` gives its checksums) and `--state NEW_DIR` (the
+server's data; `guest-smoke.sh` puts it on the guest's ext4 disk), and refuse any mutation rate
+but one a second (the maintainer's decision of 2026-12-30). `aimemory-moobfs` also takes
+`--mcp-site DIR`, the site-packages of a venv made with `pip install --require-hashes --no-deps
+-r bench/memory-frameworks/requirements-mcp.txt`; the harness copies it and `python/src/moobfs`
+into `--state/py` for the test users. Root in a guest:
+
+```sh
+AIM="--scale S1 --agents 8 --rate 5 --mut-rate 1 --duration 60 --probe-period-ms 10 --probe-window-s 2"
+CMCP_AIM=AI_MEMORY_BINARY CMCP_MCP_SITE=VENV/lib/python3.13/site-packages CMCP_ARGS="$AIM --overlay contract" \
+    sh bench/compare-mcp/host-smoke.sh ~/e13/kcache/linux-7.3.4 ~/cmcp/aim \
+    aimemory-own aimemory-moobfs aimemory-moobfs-inproc
+python3 -I bench/compare-mcp/harness.py judge --policy POLICY_COPY ~/cmcp/aim/run-aimemory-moobfs
+```
+
 `qdrant` takes `--qdrant BINARY` (the Qdrant server; `CMCP_QDRANT` for `host-smoke.sh`) and
 `--state NEW_DIR`, on another filesystem than `--lower` (`guest-smoke.sh` uses the guest's
 `/tmp`), and needs `CONFIG_FANOTIFY=y` in the guest kernel; its counters go to `backend.json`.
@@ -177,6 +199,15 @@ directory).
   (`watchers/<uid>.jsonl`, counts in `run.json`); a write in place keeps the inode and its
   stale attributes until the watcher updates them, a write by rename gives the file a new inode
   without attributes until its writer's watcher sets them.
+- For the `aimemory-*` systems the oracle is the policy that ai-memory's grants express
+  (`aimemory_backends.GrantsPolicy`: space membership, no rule per item); the item events have
+  no realization in ai-memory and change nothing; `judge --policy` judges a copy against the
+  scenario's full policy, which counts them. On option C the windows measure the grant
+  sidecar's poll (50 ms) and its ACL change after ai-memory's admin call returns, and the page's
+  mirror after a write; `run.json` holds the lower kernel's disagreements with the grants before
+  the load and after it (`kernel_vs_grants`), the sidecar's counters and, for
+  `aimemory-moobfs`, the MCP SDK's version. Comparing `aimemory-moobfs` with
+  `aimemory-moobfs-inproc` gives the cost of the MCP framing on stdio.
 - For `qdrant` the windows measure the sync agent's delay from a change's return to Qdrant's
   acknowledgement of the update (`wait=true`); the agents go through the broker, which asks
   Qdrant with the caller's uid in every filter.

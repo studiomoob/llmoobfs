@@ -1,0 +1,1 @@
+{"run": "s1-realistic/run-aimemory-moobfs", "unmatched": [], "lag_ms": {"create": {"n": 9, "median": -895.204, "max": -828.482}, "revoke_member": {"n": 1, "median": 112.794, "max": 112.794}, "update": {"n": 10, "median": -918.145, "max": -84.932}}}

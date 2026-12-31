@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **ai-memory in the comparison harness** (ADR-0064 §6, roadmap E17, journal 0409;
+  exploratory). `bench/compare-mcp/aimemorysys.py` adds the systems `aimemory-own` (ai-memory
+  v3.8.4's own server), `aimemory-moobfs` (option C: the server writes onto MoobFS, the grant
+  sidecar mirrors its grants, and every agent and prober reads as its uid through its own
+  `python -m moobfs.mcp` server over stdio, with `mcp` 2.4.1 pinned by SHA-256 in
+  `bench/memory-frameworks/requirements-mcp.txt`) and `aimemory-moobfs-inproc` (the same reads
+  in process, to show the framing's cost); embeddings `none`, one mutation a second (the
+  maintainer's decisions of 2026-12-30). A guest smoke at S1, 60 s, both series, one repetition:
+  no leak and no miss by ai-memory's grants and no gate difference on any system; option C's
+  membership revocation measured in process at a median of 53 ms and at most 64 ms (the
+  sidecar's 50 ms poll), which the probes over MCP, at about 6 ms a search, are too slow to
+  resolve; the MCP framing cost about 5 ms a call in the guest. ai-memory 3.8.4 offers no
+  notification of grant changes that could replace the poll (its sources read; not
+  implemented).
+
 - **Letta Code's memory in the comparison harness** (ADR-0061 and ADR-0064, roadmap E17,
   journal 0408; exploratory). `bench/compare-mcp/` gains the systems `letta-plain` (memfs-v2
   files on ext4, searched Letta's way) and `letta-moobfs` (the same files on MoobFS, one

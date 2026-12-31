@@ -30,6 +30,7 @@ exploratory.
 | `letta_run.py` | `plan --dry-run` and `repolicy`. Runs are the harness's systems `letta-plain` and `letta-moobfs` since journal 0408 (`bench/compare-mcp/lettasys.py`); its own open loop is gone. |
 | `config-letta.md` | The Letta Code configuration page: the pin, the layout, the shared-directory choice, one watcher per writing user, and the document behind each choice. |
 | `test_letta.py` | Offline tests of the Letta series. Its guest smoke scripts of journal 0399 were removed in journal 0408; the harness's `host-smoke.sh` runs it. |
+| `requirements-mcp.in`, `requirements-mcp.txt` | The MCP Python SDK (`mcp` 2.4.1) for `python -m moobfs.mcp`, pinned by version and SHA-256, for option C's reads over stdio in the harness (journal 0409); test host and guests only. |
 | `aimemory_run.py`, `aimemory_backends.py`, `aimemory_client.py`, `aimemory_helper.py`, `aimemory_sidecar.py`, `aimemory-host.sh`, `aimemory-guest.sh`, `test_aimemory.py`, `config-aimemory.md` | Phase 3 (journal 0398): ai-memory's own server, unchanged, with its default back end, option C (writes through the server; a grant sidecar mirrors project grants into groups and ACLs and page fields into typed attributes; agents read through `moobfs.mcp`'s tool code as their uids) and option A once (the server's wiki on the mount, a transparency check). `config-aimemory.md` is its configuration page. |
 
 ## Running
@@ -113,6 +114,15 @@ the store (`lg_backends.StoreAclBackend`), MoobFS's agents call `MoobStore` as t
 keeps the scenario, the back ends' adapters, the helpers, `InMemoryStore`'s runs (one process,
 threads: `openloop.py`) and `repolicy`. `revoke-windows` stays as a cross-check: the judge now
 leaves out probes that end after the next change (journal 0397).
+
+ai-memory's series runs there too since journal
+[0409](../../docs/history/0409-aimemory-in-the-harness.md) (`bench/compare-mcp/aimemorysys.py`):
+`aimemory-own` (ai-memory's server alone), `aimemory-moobfs` (option C, every agent and prober
+reading as its uid through its own `python -m moobfs.mcp` server over stdio, with the SDK
+pinned in `requirements-mcp.txt`) and `aimemory-moobfs-inproc` (option C with journal 0398's
+in-process reads, to show the framing's cost). They reuse this directory's
+`aimemory_backends.py`, `aimemory_sidecar.py`, `aimemory_helper.py` and `aimemory_run.py`'s
+sidecar start; `aimemory_run.py` and its guest scripts stay for options A and the phase-3 runs.
 
 ## Letta Code (phase 2, journal 0399)
 

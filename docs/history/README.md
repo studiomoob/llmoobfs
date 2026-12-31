@@ -423,3 +423,4 @@ Journals 0001 to 0050 were written in Portuguese and translated to English in pl
 - [0411 — Sixty-five commits merged with dependabot's sign-off instead of the maintainer's; the maintainer certifies them; check-signoff refuses a bot's sign-off on others' commits](0411-dependabot-signoff-on-maintainer-commits.md)
 
 - [0408 — Letta Code's memory in the comparison harness: `letta-plain` and `letta-moobfs` on the shared open-loop body, one watcher per writing user, writes by rename, a freshness probe of one memory's description; a guest smoke](0408-letta-in-the-comparison-harness.md)
+- [0409 — ai-memory in the comparison harness: `aimemory-own`, `aimemory-moobfs` (option C, reads over MCP on stdio with a pinned SDK) and `aimemory-moobfs-inproc`; a guest smoke with no leak; no grant notification in ai-memory 3.8.4](0409-aimemory-in-the-harness.md)

@@ -1,0 +1,1 @@
+{"run": "s1-contract/run-aimemory-moobfs", "unmatched": [], "lag_ms": {"create": {"n": 11, "median": -894.451, "max": -759.989}, "revoke_member": {"n": 1, "median": 73.206, "max": 73.206}, "update": {"n": 18, "median": -888.418, "max": -53.225}}}
