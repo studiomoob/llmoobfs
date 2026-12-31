@@ -102,3 +102,11 @@ E15 to E18 or proposed items, so none changes. No stated fact stopped being true
 - If accepted, step 1 of E19: `Domain.readable()` in the library, and the mem0 series rerun with
   it.
 - The priorities of E19 to E25 against the open items (E15, E16, E17 and E11 step 3).
+
+## Decision (2026-12-31), a dated note
+
+After this journal's commits the maintainer accepted ADR-0067's two-step plan (`open()`'s
+semantics, a one-bit reply, a batch limit of 4096, a threshold of half the `post`–`pre` gap;
+question 5 open until step 1's measurement) and the priorities of E19 to E25 as written. He
+approved the sign-off, push, pull request and merge after CI; no person has reviewed the text
+line by line.

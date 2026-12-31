@@ -1,6 +1,6 @@
 # ADR-0067 — A batch check of candidates: which of these files may the caller read?
 
-Date: 2026-12-31. Status: **proposed**. Nothing here is implemented: `layer/`, `include/` (the
+Date: 2026-12-31. Status: **accepted** on 2026-12-31 (decision below). Nothing here is implemented yet: `layer/`, `include/` (the
 UAPI), the Python library and the tools are as they were. Roadmap item E19. Proposed in journal
 [0406](../history/0406-memory-gaps-roadmap-and-batch-check-adr.md), at the maintainer's request
 of 2026-12-31.
@@ -286,6 +286,15 @@ What the maintainer must decide:
 4. The batch limit (4096 proposed) and the decision rule's threshold in step 2.
 5. Whether the hybrid's vector store keeps paths (as the mem0 series does) as the candidates'
    names; the batch check assumes it.
+
+## Decision (2026-12-31)
+
+The maintainer accepted the two-step plan of §6 on 2026-12-31: step 1, `Domain.readable()` in the
+library and the mem0 series measured again, first; step 2, the kernel feature B+, only if step
+1's rule fires. For B/B+, "readable" has `open()`'s semantics, the reply is one bit per
+candidate, the batch limit is 4096 and the rule's threshold is half of the gap between `post`
+and `pre`. Question 5 (paths as the candidates' names) stays open until step 1's measurement.
+The priorities of roadmap items E19 to E25 proposed in journal 0406 were accepted as written.
 
 ## 7. Non-goals
 
