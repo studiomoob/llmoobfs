@@ -14,6 +14,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -204,6 +205,35 @@ class Refusals(unittest.TestCase):
         self.assertEqual(ms.DEFAULT_HYBRID, "mem0-moobfs-post")
         self.assertEqual(ms.mode_of(ms.DEFAULT_HYBRID), "post")
         self.assertEqual(ms.mode_of("mem0-moobfs-pre"), "pre")
+
+
+class ReadyTimeout(unittest.TestCase):
+    """The readiness barrier has a time limit (journal 0407: a guest out of memory left a child
+    that never became ready, and the run waited until the step's timeout): a child that is late
+    past the limit does not hold the load, and run.json says how many were ready."""
+
+    def test_a_late_child_does_not_hold_the_load(self):
+        late, real = sc.UIDS[0], ms.run_prober
+
+        def slow(system, state, root, uid, *rest):
+            if uid == late:
+                time.sleep(4)
+            return real(system, state, root, uid, *rest)
+
+        saved = ms.READY_TIMEOUT_S
+        ms.READY_TIMEOUT_S, ms.run_prober = 1, slow
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    self.assertEqual(ms.run(args_for("mem0-standin", d, "contract")), 0)
+                with open(os.path.join(d, "run", "run.json")) as f:
+                    info = json.load(f)
+                self.assertEqual(info["children_ready"], len(sc.UIDS) + 4 - 1)
+                self.assertLess(info["children_ready_s"], 3)
+                self.assertIn("children not ready after 1 s", buf.getvalue())
+        finally:
+            ms.READY_TIMEOUT_S, ms.run_prober = saved, real
 
 
 class StandinRun(unittest.TestCase):

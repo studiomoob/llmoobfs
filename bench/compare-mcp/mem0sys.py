@@ -43,6 +43,7 @@ import argparse
 import json
 import os
 import secrets
+import select
 import sqlite3
 import subprocess
 import sys
@@ -66,6 +67,7 @@ TEST_SYSTEMS = ("mem0-standin",)
 MEM0_SYSTEMS = APP_SYSTEMS + MOOB_SYSTEMS + TEST_SYSTEMS
 DEFAULT_HYBRID = "mem0-moobfs-post"      # the maintainer's decision of 2026-12-30
 PORT = 6333
+READY_TIMEOUT_S = int(os.environ.get("MEM0FW_READY_TIMEOUT_S", "300"))  # the barrier's limit
 TABLES = "mem0fw_app"                    # the application's tables, beside mem0's collection
 STORES = {
     "mem0-app": "mem0.Memory on Qdrant (one Memory per process) with the LangGraph series' "
@@ -719,16 +721,24 @@ def _load(args, out, state, root, muts, scheds, pol, mut, oracle_all, say, harne
     mo = open_backend(system, state, None, "mutator") if is_app(system) else None
     t = now_ns()
     want, got = len(sc.UIDS) + len(scheds), b""
+    end = t + READY_TIMEOUT_S * 10**9
     while len(got) < want:
+        left = (end - now_ns()) / 1e9
+        if left <= 0 or not select.select([ready_r], [], [], left)[0]:
+            say(f"children not ready after {READY_TIMEOUT_S} s")
+            break                          # e.g. a child stuck or killed by the OOM killer
         b = os.read(ready_r, want)
         if not b:
-            break                          # a child ended before it was ready
+            break                          # every child that was not ready has ended
         got += b
     os.close(ready_r)
     ready_s = (now_ns() - t) / 1e9
     t0 = now_ns() + 10**9
     for tw in t0_pipes.values():
-        os.write(tw, str(t0).encode())
+        try:
+            os.write(tw, str(t0).encode())
+        except BrokenPipeError:            # that agent has ended
+            pass
         os.close(tw)
     if len(got) < want:
         say(f"only {len(got)} of {want} children became ready; the load runs without the rest")
