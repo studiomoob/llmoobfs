@@ -1,5 +1,9 @@
 # mem0 in the comparison harness: smoke of 2026-12-31 (ADR-0064, journal 0407)
 
+*Note, 2026-12-31 (later the same day): the hybrid's retried create was fixed after this smoke
+(journal 0407); the smoke was run again afterwards, with the same losses and no leak:
+[`../2026-12-31-macmini-mem0-harness-smoke-3/`](../2026-12-31-macmini-mem0-harness-smoke-3/README.md).*
+
 **Exploratory: one repetition per system and series, S1, not a comparison.** The `mem0-*`
 systems of `bench/compare-mcp/` (journal 0407) on the test host, run on 2026-12-31 from branch
 `claudiofp/mem0-harness` at `de21f7a4`, under the host's shared VM lock (taken at 09:49, released
