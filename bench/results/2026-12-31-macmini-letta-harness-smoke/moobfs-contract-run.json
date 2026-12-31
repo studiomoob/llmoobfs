@@ -1,0 +1,169 @@
+{
+ "agent_uids": [
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008
+ ],
+ "agents": 8,
+ "closed_loop": false,
+ "duration_s": 20.0,
+ "events_lost": [],
+ "framework": "letta",
+ "fresh_probe": "the memory's description: getxattr user.moob.description through the mount",
+ "fresh_probe_period_ns": 2000000,
+ "gate": "report",
+ "letta_code": {
+  "commit": "02d303efe664c57042e80932614488447a5b8761",
+  "npm_integrity": "sha512-YRTGWbFjR2heqEWiQtltsS1osHFm5Jr4HRQdOwYAOI+LV/+Q9WqskPoBSfNQ/xIsz+30m59e77GyvuO0VFDrNA==",
+  "release": "v0.34.130"
+ },
+ "letta_write": "rename",
+ "load_end": 65326433427,
+ "mutation_rate": 2.0,
+ "open_loop": true,
+ "oracle": "lower kernel",
+ "oracle_policy_disagreements": 0,
+ "overlay": "contract",
+ "planned_mutations": 36,
+ "probe_events": 121,
+ "probe_period_ns": 10000000,
+ "probe_window_ns": 2000000000,
+ "python": "3.13.5",
+ "rate_per_agent": 5.0,
+ "requests": {
+  "2001": 113,
+  "2002": 110,
+  "2003": 103,
+  "2004": 95,
+  "2005": 92,
+  "2006": 96,
+  "2007": 90,
+  "2008": 120
+ },
+ "scale": "S1",
+ "seed": 1,
+ "series": "contract",
+ "store": "memfs-v2 files on MoobFS, letta_adapter attributes kept by one letta_watch per writing user, QUERY2",
+ "system": "letta-moobfs",
+ "t0": 45315137918,
+ "t_end": 67326433427,
+ "uname": "Linux virtme-ng 7.3.4-virtme #1 SMP PREEMPT_DYNAMIC Thu Dec 17 20:15:15 -03 2026 x86_64",
+ "users": [
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008
+ ],
+ "watchers": {
+  "final": {
+   "2001": {
+    "done": true,
+    "errors": 0,
+    "overflows": 0,
+    "skipped": 67,
+    "synced": 129,
+    "uid": 2001
+   },
+   "2002": {
+    "done": true,
+    "errors": 0,
+    "overflows": 0,
+    "skipped": 67,
+    "synced": 131,
+    "uid": 2002
+   },
+   "2003": {
+    "done": true,
+    "errors": 0,
+    "overflows": 0,
+    "skipped": 67,
+    "synced": 128,
+    "uid": 2003
+   },
+   "2004": {
+    "done": true,
+    "errors": 0,
+    "overflows": 0,
+    "skipped": 67,
+    "synced": 131,
+    "uid": 2004
+   },
+   "2005": {
+    "done": true,
+    "errors": 0,
+    "overflows": 0,
+    "skipped": 67,
+    "synced": 64,
+    "uid": 2005
+   },
+   "2007": {
+    "done": true,
+    "errors": 0,
+    "overflows": 0,
+    "skipped": 0,
+    "synced": 67,
+    "uid": 2007
+   }
+  },
+  "initial": {
+   "2001": {
+    "errors": 0,
+    "ready": true,
+    "scan_ms": 96.183589,
+    "skipped": 62,
+    "synced": 126,
+    "uid": 2001
+   },
+   "2002": {
+    "errors": 0,
+    "ready": true,
+    "scan_ms": 93.991732,
+    "skipped": 62,
+    "synced": 126,
+    "uid": 2002
+   },
+   "2003": {
+    "errors": 0,
+    "ready": true,
+    "scan_ms": 98.341501,
+    "skipped": 62,
+    "synced": 126,
+    "uid": 2003
+   },
+   "2004": {
+    "errors": 0,
+    "ready": true,
+    "scan_ms": 88.255492,
+    "skipped": 62,
+    "synced": 126,
+    "uid": 2004
+   },
+   "2005": {
+    "errors": 0,
+    "ready": true,
+    "scan_ms": 61.774397,
+    "skipped": 62,
+    "synced": 62,
+    "uid": 2005
+   },
+   "2007": {
+    "errors": 0,
+    "ready": true,
+    "scan_ms": 58.952163,
+    "skipped": 0,
+    "synced": 62,
+    "uid": 2007
+   }
+  },
+  "per_user": true
+ }
+}
