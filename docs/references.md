@@ -3664,3 +3664,43 @@ three rounds of journal 0402 rest on, read on the test host in the KASAN pins' t
   `moobl_permission()` that is the lower directory's answer, which is the first of the two
   guards the isolating creation round removes.
 - Journals 0332, 0334, 0335 and 0358 for E5's count and cost; no new source.
+
+## 136. The memory-framework gaps and a batch check of candidates (ADR-0067, journal 0406)
+
+Numbered 136 because other open branches take the sections before it on 2026-12-31. Read on the
+test host in the tree of the KASAN pin, Linux 7.3.4 (`~/e13/kcache/linux-7.3.4`); the 6.12 tree
+was not re-read for this ADR.
+
+- `fs/open.c`: `SYSCALL_DEFINE4(faccessat2, ...)` (line 539) and `do_faccessat()` (line 463),
+  with `access_need_override_creds()` and `AT_EACCESS`; `security_file_open()` (line 973), called
+  at open and not by an access check.
+- `fs/namei.c`: `inode_permission()` (line 628), which ends in `security_inode_permission()`;
+  `include/linux/namei.h`: `LOOKUP_NO_SYMLINKS`, `LOOKUP_NO_XDEV`, `LOOKUP_BENEATH`;
+  `include/uapi/linux/openat2.h`: `RESOLVE_NO_XDEV`, `RESOLVE_NO_SYMLINKS`, `RESOLVE_BENEATH`.
+- `fs/fhandle.c`: `may_decode_fh()` (line 317): `open_by_handle_at()` needs
+  `CAP_DAC_READ_SEARCH`; the relaxed path admits only directories (`O_DIRECTORY`), where the
+  caller could mount or bind-mount an unobstructed subtree.
+- `fs/xfs/xfs_ioctl.c`: `xfs_ioc_bulkstat()` (line 264) refuses without `CAP_SYS_ADMIN`.
+- `include/uapi/linux/io_uring.h`: `IORING_OP_OPENAT`, `IORING_OP_STATX`, `IORING_OP_OPENAT2`;
+  `io_uring/io_uring.c`: the `io_uring_disabled` sysctl.
+- `include/linux/stat.h` and `fs/stat.c` (lines 108 and 710): `STATX_CHANGE_COOKIE`, filled
+  from `i_version` where the filesystem keeps it, and "kernel-only for now", masked out of the
+  reply to user space; `include/linux/iversion.h`: `inode_query_iversion()`,
+  `inode_maybe_inc_iversion()`.
+- `include/uapi/linux/fanotify.h`: `FAN_REPORT_FID`, `FAN_ATTRIB`, `FAN_MODIFY`;
+  `include/uapi/linux/landlock.h`: `LANDLOCK_ACCESS_FS_READ_FILE`.
+- The project's own: `caller_may_read()` and `check_err_omits()` in `layer/index.c` (`main` at
+  `d3c0826e`); `python/src/moobfs/scan.py` (`os.access` with effective ids);
+  `python/src/moobfs/publish.py`; GUFI (§2) and ADR-0009.
+- RFC 8881, "Network File System (NFS) Version 4 Minor Version 1 Protocol" (2020), §18.1, the
+  `ACCESS` operation: https://www.rfc-editor.org/rfc/rfc8881
+- mem0 2.2.1, open-source metadata filters: the documentation
+  (`docs/open-source/features/metadata-filtering.mdx` and `docs/platform/platform-vs-oss.mdx` at
+  https://github.com/mem0ai/mem0/tree/v2.2.1, through Context7, library `/mem0ai/mem0/v2.2.1`)
+  and `mem0/vector_stores/qdrant.py` of the pinned wheel on the test host (operators `eq`, `ne`,
+  `gt`, `gte`, `lt`, `lte`, `in`, `nin`, `contains`, `icontains`; `AND`, `OR`, `NOT`).
+- LangGraph's store filter: `langgraph/store/base/__init__.py` (the `search()` docstring:
+  `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`) and `langgraph/store/memory/__init__.py`
+  (the operator comparison at lines 579 to 590), read in `langgraph-checkpoint` 4.3.0 on the test host; the series pins
+  4.4.2, which was not re-read. The documentation of `BaseStore.search`:
+  https://docs.langchain.com/oss/python/langgraph/stores (through Context7).
