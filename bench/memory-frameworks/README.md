@@ -160,7 +160,7 @@ store. The configuration and the document behind each choice are on
 | `mem0_run.py` | The driver: `openloop.run` with this series' back ends. |
 | `mem0-host-smoke.sh`, `mem0-guest-smoke.sh` | One virtme-ng guest per smoke: for each series, the app back end and both hybrids, each on a fresh Qdrant server (the pinned image's binary, run in the guest on loopback). |
 | `requirements-mem0.in`, `requirements-mem0.txt` | mem0 and its dependencies, pinned by version and SHA-256. |
-| `test_mem0.py` | Offline tests on a stand-in for mem0's `Memory`; the hybrid's two read paths and the absence of text and metadata from mem0's points where user extended attributes exist (Linux); the same on mem0 and a Qdrant server when `MEM0FW_QDRANT` (and `MEM0FW_QDRANT_KEY`) name one. |
+| `test_mem0.py` | Offline tests on a stand-in for mem0's `Memory`; the hybrid's two read paths and the absence of text and metadata from mem0's points where user extended attributes exist (Linux); the same on mem0 and a Qdrant server when `MEM0FW_QDRANT` (and `MEM0FW_QDRANT_KEY`) name one; the hybrid's recovery from a two-step write left half done (journal 0407). |
 | `graphiti_probe.py`, `requirements-graphiti.in`, `requirements-graphiti.txt` | Whether Graphiti's `add_triplet` writes without an LLM (journal 0401: it does not, in this scenario; the maintainer dropped Graphiti from E17 on 2026-12-30). |
 
 ```sh
@@ -174,3 +174,14 @@ MEM0FW_PY=$HOME/mem0fw/venv-mem0/bin/python MEM0FW_QDRANT=$HOME/mem0fw/qdrant \
 
 Then judge each `run-<series>-<app|post|pre>` with ADR-0061's judge, and each MoobFS run's
 `memfw.py repolicy` copy too, as for LangGraph.
+
+Since journal [0407](../../docs/history/0407-mem0-in-the-comparison-harness.md) (on a branch,
+2026-12-31) the series also runs in ADR-0061's harness, one process per agent and prober, as
+the systems `mem0-app`, `mem0-moobfs-post` and `mem0-moobfs-pre` of
+`bench/compare-mcp/mem0sys.py` (see [`../compare-mcp/README.md`](../compare-mcp/README.md));
+`mem0_run.py` and its smoke scripts stay as the series' open-loop driver of journal 0401.
+`test_mem0.py`'s `TwoStepRecovery` checks the hybrid's two-step write on a plain directory (with
+`moobfs.publish` and `moobfs.Domain` where user extended attributes exist, stand-ins
+elsewhere): a vector left without its file by a crashed create or forget, and a file whose
+point mem0 lost, are invisible to both read paths' searches and to `get`; a create retried after
+a crash names the memory twice (an expected failure, journal 0407).

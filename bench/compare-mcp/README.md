@@ -15,7 +15,9 @@ exploratory until that review. Phase 4 (journal
 §6 (c)). The memory-framework series of ADR-0064 runs here too (journal
 [0397](../../docs/history/0397-judge-straddling-probes-and-langgraph-in-the-harness.md), ADR-0064
 §6): `langgraph-sqlite`, `langgraph-postgres` and `langgraph-moobfs`, with the scenario of
-`bench/memory-frameworks/`. Letta Code's memory joins them (journal
+`bench/memory-frameworks/`; mem0's (journal
+[0407](../../docs/history/0407-mem0-in-the-comparison-harness.md)): `mem0-app`,
+`mem0-moobfs-post` and `mem0-moobfs-pre`. Letta Code's memory joins them (journal
 [0408](../../docs/history/0408-letta-in-the-comparison-harness.md)): `letta-plain` and
 `letta-moobfs`; and ai-memory's (journal
 [0409](../../docs/history/0409-aimemory-in-the-harness.md)): `aimemory-own`, `aimemory-moobfs`
@@ -46,6 +48,8 @@ library only (with `sqlite3` and `ctypes`), plus the project's Python library (`
 | `test_langgraph.py` | offline tests of the `langgraph-*` systems: the app's rule against the policy through the whole plan, refusals, `--dry-run`, and whole runs of `langgraph-standin` (several processes on one standard-library `sqlite3` file, no LangGraph), judged against both oracles |
 | `lettasys.py` | the `letta-*` systems (journal 0408): the scenario as Letta Code memfs-v2 files (`bench/memory-frameworks/letta_backends.py`); each agent and prober a process of its uid (`LettaClient`: Letta's walk on plain, `QUERY2` on MoobFS); per user a search prober and a freshness prober (one memory's description); one `letta_watch.py` per writing user on MoobFS; writes by rename or in place; the open-loop body of `langgraphsys.py` (`_load`, `run_mutator`); `judge --policy` |
 | `test_letta_harness.py` | offline tests of the `letta-*` systems: the routing of events, the stand-in's policy snapshot through the whole plan, the write by rename, the watcher's skip of files it may not write, refusals, `--dry-run`, and whole runs of `letta-standin` in both series and both write modes, judged against both oracles |
+| `mem0sys.py` | the `mem0-*` systems (journal 0407): the same scenario, mutator and gate as `langgraphsys.py`; a fresh Qdrant server per run (`--qdrant`, storage in `--state`, a fresh API key); one mem0 `Memory` per agent and prober process; on `mem0-app` the LangGraph series' rule (`lg_backends.StoreAclBackend`) with the application's tables in a second Qdrant collection (`QdrantTables`); on `mem0-moobfs-*` the hybrid of journal 0401 (`mem0_helper.Hybrid`) called as the agent's uid, the mutator through its helpers |
+| `test_mem0sys.py` | offline tests of the `mem0-*` systems: the app's rule over `Mem0AppStore` against the policy through both plans, `QdrantTables` against a stand-in of Qdrant's REST API, refusals, `--dry-run`, and whole runs of `mem0-standin` (stand-ins for mem0 and the tables on `sqlite3`, no mem0, no Qdrant), judged against both oracles |
 | `test_qdrant.py` | offline tests of `qdrant` against a stand-in for Qdrant's REST API: the gate's queries for every user in both overlays against an independent model, ties of Q3's order, paging, refusals, the API key, a negative check without the reader condition; on Linux, the broker's `SO_PEERCRED` and the sync agent on a scratch tree |
 | `host-smoke.sh`, `guest-smoke.sh` | a smoke run at S1 in a virtme-ng guest on the test host |
 
@@ -57,6 +61,7 @@ Offline, anywhere:
 python3 -I bench/compare-mcp/test_harness.py
 python3 -I bench/compare-mcp/test_langgraph.py
 python3 -I bench/compare-mcp/test_letta_harness.py
+python3 -I bench/compare-mcp/test_mem0sys.py
 cc -O2 -o /tmp/gen bench/gen.c -lm
 python3 -I bench/compare-mcp/harness.py run --system moobfs --scale S1 --gen /tmp/gen \
     --agents 8 --duration 30 --dry-run
@@ -141,6 +146,22 @@ CMCP_AIM=AI_MEMORY_BINARY CMCP_MCP_SITE=VENV/lib/python3.13/site-packages CMCP_A
 python3 -I bench/compare-mcp/harness.py judge --policy POLICY_COPY ~/cmcp/aim/run-aimemory-moobfs
 ```
 
+The `mem0-*` systems (journal 0407) take the scenario's scale and series as the `langgraph-*`
+systems do, `--qdrant BINARY` (the server of the pinned image of journal 0391; `CMCP_QDRANT`
+for `host-smoke.sh`) and `--state NEW_DIR` (the server's storage, readable by root only, and
+mem0's SQLite histories). Each run starts its own server on 127.0.0.1:6333 with a fresh API
+key and stops it after the load (`backend.json`). They need a Python with
+`bench/memory-frameworks/requirements-mem0.txt` (`CMCP_PY`). `mem0-moobfs-post` is the
+hybrid's default read path (the maintainer's decision of 2026-12-30), `mem0-moobfs-pre` the
+measured alternative; both need root and the module, so the smoke runs all three in a guest:
+
+```sh
+CMCP_PY=VENV/bin/python CMCP_QDRANT=QDRANT_BIN CMCP_ARGS="$LG --overlay contract" \
+    sh bench/compare-mcp/host-smoke.sh ~/e13/kcache/linux-7.3.4 ~/cmcp/m0 \
+    mem0-app mem0-moobfs-post mem0-moobfs-pre
+python3 -I bench/compare-mcp/harness.py judge --policy POLICY_COPY ~/cmcp/m0/run-mem0-moobfs-post
+```
+
 `qdrant` takes `--qdrant BINARY` (the Qdrant server; `CMCP_QDRANT` for `host-smoke.sh`) and
 `--state NEW_DIR`, on another filesystem than `--lower` (`guest-smoke.sh` uses the guest's
 `/tmp`), and needs `CONFIG_FANOTIFY=y` in the guest kernel; its counters go to `backend.json`.
@@ -216,6 +237,14 @@ directory).
   projects they name. For the campaign, the campaign runs both sources several times, alternated (`listing`, `audit`, `listing`,
   `audit`, ...), on the same guest settings, so that the source's own cost is separated from the
   guest's load; `listing` stays the default until those numbers show a gain for `audit`.
+- The `mem0-*` systems read the same way as the `langgraph-*` ones (the policy on `mem0-app`,
+  the lower kernel and `judge --policy` on `mem0-moobfs-*`). mem0 runs with its
+  `MockEmbeddings` and no LLM: every candidate scores the same, so which memories a filter
+  admits is measured and ranking is not. On `mem0-app` a memory's mem0 id is found by a mem0
+  search on its space and key, and each search reads the space's rows of the application's
+  tables first, so its latency includes two or three Qdrant requests beyond mem0's own. On the
+  hybrids every agent holds Qdrant's API key: the vector store is outside the kernel's
+  permission (journal 0401).
 - For `qdrant` the windows measure the sync agent's delay from a change's return to Qdrant's
   acknowledgement of the update (`wait=true`); the agents go through the broker, which asks
   Qdrant with the caller's uid in every filter.

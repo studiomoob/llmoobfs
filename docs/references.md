@@ -3776,3 +3776,48 @@ Numbered 139 on 2026-12-31: the sections before it belong to other open branches
   one project's grants and its workspace's, `require_root`), and the rows' shape on the test
   host's server (`id`, `at`, `op`, `workspace`, `project`, `page_path`, `author_username`,
   `detail`; the user's id, not its name, in `detail`).
+
+## 137. mem0 in the comparison harness, its hybrid's two-step write, and ranking without a network (ADR-0061, ADR-0064, journal 0407)
+
+Number 137 was given to this branch so that it does not collide with the sections of the other
+branches of 2026-12-31. mem0 and Qdrant are §133's and §122's (same pins); read on 2026-12-31 in
+the packages installed on the test host from `requirements-mem0.txt` unless a link says
+otherwise.
+
+- mem0, `mem0ai` 2.2.1, `mem0/memory/main.py`: `Memory.search` (filters with equality, `in` and
+  the other operators; at least one of `user_id`, `agent_id`, `run_id`), `get_all`, `update`
+  (`text`, `metadata`, `data`), `close` (the SQLite history). Behind `Mem0AppStore`, which finds a
+  memory's mem0 id by a search on its space and key instead of a map in one process.
+- mem0 2.2.1, `mem0/vector_stores/qdrant.py`: `create_col` (a dense and a BM25 sparse slot) and
+  `_get_bm25_encoder` (`fastembed.SparseTextEmbedding("Qdrant/bm25")`, no cache directory, so
+  fastembed's default or `FASTEMBED_CACHE_PATH`); `mem0/embeddings/fastembed.py`
+  (`TextEmbedding(model_name)`, the default `thenlper/gte-large`); `mem0/utils/spacy_models.py`
+  (`_ensure_model_available` calls `spacy.cli.download("en_core_web_sm")` at run time when the
+  model package is absent, which the ranking proposal avoids by installing the model's wheel).
+  mem0's `extras` extra also pulls `sentence-transformers` and `transformers` (its METADATA), so
+  the proposal names `fastembed` alone, not the extra.
+- Qdrant's REST API (<https://api.qdrant.tech/api-reference>), as `qdrantsys.Rest` already
+  calls it (§122): create a collection, a keyword payload index, upsert points with `wait=true`,
+  retrieve a point by id (404 when absent), delete points by id, scroll with a filter and
+  `next_page_offset`. Behind `QdrantTables`, the application's tables of `mem0-app` in a second
+  collection of the run's server.
+- Python's `uuid.uuid5` (<https://docs.python.org/3/library/uuid.html>): the tables' point ids,
+  made from the namespace and the key, so that every process names a row the same way.
+- FastEmbed, `fastembed` 0.10.1, <https://github.com/qdrant/fastembed> (Apache-2.0), through
+  Context7 (`/qdrant/fastembed`: `cache_dir`, `FASTEMBED_CACHE_PATH`, `local_files_only`,
+  `HF_HUB_OFFLINE=1` forcing it, and the Bm25 model downloaded like any other) and in the
+  installed package, `fastembed/common/model_management.py`
+  (`download_files_from_huggingface`: offline, `snapshot_download(local_files_only=True)` on
+  the Hugging Face cache layout, `files_metadata.json` optional); the models `Qdrant/bm25`
+  (revision `22b8d2af71a76161e18dd432d2cee0eefa66e412`, Apache-2.0) and
+  `Qdrant/bge-small-en-v1.5-onnx-Q` (revision `aa8f8b060edb00e03bfdd08813a2949946c8ba55`,
+  MIT), fetched file by file from `https://huggingface.co/<repo>/resolve/<revision>/<file>`.
+- The Hugging Face cache layout (`models--<org>--<name>/refs/main`,
+  `snapshots/<revision>/<file>`), huggingface_hub 2.9.0
+  (<https://huggingface.co/docs/huggingface_hub/guides/manage-cache>), read through fastembed's
+  code, not further.
+- spaCy 3.8.21 (<https://github.com/explosion/spaCy>, MIT) and its model `en_core_web_sm` 3.8.0
+  (<https://github.com/explosion/spacy-models/releases/tag/en_core_web_sm-3.8.0>, MIT), the
+  wheel from that release; onnxruntime 1.32.0 (MIT), fastembed's runtime.
+- util-linux `unshare(1)` (`-r -n`: a user and a network namespace, loopback only), to run the
+  ranking probe with no route outside the host.
