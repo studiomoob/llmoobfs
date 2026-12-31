@@ -6,7 +6,9 @@ min, of which about 36 minutes waiting for the test host's shared VM lock (08:55
 09:46 to 09:50) and 33 minutes in the two smokes; that is calendar time, not effort. Second
 round, after the maintainer's decisions: 10:12 to 11:35 Brasília time, about 1 h 23 min of
 calendar time, of which about 18 minutes waiting for the lock (10:25 to 10:43), 13 minutes in
-the third smoke and 31 minutes in the ranking run that ran out of memory. Estimate: the
+the third smoke and 31 minutes in the ranking run that ran out of memory. Third round (the 12
+GB guest): 11:45 to 12:20 Brasília time, about 35 min of calendar time, of which about 16
+minutes waiting for the lock and 6 minutes in the run. Estimate: the
 move into the harness is part of ADR-0064 phase 4 for mem0 (M), as journal 0397 was for
 LangGraph's phase 1; this step alone S–M.
 
@@ -59,6 +61,12 @@ questions 1 to 3 below are kept as they were asked, each with its answer):
   without Hugging Face's listing API (`mem0_rank_fetch.py`); `--mem0-rank CACHE` in the harness
   and `--rank CACHE` in `mem0_run.py` enable fastembed's BM25, the bge-small ONNX model and
   spaCy, with `HF_HUB_OFFLINE=1`. The default stays `MockEmbeddings`.
+- **Ranking runs use a 12 GB guest** (the maintainer's answer to open question 4, after the
+  ranking run below ran out of memory in 6 GB): every process keeps its own model; the test
+  host has 15 GB, so 16 GB does not fit. `host-smoke.sh` takes `CMCP_MEM` (default `6G`); a
+  ranking run sets `CMCP_MEM=12G` and starts only when no other guest is up. Other runs keep
+  6 GB. If 12 GB had run out of memory too, the run was to stop there, without switching to a
+  shared embedder.
 - **The readiness barrier for `langgraphsys.py` is left to the maintainer**, who applies it when
   merging the mem0, Letta and ai-memory branches. Not changed here.
 
@@ -276,7 +284,19 @@ download. So mem0's ranking can be exercised offline with every file pinned by h
   harness afterwards (`5d88a420`): the barrier gives up after `MEM0FW_READY_TIMEOUT_S` (300 s by
   default), the load runs with the children that are ready and `run.json` counts them, a
   write to an ended agent's pipe is ignored; tested (`ReadyTimeout`, and its negative round:
-  without the limit the test fails, 12 children counted instead of 11). Not rerun.
+  without the limit the test fails, 12 children counted instead of 11).
+- **The ranking run again, in a 12 GB guest** (the maintainer's decision; from `03781447`,
+  `CMCP_MEM=12G`; lock taken at 12:06, released at 12:12; no other guest up and 15.0 GB
+  available on the host before the start; published in
+  `bench/results/2026-12-31-macmini-mem0-rank-exploratory/`): exit 0, no OOM kill, no BUG,
+  WARNING or Oops; the guest's available memory never fell below 5.0 GB, the processes'
+  resident sum peaked at 10.4 GB. `run.json`: the fastembed embedder, `ranking: true`, 16 of 16
+  children ready 15.7 s after the forks. **0 leaks and 0 misses in both judgements, revocation
+  windows 0, gate 0 differences.** But the load overran the 4 vCPUs: Q2 service p50 / p95 885.9
+  / 2 114.4 ms (22.4 / 53.0 with `MockEmbeddings`), 24.1 / 35.8 s from schedule, the 20 s load
+  drained after 56.6 s, mutation lateness up to 6.2 s, and only 106 probes (6 757 without
+  ranking), so its windows say "no leak seen", not how long a window is. Storing the 420
+  memories took 181.7 s and the gate 41.0 s.
 
 ## Limitations
 
@@ -317,7 +337,8 @@ Questions 1 to 3 were answered on 2026-12-31 (Decisions, first list): 1, fixed o
    children; its smoke of journal 0397 did not show a late start, but the campaign could give
    both modules the readiness barrier of `mem0sys.py` (a shared change, left to the merge).
 
-4. (Second round.) Ranking in the campaign needs memory: with one process per agent and
+4. (Second round; answered on 2026-12-31: a 12 GB guest, every process with its own model.)
+   Ranking in the campaign needs memory: with one process per agent and
    prober, each loading the models (about 390 MB resident), 8 agents need about 10 GB in the
    guest. Either a larger guest for ranking runs (16 GB on the test host's 4 CPUs), fewer
    processes (a smaller ranking series), or one embedding process shared by the run's
@@ -328,8 +349,8 @@ Questions 1 to 3 were answered on 2026-12-31 (Decisions, first list): 1, fixed o
 - The maintainer's session merges this branch with the Letta and ai-memory branches
   (additive conflicts only in `harness.py`, `guest-smoke.sh`, the READMEs, ROADMAP, CHANGELOG
   and the history index).
-- A ranking run once open question 4 is answered (the ranking venv and cache are on the test
-  host).
+- A measured ranking series needs a lower rate or fewer agents per vCPU than the smokes' (the
+  12 GB run overran 4 vCPUs); a campaign decision.
 - Phase 5, the campaign, runs `mem0-app` and `mem0-moobfs-post` (and `pre` as the alternative)
   with ADR-0061 §7's method.
 - **Left on the test host**, in `~/h-mem0/`: `src/` and `src2/` (`git archive`s of this branch
@@ -344,4 +365,6 @@ Questions 1 to 3 were answered on 2026-12-31 (Decisions, first list): 1, fixed o
   `judged3/`, `pub3/`, `out-rank-contract/` (the run that ran out of memory), `venv-rank/` (from
   `requirements-mem0-rank.txt`), `rank-cache/` (from `mem0_rank_fetch.py`, 65 MB), `req/` (the
   compilation of `requirements-mem0-rank.txt`), `rank3/` (the offline probe and the Qdrant
-  test scripts). To be deleted when the maintainer agrees.
+  test scripts); third round: `src4/` (`git archive` at `03781447`), `smoke-rank2.sh`,
+  `smoke-rank2-locked.sh`, their log and `nohup` file, `out-rank2-contract/`, `judged-rank2/`,
+  `pub-rank2/`. To be deleted when the maintainer agrees.

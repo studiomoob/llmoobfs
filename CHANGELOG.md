@@ -63,7 +63,9 @@
   with `HF_HUB_OFFLINE=1` and checked inside a network namespace with no route out. The smoke,
   rerun after the fix, keeps no leak and the same misses. A first ranking run of
   `mem0-moobfs-post` ran out of memory in its 6 GB guest (each process loads the models), and
-  the readiness barrier now gives up after 300 s instead of waiting.
+  the readiness barrier now gives up after 300 s instead of waiting. Ranking runs now use a
+  12 GB guest (`CMCP_MEM=12G`, other runs keep 6 GB): one run had no leak and no miss, but its
+  load overran 4 vCPUs (Q2 service p50 886 ms).
 
 - **Roadmap: the memory-framework series' gaps, and ADR-0067 proposed** (journal 0406;
   documentation only). `ROADMAP.md` gains seven proposed items from ADR-0064's series: E19, a
