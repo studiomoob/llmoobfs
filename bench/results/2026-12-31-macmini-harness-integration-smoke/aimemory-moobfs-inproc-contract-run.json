@@ -1,0 +1,88 @@
+{
+ "adr_0064_option": "C",
+ "agent_uids": [
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008
+ ],
+ "agents": 8,
+ "ai_memory_release": "v3.8.4",
+ "children_ready_s": 0.017,
+ "closed_loop": false,
+ "duration_s": 60.0,
+ "embedding_provider": "none",
+ "events_lost": [],
+ "framework": "aimemory",
+ "gate": "stop",
+ "inexpressible_events": 15,
+ "kernel_vs_grants": {
+  "final": {
+   "first": [],
+   "n": 0
+  },
+  "initial": {
+   "first": [],
+   "n": 0
+  }
+ },
+ "load_end": 349436363357,
+ "mcp_sdk": null,
+ "mutation_rate": 1.0,
+ "open_loop": true,
+ "oracle": "policy (ai-memory's grants)",
+ "oracle_policy_disagreements": 0,
+ "overlay": "contract",
+ "planned_mutations": 53,
+ "probe_events": 155,
+ "probe_period_ns": 10000000,
+ "probe_window_ns": 2000000000,
+ "python": "3.13.5",
+ "rate_per_agent": 5.0,
+ "reads": "moobfs.mcp's tool code in process (moobfs.mcp.Memory), as its uid (journal 0398's reads)",
+ "requests": {
+  "2001": 309,
+  "2002": 287,
+  "2003": 287,
+  "2004": 292,
+  "2005": 297,
+  "2006": 303,
+  "2007": 273,
+  "2008": 311
+ },
+ "scale": "S1",
+ "seed": 1,
+ "series": "contract",
+ "setup_s": 261.587,
+ "sidecar": {
+  "acl_changes": 8,
+  "grant_source": "listing",
+  "listing_reads": 1357,
+  "overflow": 0,
+  "page_errors": 0,
+  "pages": 478,
+  "poll_errors": 0,
+  "polls": 1357
+ },
+ "sidecar_grant_source": "listing",
+ "sidecar_poll_ms": 50.0,
+ "store": "ai-memory serve (wiki on the MoobFS mount)",
+ "system": "aimemory-moobfs-inproc",
+ "t0": 288680417925,
+ "t_end": 351436363357,
+ "uname": "Linux virtme-ng 7.3.4-virtme #1 SMP PREEMPT_DYNAMIC Thu Dec 17 20:15:15 -03 2026 x86_64",
+ "users": [
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008
+ ]
+}
