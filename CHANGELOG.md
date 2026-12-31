@@ -44,6 +44,19 @@
   0.7 ms after the write returned, before the probers were told). Letta Code itself and Letta
   Cloud are not run.
 
+- **mem0 in the comparison harness** (ADR-0061, ADR-0064, roadmap E17, journal 0407;
+  exploratory). `bench/compare-mcp/` gains the systems `mem0-app` (one mem0 `Memory` per agent
+  and prober process, the LangGraph series' authorization with the application's tables in a
+  second Qdrant collection), `mem0-moobfs-post` (the hybrid's default read path) and
+  `mem0-moobfs-pre`, each run on a fresh Qdrant 1.21.0 server with a fresh API key, mem0ai 2.2.1
+  from the hashed requirements, `MockEmbeddings` and no LLM; the clock starts once every child
+  has its `Memory`. A guest smoke at S1, one repetition, both series: no leak in ten
+  judgements, revocation windows zero, the hybrids' misses those of journal 0401 to the unit.
+  `test_mem0.py` now checks the hybrid's two-step write: a vector left without its file and a
+  file without its vector are invisible on both read paths; a create retried after a crash
+  names the memory twice (an expected failure, an open question). mem0's ranking was run with
+  no network, fastembed's and spaCy's models pinned by hash and cached; proposed, not enabled.
+
 - **Roadmap: the memory-framework series' gaps, and ADR-0067 proposed** (journal 0406;
   documentation only). `ROADMAP.md` gains seven proposed items from ADR-0064's series: E19, a
   batch check of candidates for hybrid stores ([ADR-0067](docs/decisions/0067-batch-check-of-candidates.md),

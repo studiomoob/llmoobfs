@@ -150,7 +150,8 @@ The `mem0-*` systems (journal 0407) take the scenario's scale and series as the 
 systems do, `--qdrant BINARY` (the server of the pinned image of journal 0391; `CMCP_QDRANT`
 for `host-smoke.sh`) and `--state NEW_DIR` (the server's storage, readable by root only, and
 mem0's SQLite histories). Each run starts its own server on 127.0.0.1:6333 with a fresh API
-key and stops it after the load (`backend.json`). They need a Python with
+key and stops it after the load (`backend.json`); the clock starts only once every agent and
+prober has made its mem0 `Memory` (`run.json`'s `children_ready_s`). They need a Python with
 `bench/memory-frameworks/requirements-mem0.txt` (`CMCP_PY`). `mem0-moobfs-post` is the
 hybrid's default read path (the maintainer's decision of 2026-12-30), `mem0-moobfs-pre` the
 measured alternative; both need root and the module, so the smoke runs all three in a guest:
