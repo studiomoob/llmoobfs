@@ -21,9 +21,9 @@ Systems (root on Linux, except the stand-in):
 - letta-standin: letta-plain's searches on a directory, permission by the policy in a shared
   snapshot (letta_backends.PolicySnapshot), no change of user; offline tests only.
 
-Writes (--letta-write): rename (default; the maintainer's decision of 2026-12-30 for the
-campaign: a new inode, which on MoobFS has no attributes until a watcher sets them) or inplace
-(Letta's Write and Edit tools, fs.writeFile, journal 0399). Both keep the file's mode and ACL,
+Writes (--letta-write): inplace (default, the maintainer's decision of 2026-12-31: what Letta's
+Write and Edit tools do, fs.writeFile, journal 0399) or rename (a measured variant: a new inode,
+which on MoobFS has no attributes until a watcher sets them). Both keep the file's mode and ACL,
 so permission stays the policy's.
 
 Probes. Revocations and grants are probed with the narrowest search, every --probe-period-ms.
@@ -58,7 +58,7 @@ STORES = {"letta-plain": "Letta Code memfs-v2 files on ext4, Letta's way (list, 
                           "letta_watch per writing user, QUERY2",
           "letta-standin": "memfs-v2 files, Letta's way, permission by a policy snapshot "
                            "(offline tests only)"}
-WRITES = ("rename", "inplace")
+WRITES = ("inplace", "rename")
 EXTRA_PIDS = {}                       # the watchers, for the collector (langgraphsys._load)
 _RUN = {"fresh_ns": 2 * 10**6, "updates": set()}   # set before the forks; children inherit it
 
@@ -67,8 +67,9 @@ def add_arguments(r):
     """The Letta systems' options of `harness.py run`."""
     r.add_argument("--fresh-period-ms", type=float, default=2.0,
                    help="letta-*: period of the freshness probe (one memory's description)")
-    r.add_argument("--letta-write", choices=WRITES, default="rename",
-                   help="letta-*: how the mutator writes a memory file (default rename)")
+    r.add_argument("--letta-write", choices=WRITES, default="inplace",
+                   help="letta-*: how the mutator writes a memory file: inplace (default, as "
+                   "Letta's tools write) or rename (a measured variant)")
 
 
 def is_app(system):

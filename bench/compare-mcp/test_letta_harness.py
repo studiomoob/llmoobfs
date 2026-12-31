@@ -130,7 +130,7 @@ class Refusals(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertIn("nothing written", buf.getvalue())
             self.assertIn("one letta_watch.py per writing user", buf.getvalue())
-            self.assertIn("writes: rename", buf.getvalue())
+            self.assertIn("writes: inplace", buf.getvalue())
             self.assertEqual(os.listdir(d), [])
 
 
