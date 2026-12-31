@@ -141,10 +141,11 @@ class Hybrid:
         return [x["id"] for x in r["results"]]
 
     def create(self, path, value):
-        """mem0 first, the file last. A point already naming this key is an orphan of a create
-        that crashed between the two steps (or of a forget that crashed after removing the
-        file): it is deleted before the new point is added, so that a retried create leaves
-        one point per key (the maintainer's decision of 2026-12-31, journal 0407)."""
+        """mem0 first, the file last. A point already naming this key is normally an orphan of
+        a create that crashed between the two steps (or of a forget that crashed after removing
+        the file); it is deleted before the new point is added, so that a retried create leaves
+        one point per key (the maintainer's decision of 2026-12-31, journal 0407). A live key's
+        point is replaced the same way, and the file, written last, names the new one."""
         space, key = split(path)
         text = value.get("text") or key
         for mid in self._points_of(space, key):
