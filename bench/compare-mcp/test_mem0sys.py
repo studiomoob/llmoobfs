@@ -32,13 +32,18 @@ class FakeRest:
     point (404 when absent); POST delete and scroll (one `must` match on ns, paged)."""
 
     def __init__(self):
-        self.points, self.calls = {}, []
+        self.points, self.calls, self.made = {}, [], set()
 
     def call(self, method, path, body=None):
         self.calls.append((method, path))
         if method == "PUT" and path.endswith("/points?wait=true"):
             for p in body["points"]:
                 self.points[p["id"]] = p["payload"]
+            return {}
+        if method == "PUT" and "/index" not in path:
+            if path in self.made:
+                raise qdrantsys.QdrantError(409, b"already exists")
+            self.made.add(path)
             return {}
         if method == "PUT":
             return {}
@@ -126,6 +131,7 @@ class Tables(unittest.TestCase):
     def test_rows_on_the_rest_api(self):
         rest = FakeRest()
         t = ms.QdrantTables(rest)
+        t.setup()
         t.setup()
         self.assertIsNone(t.get((lgb.APP, "members"), "team"))
         t.put((lgb.APP, "members"), "team", {"uids": [2001]})

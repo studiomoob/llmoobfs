@@ -151,8 +151,13 @@ class QdrantTables:
                               + key))
 
     def setup(self):
-        self.rest.call("PUT", f"/collections/{TABLES}",
-                       {"vectors": {"size": 1, "distance": "Dot"}})
+        import qdrantsys
+        try:
+            self.rest.call("PUT", f"/collections/{TABLES}",
+                           {"vectors": {"size": 1, "distance": "Dot"}})
+        except qdrantsys.QdrantError as e:
+            if e.status != 409:            # 409: made already (setup is idempotent)
+                raise
         self.rest.call("PUT", f"/collections/{TABLES}/index?wait=true",
                        {"field_name": "ns", "field_schema": "keyword"})
 
@@ -456,8 +461,7 @@ def _first_memory(system, state):
 def _app_setup(system, state, mems):
     o = open_backend(system, state, None, "setup")
     try:
-        o.store.setup()
-        return o.backend.setup(mems)
+        return o.backend.setup(mems)      # StoreAclBackend.setup makes the tables first
     finally:
         o.close()
 
