@@ -4,7 +4,7 @@ Started: 2026-12-31, 08:41 Brasília time. Ended: 2026-12-31, 10:07 Brasília ti
 `TZ=America/Sao_Paulo date`). Recorded: calendar time of one subagent session, about 1 h 26
 min, of which about 36 minutes waiting for the test host's shared VM lock (08:55 to 09:27 and
 09:46 to 09:50) and 33 minutes in the two smokes; that is calendar time, not effort. Second
-round, after the maintainer's decisions: 10:12 to 11:40 Brasília time, about 1 h 28 min of
+round, after the maintainer's decisions: 10:12 to 11:35 Brasília time, about 1 h 23 min of
 calendar time, of which about 18 minutes waiting for the lock (10:25 to 10:43), 13 minutes in
 the third smoke and 31 minutes in the ranking run that ran out of memory. Estimate: the
 move into the harness is part of ADR-0064 phase 4 for mem0 (M), as journal 0397 was for
@@ -141,6 +141,10 @@ The decisions of the first round:
   `harness.py` (`--mem0-rank`, one argument), `mem0sys.py` (the option, its check, `run.json`'s
   `embedder` and `ranking`); new: `requirements-mem0-rank.in`, `requirements-mem0-rank.txt`,
   `mem0-rank-models.txt`, `mem0_rank_fetch.py`, `test_mem0_rank_fetch.py` (four tests).
+- `mem0sys.py`'s readiness barrier has a time limit (`READY_TIMEOUT_S`, 300 s,
+  `MEM0FW_READY_TIMEOUT_S`) and `test_mem0sys.py` a test of it (`ReadyTimeout`), after the
+  ranking run below; `bench/results/2026-12-31-macmini-mem0-harness-smoke-3/` (new) and a dated
+  note in the second smoke's README.
 - No change to `layer/`, `include/`, `python/src/moobfs`, `lg_backends.py`, `langgraphsys.py` or
   `judge.py`.
 
@@ -324,6 +328,8 @@ Questions 1 to 3 were answered on 2026-12-31 (Decisions, first list): 1, fixed o
 - The maintainer's session merges this branch with the Letta and ai-memory branches
   (additive conflicts only in `harness.py`, `guest-smoke.sh`, the READMEs, ROADMAP, CHANGELOG
   and the history index).
+- A ranking run once open question 4 is answered (the ranking venv and cache are on the test
+  host).
 - Phase 5, the campaign, runs `mem0-app` and `mem0-moobfs-post` (and `pre` as the alternative)
   with ADR-0061 §7's method.
 - **Left on the test host**, in `~/h-mem0/`: `src/` and `src2/` (`git archive`s of this branch

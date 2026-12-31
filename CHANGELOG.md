@@ -60,7 +60,10 @@
   (`--mem0-rank CACHE`, `mem0_run.py --rank`): fastembed's bge-small embedder, mem0's BM25
   encoder and spaCy from `requirements-mem0-rank.txt` (hashed) and a model cache whose every
   file is pinned by SHA-256 (`mem0-rank-models.txt`, fetched by `mem0_rank_fetch.py`), run
-  with `HF_HUB_OFFLINE=1` and checked inside a network namespace with no route out.
+  with `HF_HUB_OFFLINE=1` and checked inside a network namespace with no route out. The smoke,
+  rerun after the fix, keeps no leak and the same misses. A first ranking run of
+  `mem0-moobfs-post` ran out of memory in its 6 GB guest (each process loads the models), and
+  the readiness barrier now gives up after 300 s instead of waiting.
 
 - **Roadmap: the memory-framework series' gaps, and ADR-0067 proposed** (journal 0406;
   documentation only). `ROADMAP.md` gains seven proposed items from ADR-0064's series: E19, a

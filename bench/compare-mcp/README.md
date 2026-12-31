@@ -160,7 +160,10 @@ measured alternative; both need root and the module, so the smoke runs all three
 dimensions), mem0's BM25 encoder and spaCy, all read from CACHE with `HF_HUB_OFFLINE=1`; it
 needs a Python with `bench/memory-frameworks/requirements-mem0-rank.txt` and a cache made by
 `mem0_rank_fetch.py` (see [`../memory-frameworks/README.md`](../memory-frameworks/README.md));
-`run.json` names the embedder and `ranking: true`:
+`run.json` names the embedder and `ranking: true`. Each process then holds the models
+(about 390 MB resident), so 8 agents need about 10 GB in the guest; a 6 GB guest ran out of
+memory (journal 0407). The clock waits at most `MEM0FW_READY_TIMEOUT_S` (300 s) for the
+children; `run.json`'s `children_ready` counts those that were ready:
 
 ```sh
 CMCP_PY=VENV/bin/python CMCP_QDRANT=QDRANT_BIN CMCP_ARGS="$LG --overlay contract" \
