@@ -58,6 +58,7 @@ class FakeAiMemory:
         self.projects = {}
         self.keys = {f"key-{sc.name_of(u)}": sc.name_of(u) for u in sc.UIDS}
         self.audit = []                 # rows of the audit log, oldest first (journal 0409)
+        self.audit_queries = []         # the (limit, before_id) of every audit-log request
         self.lock = threading.Lock()
         fake = self
 
@@ -80,6 +81,8 @@ class FakeAiMemory:
                 q = dict(urllib.parse.parse_qsl(query))
                 with fake.lock:
                     if path == "/admin/audit-log":
+                        fake.audit_queries.append((int(q.get("limit", 50)),
+                                                   q.get("before_id")))
                         rows = [r for r in reversed(fake.audit)
                                 if r["workspace"] == q.get("workspace", r["workspace"])
                                 and r["id"] < int(q.get("before_id", 1 << 62))]
@@ -267,6 +270,13 @@ class GrantSources(unittest.TestCase):
         listing = side.ListingSource(root, ab.WORKSPACE, users)
         self.assertEqual(audit.read(), listing.read())
         self.assertIsNone(audit.read())                   # nothing changed
+
+        def idle_is_one_row():
+            """An idle poll is one request for the newest row only (journal 0409)."""
+            del fake.audit_queries[:]
+            self.assertIsNone(audit.read())
+            self.assertEqual(fake.audit_queries, [(1, None)])
+        idle_is_one_row()
         steps = [("revoke", 2004, "team"), ("grant", 2007, "ops"), ("revoke", 2002, "team"),
                  ("grant", 2004, "team"), ("revoke", 2006, "ops"), ("grant", 2002, "team")]
         writer = srv.client(2001)
@@ -284,7 +294,7 @@ class GrantSources(unittest.TestCase):
             want = listing.read()
             self.assertEqual({p: g for p, g in got[0].items() if g},
                              {p: g for p, g in want[0].items() if g}, (what, uid, space))
-            self.assertIsNone(audit.read())
+            idle_is_one_row()
         self.assertGreater(audit.counts["audit_reads"], 2 * len(steps))   # it paged
         self.assertEqual(audit.counts["project_reads"], len(steps))
         self.assertEqual(audit.counts["listing_reads"], 1)

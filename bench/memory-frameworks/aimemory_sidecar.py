@@ -185,24 +185,32 @@ class AuditSource:
         self.counts = {"listing_reads": 0, "audit_reads": 0, "audit_rows": 0,
                        "project_reads": 0}
 
+    def _get(self, limit, before=None):
+        q = f"/admin/audit-log?workspace={_q(self.ws)}&limit={limit}"
+        if before is not None:
+            q += f"&before_id={before}"
+        self.counts["audit_reads"] += 1
+        return self.c.admin("GET", q).get("events", [])
+
     def _rows_after(self, last):
-        """The audit rows with id > last, newest first, paging with before_id."""
-        out, before = [], None
+        """The audit rows with id > last, newest first. An idle poll asks for the newest row
+        only (limit=1) and stops when it is not new; a new one pages back with before_id, a
+        page at a time, until a row it already applied (the maintainer's decision of
+        2026-12-31, journal 0409)."""
+        head = self._get(1)
+        if not head or head[0]["id"] <= last:
+            return []
+        out = [head[0]]
         while True:
-            q = f"/admin/audit-log?workspace={_q(self.ws)}&limit={self.page}"
-            if before is not None:
-                q += f"&before_id={before}"
-            self.counts["audit_reads"] += 1
-            rows = self.c.admin("GET", q).get("events", [])
-            new = [r for r in rows if last is None or r["id"] > last]
+            rows = self._get(self.page, out[-1]["id"])
+            new = [r for r in rows if r["id"] > last]
             out += new
-            if last is None or len(new) < len(rows) or len(rows) < self.page:
+            if len(new) < len(rows) or len(rows) < self.page:
                 return out
-            before = rows[-1]["id"]
 
     def read(self):
         if self.last is None:
-            head = self._rows_after(None)[:1]     # the newest row before the listing
+            head = self._get(1)                     # the newest row before the listing
             self.counts["listing_reads"] += 1
             self.granted, self.everywhere = granted_by_project(
                 self.c.admin("GET", "/admin/projects/grants"), self.ws, self.users)
