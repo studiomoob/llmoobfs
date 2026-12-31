@@ -10,7 +10,6 @@ judge when bench/compare-mcp/judge.py is present. Standard library only:
 """
 import contextlib
 import io
-import json
 import os
 import struct
 import sys
@@ -27,7 +26,6 @@ import letta_watch as lw  # noqa: E402
 import scenario as sc  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
-CMCP = os.path.join(REPO, "bench", "compare-mcp")
 
 
 def tree(root, files, mtimes=None):
@@ -283,6 +281,23 @@ class Adapter(unittest.TestCase):
                                         "user.moob.description").endswith(b"fact: x"))
 
 
+    @unittest.skipUnless(hasattr(os, "setxattr"), "user xattrs need Linux")
+    def test_watcher_sync_uses_letta_parser(self):
+        """The path the watchers take (letta_watch.default_sync, then the adapter's sync_file)
+        indexes a block-scalar description as Letta shows it (journal 0408 checks decision 2
+        of journal 0399 is used, not only ported)."""
+        with tempfile.TemporaryDirectory(dir=os.environ.get("LETTA_XATTR_DIR")) as d:
+            tree(d, {"s/MEMORY.md": "# m\n", "s/notes/a.md":
+                     "---\nname: a\ndescription: >\n  fact: storage;\n  importance 2\n---\nb\n"})
+            try:
+                lw.default_sync(d)("s/notes/a.md")
+            except OSError as e:
+                self.skipTest(f"no user xattrs here: {e}")
+            self.assertEqual(os.getxattr(os.path.join(d, "s/notes/a.md"),
+                                         "user.moob.description")[1:],
+                             b"fact: storage; importance 2")
+
+
 class Watch(unittest.TestCase):
     def test_parse_events(self):
         name = b"a.md\0\0\0\0"
@@ -320,38 +335,6 @@ class Watch(unittest.TestCase):
             os.utime(p, ns=(1, 10**18))
             w.poll()
             self.assertEqual(got, ["s/notes/a.md"])
-
-
-@unittest.skipUnless(os.path.exists(os.path.join(CMCP, "judge.py")), "needs ADR-0061's judge")
-class OpenLoop(unittest.TestCase):
-    def judge(self, run_dir):
-        sys.path.insert(0, CMCP)
-        import judge
-        return judge.judge(run_dir)
-
-    def run_one(self, d, backend, series):
-        out = os.path.join(d, f"run-{backend}-{series}")
-        with contextlib.redirect_stdout(io.StringIO()):
-            letta_run.main(["run", "--backend", backend, "--root", os.path.join(d, backend +
-                            series), "--series", series, "--scale", "S0", "--duration", "3",
-                            "--rate", "4", "--mut-rate", "3", "--poll-ms", "30", out])
-        return out
-
-    def test_inproc_runs_are_clean(self):
-        with tempfile.TemporaryDirectory() as d:
-            for backend in ("inproc", "inproc-index"):
-                for series in sc.SERIES:
-                    out = self.run_one(d, backend, series)
-                    s = self.judge(out)
-                    self.assertEqual((s["leaks"], s["misses"]), (0, 0), (backend, series))
-                    with open(os.path.join(out, "run.json")) as f:
-                        self.assertEqual(json.load(f)["oracle_policy_disagreements"], 0)
-                    rp = out + "-policy"
-                    letta_run.repolicy(out, rp)
-                    self.assertEqual(self.judge(rp)["leaks"], 0)
-                    if backend == "inproc-index" and series == "realistic":
-                        fresh = s["windows"]["fresh"]
-                        self.assertGreater(fresh["events"], 0)
 
 
 if __name__ == "__main__":

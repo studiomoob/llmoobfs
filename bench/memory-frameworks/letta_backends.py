@@ -33,16 +33,16 @@ files):
   adapter's attributes are kept fresh by letta_watch.py, and a search is one QUERY2 on the
   space's domain: description prefix, ordered by t (the file's mtime) for a limited search.
 
-Every call is made by a helper process (letta_helper.py) running as the agent's uid.
-InprocBackend is the offline stand-in: the same files in a temporary directory, permission
-simulated by the policy; with index=True, searches read an attribute table kept by the
-watcher's polling mode, to exercise the freshness path without Linux.
+The mutator's calls are made by helper processes (letta_helper.py), one per uid. In ADR-0061's
+harness (bench/compare-mcp/lettasys.py, journal 0408) each agent and prober is a process that
+has become its user and calls LettaClient itself; StandinMutator and PolicySnapshot are the
+offline stand-in of the harness's tests. Until journal 0408 an in-process stand-in
+(InprocBackend) served letta_run.py's own open loop, which the harness replaced.
 """
 import json
 import os
 import subprocess
 import sys
-import threading
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import letta_select as ls  # noqa: E402
@@ -126,6 +126,44 @@ def letta_calls(ev, series, pol_before, value_after=None):
     return sc.moobfs_calls(ev, series, pol_before)
 
 
+ACL_XATTR = "system.posix_acl_access"
+
+
+def write_rename(root, rel, text, mode):
+    """Write a whole memory file by rename, as atomic writers do: a hidden temporary file in the
+    same directory (Letta and the watcher skip hidden names), given the old file's mode and
+    access ACL so that permission stays the policy's, then rename(2) over the name. The file
+    gets a new inode, without the attributes of the old one until a watcher sets them: the
+    freshness cost the campaign measures (the maintainer's decision of 2026-12-30, journal
+    0399; journal 0408). A new file gets mode. Git's checkout writes differently (it unlinks
+    the old file and creates the new one with O_EXCL, entry.c; journal 0408)."""
+    p = os.path.join(root, rel)
+    d, name = os.path.split(p)
+    tmp = os.path.join(d, f".{name}.tmp")
+    acl = None
+    try:
+        m = os.stat(p).st_mode & 0o7777
+        if hasattr(os, "getxattr"):
+            try:
+                acl = os.getxattr(p, ACL_XATTR)
+            except OSError:
+                acl = None               # ENODATA: no ACL beyond the mode
+    except FileNotFoundError:
+        m = mode
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        os.write(fd, text.encode())
+        os.fchmod(fd, m)
+        if acl:
+            os.setxattr(fd, ACL_XATTR, acl)
+    except BaseException:
+        os.close(fd)
+        os.unlink(tmp)
+        raise
+    os.close(fd)
+    os.rename(tmp, p)
+
+
 def value_after(ev, pol_before):
     if ev["ev"] == "create":
         return ev["value"]
@@ -139,8 +177,8 @@ class LettaBackend(lg_backends.MoobBackend):
     """plain or moobfs (module docstring). root is where the agents work (the ext4 directory, or
     the mount); lower is where the oracle reads (the same directory on plain)."""
 
-    def __init__(self, kind, root, lower, series, uids=None):
-        self.kind, self.series = kind, series
+    def __init__(self, kind, root, lower, series, uids=None, write="inplace"):
+        self.kind, self.series, self.write = kind, series, write
         here = os.path.dirname(os.path.abspath(__file__))
         self.helpers = {u: subprocess.Popen(
             [sys.executable, os.path.join(here, "letta_helper.py"), str(u), kind, root, lower,
@@ -150,25 +188,126 @@ class LettaBackend(lg_backends.MoobBackend):
     def apply(self, ev, pol_before):
         for call, target, args, who in letta_calls(ev, self.series, pol_before,
                                                    value_after(ev, pol_before)):
+            if call == "letta.write":
+                args = dict(args, how=self.write)
             r = self._ask(who, {"do": call, "path": target, "args": args})
             if r.get("err"):
                 return r["err"]
         return None
 
 
-# ---- the offline stand-in ---------------------------------------------------------------------
-class InprocBackend:
-    """Files in a temporary directory, written and searched as this process; permission is the
-    policy's (the kernel's part simulated). index=True answers searches from an attribute table
-    that a polling letta_watch.Watcher keeps, as the MoobFS back end answers from the index."""
+# ---- for ADR-0061's harness (bench/compare-mcp/lettasys.py, journal 0408) ----------------------
+ATTR = "user.moob.description"        # the adapter's description, as moobfs.set_attr stores it
 
-    def __init__(self, root, series, index=False, poll_ms=20):
-        self.root, self.series, self.index = root, series, index
-        self.lock = threading.RLock()
-        self.pol = None
-        self.attrs = {}
-        self.watcher = None
-        self.poll_ms = poll_ms
+
+class LettaClient:
+    """The calls of one agent or prober, made in this process, which already runs as the
+    agent's uid with its groups (the harness's children become their user first): the helper's
+    search and get without the pipe, and the freshness probe's read of one memory's
+    description. kind is plain or moobfs; snapshot, for the offline stand-in only, is a
+    PolicySnapshot that stands for the kernel's permission check."""
+
+    def __init__(self, kind, root, snapshot=None):
+        self.kind, self.root, self.snap = kind, root, snapshot
+        import letta_helper              # imported before any change of user, by the caller
+        self.helper = letta_helper
+
+    def query(self, uid, req, claimed=None):
+        if self.snap and self.snap.refused(uid, req["space"]):
+            return [], "EACCES"
+        try:
+            names, err = self.helper.search(self.kind, self.root, req)
+        except OSError as e:
+            return [], self.helper.code(e)
+        if self.snap:
+            names = [p for p in names if self.snap.readable(uid, p)]
+        return names, err
+
+    def get(self, uid, path):
+        if self.snap and not self.snap.readable(uid, path):
+            return "EACCES"
+        try:
+            with open(os.path.join(self.root, path), "rb") as f:
+                f.read()
+            return None
+        except OSError as e:
+            return self.helper.code(e)
+
+    def description(self, uid, path):
+        """(description, err) of one memory as uid reads it: on moobfs the adapter's attribute
+        (getxattr through the mount), elsewhere the file's front matter (Letta's way)."""
+        if self.snap and not self.snap.readable(uid, path):
+            return None, "EACCES"
+        p = os.path.join(self.root, path)
+        try:
+            if self.kind == "moobfs":
+                raw = os.getxattr(p, ATTR)
+                return raw[1:].decode("utf-8", "replace"), None
+            with open(p, encoding="utf-8", errors="replace") as f:
+                return ls.description(f.read()), None
+        except OSError as e:
+            return None, self.helper.code(e)
+
+    def close(self):
+        pass
+
+
+class PolicySnapshot:
+    """The offline stand-in's permission: each user's readable memories and each space's
+    members after the last event, in one JSON file that the stand-in's mutator replaces
+    (os.replace) before its call returns and that every process reads again when it changed."""
+
+    def __init__(self, path):
+        self.path, self.key, self.data = path, None, None
+
+    @staticmethod
+    def write(path, pol):
+        data = {"readable": {str(u): sorted(p for p in pol.mems if pol.readable(u, p))
+                             for u in sc.UIDS},
+                "members": {s: sorted(m) for s, m in pol.space_members.items()}}
+        tmp = path + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(data, f)
+        os.replace(tmp, path)
+
+    def _load(self):
+        st = os.stat(self.path)
+        key = (st.st_ino, st.st_mtime_ns, st.st_size)
+        if key != self.key:
+            with open(self.path) as f:
+                d = json.load(f)
+            self.data = ({int(u): set(v) for u, v in d["readable"].items()},
+                         {s: set(m) for s, m in d["members"].items()})
+            self.key = key
+        return self.data
+
+    def readable(self, uid, path):
+        return path in self._load()[0][uid]
+
+    def refused(self, uid, space):
+        readable, members = self._load()
+        return uid not in members[space] and not any(
+            p.startswith(space + "/") for p in readable[uid])
+
+
+class StandinMutator:
+    """The offline stand-in's mutator and set-up: the files in a directory, written as this
+    process (in place or by rename), permission kept by the policy in a PolicySnapshot. No
+    helpers, no change of user; for the offline tests of the harness only, not measured."""
+
+    helpers = {}
+
+    def __init__(self, root, snapshot_path, series, write="inplace"):
+        self.root, self.snap, self.series, self.write = root, snapshot_path, series, write
+
+    def _write(self, rel, text, mode=0o644):
+        p = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        if self.write == "rename":
+            write_rename(self.root, rel, text, mode)
+        else:
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(text)
 
     def setup(self, mems):
         for space in sc.SPACES:
@@ -176,71 +315,29 @@ class InprocBackend:
                 self._write(f"{space}/{rel}", text)
         for p, m in sorted(mems.items()):
             self._write(p, render(m["key"], m["value"]))
-        self.pol = sc.Policy(mems)
-        if self.index:
-            import letta_watch
-
-            def sync_one(rel):
-                with open(os.path.join(self.root, rel), encoding="utf-8") as f:
-                    text = f.read()
-                d = ls.description(text)
-                with self.lock:
-                    self.attrs[rel] = (d, os.stat(os.path.join(self.root, rel)).st_mtime_ns)
-            self.watcher = letta_watch.Watcher(self.root, sync_one, poll_ms=self.poll_ms)
-            self.watcher.scan()
-            threading.Thread(target=self.watcher.run, daemon=True).start()
-
-    def _write(self, rel, text):
-        p = os.path.join(self.root, rel)
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        with open(p, "w", encoding="utf-8") as f:
-            f.write(text)
+        PolicySnapshot.write(self.snap, sc.Policy(mems))
 
     def apply(self, ev, pol_before):
-        with self.lock:
-            for call, target, args, _ in letta_calls(ev, self.series, pol_before,
-                                                     value_after(ev, pol_before)):
-                if call == "letta.write":
-                    self._write(target, args["text"])
-                elif call == "letta.delete":
-                    os.unlink(os.path.join(self.root, target))
-                    self.attrs.pop(target, None)
-            self.pol.apply(ev)
+        import copy
+        for call, target, args, _ in letta_calls(ev, self.series, pol_before,
+                                                 value_after(ev, pol_before)):
+            if call == "letta.write":
+                self._write(target, args["text"], args["mode"])
+            elif call == "letta.delete":
+                os.unlink(os.path.join(self.root, target))
+        after = copy.deepcopy(pol_before)
+        after.apply(ev)
+        PolicySnapshot.write(self.snap, after)
         return None
 
-    def query(self, uid, req, claimed=None):
-        space, pre = req["space"], prefix_of(req["filter"])
-        with self.lock:
-            if uid not in self.pol.space_members[space] and not any(
-                    self.pol.readable(uid, p) for p, m in self.pol.mems.items()
-                    if m["space"] == space):
-                return [], "EACCES"
-            if self.index:
-                hits = sorted((-t, rel) for rel, (d, t) in self.attrs.items()
-                              if rel.startswith(f"{space}/{SUB}/") and d and d.startswith(pre))
-                names = [rel for _, rel in hits]
-            else:
-                got, err = ls.search_dir(os.path.join(self.root, space), SUB, pre, 10**6)
-                names = [f"{space}/{n}" for n in got]
-            names = [p for p in names if self.pol.readable(uid, p)]
-        return names[:req["limit"]], None
-
-    def get(self, uid, path):
-        with self.lock:
-            if not self.pol.readable(uid, path):
-                return "EACCES"
-        return None if os.path.exists(os.path.join(self.root, path)) else "ENOENT"
-
     def readable_all(self, paths, policy):
-        with self.lock:
-            return {u: [self.pol.readable(u, p) for p in paths] for u in sc.UIDS}
+        return {u: [policy.readable(u, p) for p in paths] for u in sc.UIDS}
 
     def ready(self):
         pass
 
     def close(self):
-        if self.watcher:
-            self.watcher.stop.set()
+        pass
 
 
 def dump_layout(root):

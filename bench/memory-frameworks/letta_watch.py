@@ -15,13 +15,21 @@ The time between a write and the watcher's update is a freshness window that Moo
 Letta's own selection (which reads every file) does not; the series measures it with its
 probers, and the watcher logs, per update, when it read the event and when it was done.
 
-    letta_watch.py ROOT [--log FILE] [--poll-ms N]   # until stdin closes; "ready" after a scan
-    letta_watch.py probe DIR                         # does inotify see a write in DIR?
+    letta_watch.py ROOT [--as-uid UID] [--log FILE] [--poll-ms N]
+                                    # until stdin closes; "ready" after a scan
+    letta_watch.py probe DIR        # does inotify see a write in DIR?
 
 ROOT holds one memory directory per space (the MoobFS mount with domain_depth=1); each space's
 format is detected from its root MEMORY.md. Linux for inotify (ctypes, the C library); --poll-ms
-falls back to comparing mtimes every N ms (also what the offline tests use). Run as root, or as
-a user who may set attributes on every file (one who can write them).
+falls back to comparing mtimes every N ms (also what the offline tests use).
+
+One watcher per writing user (the maintainer's decision of 2026-12-30, journal 0399; driven by
+bench/compare-mcp/lettasys.py, journal 0408): started as root with --as-uid UID, it imports
+what it needs, becomes UID with its scenario groups, and from then on watches the directories
+UID may read and updates only the files UID may write (setting a user.* attribute of a regular
+file needs write permission, xattr_permission in fs/xattr.c); the others are left to their
+writers' watchers and counted as skipped. Without --as-uid it runs as whoever starts it (the
+phase-2 smoke ran one as root).
 """
 import ctypes
 import ctypes.util
@@ -82,8 +90,12 @@ def visible(rel):
     return not any(part.startswith(".") for part in rel.split("/"))
 
 
+SKIP = "skip"
+
+
 def default_sync(root):
-    """sync_one(rel) with the adapter: rel is <space>/<path below the space's memory dir>."""
+    """sync_one(rel) with the adapter: rel is <space>/<path below the space's memory dir>.
+    A file this process may not write is not synced (SKIP): its writer's watcher does it."""
     here = os.path.dirname(os.path.abspath(__file__))
     sys.path.insert(0, os.path.join(here, "..", "agent-trials"))
     import letta_adapter as la
@@ -96,6 +108,8 @@ def default_sync(root):
             formats[space] = la.detect_format(d)
         if sub == "MEMORY.md":
             formats[space] = "memfs-v2"
+        if not os.access(os.path.join(d, sub), os.W_OK):
+            return SKIP
         return la.sync_file(d, sub, formats[space])
     return sync_one
 
@@ -109,7 +123,7 @@ class Watcher:
         self.ino = None if poll_ms else Inotify()
         self.wds = {}                 # wd -> rel directory ("" for root)
         self.mtimes = {}              # rel -> (mtime_ns, ino), for polling
-        self.synced = self.errors = self.overflows = 0
+        self.synced = self.errors = self.overflows = self.skipped = 0
         self.stop = threading.Event()
 
     def _record(self, rel, t_read, err=None):
@@ -123,7 +137,9 @@ class Watcher:
 
     def _sync(self, rel, t_read):
         try:
-            self.sync_one(rel)
+            if self.sync_one(rel) is SKIP:
+                self.skipped += 1
+                return
             self._record(rel, t_read)
         except FileNotFoundError:
             pass                          # gone again before it was read: nothing to index
@@ -210,6 +226,18 @@ class Watcher:
             self.ino.close()
 
 
+def become(uid):
+    """Turn this process into uid with the scenario's groups (scenario.groups_of)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import scenario
+    gids = scenario.groups_of(uid)
+    os.setgroups(gids)
+    os.setgid(gids[0])
+    os.setuid(uid)
+    if os.getuid() != uid or os.geteuid() != uid:
+        raise SystemExit(f"letta_watch: could not become uid {uid}")
+
+
 def probe(d):
     """Whether inotify on d reports a write made in d (by this process, through d)."""
     ino = Inotify()
@@ -232,14 +260,23 @@ def main(argv=None):
     ap.add_argument("arg", nargs="?")
     ap.add_argument("--log")
     ap.add_argument("--poll-ms", type=float)
+    ap.add_argument("--as-uid", type=int,
+                    help="become UID (with the scenario's groups) after the imports")
     a = ap.parse_args(argv)
     if a.root == "probe":
         probe(a.arg)
         return
     log = open(a.log, "w", buffering=1) if a.log else None
-    w = Watcher(a.root, default_sync(a.root), log, a.poll_ms)
+    sync_one = default_sync(a.root)      # imports the adapter (and moobfs) while still root
+    if a.as_uid is not None:
+        become(a.as_uid)
+    w = Watcher(a.root, sync_one, log, a.poll_ms)
+    t = time.clock_gettime_ns(time.CLOCK_MONOTONIC)
     w.scan()
-    print(json.dumps({"ready": True, "synced": w.synced, "errors": w.errors}), flush=True)
+    print(json.dumps({"ready": True, "uid": os.geteuid(), "synced": w.synced,
+                      "skipped": w.skipped, "errors": w.errors,
+                      "scan_ms": (time.clock_gettime_ns(time.CLOCK_MONOTONIC) - t) / 1e6}),
+          flush=True)
     t = threading.Thread(target=w.run, daemon=True)
     t.start()
     sys.stdin.read()                     # the driver closes stdin to stop the watcher
@@ -247,8 +284,9 @@ def main(argv=None):
     t.join()
     if log:
         log.close()
-    print(json.dumps({"done": True, "synced": w.synced, "errors": w.errors,
-                      "overflows": w.overflows}), flush=True)
+    print(json.dumps({"done": True, "uid": os.geteuid(), "synced": w.synced,
+                      "skipped": w.skipped, "errors": w.errors, "overflows": w.overflows}),
+          flush=True)
 
 
 if __name__ == "__main__":
