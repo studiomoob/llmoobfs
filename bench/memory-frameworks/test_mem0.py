@@ -267,7 +267,9 @@ class TwoStepRecovery(unittest.TestCase):
     """The hybrid's write is two steps, mem0 then the file (a forget: the file, then mem0), and
     not atomic (journal 0401, Limitations). A crash between them, or a point lost by mem0,
     leaves a vector without a file or a file without a vector; both must be invisible on both
-    read paths, to search and to get (journal 0407). Tests only: no change to the hybrid."""
+    read paths, to search and to get, and a retried create must not name the memory twice
+    (journal 0407; the duplicate was fixed in the hybrid by the maintainer's decision of
+    2026-12-31, on the write side and on the read side)."""
 
     V = {"kind": "fact", "topic": "storage", "importance": 2, "writer": "u1"}
 
@@ -343,24 +345,47 @@ class TwoStepRecovery(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(root, "team", "m0001.json")))
             self.assert_invisible(root, m, real)
 
-    @unittest.expectedFailure
     def test_retry_after_a_crashed_create_names_the_memory_once(self):
-        """Known defect (journal 0407): the orphan point of a crashed create keeps its key, so
-        after the create is retried mem0 returns two points for one file and both read paths
-        name it twice. Expected to fail until the hybrid removes or ignores the orphan."""
-        root, m = self.setup_space(False)
-        with file_layer(False):
-            saved, mh.publish = mh.publish, lambda *a, **k: (_ for _ in ()).throw(Crash())
-            try:
-                with self.assertRaises(Crash):
-                    mh.Hybrid(root, "post", m).create("team/m0001.json",
-                                                      dict(self.V, text="x"))
-            finally:
-                mh.publish = saved
-            mh.Hybrid(root, "post", m).create("team/m0001.json", dict(self.V, text="x"))
-            for mode in ("post", "pre"):
-                got = mh.Hybrid(root, mode, m).search("team", {"kind": "fact"}, 10)
-                self.assertEqual(sorted(got), ["team/m0001.json", "team/m0002.json"], mode)
+        """The write half of the fix (the maintainer's decision of 2026-12-31, journal 0407):
+        a create retried after a crash deletes the orphan point of its key before adding, so
+        one point per memory remains and both read paths name it once."""
+        for real in self.layers():
+            root, m = self.setup_space(real)
+            with file_layer(real):
+                saved, mh.publish = mh.publish, lambda *a, **k: (_ for _ in ()).throw(Crash())
+                try:
+                    with self.assertRaises(Crash):
+                        mh.Hybrid(root, "post", m).create("team/m0001.json",
+                                                          dict(self.V, text="x"))
+                finally:
+                    mh.publish = saved
+                mh.Hybrid(root, "post", m).create("team/m0001.json", dict(self.V, text="x"))
+                self.assertEqual(sorted(p["key"] for p in m.points.values()),
+                                 ["m0001", "m0002"], real)          # the orphan is gone
+                for mode in ("post", "pre"):
+                    got = mh.Hybrid(root, mode, m).search("team", {"kind": "fact"}, 10)
+                    self.assertEqual(sorted(got), ["team/m0001.json", "team/m0002.json"],
+                                     (mode, real))
+                    self.assertIsNone(mh.Hybrid(root, mode, m).get("team/m0001.json"))
+
+    def test_two_points_for_one_file_are_named_once(self):
+        """The read half: whatever left two points naming one file (an orphan the write half
+        did not see, a concurrent writer), each read path names the file once, and a limit
+        counts files, not points."""
+        for real in self.layers():
+            root, m = self.setup_space(real)
+            with file_layer(real):
+                mh.Hybrid(root, "post", m).create("team/m0001.json", dict(self.V, text="y"))
+                m.add("team/m0001.json", user_id="team", metadata={"key": "m0001"},
+                      infer=False)                                   # a second point
+                m.add("team/m0001.json", user_id="team", metadata={"key": "m0001"},
+                      infer=False)                                   # and a third
+                for mode in ("post", "pre"):
+                    h = mh.Hybrid(root, mode, m)
+                    self.assertEqual(sorted(h.search("team", {"kind": "fact"}, 10)),
+                                     ["team/m0001.json", "team/m0002.json"], (mode, real))
+                    self.assertEqual(len(h.search("team", {"kind": "fact"}, 2)), 2,
+                                     (mode, real))
 
 
 @unittest.skipUnless(os.environ.get("MEM0FW_QDRANT") and xattrs_work()
