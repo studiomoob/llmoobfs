@@ -98,13 +98,17 @@ second (other rates are refused).
 
 - Option C's revocation window is measured by `aimemory-moobfs-inproc`; `aimemory-moobfs`
   (MCP on stdio) measures latency and the protocol's cost only.
-- The sidecar reads only what changed: `grant_source: audit` (the harness's default) polls
-  `GET /admin/audit-log?workspace=memfw` every 50 ms for rows newer than the last one seen, and
-  reads again the grants of each project a grant row names
+- The sidecar can read only what changed: `grant_source: audit` polls
+  `GET /admin/audit-log?workspace=memfw&limit=1` every 50 ms; when that newest row is new it
+  pages back with `before_id` to the last row seen, and reads again the grants of each project a grant row names
   (`GET /admin/projects/grants?workspace=&project=`); a workspace grant row reads the whole
   listing. `grant_source: listing` (journal 0398's, `aimemory_run.py`'s default) reads every
   grant each poll. Both routes are root-only in 3.8.4, so neither changes the earlier
   limitation (the sidecar holds the root bearer; there is no read-only path to keep).
+- Measure before choosing (the maintainer's decision of 2026-12-31, after one rerun in which
+  the audit source's window was longer, with the guest's probes late too): the campaign runs both sources several times, alternated (`listing`, `audit`, `listing`,
+  `audit`, ...), on the same guest settings, so that the source's own cost is separated from the
+  guest's load; `listing` stays the default until those numbers show a gain for `audit`.
 - A notification of grant changes is asked of ai-memory upstream (drafted outside the
   repository; the maintainer publishes it).
 - Runs of 60 s at one mutation a second.

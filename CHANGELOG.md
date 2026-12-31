@@ -17,8 +17,9 @@
   notification of grant changes that could replace the poll (its sources read; not
   implemented). By the maintainer's decisions of 2026-12-31, option C's revocation window is
   measured by `aimemory-moobfs-inproc` only, and the grant sidecar can read only what changed
-  from ai-memory's audit log (`grant_source: audit`, the harness's default; the full grant
-  listing each poll stays the option `listing`), with an offline test against the stand-in
+  from ai-memory's audit log (`grant_source: audit`, an option; the full grant listing each
+  poll stays the default `listing` until runs alternating both sources show a gain; an idle
+  audit poll asks for the newest row only), with an offline test against the stand-in
   and a negative round. A rerun of `aimemory-moobfs-inproc` with the audit source
   (one repetition): no leak or miss; the sidecar's lag after the membership revocation 108 and
   84 ms against 63 and 69 ms with the listing, the window's median 78 and 69 ms against 51 and

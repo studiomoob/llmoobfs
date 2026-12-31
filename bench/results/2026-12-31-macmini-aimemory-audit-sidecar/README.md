@@ -33,6 +33,10 @@ at 11:31, released at 11:42 Brasília time), an ext4 disk image; `host-smoke.sh`
   revocation per series cannot separate the source's cost from the guest's load: the first
   probe after a revocation also came later (37 against 18 ms in contract), which points at least
   in part at the probes' own lateness, not the sidecar. Not established either way.
+- **For the campaign** (the maintainer's decision of 2026-12-31, after this rerun): the campaign runs both sources several times, alternated (`listing`, `audit`, `listing`,
+  `audit`, ...), on the same guest settings, so that the source's own cost is separated from the
+  guest's load; `listing` stays the default until those numbers show a gain for `audit`. The idle poll now asks for the newest row only (`limit=1`); these runs, at
+  `2ffb707d`, asked for 50.
 - What the audit source costs per poll is measured outside the guest (journal 0409): against
   the real server with S0 seeded, an idle poll took 3.0 ms against 2.0 ms for the whole listing
   of seven projects, and a poll that finds a change 12.5 to 13.6 ms (two to three requests).

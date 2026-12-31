@@ -369,7 +369,9 @@ harness. The maintainer decided on 2026-12-31, for phase 5's campaign:
    latency and the protocol's cost only: its probes, about 6 ms each, come too late after a
    revocation to resolve the window.
 2. The grant sidecar reads only what changed, from ai-memory's audit log, keeping the 50 ms
-   period (`grant_source: audit`); a notification is asked of ai-memory upstream (published by
+   period (`grant_source: audit`), as an option: later the same day the maintainer decided to
+   measure before choosing, with `listing` the default and both sources run several times,
+   alternated, in the campaign; a notification is asked of ai-memory upstream (published by
    the maintainer).
 3. ai-memory's runs last 60 s at one mutation a second, so that both series hold a membership
    revocation.

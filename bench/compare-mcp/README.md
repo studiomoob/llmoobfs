@@ -210,9 +210,12 @@ directory).
   `aimemory-moobfs-inproc` gives the cost of the MCP framing on stdio. By the maintainer's
   decision of 2026-12-31, option C's revocation window in the campaign is measured by
   `aimemory-moobfs-inproc`; `aimemory-moobfs` measures latency and the protocol's cost only
-  (its probes come too late to resolve the window). `--aim-grant-source audit` (the default)
-  has the sidecar read only the audit-log rows newer than the last seen and the grants of the
-  projects they name; `listing` reads every grant each poll (journal 0398's runs).
+  (its probes come too late to resolve the window). `--aim-grant-source listing` (the default)
+  has the sidecar read every grant each poll (journal 0398's runs); `audit` reads the newest
+  audit-log row only, and when it is new the rows back to the last seen and the grants of the
+  projects they name. For the campaign, the campaign runs both sources several times, alternated (`listing`, `audit`, `listing`,
+  `audit`, ...), on the same guest settings, so that the source's own cost is separated from the
+  guest's load; `listing` stays the default until those numbers show a gain for `audit`.
 - For `qdrant` the windows measure the sync agent's delay from a change's return to Qdrant's
   acknowledgement of the update (`wait=true`); the agents go through the broker, which asks
   Qdrant with the caller's uid in every filter.

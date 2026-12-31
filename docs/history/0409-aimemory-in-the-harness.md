@@ -213,11 +213,17 @@ Taken on this journal's first report; recorded as a dated note in ADR-0064 and i
    repository; the maintainer publishes it). The decision of 2026-12-30 (journal 0398), "the
    sidecar reads only the grant listing, without the root bearer, if the API allows it",
    does not conflict: the grant listing is root-only too, so there is no non-root path to
-   keep; the audit path becomes the harness's default and the listing stays an option
-   (`aimemory_run.py`'s default, so that journal 0398's runs keep their meaning).
+   keep; the audit path became the harness's default and the listing an option
+   (`aimemory_run.py`'s default, so that journal 0398's runs keep their meaning). Reversed
+   the same day by decision 5 below.
 3. **60 s runs** for ai-memory at one mutation a second are accepted.
 4. The collector's counting of the MCP servers is the maintainer's, when the three harness
    branches merge; not done here.
+5. **Measure before choosing** (taken after the rerun below): `harness.py
+   --aim-grant-source` goes back to `listing` by default until the numbers show a gain, and
+   `audit` stays an option; the audit source's idle poll asks for the newest row only
+   (`limit=1`) and pages back only when that row is new; the campaign runs both sources
+   several times, alternated (A/B/A/B), to separate the source's cost from the guest's load.
 
 ## Dated section, 2026-12-31: the sidecar reads the audit log
 
@@ -271,6 +277,30 @@ Continued at 11:00 Brasília time after the decisions above.
   a poll's work follows the changes rather than the number of grants, which at this scenario's
   size (about twenty grants) does not pay.
 
+## Dated section, 2026-12-31: decision 5 implemented
+
+From 11:47 to 11:51 Brasília time (calendar time).
+
+- `harness.py --aim-grant-source` defaults to `listing` again; `audit` stays an option.
+- `AuditSource`: a poll asks for the newest audit row only (`limit=1`); when it is not newer
+  than the last row applied, the poll ends there (one request, one row). When it is new, the
+  source pages back from it with `before_id`, 50 rows a request, to the last row applied. The
+  first poll also asks for the newest row only, before the whole listing.
+- `GrantSources` records the `limit` and `before_id` of every audit-log request in the
+  stand-in, and checks after the first poll and after each of the six changes that an idle
+  poll is exactly one request with `limit=1` and no cursor.
+- Negative rounds (scratch copies, never committed): an idle poll asking for a full page fails
+  the test (`Lists differ: [(3, None)] != [(1, None)]`); without the paging, or without
+  `revoke_access` among the grant operations, it fails at the first change (`unexpectedly None
+  : ('revoke', 2004, 'team')`); with the code it passes.
+- No smoke: at 11:51 the test host's VM lock was held with two more runs of other branches
+  queued, and both sources back to back take about 22 minutes of guest time, more than the
+  15 minutes allowed for it. The rerun above, at `2ffb707d`, used the earlier idle poll (50
+  rows).
+- The campaign plan text (`config-aimemory.md`, `bench/compare-mcp/README.md`, the rerun's
+  README) says that both sources run several times, alternated, and that `listing` stays the
+  default until the numbers show a gain.
+
 ## Limitations
 
 - One repetition at S1, two guests, on a test host shared with other agents' work; nothing here
@@ -301,6 +331,5 @@ Continued at 11:00 Brasília time after the decisions above.
   option C's window by `aimemory-moobfs-inproc` (the maintainer's decision 1 above).
 - The request upstream for a grant notification: the maintainer publishes the draft (outside
   the repository, in English and Portuguese).
-- Open: whether the audit source's idle poll should ask for the newest row only (`limit=1`)
-  and page only when it is new, and whether the campaign repeats the `audit`/`listing` pair
-  enough times to separate their windows from the guest's load.
+- In the campaign: both grant sources run several times, alternated (`listing`, `audit`,
+  `listing`, `audit`, ...), before either is chosen (decision 5).
