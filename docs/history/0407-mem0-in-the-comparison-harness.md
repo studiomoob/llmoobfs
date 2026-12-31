@@ -1,9 +1,9 @@
 # 0407 — mem0 in the comparison harness: systems `mem0-app`, `mem0-moobfs-post` and `mem0-moobfs-pre`, one process per agent; the hybrid's two-step write tested; ranking without an LLM or network checked
 
 Started: 2026-12-31, 08:41 Brasília time. Ended: 2026-12-31, 10:07 Brasília time (both read from
-`TZ=America/Sao_Paulo date`). Recorded: calendar time of one subagent session, about 1 h 31
+`TZ=America/Sao_Paulo date`). Recorded: calendar time of one subagent session, about 1 h 26
 min, of which about 36 minutes waiting for the test host's shared VM lock (08:55 to 09:27 and
-09:46 to 09:50) and 34 minutes in the two smokes; that is calendar time, not effort. Estimate: the
+09:46 to 09:50) and 33 minutes in the two smokes; that is calendar time, not effort. Estimate: the
 move into the harness is part of ADR-0064 phase 4 for mem0 (M), as journal 0397 was for
 LangGraph's phase 1; this step alone S–M.
 
