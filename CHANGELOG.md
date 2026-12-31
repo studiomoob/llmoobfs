@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Roadmap: the memory-framework series' gaps, and ADR-0067 proposed** (journal 0406;
+  documentation only). `ROADMAP.md` gains seven proposed items from ADR-0064's series: E19, a
+  batch check of candidates for hybrid stores ([ADR-0067](docs/decisions/0067-batch-check-of-candidates.md),
+  proposed: the library's `openat2()` or `faccessat2()` check measured first, an ioctl taking
+  relative paths and terms only if that measurement asks for it; one bit per candidate, revealing
+  nothing an `open()` would not); E20, query expressiveness for the frameworks' filters (after
+  E11 step 3); E21, a per-domain generation readable in O(1); E22, an identity kit in the Python
+  library; E23, an atomic write pattern for hybrids; E24, a study of memory services across many
+  hosts; E25, one convention for content-derived attributes. The kernel items each need an
+  accepted ADR, one at a time (ADR-0042). Nothing is implemented or measured.
+
 - **Memory frameworks, phase 4: mem0, and Graphiti dropped** (ADR-0064, roadmap E17, journal
   0401; exploratory). `bench/memory-frameworks/mem0_run.py` runs mem0 (`mem0ai` 2.2.1, Qdrant
   1.21.0, `MockEmbeddings`, `infer=False`, no LLM or API key) in the LangGraph series' scenario,
