@@ -452,7 +452,7 @@ def run(args, _server=None):
     aim = side = None
     pol = ab.GrantsPolicy(mems)
     ctx = types.SimpleNamespace(system=system, series=args.overlay, server=_server, ws=None,
-                                projects=None, pydir=None, mcp_log=None)
+                                mount=None, projects=None, pydir=None, mcp_log=None)
     info = {}
     try:
         if _server is None:
@@ -471,6 +471,8 @@ def run(args, _server=None):
                                        grant_source=args.aim_grant_source)
             side = aimemory_run.start_sidecar(ns, ctx.server)
             ctx.ws, ctx.projects = aimemory_run.project_dirs(ns)
+            # the layer's counters are read at the mount's root, the wiki (journal 0412)
+            ctx.mount = aim.wiki if aim is not None else ctx.ws
             lower_ws = os.path.join(args.lower, os.path.basename(ctx.ws))
             if uses_mcp(system):
                 ctx.pydir = os.path.join(args.state, "py")
@@ -611,7 +613,7 @@ def _load(args, out, ctx, muts, scheds, pol, writes, oracle_all, say, harness, l
         if cpid == 0:
             os.close(stop_w)
             harness._child(run_collector, pids, os.path.join(out, "resources.jsonl"), 1.0,
-                           ctx.ws, stop_r)
+                           ctx.mount, stop_r)
         os.close(stop_r)
     t0 = now_ns() + 5 * 10**8
     for w in t0_pipes.values():
