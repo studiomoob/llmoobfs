@@ -14,6 +14,9 @@
 # for mem0-*, one with mem0 (journal 0407).
 # CMCP_AIM names ai-memory's binary for the aimemory-* systems, CMCP_MCP_SITE the site-packages
 # of a venv with bench/memory-frameworks/requirements-mcp.txt for aimemory-moobfs (journal 0409).
+# CMCP_MEM sets the guest's memory (default 6G). mem0's ranking runs (--mem0-rank) use 12G,
+# the maintainer's decision of 2026-12-31 (journal 0407): every process loads the models; the
+# other runs keep 6G.
 set -eu
 K=$1 OUT=$2; shift 2
 [ $# -gt 0 ] || set -- floor moobfs
@@ -30,7 +33,7 @@ if [ -n "${E10FS:-}" ]; then
 fi
 truncate -s 2G "$OUT/disk.img"
 ln -sfn "$OUT/disk.img" "$OUT/moob-cmcp"
-cd "$OUT" && vng --run "$K/arch/x86/boot/bzImage" --user root --cpus 4 --memory 6G --verbose --rwdir "$OUT" --disk moob-cmcp \
+cd "$OUT" && vng --run "$K/arch/x86/boot/bzImage" --user root --cpus 4 --memory "${CMCP_MEM:-6G}" --verbose --rwdir "$OUT" --disk moob-cmcp \
     --exec "GLOG=$OUT/guest.log CMCP_ARGS='${CMCP_ARGS:-}' CMCP_QDRANT='${CMCP_QDRANT:-}' CMCP_PY='${CMCP_PY:-python3}' CMCP_AIM='${CMCP_AIM:-}' CMCP_MCP_SITE='${CMCP_MCP_SITE:-}' sh $SRC/bench/compare-mcp/guest-smoke.sh $SRC $OUT $*" \
     > "$OUT/console.log" 2>&1 || true
 rm -f "$OUT/disk.img" "$OUT/moob-cmcp"
