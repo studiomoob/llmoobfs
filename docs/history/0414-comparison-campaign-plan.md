@@ -3,7 +3,7 @@
 Started: 2027-01-02, 09:08 Brasília time. Ended: 2027-01-02, 09:23 Brasília time (both read from
 `TZ=America/Sao_Paulo date`). Recorded: calendar time of one subagent session, not effort.
 Estimate for this document: S (hours). The campaign it plans is estimated L (the plan's §10).
-Continued from 11:15 Brasília time for the maintainer's decisions (the section of that name) and the
+Continued from 11:15 to 11:18 Brasília time for the maintainer's decisions (the section of that name) and the
 integration of ADR-0067 step 1's commits (journal 0413).
 
 Status: **a plan written and accepted by the maintainer on 2027-01-02, not executed.** Branch
@@ -108,7 +108,10 @@ corrected (accepted on 2026-12-31, step 1 implemented, not measured). Its old wo
 
 No measurement. On this Mac, before the commits: `make lint` passed (ending with
 `check-signoff`, no agent marker in the range); `sh scripts/check-retired-claims.sh` printed
-`RETIRED_CLAIMS_OK`; `git diff --check origin/main` was clean.
+`RETIRED_CLAIMS_OK`; `git diff --check origin/main` was clean. After the maintainer's decisions and the cherry-picks (at 11:18):
+`make lint` passed, `RETIRED_CLAIMS_OK`, `git diff --check origin/main HEAD` clean,
+`python3 -s -B -m unittest` 187 tests OK in `python/tests` (60 skipped: Linux or the module) and
+67 OK in `bench/memory-frameworks` (5 skipped), on this Mac.
 
 ## Limitations
 
