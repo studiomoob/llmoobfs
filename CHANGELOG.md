@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **The plan of the measured comparison campaign, proposed** (ADR-0061 and ADR-0064 phase 5,
+- **The plan of the measured comparison campaign, accepted** (ADR-0061 and ADR-0064 phase 5,
   roadmap E15 and E17, journal 0414; not executed). `docs/comparison-campaign-plan.md`: the
   prerequisites (a campaign driver with one fresh guest per repetition, an aggregator for windows
   and resources, PostgreSQL in the guest, a pilot, pins re-read, invitations to review; E15's
@@ -13,7 +13,10 @@
   place with rename as a variant; updates told to the probers before the oracle's sample), the
   cells, 30 repetitions per claim with bounds on zero counts (rule of three, Clopper-Pearson),
   host conditions, judgements, what each result may claim, the report's shape, about 146 host
-  hours in the recommended design, and thirteen open decisions. References §143.
+  hours in the recommended design, and thirteen decisions, all answered by the maintainer on
+  2027-01-02 (frameworks first; E15 with 8 agents at 30 repetitions, 1 and 4 at 7; measurement two
+  weeks after the review invitations). ADR-0061 gains a dated note: windows are compared by their
+  absolute difference in milliseconds. References §143.
 
 - **The comparison harness with all four memory frameworks; three shared changes** (ADR-0061,
   ADR-0064, roadmap E17, journal 0412; exploratory). The Letta, ai-memory and mem0 branches of

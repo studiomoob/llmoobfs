@@ -1,6 +1,8 @@
 # The measured comparison campaign: a plan (ADR-0061 phase 5, ADR-0064 phase 5)
 
-Date: 2027-01-02. Status: **proposal for the maintainer; nothing in it has been executed.**
+Date: 2027-01-02. Status: **accepted** by the maintainer on 2027-01-02, with the answers to §12
+recorded in "Decisions of the maintainer (2027-01-02)" at the end; **nothing in it has been
+executed.** Proposed the same day; the text above that section is the proposal as accepted.
 Written in journal [0414](history/0414-comparison-campaign-plan.md). Roadmap items E15
 (phase 5 of [ADR-0061](decisions/0061-use-driven-comparison-harness.md) §9) and E17 (phase 5 of
 [ADR-0064](decisions/0064-memory-frameworks-on-two-back-ends.md) §8). Sources in
@@ -8,7 +10,8 @@ Written in journal [0414](history/0414-comparison-campaign-plan.md). Roadmap ite
 machine time of about 146 host hours in the recommended design, 183 with every E15 agent count
 at full strength, report M; §10). This is an estimate, not labor time.
 
-This plan does not change the two ADRs. Where they fix something (the question, what losing
+This plan does not change the two ADRs (apart from the reading of windows near zero, D11, recorded
+as a dated note on ADR-0061). Where they fix something (the question, what losing
 means, the statistics of ADR-0061 §7, the triggers of ADR-0061 §10 and ADR-0064 §9), the plan
 repeats it and cites it. Where they leave a choice open (which cells are measured at full
 strength, durations, the number of repetitions of a variant, the order of work), the plan
@@ -393,6 +396,35 @@ Each with the plan's recommendation.
   repetitions each (claim-grade, as budgeted), or at 10 each as an engineering guide for the
   default, without a published difference. *Recommended: 30, as budgeted (about 2.5 and 3 host
   hours).*
+
+## Decisions of the maintainer (2027-01-02)
+
+The maintainer accepted the plan on 2027-01-02 (journal 0414) and answered §12:
+
+- **D1**: the framework campaign first, then E15 once P8 is built.
+- **D2**: the test host reserved in blocks, the CPU frequency held by `bench/cpu-freq.sh` for
+  each block.
+- **D3**: design (b) for E15: 8 agents at 30 repetitions; 1 and 4 agents at 7, exploratory.
+  The recommended total of §10 (about 146 host hours) is therefore the campaign's budget.
+- **D4**: frameworks at S1 claim-grade; S2 exploratory (LangGraph and Letta; mem0 and ai-memory
+  only with a seeded snapshot).
+- **D5**: 5 requests a second per agent for the frameworks, overloaded cells marked.
+- **D6**: the ranking series runs `mem0-app` and `mem0-moobfs-post`, with ranking and with
+  `MockEmbeddings`, every arm in the 12 GB guest.
+- **D7**: the ranking series' probe period is decided after the pilot; its windows are claimed
+  only from the `MockEmbeddings` arm.
+- **D8**: ai-memory's runs last 90 s if the pilot confirms that 60 s holds fewer than 50 grants.
+- **D9**: the framework probe window is 2 s; a system with censored events in more than a few
+  repetitions gets a follow-up at 10 s.
+- **D10**: Holm's adjustment as a second column of the summary; ADR-0061 §7's verdict unchanged.
+- **D11**: windows compared by their absolute difference in milliseconds, with the share of
+  non-zero events beside it; recorded as a dated note on ADR-0061 on 2027-01-02, before any
+  measured number.
+- **D12**: the maintainer publishes the review invitations (P7, outside the repository); the
+  measurement starts two weeks after that. Meanwhile P1 (driver), P2 (aggregator), P3
+  (PostgreSQL in the guest) and P5 (pilot) are built.
+- **D13**: the variants (Letta's rename writes, ai-memory's `audit` source) at 30 repetitions
+  each.
 
 ## Sources
 
