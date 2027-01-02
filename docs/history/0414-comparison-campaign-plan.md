@@ -101,7 +101,8 @@ stays true.
 Also on this branch: the four commits of `claudiofp/adr0067-step1` (journal 0413, ADR-0067
 step 1) cherry-picked in order, their conflicts additive (CHANGELOG, the history index,
 references), and the row of ROADMAP's 2027 horizon table that still called ADR-0067 proposed
-corrected (accepted on 2026-12-31, step 1 implemented, not measured).
+corrected (accepted on 2026-12-31, step 1 implemented, not measured). Its old wording is in
+`docs/retired-claims.txt`.
 
 ## Evidence
 

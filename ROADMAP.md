@@ -402,7 +402,7 @@ of work, not calendar time. The tables above keep each item's validation.
 | Debian's 6.12.122 kernel in the matrix | Done: a supported kernel since pull request 257 (journal 0369) | S |
 | OpenSSF Best Practices silver badge | The four missing documents written (journal 0374); the form is the maintainer's | S |
 | E11 step 3, E7 and E8 | Open rows above | M, L, L |
-| E19 to E25: the gaps the memory-framework series showed (a batch check of candidates, query expressiveness, a per-domain generation, identities, atomic hybrid writes, many hosts, content-derived attributes) | Proposed on 2026-12-31 (journal 0406); E19 by [ADR-0067](docs/decisions/0067-batch-check-of-candidates.md), proposed; the kernel items E19, E20 and E21 each need an accepted ADR, one at a time | M, M, S–M, S–M, S, M, S–M |
+| E19 to E25: the gaps the memory-framework series showed (a batch check of candidates, query expressiveness, a per-domain generation, identities, atomic hybrid writes, many hosts, content-derived attributes) | Proposed on 2026-12-31 (journal 0406); E19 by [ADR-0067](docs/decisions/0067-batch-check-of-candidates.md), accepted on 2026-12-31, its step 1 (the library's check) implemented on 2027-01-02, its measurement waiting for the test host ([0413](docs/history/0413-adr0067-step1-domain-readable.md)); the kernel items E19, E20 and E21 each need an accepted ADR, one at a time | M, M, S–M, S–M, S, M, S–M |
 | A second reviewer of the kernel code | Called for in [help-wanted](docs/help-wanted.md); no one yet | — |
 | The items under "Depends on validation" below | Not scheduled; each needs its evidence first | — |
 
