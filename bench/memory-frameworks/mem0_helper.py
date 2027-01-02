@@ -8,8 +8,11 @@ permission.
     mem0_helper.py UID ROOT LOWER SERIES MODE QDRANT HISTDIR
 
 MODE is post, the default since the maintainer's decision of 2026-12-30 (mem0 first, then
-each candidate's file read as UID and its metadata matched), or pre, kept as a measured
-alternative (QUERY2 first, then mem0 on the readable keys). QDRANT is host:port; MEM0FW_QDRANT_KEY, if set, is its API key.
+each candidate's file read as UID and its metadata matched), pre, kept as a measured
+alternative (QUERY2 first, then mem0 on the readable keys), or check, post's order with
+moobfs.Domain.readable in place of reading each file (ADR-0067 step 1, journal 0413: each
+candidate opened as UID and closed, its metadata matched on its attributes, at most 4096 per
+call), for step 1's measurement. QDRANT is host:port; MEM0FW_QDRANT_KEY, if set, is its API key.
 HISTDIR holds mem0's SQLite history, one file per helper process. Started as root: the modules
 are imported and mem0 is set up (its collection, its history file, given to UID) before the
 process becomes UID with its groups. Linux only.
@@ -25,7 +28,8 @@ mem0's point holds the vector, the space as mem0's user_id, the key, and as its 
 computed from the text: FileText, set as the instance's embedder, embeds the text a pending
 write names instead of the path. mem0's own bookkeeping (hash, timestamps, the lemmatized
 `data`, the role) is computed from the path. Since the metadata is not in Qdrant, the filter
-is the file's: pre asks QUERY2, post reads each candidate's file as the caller.
+is the file's: pre asks QUERY2, post reads each candidate's file as the caller, check asks
+Domain.readable with the filter as terms.
 """
 import errno
 import json
@@ -45,6 +49,7 @@ except ImportError as e:            # reported to the parent on the first reques
     IMPORT_ERROR = str(e)
 
 ATTR_FIELDS = ("kind", "topic", "importance", "writer", "mem0_id")
+READABLE_MAX = 4096     # moobfs.Domain.readable's batch limit (ADR-0067's decision)
 
 
 def become(uid):
@@ -94,6 +99,11 @@ def unique(paths):
     a crashed write, journal 0407), and a search names each file once."""
     seen = set()
     return [p for p in paths if not (p in seen or seen.add(p))]
+
+
+def terms_of(flt):
+    """The filter as typed terms on the attributes publish() wrote: pre's and check's."""
+    return [Term("v." + k, "==", v) for k, v in sorted(flt.items())]
 
 
 def matches(value, flt):
@@ -172,9 +182,8 @@ class Hybrid:
     def search(self, space, flt, limit):
         d = os.path.join(self.root, space)
         if self.mode == "pre":
-            terms = [Term("v." + k, "==", v) for k, v in sorted(flt.items())]
             keys = []
-            for m in Domain(d).query(*terms):
+            for m in Domain(d).query(*terms_of(flt)):
                 rel = m.path or ""
                 if rel.endswith(".json") and "/" not in rel and not rel.startswith(".tmp."):
                     keys.append(rel[:-len(".json")])
@@ -192,6 +201,8 @@ class Hybrid:
         os.close(fd)                                     # may not enter, as QUERY2
         r = self.m.search(mb.query_text(flt), filters={"user_id": space},
                           top_k=mb.QUERY_TOP, threshold=0.0)
+        if self.mode == "check":
+            return self._checked(d, space, r["results"], flt, limit)
         out = []
         for x in r["results"]:
             p = sc.path_of(space, x["metadata"]["key"])
@@ -207,6 +218,22 @@ class Hybrid:
             if len(out) == limit:
                 break
         return out
+
+    def _checked(self, d, space, results, flt, limit):
+        """check: mem0's candidates in its order, one file each, asked of Domain.readable in
+        chunks of limit, then doubling up to READABLE_MAX, until limit of them are readable
+        and match (post stops at the same point, one file at a time). The Domain is made with
+        backend="scan" only to spare its statfs: readable() asks neither the module nor the
+        index."""
+        cands = unique([sc.path_of(space, x["metadata"]["key"]) for x in results])
+        dom, terms = Domain(d, backend="scan"), terms_of(flt)
+        out, i, n = [], 0, max(1, min(limit, READABLE_MAX))
+        while i < len(cands) and len(out) < limit:
+            chunk = cands[i:i + n]
+            bits = dom.readable([split(p)[1] + ".json" for p in chunk], terms)
+            out += [p for p, ok in zip(chunk, bits) if ok]
+            i, n = i + n, min(n * 2, READABLE_MAX)
+        return out[:limit]
 
     def get(self, path):
         try:

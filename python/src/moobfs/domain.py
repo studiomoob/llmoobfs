@@ -222,6 +222,28 @@ class Domain:
         finally:
             os.close(fd)
 
+    def readable(self, paths, terms=(), method="open"):
+        """Which of these candidates may the caller read now (ADR-0067 step 1, journal 0413):
+        one bool per name in paths, in order. A name is relative to this directory; "readable"
+        has open(2)'s semantics for the calling process (search on each directory on the way,
+        read on the file), and False also covers an absent name, anything but a regular file,
+        a symbolic link or a mount crossing on the way, and a name that is absolute, has an
+        empty, "." or ".." component or is longer than 255 bytes. At most 4096 names
+        (ValueError beyond: split the list); an empty list gives [] without opening the
+        directory. method "open" opens each candidate (openat2 with RESOLVE_BENEATH |
+        RESOLVE_NO_XDEV | RESOLVE_NO_SYMLINKS where offered); "access" asks faccessat2 with
+        AT_EACCESS instead, the inode-permission answer without the file-open hook or
+        path-based LSMs. With terms (up to 4 Terms, method "open"), True also needs every term
+        to hold on the file's attributes, read through the opened descriptor.
+
+        Neither the module nor the index is used: this works on any Linux directory, the same
+        on a mounted layer, and backend and last_backend play no part. Raises the OSError of
+        opening this directory (which needs only search on it), TypeError and ValueError for
+        invalid arguments, and the OSError of an operational failure (EIO, EMFILE...) with no
+        answer; moobfs.readable's docstring gives the details."""
+        from . import readable as rd     # rd imports moobfs.scope, which imports this module
+        return rd.readable(self.path, paths, terms, method)
+
     def batch(self, requests):
         """Answers of up to 8 (terms, order) requests, one list each: "in a set" is one request
         per value, and the union is the caller's (contract section 6)."""

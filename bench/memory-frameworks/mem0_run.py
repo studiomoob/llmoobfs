@@ -5,7 +5,7 @@ the probers, the policy oracle and the run-directory format of the LangGraph ser
 (scenario.py, openloop.py, memfw.py), with mem0's two back ends (mem0_backends.py).
 
     mem0_run.py --backend app --qdrant 127.0.0.1:6333 [--series ...] OUT
-    mem0_run.py --backend moobfs --hybrid post|pre --qdrant HOST:PORT --root MNT --lower LOWER \
+    mem0_run.py --backend moobfs --hybrid post|check|pre --qdrant HOST:PORT --root MNT --lower LOWER \
         --histdir DIR [--series ...] OUT                                   (root, Linux, module)
 
 Each run needs an empty Qdrant collection (mem0_backends.COLLECTION): a fresh Qdrant server,
@@ -106,7 +106,7 @@ def run(args):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--backend", default="app", choices=["app", "moobfs"])
-    ap.add_argument("--hybrid", default="post", choices=["post", "pre"])
+    ap.add_argument("--hybrid", default="post", choices=["post", "check", "pre"])
     ap.add_argument("--qdrant", default="127.0.0.1:6333")
     ap.add_argument("--root")
     ap.add_argument("--lower")

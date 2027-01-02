@@ -4,7 +4,9 @@ Date: 2026-12-25. Status: **accepted** (note of 2026-12-28: accepted by the main
 2026-12-28; phase 1 starts, journal 0379; §2.1, §7 and §12.4 amended the same day, before any
 measured number, by the maintainer's decisions recorded there). Proposed on 2026-12-25; the text below is the
 proposal as accepted, with the answers of §12. Nothing in it is measured; what phase 1
-implemented and ran is recorded in journal 0379, not here.
+implemented and ran is recorded in journal 0379, not here. Dated note of 2027-01-02: windows near
+zero are compared by their absolute difference (below, "Dated note (2027-01-02)"), decided before
+any measured number.
 Estimated effort: L (a week or more) for the whole track, split by phase in §9. Estimate, not
 labor time. No `layer/`, UAPI or on-disk change; a change the results ask for follows §10.
 
@@ -373,6 +375,18 @@ its own accepted ADR, one at a time (ADR-0042).
    behind it; the published library and its `moobfs.mcp` do not change.
 
 The maintainer accepted the ADR on 2026-12-28 (journal 0379).
+
+## Dated note (2027-01-02): windows compared by their absolute difference
+
+The maintainer decided on 2027-01-02 (journal 0414; `docs/comparison-campaign-plan.md`, D11),
+before any measured number, how §1's "the same rule on windows" reads when windows are zero:
+most revocation windows in the smokes were exactly 0 ms, and `bench/compare.py`'s relative
+difference (B − A) / A is undefined when A's median is zero. Windows (revocation, grant,
+freshness; per repetition their median and maximum, §7) are therefore compared by their
+**absolute** difference in milliseconds, with the same 95 % percentile-bootstrap interval,
+Mann-Whitney U test and verdict rule as latency, and the share of events with a non-zero window
+per repetition is reported beside them. Latency and resources keep the relative difference.
+The text above is unchanged.
 
 ## Consequences
 

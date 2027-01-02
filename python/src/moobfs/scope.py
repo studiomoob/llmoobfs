@@ -246,6 +246,17 @@ class Scope(Domain):
             self.last_backend = "kernel"
             return out
 
+    def readable(self, paths, terms=(), method="open"):
+        """As Domain.readable, with names relative to this Scope's descriptor (not its path,
+        which may have moved), under the Scope's lock. Needs no support from the module (it is
+        not a query), so it does not run check(); ValueError after close()."""
+        from . import readable as rd
+        names, terms, method = rd.check_request(paths, terms, method)
+        with self._lock:
+            if self.fd < 0:
+                raise ValueError("the Scope is closed")
+            return rd.readable_at(self.fd, names, terms, method) if names else []
+
     def _open_result(self, path, flags):
         """The result at path, below this descriptor, never through a symbolic link and never
         onto another mount: openat2(2) with RESOLVE_BENEATH | RESOLVE_NO_XDEV |

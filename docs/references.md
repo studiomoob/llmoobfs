@@ -3854,3 +3854,64 @@ Numbered 140 after the three branches' 137 to 139. Read on 2026-12-31.
 - Inside the project: `langgraphsys._load` and `run_mutator` (journal 0397), `mem0sys.py`'s
   barrier (journal 0407), `aimemorysys.py`'s (journal 0409), `lettasys.py`'s two probing
   processes (journal 0408), `openloop.events` (journal 0395), `judge.py`'s first-probe delay.
+
+## 142. Which of these candidates may the caller read: `Domain.readable` (ADR-0067 step 1, journal 0413)
+
+Numbered 142 because another open branch takes 141. Read on 2027-01-02 on macOS; the kernel
+sources behind ADR-0067 are §136's (Linux 7.3.4), not re-read for this step.
+
+- openat2(2), `struct open_how` and `RESOLVE_BENEATH`, `RESOLVE_NO_XDEV`, `RESOLVE_NO_SYMLINKS`
+  (Linux 5.6; <https://man7.org/linux/man-pages/man2/openat2.2.html>): the default method, as
+  ADR-0067 §4 A names it, through the library's existing `moobfs.scope.openat2_beneath()`
+  (journal 0361), which falls back when the call gives `ENOSYS` or `EPERM` (a seccomp filter).
+- open(2) (<https://man7.org/linux/man-pages/man2/open.2.html>): `O_PATH` (a descriptor that
+  needs only search on a directory, for the walk and the starting directory), `O_NOFOLLOW`,
+  `O_NONBLOCK` (an open of a FIFO for reading does not wait for a writer), `O_NOCTTY`; and the
+  errors that concern the named file (`ENOENT`, `ENOTDIR`, `EACCES`, `ELOOP`, `ENXIO`,
+  `EWOULDBLOCK`...) against those that do not (`EMFILE`, `ENFILE`, `ENOMEM`).
+- faccessat2(2) with `AT_EACCESS | AT_SYMLINK_NOFOLLOW` (Linux 5.8;
+  <https://man7.org/linux/man-pages/man2/access.2.html>) and fstatat(2)
+  (<https://man7.org/linux/man-pages/man2/stat.2.html>): the `access` method. Python's
+  `os.access(path, mode, dir_fd=..., effective_ids=True, follow_symlinks=False)` and
+  `os.stat(..., dir_fd=..., follow_symlinks=False)` call them; `os.getxattr(fd, name)` is
+  fgetxattr(2). The Python documentation (`Doc/library/os.rst` at
+  <https://github.com/python/cpython>, through Context7, library `/python/cpython`).
+- `O_SEARCH` (POSIX.1-2008, open(); present in macOS and FreeBSD, exposed by Python as
+  `os.O_SEARCH`): the walk's directory flag where `O_PATH` does not exist, so the offline tests
+  on macOS see `open()`'s search-only rule as Linux does.
+- The project's own: `moobfs.scope` (`_open_result()`'s component walk with `O_NOFOLLOW` and
+  the device compared at each step, journal 0361), `moobfs.scan` (names opened relative to their
+  directory without following links, journal 0231), `Term.matches()` and `Value.decode()` in
+  `moobfs.query` and `moobfs.attrs` (the kernel's matching), ADR-0065's split of per-result
+  errors into those that omit a result and those that refuse the call (the model for the
+  library's `NOT_READABLE` set), and `caller_may_read()` in `layer/index.c` (the per-result
+  check a step 2 would reuse; ADR-0067 §3).
+
+## 143. The measured comparison campaign's plan: repetitions, bounds on zero counts, many rows (ADR-0061, ADR-0064, journal 0414)
+
+Numbered 143 as reserved for this branch; the file is in order of addition. Read on 2027-01-02.
+Used by `docs/comparison-campaign-plan.md` (a proposal, not executed).
+
+- B. Efron, R. J. Tibshirani, *An Introduction to the Bootstrap*, Chapman & Hall/CRC, 1993,
+  doi:10.1201/9780429246593: the percentile interval and its behaviour with few observations;
+  why the plan keeps ADR-0061 §7's 30 repetitions per side for a claimed difference, with the
+  percentile bootstrap (Efron 1979) and the Mann-Whitney U test (Mann and Whitney 1947) already
+  cited in §2 for `bench/compare.py`.
+- J. A. Hanley, A. Lippman-Hand, "If Nothing Goes Wrong, Is Everything All Right? Interpreting
+  Zero Numerators", JAMA 249(13), 1983, 1743-1745, doi:10.1001/jama.1983.03330370053031: the
+  "rule of three", about 3/n as the 95 % upper limit of a proportion after zero events in n
+  trials; the plan's bound on "no leak" per repetition and per revocation.
+- C. J. Clopper, E. S. Pearson, "The Use of Confidence or Fiducial Limits Illustrated in the
+  Case of the Binomial", Biometrika 26(4), 1934, 404-413, doi:10.1093/biomet/26.4.404: the exact
+  binomial limit, 1 − 0.05^(1/n) after zero events, of which the rule of three is the
+  approximation.
+- S. Holm, "A Simple Sequentially Rejective Multiple Test Procedure", Scandinavian Journal of
+  Statistics 6(2), 1979, 65-70, <https://www.jstor.org/stable/4615733>: the step-down adjustment
+  proposed as a second column of the report's summary (the plan's decision D10), since journal
+  0134 applied no correction for multiple comparisons.
+- Inside the project: ADR-0061 §1, §7, §9, §10 and §12; ADR-0064 §1, §2, §8, §9 and its dated
+  notes; `bench/compare.py` (`rel_diff`, undefined for a zero median: the plan's decision D11);
+  `bench/compare-mcp/judge.py` (`export_records`, agents' latencies only); journal 0134 (30
+  repetitions resolve a 10 % shift on synthetic records); journal 0317 (M4's method); the smokes
+  of `bench/results/` from 2026-12-29 to 2026-12-31 and journals 0397 to 0412 for every per-run
+  time and count the plan quotes.

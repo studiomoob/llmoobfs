@@ -171,7 +171,7 @@ class HybridOnADirectory(unittest.TestCase):
         root = tempfile.mkdtemp()
         os.mkdir(os.path.join(root, "team"))
         m = FakeMemory()
-        for mode in ("pre", "post"):
+        for mode in ("pre", "post", "check"):
             h = mh.Hybrid(root, mode, m)
             if mode == "pre":
                 h.create("team/m0001.json", {"kind": "fact", "topic": "storage",
@@ -190,7 +190,7 @@ class HybridOnADirectory(unittest.TestCase):
         self.assertEqual(len(m.points), 1)
         # a file gone from MoobFS hides mem0's point on both paths
         os.unlink(os.path.join(root, "team", "m0002.json"))
-        for mode in ("pre", "post"):
+        for mode in ("pre", "post", "check"):
             self.assertEqual(mh.Hybrid(root, mode, m).search("team", {"kind": "fact"}, 10), [])
 
     def test_text_and_metadata_only_in_files(self):
@@ -226,10 +226,27 @@ class _Match:
 class PlainDomain:
     """Stands in for moobfs.Domain on a plain directory, where user extended attributes may not
     exist (macOS): query(*terms) names the files whose JSON value matches every v.<field> ==
-    term. The hybrid's logic only; permission is the guest smoke's."""
+    term; readable(names, terms) is the library's Domain.readable without terms, then the
+    same match on the JSON. The hybrid's logic only; permission is the guest smoke's."""
 
-    def __init__(self, d):
+    calls = []          # the candidates of each readable() call
+
+    def __init__(self, d, backend=None):
         self.d = d
+
+    def readable(self, names, terms=()):
+        import moobfs
+        names = list(names)
+        PlainDomain.calls.append(names)
+        bits = moobfs.Domain(self.d, backend="scan").readable(names)
+        out = []
+        for name, ok in zip(names, bits):
+            if ok:
+                with open(os.path.join(self.d, name)) as f:
+                    v = json.load(f)["value"]
+                ok = all(v.get(t[0][len("v."):]) == t[2] for t in terms)
+            out.append(ok)
+        return out
 
     def query(self, *terms):
         for name in sorted(os.listdir(self.d)):
@@ -290,7 +307,7 @@ class TwoStepRecovery(unittest.TestCase):
 
     def assert_invisible(self, root, m, real, path="team/m0001.json"):
         with file_layer(real):
-            for mode in ("post", "pre"):
+            for mode in ("post", "check", "pre"):
                 h = mh.Hybrid(root, mode, m)
                 self.assertEqual(h.search("team", {"kind": "fact"}, 10), ["team/m0002.json"],
                                  (mode, real))
@@ -362,7 +379,7 @@ class TwoStepRecovery(unittest.TestCase):
                 mh.Hybrid(root, "post", m).create("team/m0001.json", dict(self.V, text="x"))
                 self.assertEqual(sorted(p["key"] for p in m.points.values()),
                                  ["m0001", "m0002"], real)          # the orphan is gone
-                for mode in ("post", "pre"):
+                for mode in ("post", "check", "pre"):
                     got = mh.Hybrid(root, mode, m).search("team", {"kind": "fact"}, 10)
                     self.assertEqual(sorted(got), ["team/m0001.json", "team/m0002.json"],
                                      (mode, real))
@@ -380,12 +397,50 @@ class TwoStepRecovery(unittest.TestCase):
                       infer=False)                                   # a second point
                 m.add("team/m0001.json", user_id="team", metadata={"key": "m0001"},
                       infer=False)                                   # and a third
-                for mode in ("post", "pre"):
+                for mode in ("post", "check", "pre"):
                     h = mh.Hybrid(root, mode, m)
                     self.assertEqual(sorted(h.search("team", {"kind": "fact"}, 10)),
                                      ["team/m0001.json", "team/m0002.json"], (mode, real))
                     self.assertEqual(len(h.search("team", {"kind": "fact"}, 2)), 2,
                                      (mode, real))
+
+
+class CheckReadPath(unittest.TestCase):
+    """The check read path (ADR-0067 step 1, journal 0413): post's answers, asked of
+    Domain.readable in chunks that start at the limit and double, stopping once the limit is
+    met. On plain files with PlainDomain, where user extended attributes may not exist; the
+    real attributes are HybridOnADirectory's and TwoStepRecovery's."""
+
+    def test_same_answers_as_post_and_chunks(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        os.mkdir(os.path.join(root, "team"))
+        m = FakeMemory()
+        with file_layer(False):
+            h = mh.Hybrid(root, "post", m)
+            for i in range(40):
+                h.create(f"team/m{i:04d}.json", {"kind": "fact" if i % 4 == 3 else "episode",
+                                                 "topic": "storage", "importance": 2,
+                                                 "writer": "u1", "text": f"t{i}"})
+            os.chmod(os.path.join(root, "team", "m0003.json"), 0)   # denied (unless root)
+            for flt, limit in (({"kind": "fact"}, 3), ({"kind": "fact"}, 100),
+                               ({"kind": "episode", "topic": "storage"}, 5),
+                               ({"kind": "none"}, 10)):
+                PlainDomain.calls = []
+                post = mh.Hybrid(root, "post", m).search("team", flt, limit)
+                check = mh.Hybrid(root, "check", m).search("team", flt, limit)
+                self.assertEqual(check, post, (flt, limit))
+                sizes = [len(c) for c in PlainDomain.calls]
+                want, n, left = [], min(limit, mh.READABLE_MAX), 40
+                while left > 0:
+                    want.append(min(n, left))
+                    left, n = left - n, min(n * 2, mh.READABLE_MAX)
+                self.assertEqual(sizes, want[:len(sizes)], (flt, limit))
+                if len(post) < limit:
+                    self.assertEqual(sum(sizes), 40, (flt, limit))   # every candidate asked
+
+    def test_chunk_never_exceeds_the_batch_limit(self):
+        self.assertEqual(mh.READABLE_MAX, 4096)
 
 
 @unittest.skipUnless(os.environ.get("MEM0FW_QDRANT") and xattrs_work()

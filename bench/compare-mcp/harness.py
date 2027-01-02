@@ -16,7 +16,8 @@ disposable guest, as root:
 The memory-framework series of ADR-0064 runs here too (journal 0397): --system
 langgraph-sqlite|langgraph-postgres|langgraph-moobfs, with the scenario of
 bench/memory-frameworks in place of bench/gen's tree; see langgraphsys.py. The mem0 series too
-(journal 0407): --system mem0-app|mem0-moobfs-post|mem0-moobfs-pre, with --qdrant and --state;
+(journal 0407): --system mem0-app|mem0-moobfs-post|mem0-moobfs-check|mem0-moobfs-pre, with --qdrant and
+--state;
 see mem0sys.py.
 Letta Code's memory runs here too (journal 0408): --system letta-plain|letta-moobfs, the same
 scenario as memfs-v2 files; see lettasys.py.

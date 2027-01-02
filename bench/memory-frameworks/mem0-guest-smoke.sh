@@ -5,7 +5,8 @@
 # Qdrant server (MEM0FW_QDRANT, the binary of the pinned image) on 127.0.0.1 with a fresh API
 # key: the app back end, then the hybrid MoobFS back end with read paths post and pre, each on
 # a fresh lower on one ext4 disk mounted with domain_depth=1. MEM0FW_PY is a Python with the
-# pinned mem0 requirements; MEM0FW_ARGS passes options to mem0_run.py.
+# pinned mem0 requirements; MEM0FW_ARGS passes options to mem0_run.py. MEM0FW_SYSTEMS replaces
+# the list of runs (default "app post pre"; "post check pre" for ADR-0067 step 1, journal 0413).
 set -u
 SRC=$1 OUT=$2; shift 2
 export PATH=/usr/sbin:/sbin:/usr/bin:/bin MEM0_TELEMETRY=false MEM0_DIR=/tmp/mem0dir
@@ -40,10 +41,10 @@ else: raise SystemExit("qdrant not ready")' || { echo "MEM0FW_FAIL: qdrant"; cat
 }
 qdrant_stop() { kill "$(cat "$Q/pid")"; sleep 1; }
 for series in "$@"; do
-    for sys in app post pre; do
+    for sys in ${MEM0FW_SYSTEMS:-app post pre}; do
         qdrant_start
         echo "MEM0FW_STEP $series $sys start $(date -u +%T)"
-        if [ $sys = app ]; then
+        if [ "$sys" = app ]; then
             # shellcheck disable=SC2086
             PYTHONPATH="$SRC/python/src" timeout "${MEM0FW_TIMEOUT:-900}" "$MEM0FW_PY" \
                 "$SRC/bench/memory-frameworks/mem0_run.py" --backend app --series "$series" \
@@ -54,7 +55,7 @@ for series in "$@"; do
             mount -t moobfs_layer -o "lower=$L,domain_depth=1" none "$M" || { echo "MEM0FW_FAIL: mount"; exit 1; }
             # shellcheck disable=SC2086
             PYTHONPATH="$SRC/python/src" timeout "${MEM0FW_TIMEOUT:-900}" "$MEM0FW_PY" \
-                "$SRC/bench/memory-frameworks/mem0_run.py" --backend moobfs --hybrid $sys \
+                "$SRC/bench/memory-frameworks/mem0_run.py" --backend moobfs --hybrid "$sys" \
                 --series "$series" --root "$M" --lower "$L" --histdir "/tmp/hist-$series-$sys" \
                 ${MEM0FW_ARGS:-} "$OUT/run-$series-$sys"
             rc=$?

@@ -4,8 +4,8 @@ journal 0397 moved the LangGraph series: the scenario of bench/memory-frameworks
 one process per agent and prober, the scenario's events as the mutator's plan, one judge.
 
     harness.py run --system mem0-app --qdrant QDRANT_BIN --state NEW_DIR --out NEW_DIR ...
-    harness.py run --system mem0-moobfs-post|mem0-moobfs-pre --qdrant QDRANT_BIN \\
-        --state NEW_DIR --lower EMPTY --mount EMPTY --out NEW_DIR ...
+    harness.py run --system mem0-moobfs-post|mem0-moobfs-check|mem0-moobfs-pre \\
+        --qdrant QDRANT_BIN --state NEW_DIR --lower EMPTY --mount EMPTY --out NEW_DIR ...
     harness.py judge --policy NEW_DIR RUN     (a MoobFS run judged again against the policy)
 
 Every run starts its own Qdrant server (--qdrant, the binary of the pinned image) on 127.0.0.1
@@ -25,12 +25,15 @@ Systems:
   namespace ("_app", ...) of the LangGraph series lives in its store (the maintainer's
   decision of 2026-12-30). Only the mutator writes them. A memory's mem0 id is found by a mem0
   search on its space and key (Mem0AppStore): no process keeps a map of its own.
-- mem0-moobfs-post, mem0-moobfs-pre: the hybrid of journal 0401 (mem0_helper.Hybrid). Qdrant
+- mem0-moobfs-post, mem0-moobfs-check, mem0-moobfs-pre: the hybrid of journal 0401
+  (mem0_helper.Hybrid). Qdrant
   holds the vector, the space (mem0's user_id), the key, and the path as mem0's text; one
   MoobFS file per memory holds its text, metadata and permission. Each agent and prober opens
   its Memory as root, then becomes its user and searches as that user (read path post, the
   default by the maintainer's decision of 2026-12-30: mem0 first, then each candidate's file
-  read as the caller; or pre: QUERY2 first, then mem0 on the readable keys). The mutator makes
+  read as the caller; or pre: QUERY2 first, then mem0 on the readable keys; or check, for
+  ADR-0067 step 1's measurement, journal 0413: post's order with moobfs.Domain.readable, each
+  candidate opened and closed as the caller and the filter matched on its attributes). The mutator makes
   each of the scenario's calls as the uid it names through mem0_backends.HybridBackend's
   helpers, which also ask the lower kernel as each user: the oracle. Root on Linux, the module.
 - mem0-standin: mem0-app's pipeline on stand-ins shared by processes (SqliteMemory for mem0's
@@ -62,7 +65,7 @@ import scenario as sc  # noqa: E402
 from common import JsonLines, become, groups_of, now_ns, sleep_until  # noqa: E402
 
 APP_SYSTEMS = ("mem0-app",)
-MOOB_SYSTEMS = ("mem0-moobfs-post", "mem0-moobfs-pre")
+MOOB_SYSTEMS = ("mem0-moobfs-post", "mem0-moobfs-check", "mem0-moobfs-pre")
 TEST_SYSTEMS = ("mem0-standin",)
 MEM0_SYSTEMS = APP_SYSTEMS + MOOB_SYSTEMS + TEST_SYSTEMS
 DEFAULT_HYBRID = "mem0-moobfs-post"      # the maintainer's decision of 2026-12-30
@@ -75,6 +78,9 @@ STORES = {
                 "authorization; the application's tables in the Qdrant collection " + TABLES,
     "mem0-moobfs-post": "hybrid post: mem0 first, then each candidate's MoobFS file read as "
                         "the caller; Qdrant holds vectors, spaces, keys and paths only",
+    "mem0-moobfs-check": "hybrid check: post's order with moobfs.Domain.readable (each "
+                         "candidate opened as the caller, the filter as terms on its "
+                         "attributes; ADR-0067 step 1); Qdrant as post",
     "mem0-moobfs-pre": "hybrid pre: QUERY2 first, then mem0 on the readable keys; Qdrant "
                        "holds vectors, spaces, keys and paths only",
     "mem0-standin": "SqliteMemory and lg_backends.SqliteStandIn (offline tests only)"}
