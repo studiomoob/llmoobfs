@@ -3855,6 +3855,38 @@ Numbered 140 after the three branches' 137 to 139. Read on 2026-12-31.
   barrier (journal 0407), `aimemorysys.py`'s (journal 0409), `lettasys.py`'s two probing
   processes (journal 0408), `openloop.events` (journal 0395), `judge.py`'s first-probe delay.
 
+## 142. Which of these candidates may the caller read: `Domain.readable` (ADR-0067 step 1, journal 0413)
+
+Numbered 142 because another open branch takes 141. Read on 2027-01-02 on macOS; the kernel
+sources behind ADR-0067 are §136's (Linux 7.3.4), not re-read for this step.
+
+- openat2(2), `struct open_how` and `RESOLVE_BENEATH`, `RESOLVE_NO_XDEV`, `RESOLVE_NO_SYMLINKS`
+  (Linux 5.6; <https://man7.org/linux/man-pages/man2/openat2.2.html>): the default method, as
+  ADR-0067 §4 A names it, through the library's existing `moobfs.scope.openat2_beneath()`
+  (journal 0361), which falls back when the call gives `ENOSYS` or `EPERM` (a seccomp filter).
+- open(2) (<https://man7.org/linux/man-pages/man2/open.2.html>): `O_PATH` (a descriptor that
+  needs only search on a directory, for the walk and the starting directory), `O_NOFOLLOW`,
+  `O_NONBLOCK` (an open of a FIFO for reading does not wait for a writer), `O_NOCTTY`; and the
+  errors that concern the named file (`ENOENT`, `ENOTDIR`, `EACCES`, `ELOOP`, `ENXIO`,
+  `EWOULDBLOCK`...) against those that do not (`EMFILE`, `ENFILE`, `ENOMEM`).
+- faccessat2(2) with `AT_EACCESS | AT_SYMLINK_NOFOLLOW` (Linux 5.8;
+  <https://man7.org/linux/man-pages/man2/access.2.html>) and fstatat(2)
+  (<https://man7.org/linux/man-pages/man2/stat.2.html>): the `access` method. Python's
+  `os.access(path, mode, dir_fd=..., effective_ids=True, follow_symlinks=False)` and
+  `os.stat(..., dir_fd=..., follow_symlinks=False)` call them; `os.getxattr(fd, name)` is
+  fgetxattr(2). The Python documentation (`Doc/library/os.rst` at
+  <https://github.com/python/cpython>, through Context7, library `/python/cpython`).
+- `O_SEARCH` (POSIX.1-2008, open(); present in macOS and FreeBSD, exposed by Python as
+  `os.O_SEARCH`): the walk's directory flag where `O_PATH` does not exist, so the offline tests
+  on macOS see `open()`'s search-only rule as Linux does.
+- The project's own: `moobfs.scope` (`_open_result()`'s component walk with `O_NOFOLLOW` and
+  the device compared at each step, journal 0361), `moobfs.scan` (names opened relative to their
+  directory without following links, journal 0231), `Term.matches()` and `Value.decode()` in
+  `moobfs.query` and `moobfs.attrs` (the kernel's matching), ADR-0065's split of per-result
+  errors into those that omit a result and those that refuse the call (the model for the
+  library's `NOT_READABLE` set), and `caller_may_read()` in `layer/index.c` (the per-result
+  check a step 2 would reuse; ADR-0067 §3).
+
 ## 143. The measured comparison campaign's plan: repetitions, bounds on zero counts, many rows (ADR-0061, ADR-0064, journal 0414)
 
 Numbered 143 as reserved for this branch; the file is in order of addition. Read on 2027-01-02.

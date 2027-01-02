@@ -76,6 +76,10 @@ the journals and ADRs named below are in the repository's `docs/`.
 - **Scoped queries** (roadmap E14, ADR-0054, spec-query-v2 §4.7): `Scope(directory)` queries
   only below a directory of a domain, with paths relative to it, for a client that holds only
   that directory (below).
+- **Which of these candidates may the caller read** (roadmap E19 step 1, ADR-0067, since the
+  next release): `Domain(path).readable(names)` answers one `bool` per name, with `open()`'s
+  semantics for the calling process, for a hybrid store whose vector search returns candidates
+  the kernel never judged (below). No module needed.
 - **Detection**: `layer_mounted(path)`, `get_info(mount_root)`, `usable_info(info)`,
   `scope_supported(info)`.
 - **LangGraph**: `moobfs.langgraph.MoobStore`, a `BaseStore` on the same files as the G1
@@ -255,3 +259,59 @@ Like the rest of the server, this confines the tools, not the agent's user: a pr
 same uid can still open what the kernel lets that uid open. To confine the agent itself, run it
 (and the server) under a path-based policy such as Landlock that grants only the scope; the
 scoped query is what lets such a confined process query at all (ADR-0054 section 2).
+
+## Which candidates may the caller read: `Domain.readable`
+
+A hybrid store keeps vectors in a database (Qdrant, Chroma, pgvector) and the permission in
+the files; its search returns candidates by similarity, with no notion of the caller's
+permission. `readable()` keeps the ones the caller may read, in one call (roadmap E19 step 1,
+[ADR-0067](https://github.com/studiomoob/llmoobfs/blob/main/docs/decisions/0067-batch-check-of-candidates.md),
+journal 0413):
+
+```python
+from moobfs import Domain, Term
+
+space = Domain("/srv/memory/team")
+names = ["m0007.json", "m0002.json", "../alice/m0001.json"]     # from the vector search
+space.readable(names)                                  # [True, False, False]
+space.readable(names, [Term("kind", "==", "fact")])    # readable and kind == fact
+```
+
+- **One bit per candidate**, in order: `True` when the caller could open the file for reading
+  now. `False` covers an absent name, a file the caller may not read, one below a directory it
+  may not search, anything but a regular file, a symbolic link or a mount crossing on the way,
+  and a name that is absolute, has an empty, `.` or `..` component or is longer than 255 bytes.
+  It never separates "exists but denied" from "absent", so it tells the caller less than
+  `open()`'s error codes would.
+- **`open()`'s semantics** (the maintainer's decision on ADR-0067): search on each directory
+  from this one down and read on the file, as the caller's own `open()`; unlike `query()`, no
+  read (listing) on the directories between. The identity is the calling process's (its
+  effective ids and groups).
+- `method="open"` (the default) opens each candidate with `openat2()` and `RESOLVE_BENEATH |
+  RESOLVE_NO_XDEV | RESOLVE_NO_SYMLINKS`, `O_RDONLY | O_NONBLOCK | O_NOCTTY`, checks that it
+  is a regular file and closes it, so the LSMs decide as at the caller's open, path-based ones
+  (Landlock, AppArmor) included. Where `openat2()` is not offered (a kernel before 5.6, a seccomp
+  filter) it walks one component at a time without following links and compares each device
+  with this directory's: that sees another filesystem mounted on the way but not a bind mount of
+  the same one, and it also refuses a btrfs subvolume on the way.
+  `method="access"` asks `faccessat2()` with `AT_EACCESS | AT_SYMLINK_NOFOLLOW` after an
+  `fstatat()`, relative to the candidate's parent opened beneath this directory: the inode
+  permission answer, without the file-open hook or path-based LSMs, and two calls rather than one
+  atomic check. It takes no terms.
+- **Terms** (up to four `Term`s, `method="open"`): `True` also needs every term to hold on the
+  file's typed attributes, read with `getxattr` through the descriptor just opened and matched
+  as the kernel matches (absent when missing, raw or invalid). An attribute the caller may not
+  read makes the candidate `False`, whatever the term.
+- **Limits and errors**: at most 4096 names in one call (`ValueError`: split the list); an empty
+  list gives `[]` without opening the directory. `TypeError` for one name instead of a list, a
+  name that is not a `str`, `bytes` or path-like, or a term that is not a `Term`; `ValueError`
+  for more than four terms, terms with `method="access"`, or an unknown method. Opening this
+  directory (which needs only search on it) raises its own `OSError`. An error that says nothing
+  about one candidate (`EIO`, `ENOMEM`, `EMFILE`...) refuses the whole call with that `OSError`
+  and no answer; the errors that do (`ENOENT`, `EACCES`, `ELOOP`, `EXDEV`...) make it `False`.
+- Neither the module nor the index is asked: it works the same on any Linux directory, on a
+  mounted layer or not, and `backend` plays no part. `Scope(directory).readable(names)` answers
+  relative to the Scope's descriptor, without the module's support for scoped queries.
+- **Measured: not yet.** This is the user-space baseline of ADR-0067; whether a kernel call
+  (step 2) is worth writing depends on its cost in the mem0 series, which waits for the test
+  host (journal 0413).

@@ -18,6 +18,25 @@
   weeks after the review invitations). ADR-0061 gains a dated note: windows are compared by their
   absolute difference in milliseconds. References §143.
 
+- **`Domain.readable()`: which of these candidates the caller may read** (ADR-0067 step 1,
+  roadmap E19, journal 0413; library only, no kernel change). `Domain.readable(names,
+  terms=(), method="open")` and `Scope.readable` in `python/src/moobfs/readable.py` answer one
+  `bool` per candidate name, with `open()`'s semantics for the calling process (the
+  maintainer's decision on ADR-0067): `openat2()` with `RESOLVE_BENEATH | RESOLVE_NO_XDEV |
+  RESOLVE_NO_SYMLINKS` and `fstat` by default (a component walk without following links where
+  `openat2()` is not offered), `faccessat2()` with `AT_EACCESS` as `method="access"`; up to four
+  terms matched on the attributes read through the opened descriptor. `False` covers absent,
+  denied, not a regular file, a link or a mount on the way, and names that are absolute, have an
+  empty, `.` or `..` component, or exceed 255 bytes; at most 4096 names; an error that does not
+  concern one candidate refuses the call. Offline tests on macOS (`python/tests/test_readable.py`,
+  34 tests, the 4 Linux-only ones skipped there) and ten negative rounds
+  (`python/tests/readable_negative.py`), each failing as it should. The mem0 hybrid gains a
+  third read path, `check` (`post`'s order, the candidates asked of `Domain.readable` in
+  chunks), as `mem0_run.py --hybrid check`, the harness system `mem0-moobfs-check` and
+  `MEM0FW_SYSTEMS` in the guest smoke; `post` and `pre` are unchanged. Step 1's measurement on
+  mem0, which decides whether step 2 (a kernel call) is written, was not run: the test host
+  was unreachable; its command is in the journal.
+
 - **The comparison harness with all four memory frameworks; three shared changes** (ADR-0061,
   ADR-0064, roadmap E17, journal 0412; exploratory). The Letta, ai-memory and mem0 branches of
   2026-12-31 integrated on one branch (cherry-picked in that order, every conflict additive).

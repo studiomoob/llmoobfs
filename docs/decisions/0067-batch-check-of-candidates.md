@@ -296,6 +296,23 @@ candidate, the batch limit is 4096 and the rule's threshold is half of the gap b
 and `pre`. Question 5 (paths as the candidates' names) stays open until step 1's measurement.
 The priorities of roadmap items E19 to E25 proposed in journal 0406 were accepted as written.
 
+**Dated note (2027-01-02): step 1 implemented, not yet measured** (journal
+[0413](../history/0413-adr0067-step1-domain-readable.md)). `Domain.readable(paths, terms=(),
+method="open")` and `Scope.readable` in the Python library (`python/src/moobfs/readable.py`), as
+§4 A and §6 step 1 describe it: the `openat2()` loop by default, the `faccessat2()` loop as
+`method="access"`, terms read with `getxattr` through the opened descriptor, one bit per
+candidate, at most 4096 candidates, `open()`'s semantics. No change to `layer/`, `include/` or
+the UAPI. Within step 1 the journal fixed what this ADR left to the library: a name that is
+absolute, has an empty, `.` or `..` component, or is longer than 255 bytes is "not" before any
+system call (so both methods and a later step 2 give the same bit); terms go with
+`method="open"` only; an attribute the caller may not read makes the candidate "not"; an error
+that concerns one candidate makes it "not", any other refuses the call. The mem0 hybrid gained a
+third read path, `check` (`post`'s order with `Domain.readable`), beside `post` and `pre`,
+which are unchanged. Offline tests only, on macOS, with ten negative rounds; the Linux tests
+(the `openat2()` path, an `open()` oracle, a second uid) were skipped there. The measurement of
+§6 step 1, on which the rule for step 2 depends, has not been run: the test host was not
+reachable. Question 5 stays open.
+
 ## 7. Non-goals
 
 - Ranking, similarity or vectors in the kernel.
