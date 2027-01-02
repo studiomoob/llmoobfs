@@ -169,6 +169,8 @@ class Arguments(Base):
                 self.dom.readable(bad)
         with self.assertRaises(TypeError):
             self.dom.readable(["f"], terms=["kind == a"])
+        with self.assertRaises(TypeError):
+            self.dom.readable(["f"], terms=Term("a", "exists"))
         with self.assertRaises(ValueError):
             self.dom.readable(["f"], terms=[Term("a", "exists")] * 5)
         with self.assertRaises(ValueError):

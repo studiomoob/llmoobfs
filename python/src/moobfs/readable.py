@@ -102,6 +102,8 @@ def check_request(paths, terms=(), method="open"):
     cands = list(itertools.islice(it, MAX_CANDIDATES + 1))
     if len(cands) > MAX_CANDIDATES:
         raise ValueError(f"at most {MAX_CANDIDATES} candidates in one call; split the list")
+    if isinstance(terms, Term):
+        raise TypeError("terms are a list of Terms, not one Term")
     terms = tuple(terms or ())
     if len(terms) > u.MAX_TERMS:
         raise ValueError(f"at most {u.MAX_TERMS} terms")
